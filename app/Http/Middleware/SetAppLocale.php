@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\AppLocale;
+use App\Support\ContentLocale;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,6 +21,8 @@ class SetAppLocale
     {
         $locale = AppLocale::fromRequest($request);
         app()->setLocale($locale ?? AppLocale::THAI);
+        // เนื้อหาคนละภาษากับข้อความเซิร์ฟเวอร์ได้ (หน้าเว็บ /zh) — ดู ContentLocale::HEADER
+        ContentLocale::useFromRequest($request);
 
         $response = $next($request);
 

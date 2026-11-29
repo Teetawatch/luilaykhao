@@ -15,10 +15,10 @@ namespace App\Support;
  * จึงไม่ต้องดูแลคำแปลสองชุด ส่วนข้อความที่ API ตอบ (error, push) ยังใช้
  * lang/en.json ผ่าน __() เหมือนเดิม
  *
- * หน้าจีน: ข้อความของหน้าเว็บเป็นจีน แต่เนื้อหาที่แอดมินกรอก (ชื่อทริป FAQ …) และ
- * วันที่ยังไม่มีฉบับจีน — ContentTranslationService แปลเป็นอังกฤษอย่างเดียว จึงให้
- * ภาษาของ request (app locale) เป็น en ระหว่างเสิร์ฟหน้า /zh คนจีนอ่านอังกฤษได้ง่าย
- * กว่าไทย ฝั่ง SPA ก็ส่ง X-App-Language: en ให้ API ด้วยเหตุผลเดียวกัน
+ * หน้าจีน: ข้อความของหน้าเว็บเป็นจีน เนื้อหาที่แอดมินกรอก (ชื่อทริป FAQ …) เป็นจีน
+ * ผ่าน ContentLocale (ช่องที่ยังแปลไม่เสร็จเป็นอังกฤษ) ส่วนวันที่และข้อความจาก
+ * เซิร์ฟเวอร์ยังไม่มีฉบับจีน จึงให้ภาษาของ request (app locale) เป็น en ระหว่างเสิร์ฟ
+ * หน้า /zh — ฝั่ง SPA ส่ง X-App-Language: en + X-Content-Language: zh ให้ API แบบเดียวกัน
  */
 class SiteLocale
 {
@@ -79,6 +79,8 @@ class SiteLocale
     {
         app()->instance(self::PAGE_KEY, $locale === self::CHINESE ? self::CHINESE : null);
         app()->setLocale($locale === self::CHINESE ? self::ENGLISH : $locale);
+        // เนื้อหาจากแอดมิน (ชื่อทริป FAQ) ของหน้าจีนเป็นจีน ช่องที่ยังไม่แปลเป็นอังกฤษ
+        ContentLocale::use($locale === self::CHINESE ? self::CHINESE : null);
     }
 
     /** URL เต็มของ path (ไม่มี prefix ภาษา) ในภาษาที่ระบุ */

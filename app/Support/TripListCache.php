@@ -42,7 +42,8 @@ final class TripListCache
             'trip-lists',
             'v'.self::version(),
             $name,
-            app()->getLocale(),
+            // ภาษาของ request + ภาษาเนื้อหา — หน้าจีนขอ en + เนื้อหา zh ต้องไม่ได้แคชของหน้าอังกฤษ
+            ContentLocale::cacheKey(),
             // ส่วนเดียวของรายการที่ขึ้นกับผู้ชม: booking_opens_at ของแต่ละรอบเลื่อนเร็ว
             // ขึ้นตามระดับสมาชิก (TripScheduleResource) — แยกแคชตามระดับ ไม่ใช่ตามคน
             LoyaltyAccount::tierForUser($request->user('sanctum')?->id),

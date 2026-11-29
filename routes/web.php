@@ -55,18 +55,20 @@ Route::get('/sitemap.xml', function () {
         ->withMax('schedules', 'updated_at')
         ->get();
 
-    // ชื่อทริปภาษาอังกฤษ (ถ้าแปลแล้ว) สำหรับคำบรรยายรูปของหน้า /en — คิวรีเดียว
-    $englishTitles = ContentTranslation::query()
+    // ชื่อทริปที่แปลแล้ว (อังกฤษ จีน) สำหรับคำบรรยายรูปของหน้า /en และ /zh — คิวรีเดียว
+    $translatedTitles = ContentTranslation::query()
         ->where('translatable_type', 'trip')
-        ->where('locale', 'en')
+        ->whereIn('locale', ['en', 'zh'])
         ->where('path', 'title')
         ->whereIn('translatable_id', $trips->modelKeys())
-        ->pluck('text', 'translatable_id')
+        ->get(['locale', 'translatable_id', 'text'])
+        ->groupBy('locale')
+        ->map(fn ($rows) => $rows->pluck('text', 'translatable_id')->all())
         ->all();
 
     return response()->view('sitemap', [
         'trips' => $trips,
-        'englishTitles' => $englishTitles,
+        'translatedTitles' => $translatedTitles,
         'places' => Place::published()->orderBy('name')->get(),
         'stays' => Stay::active()->orderBy('name')->get(),
         'articles' => Article::published()->orderByDesc('published_at')->get(),

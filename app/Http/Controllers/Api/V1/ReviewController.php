@@ -9,6 +9,7 @@ use App\Services\CoinService;
 use App\Services\ContentFilterService;
 use App\Services\ContentTranslationService;
 use App\Services\ModerationService;
+use App\Support\ContentLocale;
 use App\Support\MediaDisk;
 use App\Support\ThaiDate;
 use App\Traits\ApiResponse;
@@ -162,7 +163,7 @@ class ReviewController extends Controller
     }
 
     /**
-     * แปลรีวิวหนึ่งรีวิวเป็นภาษาอังกฤษเมื่อผู้อ่านกดปุ่ม — รีวิวคือเสียงของลูกค้า
+     * แปลรีวิวหนึ่งรีวิวเป็นภาษาอังกฤษ (หรือจีนบนหน้า /zh) เมื่อผู้อ่านกดปุ่ม — รีวิวคือเสียงของลูกค้า
      * จึงไม่แปลล่วงหน้า และหน้าเว็บโชว์ต้นฉบับไว้ให้กดกลับได้เสมอ
      */
     public function translate(int $id, ContentTranslationService $translations): JsonResponse
@@ -170,7 +171,8 @@ class ReviewController extends Controller
         $review = Review::where('is_approved', true)->findOrFail($id);
 
         try {
-            $result = $translations->translateNow($review, 'comment');
+            // หน้าจีนได้คำแปลจีน ที่เหลือ (หน้าอังกฤษ แอป) อังกฤษ
+            $result = $translations->translateNow($review, 'comment', ContentLocale::current() ?? 'en');
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }

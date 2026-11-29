@@ -82,11 +82,12 @@ class TripController extends Controller
                     ->orWhereLike('description', "%{$search}%");
 
                 // หน้าอังกฤษ: คนพิมพ์ "Doi Inthanon" ต้องเจอทริปดอยอินทนนท์ด้วย
+                // หน้าจีน: ค้นทั้งคำแปลจีนและอังกฤษ (ภาษาสำรอง)
                 if ($locale !== null) {
                     $q->orWhereIn('id', ContentTranslation::query()
                         ->select('translatable_id')
                         ->where('translatable_type', 'trip')
-                        ->where('locale', $locale)
+                        ->whereIn('locale', ContentLocale::chain($locale))
                         ->whereIn('path', ['title', 'location', 'description'])
                         ->whereLike('text', "%{$search}%"));
                 }
@@ -194,7 +195,7 @@ class TripController extends Controller
     public function map(): JsonResponse
     {
         // แยกแคชตามภาษา — หน้าอังกฤษได้ชื่อทริป/สถานที่ที่แปลแล้ว
-        $trips = Cache::remember('trips-map:'.app()->getLocale(), now()->addMinutes(10), function () {
+        $trips = Cache::remember('trips-map:'.ContentLocale::cacheKey(), now()->addMinutes(10), function () {
             return Trip::where('status', 'active')
                 ->whereNotNull('latitude')
                 ->whereNotNull('longitude')

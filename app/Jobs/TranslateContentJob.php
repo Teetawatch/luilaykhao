@@ -31,6 +31,9 @@ class TranslateContentJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
         public string $type,
         public int $id,
         public bool $force = false,
+        // null = ทุกภาษาใน ContentLocale::LOCALES (บันทึกจากหลังบ้าน) — ระบุภาษาเมื่อ
+        // backfill ภาษาเดียว (content:translate --locale=zh) จะได้ไม่แปลอังกฤษซ้ำ
+        public ?string $locale = null,
     ) {}
 
     public static function dispatchFor(Model $model, bool $force = false): void
@@ -45,7 +48,7 @@ class TranslateContentJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public function uniqueId(): string
     {
-        return $this->type.':'.$this->id;
+        return $this->type.':'.$this->id.':'.($this->locale ?? 'all');
     }
 
     /** @return list<int> */
@@ -61,7 +64,7 @@ class TranslateContentJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        foreach (ContentLocale::LOCALES as $locale) {
+        foreach ($this->locale ? [$this->locale] : ContentLocale::LOCALES as $locale) {
             $translations->sync($model, $locale, $this->force);
         }
     }

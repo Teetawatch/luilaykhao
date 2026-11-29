@@ -57,7 +57,10 @@
         @foreach (['th', 'en', 'zh'] as $locale)
             @php
                 $trip = $page['trip'] ?? null;
-                $titleText = $trip && $locale !== 'th' ? ($englishTitles[$trip->id] ?? null) : null;
+                // หน้าจีนที่ชื่อยังไม่ได้แปลจีน ใช้ชื่ออังกฤษ แบบเดียวกับหน้าเว็บ
+                $titleText = $trip && $locale !== 'th'
+                    ? ($translatedTitles[$locale][$trip->id] ?? $translatedTitles['en'][$trip->id] ?? null)
+                    : null;
             @endphp
         <url>
             <loc>{{ \App\Support\SiteLocale::url($page['path'], $locale) }}</loc>

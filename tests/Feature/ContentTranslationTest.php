@@ -27,8 +27,17 @@ class ContentTranslationTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @var list<list<string>> ข้อความไทยที่ส่งไปแปลในแต่ละครั้งที่เรียก Claude */
+    /** @var list<list<string>> ข้อความไทยที่ส่งไปแปลเป็นอังกฤษในแต่ละครั้งที่เรียก Claude */
     private array $asked = [];
+
+    /** @var list<list<string>> ข้อความไทยที่ส่งไปแปลเป็นจีน (บันทึกครั้งเดียวแปลทั้งสองภาษา) */
+    private array $askedZh = [];
+
+    /** @var array<string, string> คำแปลจีนที่ Claude ปลอมตอบ — นอกนั้นใส่ "ZH " นำหน้า */
+    private array $chinese = [
+        'เดินป่าดอยอินทนนท์ 2 วัน 1 คืน' => '茵他侬山徒步2天1夜',
+        'เชียงใหม่' => '清迈',
+    ];
 
     protected function setUp(): void
     {
@@ -58,14 +67,23 @@ class ContentTranslationTest extends TestCase
         Http::fake(['api.anthropic.com/*' => function (HttpRequest $request) {
             $content = $request->data()['messages'][0]['content'];
             $payload = json_decode(substr($content, strpos($content, '{"segments"')), true);
-            $this->asked[] = array_column($payload['segments'], 'text');
-            $this->askedSegments[] = $payload['segments'];
+            $zh = str_contains((string) json_encode($request->data()['system'] ?? '', JSON_UNESCAPED_UNICODE), '简体中文');
 
-            $translations = array_map(fn (array $segment) => [
-                'id' => $segment['id'],
-                'text' => (isset($segment['must_keep_numbers']) ? ($this->retryDictionary[$segment['text']] ?? null) : null)
-                    ?? $this->dictionary[$segment['text']] ?? 'EN '.$segment['text'],
-            ], $payload['segments']);
+            if ($zh) {
+                $this->askedZh[] = array_column($payload['segments'], 'text');
+                $translations = array_map(fn (array $segment) => [
+                    'id' => $segment['id'],
+                    'text' => $this->chinese[$segment['text']] ?? 'ZH '.$segment['text'],
+                ], $payload['segments']);
+            } else {
+                $this->asked[] = array_column($payload['segments'], 'text');
+                $this->askedSegments[] = $payload['segments'];
+                $translations = array_map(fn (array $segment) => [
+                    'id' => $segment['id'],
+                    'text' => (isset($segment['must_keep_numbers']) ? ($this->retryDictionary[$segment['text']] ?? null) : null)
+                        ?? $this->dictionary[$segment['text']] ?? 'EN '.$segment['text'],
+                ], $payload['segments']);
+            }
 
             return Http::response([
                 'content' => [['type' => 'text', 'text' => json_encode(['translations' => $translations])]],
@@ -282,7 +300,7 @@ class ContentTranslationTest extends TestCase
         $this->dictionary['ค่าลูกหาบ 500 บาท'] = 'Porter fee 300 baht';
         $trip = $this->makeTrip(['checkin_bring' => 'ค่าลูกหาบ 500 บาท']);
 
-        $this->assertDatabaseMissing('content_translations', ['translatable_id' => $trip->id, 'path' => 'checkin_bring']);
+        $this->assertDatabaseMissing('content_translations', ['translatable_id' => $trip->id, 'path' => 'checkin_bring', 'locale' => 'en']);
         $this->getJson("/api/v1/trips/{$trip->slug}", ['X-App-Language' => 'en'])
             ->assertJsonPath('data.checkin_bring', 'ค่าลูกหาบ 500 บาท');
     }
@@ -426,6 +444,144 @@ class ContentTranslationTest extends TestCase
         $trip->delete();
 
         $this->assertSame(0, ContentTranslation::where('translatable_type', 'trip')->where('translatable_id', $trip->id)->count());
+    }
+
+    // ── ภาษาจีน ──────────────────────────────────────────────────────────
+
+    public function test_saving_a_trip_also_translates_it_into_chinese(): void
+    {
+        $trip = $this->makeTrip();
+
+        $this->assertDatabaseHas('content_translations', [
+            'translatable_type' => 'trip', 'translatable_id' => $trip->id, 'locale' => 'zh',
+            'path' => 'title', 'text' => '茵他侬山徒步2天1夜',
+        ]);
+        $this->assertNotEmpty($this->askedZh);
+
+        // หน้าเว็บ /zh: ข้อความเซิร์ฟเวอร์เป็นอังกฤษ เนื้อหาเป็นจีน
+        $this->getJson("/api/v1/trips/{$trip->slug}", ['X-App-Language' => 'en', 'X-Content-Language' => 'zh'])
+            ->assertOk()
+            ->assertJsonPath('data.title', '茵他侬山徒步2天1夜')
+            ->assertJsonPath('data.location', '清迈')
+            ->assertJsonPath('data.faqs.0.answer', 'ZH เดินได้ 5 กม. ก็พอ')
+            ->assertJsonPath('data.must_know.items.0.price', 500);
+
+        // หน้าอังกฤษยังได้อังกฤษ
+        $this->getJson("/api/v1/trips/{$trip->slug}", ['X-App-Language' => 'en'])
+            ->assertJsonPath('data.title', 'Doi Inthanon Trek 2 Days 1 Night');
+    }
+
+    public function test_chinese_falls_back_to_english_for_fields_not_translated_yet(): void
+    {
+        $trip = $this->makeTrip();
+        ContentTranslation::where('translatable_id', $trip->id)->where('locale', 'zh')->where('path', 'location')->delete();
+
+        $this->getJson("/api/v1/trips/{$trip->slug}", ['X-Content-Language' => 'zh'])
+            ->assertJsonPath('data.title', '茵他侬山徒步2天1夜')
+            ->assertJsonPath('data.location', 'Chiang Mai');
+    }
+
+    public function test_the_content_header_does_not_change_the_saved_language(): void
+    {
+        $user = User::factory()->create(['locale' => 'en']);
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/auth/me', ['X-App-Language' => 'en', 'X-Content-Language' => 'zh'])
+            ->assertOk();
+
+        $this->assertSame('en', $user->fresh()->locale);
+    }
+
+    public function test_chinese_and_english_trip_lists_are_cached_separately(): void
+    {
+        $this->makeTrip();
+
+        $this->getJson('/api/v1/trips', ['X-App-Language' => 'en'])
+            ->assertJsonPath('data.0.title', 'Doi Inthanon Trek 2 Days 1 Night');
+        $this->getJson('/api/v1/trips', ['X-App-Language' => 'en', 'X-Content-Language' => 'zh'])
+            ->assertJsonPath('data.0.title', '茵他侬山徒步2天1夜');
+    }
+
+    public function test_chinese_search_finds_the_thai_trip(): void
+    {
+        $trip = $this->makeTrip();
+
+        $this->getJson('/api/v1/trips?search='.urlencode('茵他侬'), ['X-Content-Language' => 'zh'])
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $trip->id);
+        // คำค้นอังกฤษบนหน้าจีนก็ยังเจอ (ภาษาสำรอง)
+        $this->getJson('/api/v1/trips?search=Inthanon', ['X-Content-Language' => 'zh'])
+            ->assertJsonPath('data.0.id', $trip->id);
+    }
+
+    public function test_admin_pages_ignore_the_chinese_content_header(): void
+    {
+        $trip = $this->makeTrip();
+
+        $this->actingAs($this->admin(), 'sanctum')
+            ->getJson("/api/v1/admin/trips/{$trip->id}", ['X-Content-Language' => 'zh'])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'เดินป่าดอยอินทนนท์ 2 วัน 1 คืน');
+    }
+
+    public function test_the_backfill_command_can_translate_only_chinese(): void
+    {
+        config(['services.anthropic.content_translate_on_save' => false]);
+        $trip = $this->makeTrip();
+
+        $this->artisan('content:translate', ['--type' => ['trip'], '--locale' => ['zh'], '--sync' => true])->assertSuccessful();
+
+        $this->assertSame([], $this->asked);
+        $this->assertSame('茵他侬山徒步2天1夜', ContentTranslation::where('translatable_id', $trip->id)->where('locale', 'zh')->where('path', 'title')->value('text'));
+        $this->assertSame(0, ContentTranslation::where('locale', 'en')->count());
+
+        $this->artisan('content:translate', ['--locale' => ['jp']])->assertFailed();
+    }
+
+    public function test_queued_backfill_for_one_language_names_it_on_the_job(): void
+    {
+        config(['services.anthropic.content_translate_on_save' => false]);
+        $trip = $this->makeTrip();
+        Bus::fake();
+
+        $this->artisan('content:translate', ['--type' => ['trip'], '--locale' => ['zh']])->assertSuccessful();
+
+        Bus::assertDispatched(TranslateContentJob::class, fn ($job) => $job->id === $trip->id && $job->locale === 'zh');
+    }
+
+    public function test_reviews_are_translated_into_chinese_on_the_chinese_site(): void
+    {
+        $trip = $this->makeTrip();
+        $user = User::factory()->create();
+        $booking = Booking::create([
+            'booking_ref' => Booking::generateRef(), 'user_id' => $user->id,
+            'schedule_id' => $this->schedule($trip)->id, 'qr_code' => Booking::generateQrCode(),
+            'status' => 'completed', 'total_amount' => 3500,
+        ]);
+        $review = Review::create([
+            'user_id' => $user->id, 'trip_id' => $trip->id, 'booking_id' => $booking->id,
+            'rating' => 5, 'comment' => 'สนุกมาก ทีมงานดูแลดี', 'is_approved' => true,
+        ]);
+
+        // มีคำแปลอังกฤษอยู่แล้ว — กดบนหน้าจีนต้องได้จีน ไม่ใช่อังกฤษ
+        $this->postJson("/api/v1/reviews/{$review->id}/translate")->assertJsonPath('data.text', 'EN สนุกมาก ทีมงานดูแลดี');
+        $this->postJson("/api/v1/reviews/{$review->id}/translate", [], ['X-Content-Language' => 'zh'])
+            ->assertOk()
+            ->assertJsonPath('data.text', 'ZH สนุกมาก ทีมงานดูแลดี');
+    }
+
+    public function test_chinese_trip_page_and_sitemap_use_the_chinese_title(): void
+    {
+        $trip = $this->makeTrip(['cover_image' => 'https://cdn.example.com/doi.jpg']);
+
+        $this->get("/zh/trips/{$trip->slug}")
+            ->assertOk()
+            ->assertSee('<title>茵他侬山徒步2天1夜 - 徒步行程 | Luilaykhao</title>', false);
+
+        $this->get('/sitemap.xml')
+            ->assertOk()
+            ->assertSee(url('/zh/trips/'.$trip->slug), false)
+            ->assertSee('茵他侬山徒步2天1夜 - Luilaykhao', false);
     }
 
     public function test_every_type_maps_to_a_model_using_the_trait(): void

@@ -26,30 +26,43 @@ class TranslationStore
      * ที่จัดระเบียบแล้ว) เรียงต่างจากที่เก็บได้ ข้อความไทยเดียวกันได้คำแปลเดียวกัน
      * เสมอ ส่วนคำแปลที่แอดมินแก้เองแล้วต้นฉบับเปลี่ยนทีหลัง (ล็อกไว้) ยังใช้ตาม
      * ตำแหน่ง ช่องที่ยังแปลไม่เสร็จได้ข้อความไทยไปก่อน หน้าเว็บไม่มีวันว่าง
+     *
+     * ภาษาที่มีภาษาสำรอง (จีน → อังกฤษ, ContentLocale::FALLBACKS) หาทีละภาษา
+     * ช่องที่ยังไม่มีคำแปลจีนได้คำแปลอังกฤษ ก่อนตกเป็นไทย — $fallback = false
+     * ไม่ใช้ภาษาสำรอง (ปุ่มแปลรีวิวต้องรู้ว่าได้ภาษาที่ขอจริงไหม)
      */
-    public function apply(Model $model, string $field, mixed $value, string $locale): mixed
+    public function apply(Model $model, string $field, mixed $value, string $locale, bool $fallback = true): mixed
     {
         if ($value === null || $value === '' || $value === []) {
             return $value;
         }
 
-        $rows = $this->rowsFor($model, $locale);
-        if ($rows['byPath']->isEmpty()) {
+        $sets = [];
+        foreach ($fallback ? ContentLocale::chain($locale) : [$locale] as $lang) {
+            $rows = $this->rowsFor($model, $lang);
+            if ($rows['byPath']->isNotEmpty()) {
+                $sets[] = $rows;
+            }
+        }
+        if ($sets === []) {
             return $value;
         }
 
-        return ContentText::map($value, $field, function (string $thai, string $path) use ($rows) {
+        return ContentText::map($value, $field, function (string $thai, string $path) use ($sets) {
             $hash = ContentTranslation::hash($thai);
-            $row = $rows['byPath']->get($path);
 
-            if ($row && $row->source_hash === $hash) {
-                return $row->text;
-            }
-            if ($hit = $rows['byHash']->get($hash)) {
-                return $hit->text;
-            }
-            if ($row && $row->is_manual) {
-                return $row->text;
+            foreach ($sets as $rows) {
+                $row = $rows['byPath']->get($path);
+
+                if ($row && $row->source_hash === $hash) {
+                    return $row->text;
+                }
+                if ($hit = $rows['byHash']->get($hash)) {
+                    return $hit->text;
+                }
+                if ($row && $row->is_manual) {
+                    return $row->text;
+                }
             }
 
             return $thai;
@@ -83,13 +96,15 @@ class TranslationStore
         $pending = [];
         $this->collect($models, $pending, []);
 
-        foreach ($pending as $type => $ids) {
-            $missing = array_values(array_filter(
-                array_keys($ids),
-                fn (int $id) => ! isset($this->rows[$locale][$type][$id]),
-            ));
-            if ($missing !== []) {
-                $this->load($type, $missing, $locale);
+        foreach (ContentLocale::chain($locale) as $lang) {
+            foreach ($pending as $type => $ids) {
+                $missing = array_values(array_filter(
+                    array_keys($ids),
+                    fn (int $id) => ! isset($this->rows[$lang][$type][$id]),
+                ));
+                if ($missing !== []) {
+                    $this->load($type, $missing, $lang);
+                }
             }
         }
     }

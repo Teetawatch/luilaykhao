@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\TranslateContentJob;
 use App\Services\ContentTranslationService;
+use App\Support\ContentLocale;
 use Illuminate\Console\Command;
 
 /**
@@ -19,9 +20,10 @@ class TranslateContentCommand extends Command
         {--type=* : เฉพาะชนิด เช่น trip, pickup-point (ไม่ใส่ = ทุกชนิด)}
         {--id= : เฉพาะแถวนี้ (ใช้คู่กับ --type)}
         {--force : แปลใหม่ทุกช่องที่ไม่ได้แก้มือ}
-        {--sync : แปลในคำสั่งนี้เลย ไม่ส่งเข้าคิว}';
+        {--sync : แปลในคำสั่งนี้เลย ไม่ส่งเข้าคิว}
+        {--locale=* : เฉพาะภาษา เช่น zh (ไม่ใส่ = ทุกภาษา: en, zh)}';
 
-    protected $description = 'Translate admin-entered content (trips, pickup points, categories, …) into English with Claude.';
+    protected $description = 'Translate admin-entered content (trips, pickup points, categories, …) into English and Simplified Chinese with Claude.';
 
     public function handle(ContentTranslationService $translations): int
     {
@@ -30,6 +32,17 @@ class TranslateContentCommand extends Command
 
             return self::FAILURE;
         }
+
+        $locales = $this->option('locale') ?: ContentLocale::LOCALES;
+        foreach ($locales as $locale) {
+            if (! in_array($locale, ContentLocale::LOCALES, true)) {
+                $this->error("ไม่รู้จักภาษา {$locale} (มี ".implode(', ', ContentLocale::LOCALES).')');
+
+                return self::FAILURE;
+            }
+        }
+        // ทุกภาษา = ให้งานแปลทุกภาษาเอง (null) ไม่ต้องส่งงานแยกทีละภาษา
+        $jobLocales = $this->option('locale') ? $locales : [null];
 
         $types = $this->option('type') ?: array_keys(ContentTranslationService::TYPES);
         // รีวิวแปลเมื่อมีคนกดขอเท่านั้น — เป็นเสียงของลูกค้า ไม่แปลล่วงหน้า
@@ -57,20 +70,24 @@ class TranslateContentCommand extends Command
             }
 
             $count = 0;
-            $models->each(function ($model) use ($translations, &$count) {
+            $models->each(function ($model) use ($translations, &$count, $locales, $jobLocales) {
                 if ($translations->segments($model) === []) {
                     return;
                 }
 
                 if ($this->option('sync')) {
-                    try {
-                        $result = $translations->sync($model, 'en', (bool) $this->option('force'));
-                        $this->line(sprintf('  #%d แปล %d ใช้ซ้ำ %d', $model->getKey(), $result['translated'], $result['reused']));
-                    } catch (\Throwable $e) {
-                        $this->warn("  #{$model->getKey()} ไม่สำเร็จ: {$e->getMessage()}");
+                    foreach ($locales as $locale) {
+                        try {
+                            $result = $translations->sync($model, $locale, (bool) $this->option('force'));
+                            $this->line(sprintf('  #%d [%s] แปล %d ใช้ซ้ำ %d', $model->getKey(), $locale, $result['translated'], $result['reused']));
+                        } catch (\Throwable $e) {
+                            $this->warn("  #{$model->getKey()} [{$locale}] ไม่สำเร็จ: {$e->getMessage()}");
+                        }
                     }
                 } else {
-                    TranslateContentJob::dispatch(ContentTranslationService::typeOf($model), (int) $model->getKey(), (bool) $this->option('force'));
+                    foreach ($jobLocales as $locale) {
+                        TranslateContentJob::dispatch(ContentTranslationService::typeOf($model), (int) $model->getKey(), (bool) $this->option('force'), $locale);
+                    }
                 }
                 $count++;
             });
