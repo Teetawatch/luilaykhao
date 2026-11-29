@@ -452,6 +452,8 @@ class TripBriefService
             'time' => $point->pickup_time,
             'map_url' => $point->map_url,
             'notes' => $point->notes,
+            // "รอตรงไหน" — จุดสังเกต รูปทีละขั้น และลิงก์นำทางเดินเท้าไปจุดยืนจริง
+            'guide' => $point->meetingGuide(),
         ];
     }
 

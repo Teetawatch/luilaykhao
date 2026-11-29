@@ -816,6 +816,38 @@
                             {{ pickupForm.image_url ? 'เปลี่ยนรูป' : 'อัปโหลดรูปจุดรับ' }}
                           </label>
                         </div>
+                        <!-- คู่มือ "รอตรงไหน" — จุดยืนจริงที่ละเอียดกว่าชื่อสถานที่ -->
+                        <div class="mg-box">
+                          <div class="mg-head">
+                            <span class="material-symbols-rounded">where_to_vote</span>
+                            <div>
+                              <b>คู่มือรอตรงไหน</b>
+                              <small>ลูกค้าเห็นในแอปวันเดินทาง ใบเดินทาง /t/ และ push คืนก่อนเดินทาง · จุดชื่อเดียวกันในรอบ/ทริปใหม่ได้คู่มือนี้เอง</small>
+                            </div>
+                          </div>
+                          <input v-model="pickupForm.meeting_spot" maxlength="255" placeholder="จุดสังเกต เช่น หน้า 7-Eleven ข้างทางออก 3 ฝั่งถนนพหลโยธิน" class="mg-input" />
+                          <input v-model="pickupForm.meeting_map_url" maxlength="500" placeholder="ลิงก์ Google Maps ของจุดยืนจริง (หรือพิกัด 13.7563, 100.5018) — ใช้นำทางเดินเท้า" class="mg-input" />
+                          <div class="mg-steps">
+                            <div v-for="(step, i) in pickupForm.meeting_steps" :key="i" class="mg-step">
+                              <span class="mg-step-n">{{ i + 1 }}</span>
+                              <div class="pif-image-preview" v-if="step.image_url">
+                                <img :src="step.image_url" :alt="`ขั้นที่ ${i + 1}`" />
+                                <button type="button" class="pif-image-remove" @click="step.image_url = ''" title="ลบรูป">
+                                  <span class="material-symbols-rounded">close</span>
+                                </button>
+                              </div>
+                              <label v-else class="pif-image-pick" title="อัปโหลดรูปขั้นนี้">
+                                <input type="file" accept="image/*" @change="uploadPickupImage($event, step)" hidden :disabled="pickupImageUploading" />
+                                <span class="material-symbols-rounded" :class="{ 'animate-spin': pickupImageUploading }">{{ pickupImageUploading ? 'sync' : 'add_photo_alternate' }}</span>
+                              </label>
+                              <input v-model="step.caption" maxlength="200" :placeholder="i === 0 ? 'เช่น ออกจาก BTS ทางออก 3 แล้วเลี้ยวซ้าย' : 'คำบรรยายขั้นนี้'" class="mg-input mg-caption" />
+                              <button type="button" class="btn-icon btn-delete" @click="pickupForm.meeting_steps.splice(i, 1)" title="ลบขั้นนี้"><span class="material-symbols-rounded">delete</span></button>
+                            </div>
+                            <button v-if="pickupForm.meeting_steps.length < 4" type="button" class="btn-sm btn-secondary mg-add" @click="pickupForm.meeting_steps.push({ image_url: '', caption: '' })">
+                              <span class="material-symbols-rounded">add</span> เพิ่มรูปนำทางทีละขั้น ({{ pickupForm.meeting_steps.length }}/4)
+                            </button>
+                          </div>
+                        </div>
                         <div class="pif-actions">
                           <button type="button" class="btn-sm btn-secondary" @click="cancelEditPickup">ยกเลิก</button>
                           <button type="button" class="btn-sm btn-primary" @click="submitPickupForm" :disabled="pickupSubmitting">
@@ -831,6 +863,16 @@
                         <div class="pid-left">
                           <span class="pid-location"><span class="material-symbols-rounded" style="font-size:16px;">push_pin</span> {{ pt.pickup_location }}</span>
                           <span class="pid-notes" v-if="pt.notes"><span class="material-symbols-rounded" style="font-size:16px;">sticky_note_2</span> {{ pt.notes }}</span>
+                          <span class="pid-guide" v-if="pt.meeting_guide">
+                            <span class="material-symbols-rounded">where_to_vote</span>
+                            {{ pt.meeting_spot || 'มีรูปนำทาง' }}<template v-if="pt.meeting_steps?.length"> · รูป {{ pt.meeting_steps.length }} ขั้น</template>
+                            <button type="button" class="pid-guide-sync" @click="syncMeetingGuide(pt)" :disabled="meetingSyncingId === pt.id" title="ใช้คู่มือนี้กับจุดชื่อเดียวกันทุกรอบที่ยังไม่ออก">
+                              <span class="material-symbols-rounded" :class="{ 'animate-spin': meetingSyncingId === pt.id }">{{ meetingSyncingId === pt.id ? 'sync' : 'sync_alt' }}</span> ใช้กับทุกรอบ
+                            </button>
+                          </span>
+                          <span class="pid-guide pid-guide-empty" v-else>
+                            <span class="material-symbols-rounded">help</span> ยังไม่มีคู่มือรอตรงไหน — กดแก้ไขเพื่อเพิ่ม
+                          </span>
                         </div>
                         <div class="pid-right">
                           <span class="pid-time" v-if="pt.pickup_time"><span class="material-symbols-rounded">schedule</span> {{ pt.pickup_time }} น.</span>
@@ -4511,11 +4553,29 @@ const openManifest = async (sch) => {
 };
 
 
+const emptyMeetingGuide = () => ({ meeting_spot: '', meeting_map_url: '', meeting_steps: [] });
+
 const pickupForm = reactive({
   region: '', region_label: '', pickup_location: '',
   price: '', map_url: '', image_url: '', latitude: null, longitude: null,
   notes: '', pickup_time: '', sort_order: 0,
+  ...emptyMeetingGuide(),
 });
+
+// ใช้คู่มือรอตรงไหนของจุดนี้กับจุดชื่อเดียวกันในทุกรอบที่ยังไม่ออก (ทุกทริป)
+const meetingSyncingId = ref(null);
+const syncMeetingGuide = async (pt) => {
+  if (!confirm(`ใช้คู่มือรอตรงไหนของ "${pt.pickup_location}" กับจุดชื่อเดียวกันในทุกรอบที่ยังไม่ออก (รวมทริปอื่น) ใช่หรือไม่?`)) return;
+  meetingSyncingId.value = pt.id;
+  try {
+    const res = await api.post(`/admin/schedules/${pickupSchedule.value.id}/pickup-points/${pt.id}/meeting-guide/sync`, { scope: 'all' });
+    alert(res.data?.message || 'เรียบร้อย');
+  } catch (e) {
+    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+  } finally {
+    meetingSyncingId.value = null;
+  }
+};
 const pickupImageUploading = ref(false);
 
 const uploadPickupImage = async (event, target = pickupForm) => {
@@ -4590,6 +4650,7 @@ const resetPickupForm = () => {
     region: '', region_label: '', pickup_location: '',
     price: '', map_url: '', image_url: '', latitude: null, longitude: null,
     notes: '', pickup_time: '', sort_order: 0,
+    ...emptyMeetingGuide(),
   });
   editingPickup.value = null;
 };
@@ -4632,6 +4693,7 @@ const startAddInRegion = (regionValue) => {
     region_label: found?.label || regionValue,
     pickup_location: '', price: '', map_url: '', image_url: '',
     latitude: null, longitude: null, notes: '', pickup_time: '', sort_order: 0,
+    ...emptyMeetingGuide(),
   });
   addingInRegion.value = regionValue;
 };
@@ -4650,6 +4712,17 @@ const submitPickupForm = async () => {
     if (!payload.latitude) payload.latitude = null;
     if (!payload.longitude) payload.longitude = null;
     if (!payload.pickup_time) payload.pickup_time = null;
+    payload.meeting_spot = (payload.meeting_spot || '').trim() || null;
+    payload.meeting_map_url = (payload.meeting_map_url || '').trim() || null;
+    payload.meeting_steps = (payload.meeting_steps || [])
+      .map((st) => ({ image_url: st.image_url || null, caption: (st.caption || '').trim() || null }))
+      .filter((st) => st.image_url || st.caption);
+    // จุดใหม่ที่ไม่ได้กรอกคู่มือ — ไม่ส่งช่องคู่มือ ให้หลังบ้านเติมจากจุดชื่อเดียวกัน
+    if (!editingPickup.value && !payload.meeting_spot && !payload.meeting_map_url && !payload.meeting_steps.length) {
+      delete payload.meeting_spot;
+      delete payload.meeting_map_url;
+      delete payload.meeting_steps;
+    }
 
     if (editingPickup.value) {
       await api.put(`/admin/schedules/${scheduleId}/pickup-points/${editingPickup.value.id}`, payload);
@@ -4681,6 +4754,9 @@ const editPickupPoint = (pt) => {
     notes: pt.notes || '',
     pickup_time: pt.pickup_time || '',
     sort_order: pt.sort_order || 0,
+    meeting_spot: pt.meeting_spot || '',
+    meeting_map_url: pt.meeting_map_url || '',
+    meeting_steps: (pt.meeting_steps || []).map((st) => ({ image_url: st.image_url || '', caption: st.caption || '' })),
   });
 };
 
@@ -6397,6 +6473,25 @@ onMounted(async () => {
   gap: 8px;
   justify-content: flex-end;
 }
+
+/* คู่มือ "รอตรงไหน" */
+.mg-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--color-border, #e5e7eb); background: rgba(0, 101, 101, 0.04); }
+.mg-head { display: flex; gap: 8px; align-items: flex-start; }
+.mg-head > .material-symbols-rounded { font-size: 20px; color: #006565; }
+.mg-head b { display: block; font-size: 13.5px; }
+.mg-head small { display: block; font-size: 12px; color: var(--color-muted, #6b7280); line-height: 1.5; }
+.mg-input { width: 100%; min-width: 0; }
+.mg-steps { display: flex; flex-direction: column; gap: 8px; }
+.mg-step { display: flex; gap: 8px; align-items: center; }
+.mg-step-n { flex-shrink: 0; width: 22px; height: 22px; border-radius: 11px; background: #006565; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.mg-caption { flex: 1; }
+.mg-add { align-self: flex-start; }
+.pid-guide { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 12.5px; color: #006565; }
+.pid-guide .material-symbols-rounded { font-size: 16px; }
+.pid-guide-empty { color: var(--color-muted, #9ca3af); }
+.pid-guide-sync { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(0, 101, 101, 0.35); background: #fff; color: #006565; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.pid-guide-sync:disabled { opacity: 0.6; cursor: default; }
+.pid-guide-sync .material-symbols-rounded { font-size: 14px; }
 
 /* ── Template dropdown inside pickup manager header ── */
 .template-dropdown {

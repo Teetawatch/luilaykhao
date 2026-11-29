@@ -384,6 +384,7 @@ class PickupMatesService
             'image_url' => $point->image_url,
             'notes' => $point->notes,
             'map_url' => $point->map_url,
+            'meeting_guide' => $point->meetingGuide(),
             'van_arrived_at' => $vanArrivedAt?->toIso8601String(),
             'people' => array_sum(array_column($mates, 'people')),
             'arrived_people' => array_sum(array_map(

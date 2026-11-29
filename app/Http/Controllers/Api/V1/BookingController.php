@@ -126,6 +126,8 @@ class BookingController extends Controller
                 'pickupPoint',
                 'seats',
                 'passengers.pickupPoint',
+                // ที่นั่งของใคร — meeting_guide ราย viewer (TripActivityViewer)
+                'members',
                 // เอกสารแนบที่ทริปขอ — หน้ารายละเอียดคือที่ที่ลูกค้าตามมาแนบทีหลัง
                 'documents',
                 // เงื่อนไขที่ลูกค้ากดยอมรับตอนจอง — ให้ย้อนอ่านได้ว่าตกลงอะไรไว้

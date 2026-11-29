@@ -624,6 +624,11 @@ class TripFactsService
         if ($time !== '') {
             $line .= " เวลา {$time} น.";
         }
+        // จุดยืนจริงตามคู่มือ "รอตรงไหน" — คำถามที่ตามมาทันทีหลังรู้ชื่อจุด
+        $spot = trim((string) $point->meeting_spot);
+        if ($spot !== '') {
+            $line .= "\n   รอตรง: {$spot}";
+        }
 
         return $line;
     }

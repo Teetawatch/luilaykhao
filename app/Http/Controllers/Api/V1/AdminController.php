@@ -63,6 +63,7 @@ use App\Services\TripAlertService;
 use App\Services\TripBriefService;
 use App\Services\VehicleDriverService;
 use App\Support\ClientChannel;
+use App\Support\GoogleMapsUrl;
 use App\Support\MediaDisk;
 use App\Support\PaymentQuote;
 use App\Support\Polyline;
@@ -85,6 +86,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Spatie\Permission\Guard as SpatieGuard;
 use Spatie\Permission\Models\Role;
@@ -574,6 +576,7 @@ class AdminController extends Controller
                 'notes' => $point->notes,
                 'pickup_time' => $point->pickup_time,
                 'sort_order' => $point->sort_order,
+                ...$point->meetingAttributes(),
             ]);
 
             $existing->put($key, true);
@@ -4167,7 +4170,9 @@ class AdminController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            ...$this->meetingGuideRules(),
         ]);
+        $validated = $this->normalizeMeetingGuide($validated);
 
         // Prevent duplicate pickup points (same schedule + region + location)
         $exists = SchedulePickupPoint::where('schedule_id', $scheduleId)
@@ -4319,11 +4324,118 @@ class AdminController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            ...$this->meetingGuideRules(),
         ]);
+        $validated = $this->normalizeMeetingGuide($validated);
 
         $point->update($validated);
 
         return $this->success(new SchedulePickupPointResource($point->fresh()), 'อัปเดตจุดรับผู้โดยสารสำเร็จ');
+    }
+
+    /**
+     * คู่มือ "รอตรงไหน" ของจุดรับ — จุดสังเกต ลิงก์จุดยืนจริง และรูปนำทางทีละขั้น
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function meetingGuideRules(): array
+    {
+        return [
+            'meeting_spot' => ['nullable', 'string', 'max:255'],
+            'meeting_map_url' => ['nullable', 'string', 'max:500'],
+            'meeting_steps' => ['nullable', 'array', 'max:'.SchedulePickupPoint::MAX_MEETING_STEPS],
+            'meeting_steps.*.image_url' => ['nullable', 'url', 'max:500'],
+            'meeting_steps.*.caption' => ['nullable', 'string', 'max:200'],
+        ];
+    }
+
+    /**
+     * ลิงก์จุดยืนจริงต้องอ่านพิกัดได้ (ลิงก์ Google Maps หรือ "lat, lng") ไม่งั้น
+     * ปุ่มนำทางของลูกค้าจะพาไปผิดที่ — แถวรูปที่ว่างทั้งแถวถูกตัดทิ้ง
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function normalizeMeetingGuide(array $validated): array
+    {
+        if (array_key_exists('meeting_spot', $validated)) {
+            $validated['meeting_spot'] = trim((string) $validated['meeting_spot']) ?: null;
+        }
+
+        if (array_key_exists('meeting_map_url', $validated)) {
+            $link = trim((string) $validated['meeting_map_url']) ?: null;
+
+            if ($link !== null
+                && SchedulePickupPoint::parseMeetingPin($link) === null
+                && ! GoogleMapsUrl::isShortLink($link)) {
+                throw ValidationException::withMessages([
+                    'meeting_map_url' => 'อ่านพิกัดจากลิงก์นี้ไม่ได้ — วางลิงก์จาก Google Maps หรือพิกัดแบบ 13.7563, 100.5018',
+                ]);
+            }
+
+            $validated['meeting_map_url'] = $link;
+        }
+
+        if (array_key_exists('meeting_steps', $validated)) {
+            $validated['meeting_steps'] = SchedulePickupPoint::cleanMeetingSteps($validated['meeting_steps']) ?: null;
+        }
+
+        return $validated;
+    }
+
+    /**
+     * ใช้คู่มือ "รอตรงไหน" ของจุดนี้กับจุดชื่อเดียวกันในรอบที่ยังไม่ออก
+     *
+     * จุดยืนจริงของสถานที่หนึ่งแทบไม่เปลี่ยน จึงกรอกครั้งเดียวแล้วกระจายไป —
+     * `scope=trip` เฉพาะรอบของทริปนี้, `scope=all` (ค่าเริ่มต้น) ทุกทริปที่มีจุดรับ
+     * ชื่อเดียวกัน (สถานที่เดียวกันคือที่ยืนเดียวกัน) แก้แค่ช่องคู่มือ ไม่สร้าง/ลบจุด
+     * ใบจองจึงไม่ขยับ
+     */
+    public function syncPickupMeetingGuide(Request $request, int $scheduleId, int $pointId): JsonResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['nullable', Rule::in(['trip', 'all'])],
+        ]);
+        $scope = $validated['scope'] ?? 'all';
+
+        $source = SchedulePickupPoint::where('schedule_id', $scheduleId)->with('schedule')->findOrFail($pointId);
+
+        if (! $source->hasMeetingGuide()) {
+            return $this->error('จุดนี้ยังไม่ได้กรอกคู่มือรอตรงไหน', 422);
+        }
+
+        $attributes = $source->meetingAttributes();
+        $today = now('Asia/Bangkok')->toDateString();
+
+        $targets = SchedulePickupPoint::query()
+            ->whereKeyNot($source->id)
+            ->where('pickup_location', $source->pickup_location)
+            ->whereHas('schedule', function ($query) use ($scope, $source, $today) {
+                $query->whereDate('departure_date', '>=', $today);
+                if ($scope === 'trip') {
+                    $query->where('trip_id', $source->schedule?->trip_id);
+                }
+            })
+            ->get();
+
+        $updatedPoints = 0;
+        $schedules = [];
+
+        foreach ($targets as $point) {
+            $point->fill($attributes);
+            if ($point->isDirty()) {
+                $point->save();
+                $updatedPoints++;
+                $schedules[$point->schedule_id] = true;
+            }
+        }
+
+        return $this->success([
+            'updated_points' => $updatedPoints,
+            'updated_schedules' => count($schedules),
+        ], $updatedPoints > 0
+            ? 'ใช้คู่มือนี้กับ '.count($schedules).' รอบแล้ว'
+            : 'ทุกรอบที่ยังไม่ออกใช้คู่มือนี้อยู่แล้ว');
     }
 
     public function deletePickupPoint(int $scheduleId, int $pointId): JsonResponse

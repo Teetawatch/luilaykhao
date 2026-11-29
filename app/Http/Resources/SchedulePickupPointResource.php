@@ -25,6 +25,13 @@ class SchedulePickupPointResource extends JsonResource
             'notes' => $this->resource->tr('notes'),
             'pickup_time' => $this->pickup_time,
             'sort_order' => $this->sort_order,
+            // คู่มือ "รอตรงไหน" — ช่องดิบให้ฟอร์มแอดมิน + ฉบับลูกค้าใน meeting_guide
+            'meeting_spot' => $this->resource->tr('meeting_spot'),
+            'meeting_map_url' => $this->meeting_map_url,
+            'meeting_latitude' => $this->meeting_latitude,
+            'meeting_longitude' => $this->meeting_longitude,
+            'meeting_steps' => $this->resource->tr('meeting_steps') ?: [],
+            'meeting_guide' => $this->resource->meetingGuide(),
             // รถถึงจุดนี้แล้วหรือยัง + รูปตรงที่จอดที่สตาฟถ่ายไว้ — null ทั้งชุด
             // จนกว่าจะถึงวันเดินทางจริง
             'arrived_at' => $this->arrived_at?->toISOString(),

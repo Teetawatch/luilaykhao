@@ -54,6 +54,17 @@
         .focus .time { font-size:32px; font-weight:900; color:var(--brand); line-height:1.1; font-variant-numeric:tabular-nums; }
         .focus .time small { font-size:15px; font-weight:800; margin-left:4px; }
 
+        /* รอตรงไหน — จุดสังเกต + รูปนำทางทีละขั้น */
+        .spot { margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; }
+        .spot .k { font-size:11px; font-weight:800; color:var(--brand); letter-spacing:.4px; }
+        .spot .landmark { font-size:15.5px; font-weight:800; color:var(--ink); margin-top:3px; line-height:1.5; }
+        .steps { display:flex; gap:10px; overflow-x:auto; margin:12px -14px 0; padding:0 14px 2px; scroll-snap-type:x mandatory; }
+        .step { flex:0 0 78%; max-width:260px; scroll-snap-align:start; }
+        .step img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:12px; display:block; background:#e6ecea; }
+        .step .cap { font-size:12.5px; color:var(--ink); margin-top:6px; line-height:1.5; }
+        .step .n { display:inline-block; min-width:20px; height:20px; border-radius:10px; background:var(--brand); color:#fff;
+            font-size:11px; font-weight:800; text-align:center; line-height:20px; margin-right:6px; }
+
         .btn {
             display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
             background:var(--brand); color:#fff; font-weight:800; font-size:15px;
@@ -318,7 +329,30 @@
                     @if($row['point']['notes'])
                         <div class="note">{{ $row['point']['notes'] }}</div>
                     @endif
-                    @if($row['point']['map_url'])
+                    @php $guide = $row['point']['guide'] ?? null; @endphp
+                    @if($guide)
+                        <div class="spot">
+                            <div class="k">{{ __('รอตรงไหน') }}</div>
+                            @if($guide['landmark'])
+                                <div class="landmark">{{ $guide['landmark'] }}</div>
+                            @endif
+                            @if(! empty($guide['steps']))
+                                <div class="steps">
+                                    @foreach($guide['steps'] as $n => $step)
+                                        <div class="step">
+                                            @if($step['image_url'])
+                                                <a href="{{ $step['image_url'] }}" target="_blank" rel="noopener"><img src="{{ $step['image_url'] }}" alt="" loading="lazy"></a>
+                                            @endif
+                                            <div class="cap"><span class="n">{{ $n + 1 }}</span>{{ $step['caption'] }}</div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                        @if($guide['directions_url'])
+                            <a class="btn" href="{{ $guide['directions_url'] }}" target="_blank" rel="noopener">{{ $guide['exact'] ? __('🚶 นำทางเดินไปจุดรอ') : __('🗺 เปิดแผนที่จุดขึ้นรถ') }}</a>
+                        @endif
+                    @elseif($row['point']['map_url'])
                         <a class="btn" href="{{ $row['point']['map_url'] }}" target="_blank" rel="noopener">{{ __('🗺 เปิดแผนที่จุดขึ้นรถ') }}</a>
                     @endif
                 </div>

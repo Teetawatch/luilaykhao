@@ -24,19 +24,29 @@ class ResolvePickupPointCoordinates implements ShouldQueue
     {
         $point = SchedulePickupPoint::find($this->pointId);
 
-        if (! $point || ! $point->map_url) {
+        if (! $point) {
             return;
         }
 
-        $coords = GoogleMapsUrl::resolve($point->map_url);
+        $dirty = false;
 
-        if (! $coords) {
-            return;
+        if ($point->map_url && ($coords = GoogleMapsUrl::resolve($point->map_url))) {
+            $point->latitude = $coords['lat'];
+            $point->longitude = $coords['lng'];
+            $dirty = true;
+        }
+
+        // ลิงก์ "จุดยืนจริง" ของคู่มือรอตรงไหน — ลิงก์สั้นแบบเดียวกัน
+        if ($point->meeting_map_url && $point->meeting_latitude === null
+            && ($coords = GoogleMapsUrl::resolve($point->meeting_map_url))) {
+            $point->meeting_latitude = $coords['lat'];
+            $point->meeting_longitude = $coords['lng'];
+            $dirty = true;
         }
 
         // saveQuietly so we don't re-enter the model's saved hook.
-        $point->latitude = $coords['lat'];
-        $point->longitude = $coords['lng'];
-        $point->saveQuietly();
+        if ($dirty) {
+            $point->saveQuietly();
+        }
     }
 }

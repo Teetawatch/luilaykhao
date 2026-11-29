@@ -7,11 +7,13 @@ use App\Models\PartnerCommission;
 use App\Services\BookingDocumentService;
 use App\Services\CheckInPassService;
 use App\Services\ForceMajeureService;
+use App\Services\PickupArrivalService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
 use App\Services\RentalOrderService;
 use App\Services\SeatHandoverService;
 use App\Services\TravelDocumentService;
+use App\Services\TripActivityViewer;
 use App\Support\MediaDisk;
 use App\Support\PaymentGateway;
 use App\Support\PaymentQuote;
@@ -94,6 +96,7 @@ class BookingResource extends JsonResource
                     'arrived_at' => $sameRound ? $this->pickupPoint->arrived_at?->toISOString() : null,
                     'arrival_note' => $sameRound ? $this->pickupPoint->arrival_note : null,
                     'arrival_photo_url' => $sameRound ? $this->pickupPoint->arrival_photo_url : null,
+                    'meeting_guide' => $sameRound ? $this->pickupPoint->meetingGuide() : null,
                 ];
             }),
             // รถที่เลือกไว้ อ่านจากสำเนาบนใบจอง ไม่ใช่จากตัวเลือกปัจจุบันของรอบ
@@ -186,6 +189,15 @@ class BookingResource extends JsonResource
             'check_in_passes' => $this->when(
                 ! $this->forStaffList && $request->user() !== null && $this->relationLoaded('passengers'),
                 fn () => app(CheckInPassService::class)->passesFor($this->resource, $request->user()),
+            ),
+            // "รอตรงไหน" ของคนที่กำลังดู — เพื่อนที่ผูกที่นั่งเห็นจุดของที่นั่งตัวเอง
+            // (ขึ้นคนละจุดกับเจ้าของใบได้) ส่งมากับใบจองให้เปิดได้ตอนไม่มีสัญญาณ
+            // ต้อง eager-load members มาก่อน (หน้าใบจองเดี่ยว) — หน้ารายการไม่ส่ง กัน N+1
+            'meeting_guide' => $this->when(
+                ! $this->forStaffList && $request->user() !== null
+                    && $this->relationLoaded('passengers') && $this->relationLoaded('members')
+                    && $this->relationLoaded('schedule') && $this->schedule?->relationLoaded('pickupPoints'),
+                fn () => $this->viewerMeetingGuide($request->user()->id),
             ),
             // ยืนยันแล้วว่าไปกี่คน (ถามก่อนวันเดินทาง)
             'attendance_confirmed_at' => $this->attendance_confirmed_at?->toISOString(),
@@ -393,5 +405,22 @@ class BookingResource extends JsonResource
             : null;
 
         return $trip ? $trip->tr($field, $value) : $value;
+    }
+
+    /** คู่มือจุดนัดของที่นั่งที่ผู้ดูถือ — null เมื่อปักหมุดเอง/ไม่มีจุด/ยังไม่มีคู่มือ/ขึ้นรถแล้ว */
+    private function viewerMeetingGuide(int $userId): ?array
+    {
+        if ($this->is_join_trip || $this->schedule?->isFlight()) {
+            return null;
+        }
+
+        $viewer = TripActivityViewer::resolve($this->resource, $userId, app(PickupArrivalService::class));
+
+        // ขึ้นรถครบแล้ว — ไม่มีใครต้องหาจุดรออีก การ์ดในแอปหายไปเอง
+        if ($viewer === null || $viewer->boarded) {
+            return null;
+        }
+
+        return $viewer->point?->meetingGuide();
     }
 }

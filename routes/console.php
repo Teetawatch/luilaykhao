@@ -5,6 +5,7 @@ use App\Jobs\AnnounceDepartedTripsJob;
 use App\Jobs\AnnounceSaleCampaignJob;
 use App\Jobs\ApprovePartnerCommissionsJob;
 use App\Jobs\AskTripAttendanceJob;
+use App\Jobs\SendMeetingSpotRemindersJob;
 use App\Jobs\AwardTripMedalsJob;
 use App\Jobs\BroadcastLowSeatsJob;
 use App\Jobs\ClearEndedTripDriverPinsJob;
@@ -80,6 +81,8 @@ Schedule::command('sms:booking-reminders')->dailyAt('08:15')->timezone('Asia/Ban
 Schedule::job(new SendTripReminderNotificationsJob)->dailyAt('08:20')->timezone('Asia/Bangkok');
 // "พรุ่งนี้ไปครบไหม" — ใบจองหลายคน ถามคนจองวันก่อนรถออก สตาฟจะได้ไม่ยืนรอคนที่ไม่มา
 Schedule::job(new AskTripAttendanceJob)->dailyAt('10:30')->timezone('Asia/Bangkok')->withoutOverlapping();
+// "พรุ่งนี้รอรถตรงนี้" — คู่มือจุดนัด (จุดสังเกต + รูปทีละขั้น) ของที่นั่งแต่ละคน คืนก่อนรถออก
+Schedule::job(new SendMeetingSpotRemindersJob)->dailyAt('18:00')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เตือนเซ็นแบบฟอร์มอุทยานก่อนวันที่ทีมงานต้องลงทะเบียน (กำหนดต่อแบบฟอร์ม)
 Schedule::job(new RemindPermitSignaturesJob)->dailyAt('11:00')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เอกสารแนบที่ทริปบังคับแต่ยังไม่ได้แนบ — push D-7 / D-3 / D-1 (ลูกค้าจองก่อนแนบทีหลังได้)
