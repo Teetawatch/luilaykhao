@@ -10,7 +10,7 @@
     </div>
 
     <!-- pb บนมือถือต้องสูงกว่าแถบล่างที่ fixed อยู่ ไม่งั้นปุ่ม/ช่องท้ายหน้าโดนบัง -->
-    <div v-else-if="schedule" class="pt-6 pb-36 lg:pb-24 px-4 md:px-8 max-w-screen-xl mx-auto">
+    <div v-else-if="schedule" class="pt-6 pb-18 sm:pb-36 lg:pb-24 px-4 md:px-8 max-w-screen-xl mx-auto">
 
       <!-- Breadcrumb — กลับไปหน้าทริปเดิมได้ ไม่ใช่เด้งไปหน้ารวมทริป -->
       <nav class="text-sm text-gray-500 mb-6 flex items-center gap-2 bg-white px-4 py-3 rounded-2xl border border-gray-100 w-fit max-w-full min-w-0">
@@ -29,7 +29,7 @@
       </nav>
 
       <!-- Trip strip — the trip is already chosen; this is a reminder, not a pitch -->
-      <div class="mb-8 bg-white rounded-3xl border border-gray-100 p-4 md:p-5 flex items-start gap-4">
+      <div class="mb-6 sm:mb-8 bg-white rounded-3xl border border-gray-100 p-4 md:p-5 flex items-start gap-4">
         <img v-if="schedule.trip?.cover_image"
           :src="schedule.trip.thumbnail_image || schedule.trip.cover_image" :alt="schedule.trip.title"
           class="w-16 h-16 md:w-20 md:h-20 rounded-2xl object-cover shrink-0" />
@@ -76,7 +76,7 @@
       <!-- Progress Stepper -->
       <!-- บนมือถือป้ายขั้นตอนต้องตัดบรรทัดได้ — ถ้า nowrap ทริปเดินป่าที่มี 4 ขั้น
            จะกว้างเกินจอแล้วหน้าเลื่อนซ้ายขวาได้ -->
-      <div class="flex justify-center mb-8 md:mb-12">
+      <div class="flex justify-center mb-6 sm:mb-8 md:mb-12">
         <div class="flex items-center w-full max-w-3xl relative">
           <template v-for="(s, i) in steps" :key="i">
             <div class="flex flex-col items-center flex-1 min-w-0 relative z-10">
@@ -97,7 +97,7 @@
               </span>
             </div>
             <!-- Progress Line -->
-            <div v-if="i < steps.length - 1" class="h-1 flex-1 min-w-3 mx-1 sm:mx-2 mb-8 transition-all duration-700 rounded-full bg-gray-100 overflow-hidden">
+            <div v-if="i < steps.length - 1" class="h-1 flex-1 min-w-3 mx-1 sm:mx-2 mb-6 sm:mb-8 transition-all duration-700 rounded-full bg-gray-100 overflow-hidden">
               <div class="h-full bg-accent transition-all duration-700 ease-out" 
                    :style="{ width: step > i ? '100%' : '0%' }"></div>
             </div>
@@ -106,10 +106,10 @@
       </div>
 
       <!-- Step: Region Picker (Trekking only, before seat map / passenger info) -->
-      <div v-if="isTrekking && step === 0" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div v-if="isTrekking && step === 0" class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         <div class="lg:col-span-7 xl:col-span-8"> 
           <VehicleOptionPicker :options="vehicleOptions" v-model="selectedVehicleOptionId" />
-          <div class="mb-8 bg-white p-6 md:p-8 rounded-3xl border border-gray-100">
+          <div class="mb-6 sm:mb-8 bg-white p-6 md:p-8 rounded-3xl border border-gray-100">
             <div class="flex items-center gap-3 mb-2">
               <div class="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center">
                 <span class="material-symbols-rounded text-lg">location_on</span>
@@ -119,7 +119,7 @@
             <p class="text-gray-500">{{ $t('กรุณาเลือกจุดนัดพบที่สะดวกที่สุดสำหรับการเดินทางของคุณ') }}</p>
           </div>
 
-          <div v-if="!pickupPoints.length" class="flex flex-col items-center justify-center py-20 text-gray-400 bg-white rounded-3xl border border-gray-100">
+          <div v-if="!pickupPoints.length" class="flex flex-col items-center justify-center py-12 sm:py-20 text-gray-400 bg-white rounded-3xl border border-gray-100">
             <div class="w-20 h-20 rounded-full bg-gray-50 flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-6xl text-gray-300" style="font-variation-settings:'FILL' 0,'wght' 300">map</span>
             </div>
@@ -241,7 +241,7 @@
             <PickupVehicleGuide :pax-count="passengers.length" has-surcharge />
           </div>
 
-          <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-6 rounded-[2rem] border border-gray-100">
+          <div class="mt-7 sm:mt-10 flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-6 rounded-[2rem] border border-gray-100">
             <button @click="$router.push('/trips')"
               class="w-full sm:w-auto flex items-center justify-center gap-2 text-gray-500 hover:text-gray-900 px-6 py-3 rounded-2xl font-bold transition-all">
               <span class="material-symbols-rounded text-[20px]">arrow_back</span>
@@ -252,7 +252,7 @@
               <button
                 @click="confirmRegion"
                 :disabled="(offersVehicleChoice && !selectedVehicleOptionId) || (!selectedPickup && !customPickup && pickupPoints.length > 0)"
-                class="w-full sm:w-auto bg-accent text-white px-10 py-4 rounded-2xl font-bold text-lg hover:bg-accent-mid active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed group flex items-center justify-center gap-3">
+                class="w-full sm:w-auto bg-accent text-white px-7 sm:px-10 py-4 rounded-2xl font-bold text-lg hover:bg-accent-mid active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed group flex items-center justify-center gap-3">
                 <span>{{ regionNextLabel }}</span>
                 <span class="material-symbols-rounded transition-transform group-hover:translate-x-1">arrow_forward</span>
               </button>
@@ -328,7 +328,7 @@
       </div>
 
       <!-- Main Content Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
 
         <!-- Left: Main Steps -->
         <div class="lg:col-span-7 xl:col-span-8" v-if="!isTrekking || step > 0">
@@ -494,7 +494,7 @@
           <!-- Passenger Info step -->
           <div v-if="(step === (isTrekking ? 1 : 0) && !hasSeatMap) || step === (isTrekking ? 2 : 1)">
             <VehicleOptionPicker v-if="step === 0" :options="vehicleOptions" v-model="selectedVehicleOptionId" />
-            <div class="mb-8 bg-white p-6 rounded-3xl border border-gray-100">
+            <div class="mb-6 sm:mb-8 bg-white p-6 rounded-3xl border border-gray-100">
               <h2 class="text-2xl font-bold text-gray-900 mb-2">{{ $t('ข้อมูลผู้เดินทาง') }}</h2>
               <p class="text-gray-500">{{ $t('กรุณากรอกข้อมูลให้ครบถ้วนเพื่อความปลอดภัยในการเดินทาง') }}</p>
             </div>
@@ -588,7 +588,7 @@
             </div>
 
             <!-- Number of passengers -->
-            <div class="mb-8 p-6 bg-white rounded-3xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="mb-6 sm:mb-8 p-6 bg-white rounded-3xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <label class="flex items-center gap-2 text-base font-bold text-gray-900">
                 <span class="material-symbols-rounded text-accent" style="font-variation-settings:'FILL' 0,'wght' 400">group</span>
                 {{ $t('จำนวนผู้เดินทาง') }}
@@ -611,7 +611,7 @@
               </div>
             </div>
 
-            <div v-if="optionalAddons.length" class="mb-8 bg-white rounded-3xl border border-gray-100 p-6">
+            <div v-if="optionalAddons.length" class="mb-6 sm:mb-8 bg-white rounded-3xl border border-gray-100 p-6">
               <div class="flex items-center justify-between gap-4 mb-5">
                 <label class="flex items-center gap-2 text-base font-bold text-gray-900">
                   <span class="material-symbols-rounded text-amber-500">add_task</span>
@@ -684,7 +684,7 @@
             </div>
 
             <!-- อุปกรณ์เช่า — คนละชุดกับตัวเลือกเสริม (คิดเป็นชิ้น ไม่ใช่ต่อคน) -->
-            <div v-if="rentalOptions.length" class="mb-8 bg-white rounded-3xl border border-gray-100 p-6">
+            <div v-if="rentalOptions.length" class="mb-6 sm:mb-8 bg-white rounded-3xl border border-gray-100 p-6">
               <div class="flex items-center justify-between gap-4 mb-5">
                 <label class="flex items-center gap-2 text-base font-bold text-gray-900">
                   <span class="material-symbols-rounded text-sky-600">backpack</span>
@@ -1229,7 +1229,7 @@
 
             <!-- Incomplete-fields summary -->
             <div v-if="attempted && incompletePassengers.length"
-              class="mt-8 p-5 rounded-2xl bg-red-50 border border-red-200 text-sm">
+              class="mt-6 sm:mt-8 p-5 rounded-2xl bg-red-50 border border-red-200 text-sm">
               <p class="flex items-center gap-2 font-bold text-red-700 mb-2">
                 <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1">error</span>
                 {{ $t('ยังกรอกข้อมูลไม่ครบ กรุณาตรวจสอบช่องที่ทำเครื่องหมายสีแดง') }}
@@ -1252,14 +1252,14 @@
               </ul>
             </div>
 
-            <div class="mt-8 flex flex-col sm:flex-row gap-4 justify-end">
+            <div class="mt-6 sm:mt-8 flex flex-col sm:flex-row gap-4 justify-end">
               <button @click="backFromPassengers"
-                class="w-full sm:w-auto flex items-center justify-center gap-2 bg-white border-2 border-gray-200 text-gray-700 px-8 py-4 rounded-2xl font-bold text-base hover:bg-gray-50 hover:border-gray-300 active:scale-95 transition-all duration-300">
+                class="w-full sm:w-auto flex items-center justify-center gap-2 bg-white border-2 border-gray-200 text-gray-700 px-6 sm:px-8 py-4 rounded-2xl font-bold text-base hover:bg-gray-50 hover:border-gray-300 active:scale-95 transition-all duration-300">
                 <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 0,'wght' 400">arrow_back</span>
                 {{ $t('ย้อนกลับ') }}
               </button>
               <button @click="goToSummary"
-                class="w-full sm:w-auto bg-accent text-white px-8 py-4 rounded-2xl font-bold text-base hover:bg-accent-mid active:scale-95 transition-all duration-300 flex items-center justify-center gap-2"
+                class="w-full sm:w-auto bg-accent text-white px-6 sm:px-8 py-4 rounded-2xl font-bold text-base hover:bg-accent-mid active:scale-95 transition-all duration-300 flex items-center justify-center gap-2"
                 :class="{ 'opacity-60': attempted && !isPassengerValid }">
                 <span>{{ $t('ดูสรุปการจอง') }}</span>
                 <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 0,'wght' 400">arrow_forward</span>
@@ -1269,7 +1269,7 @@
 
           <!-- Step 2/3: Summary -->
           <div v-if="step === (isTrekking ? 3 : 2)">
-            <div class="mb-8 bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100">
+            <div class="mb-6 sm:mb-8 bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100">
               <div class="flex items-center gap-3 mb-2">
                 <div class="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center">
                   <span class="material-symbols-rounded text-lg">fact_check</span>
@@ -1280,9 +1280,9 @@
             </div>
 
             <CountdownTimer v-if="seatsStore.countdownSeconds > 0"
-              :seconds="seatsStore.countdownSeconds" class="mb-8" />
+              :seconds="seatsStore.countdownSeconds" class="mb-6 sm:mb-8" />
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 sm:mb-8">
               <div class="flex flex-col gap-6">
                 <!-- Trip Details Card -->
                 <div class="bg-white border border-gray-100 rounded-[2rem] p-6 md:p-8">
@@ -1366,7 +1366,7 @@
                     {{ $t('สรุปค่าใช้จ่าย') }}
                   </h3>
 
-                  <div class="space-y-3 mb-8">
+                  <div class="space-y-3 mb-6 sm:mb-8">
                     <template v-if="!hasVariedPickupPrices">
                       <div class="flex justify-between text-sm">
                         <span class="text-gray-500 font-medium">{{ $t('ราคาต่อที่นั่ง') }}</span>
@@ -1431,7 +1431,7 @@
             </div>
 
             <!-- Passenger Summary List -->
-            <div class="bg-white border border-gray-100 rounded-[2rem] p-6 md:p-8 mb-8">
+            <div class="bg-white border border-gray-100 rounded-[2rem] p-6 md:p-8 mb-6 sm:mb-8">
               <h3 class="font-bold text-gray-900 text-lg mb-6 flex items-center gap-3">
                 <span class="material-symbols-rounded text-accent">group</span>
                 {{ $t('รายชื่อผู้เดินทาง ({length})', { length: passengers.length }) }}
@@ -1460,13 +1460,13 @@
 
             <div class="flex flex-col sm:flex-row gap-4">
               <button @click="step = hasSeatMap ? (isTrekking ? 2 : 1) : (isTrekking ? 1 : 0)"
-                class="flex items-center justify-center gap-2 text-gray-500 hover:text-gray-900 px-8 py-4 rounded-2xl font-bold text-base transition-all">
+                class="flex items-center justify-center gap-2 text-gray-500 hover:text-gray-900 px-6 sm:px-8 py-4 rounded-2xl font-bold text-base transition-all">
                 <span class="material-symbols-rounded text-[20px]">arrow_back</span>
                 {{ $t('ย้อนกลับ') }}
               </button>
               <button @click="createBooking"
                 :disabled="bookingLoading"
-                class="flex-1 flex items-center justify-center gap-3 bg-accent text-white px-8 py-4 rounded-2xl font-extrabold text-lg hover:bg-accent-mid active:scale-[0.99] transition-all disabled:opacity-50">
+                class="flex-1 flex items-center justify-center gap-3 bg-accent text-white px-6 sm:px-8 py-4 rounded-2xl font-extrabold text-lg hover:bg-accent-mid active:scale-[0.99] transition-all disabled:opacity-50">
                 <span v-if="bookingLoading" class="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                 <span v-else class="material-symbols-rounded text-[22px]">verified</span>
                 <span>{{ bookingLoading ? $t('กำลังสร้างการจอง...') : $t('ยืนยันและชำระเงิน') }}</span>
@@ -1526,7 +1526,7 @@
             </div>
 
             <!-- Price Breakdown -->
-            <div class="space-y-4 mb-8 bg-gray-50 rounded-3xl p-5 border border-gray-100">
+            <div class="space-y-4 mb-6 sm:mb-8 bg-gray-50 rounded-3xl p-5 border border-gray-100">
               <div class="flex justify-between items-center text-sm">
                 <span class="text-gray-500 font-medium">{{ $t('ราคาต่อคน') }}</span>
                 <span class="text-gray-900 font-bold">{{ $t('฿{Number}', { Number: Number(effectivePrice).toLocaleString() }) }}</span>
@@ -1585,7 +1585,7 @@
             </div>
 
             <!-- Promo Code -->
-            <div v-if="step !== (isTrekking ? 3 : 2)" class="mb-8 rounded-3xl border border-accent/15 bg-accent-tint/60 p-5">
+            <div v-if="step !== (isTrekking ? 3 : 2)" class="mb-6 sm:mb-8 rounded-3xl border border-accent/15 bg-accent-tint/60 p-5">
               <h3 class="mb-4 flex items-center gap-2 text-sm font-black text-accent-mid">
                 <span class="material-symbols-rounded text-[18px]">local_offer</span>
                 {{ $t('โค้ดส่วนลด / โปรโมชั่น') }}
@@ -1700,11 +1700,11 @@
           </header>
 
           <div class="px-5 py-4 sm:px-6 overflow-y-auto">
-            <div v-if="savedTravellersLoading" class="py-10 flex justify-center">
+            <div v-if="savedTravellersLoading" class="py-7 sm:py-10 flex justify-center">
               <div class="w-8 h-8 rounded-full border-4 border-gray-100 border-t-accent animate-spin"></div>
             </div>
 
-            <div v-else-if="!savedTravellers.length" class="py-10 text-center">
+            <div v-else-if="!savedTravellers.length" class="py-7 sm:py-10 text-center">
               <span class="material-symbols-rounded text-gray-300 text-5xl">contacts</span>
               <p class="mt-3 font-bold text-gray-700">{{ $t('ยังไม่มีใครในสมุด') }}</p>
               <p class="mt-1 text-sm text-gray-500 font-medium leading-relaxed">
@@ -1741,7 +1741,7 @@
       <div v-if="showInsuranceModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" @click="showInsuranceModal = false"></div>
         <div class="bg-white rounded-[32px] w-full max-w-lg relative z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-          <div class="bg-accent p-8 text-white relative">
+          <div class="bg-accent p-6 sm:p-8 text-white relative">
             <div class="absolute top-0 right-0 p-6">
               <button @click="showInsuranceModal = false" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors">
                 <span class="material-symbols-rounded">close</span>
@@ -1753,7 +1753,7 @@
             <h3 class="text-2xl font-bold">{{ $t('รายละเอียดความคุ้มครองประกันภัย') }}</h3>
             <p class="text-white/80 text-sm mt-1">{{ $t('เพื่อความปลอดภัยและความอุ่นใจในการเดินทางไปกับเรา') }}</p>
           </div>
-          <div class="p-8">
+          <div class="p-6 sm:p-8">
             <div class="space-y-6 max-h-[50vh] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-emerald-200">
               <div class="flex gap-4">
                 <div class="w-10 h-10 rounded-xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15">
@@ -1811,7 +1811,7 @@
               </div>
             </div>
             
-            <button @click="showInsuranceModal = false" class="w-full bg-accent text-white font-bold py-4 rounded-2xl hover:bg-accent-mid active:scale-[0.98] transition-all mt-8">
+            <button @click="showInsuranceModal = false" class="w-full bg-accent text-white font-bold py-4 rounded-2xl hover:bg-accent-mid active:scale-[0.98] transition-all mt-6 sm:mt-8">
               {{ $t('รับทราบ') }}
             </button>
           </div>

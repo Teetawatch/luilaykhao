@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHero
       image="/images/khaochangphueak.webp"
       :title="content.title"
@@ -9,7 +9,7 @@
 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
       <!-- สามระดับ — เรียงจากเบาไปหนัก มีมาตรวัดบอกว่าหนักแค่ไหนเทียบกัน -->
-      <section v-if="content.levels.length" class="relative z-10 -mt-10">
+      <section v-if="content.levels.length" class="relative z-10 mt-6">
         <div v-reveal.stagger class="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <article
             v-for="(level, i) in content.levels"
@@ -49,12 +49,12 @@
         </div>
       </section>
 
-      <div v-else-if="loading" class="relative z-10 -mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3" aria-hidden="true">
+      <div v-else-if="loading" class="relative z-10 mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="h-96 rounded-3xl shimmer"></div>
       </div>
 
       <!-- สิ่งที่เราใช้ตัดสิน -->
-      <section v-if="content.factors.length" class="mt-20 grid grid-cols-1 gap-10 lg:grid-cols-12">
+      <section v-if="content.factors.length" class="mt-12 sm:mt-20 grid grid-cols-1 gap-7 sm:gap-10 lg:grid-cols-12">
         <header v-reveal class="lg:col-span-4">
           <div class="lg:sticky lg:top-28">
             <p class="inline-flex items-center gap-2 text-[13px] font-bold text-[var(--color-accent)]">
@@ -81,12 +81,12 @@
       </section>
 
       <!-- เทียบกับตัวเอง -->
-      <section v-if="content.self_check_title" v-reveal="0" class="self-check mt-20">
+      <section v-if="content.self_check_title" v-reveal="0" class="self-check mt-12 sm:mt-20">
         <img src="/images/hiking.webp" alt="" class="self-check__img" loading="lazy" />
         <div class="relative z-10 max-w-2xl">
           <h2 class="text-2xl font-black leading-tight text-white md:text-4xl">{{ content.self_check_title }}</h2>
           <p class="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-white/80 md:text-base">{{ content.self_check_body }}</p>
-          <div class="mt-8 flex flex-wrap gap-3">
+          <div class="mt-6 sm:mt-8 flex flex-wrap gap-3">
             <router-link to="/passport" class="hero-btn hero-btn--solid"> {{ $t('ดูสถิติของฉัน') }} <span class="material-symbols-rounded icon-20">arrow_forward</span>
             </router-link>
             <router-link to="/places" class="hero-btn hero-btn--outline">{{ $t('ดูสถานที่ทั้งหมด') }}</router-link>
@@ -95,12 +95,12 @@
       </section>
 
       <!-- ข้อควรรู้ -->
-      <section v-if="content.caveats.length" v-reveal class="mt-10 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6 md:p-8">
+      <section v-if="content.caveats.length" v-reveal class="mt-7 sm:mt-10 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6 md:p-8">
         <h2 class="flex items-center gap-2 text-[15px] font-extrabold text-[var(--color-text-dark)]">
           <span class="material-symbols-rounded icon-20 text-[var(--color-text-muted)]">info</span>
           {{ content.caveats_title }}
         </h2>
-        <ul class="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+        <ul class="mt-4 grid grid-cols-1 gap-x-6 sm:gap-x-8 gap-y-3 md:grid-cols-2">
           <li v-for="(item, i) in content.caveats" :key="i" class="flex gap-3 text-[14px] leading-relaxed text-[var(--color-text-mid)]">
             <span class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-text-muted)]"></span>
             {{ item }}
@@ -108,7 +108,7 @@
         </ul>
       </section>
 
-      <GuideNextLinks current="/difficulty" class="mt-20" />
+      <GuideNextLinks current="/difficulty" class="mt-12 sm:mt-20" />
     </div>
   </div>
 </template>

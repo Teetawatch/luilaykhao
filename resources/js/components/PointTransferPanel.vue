@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-5" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
-    <div v-if="loading" class="flex justify-center py-16">
+    <div v-if="loading" class="flex justify-center py-10 sm:py-16">
       <div class="w-8 h-8 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
     </div>
 

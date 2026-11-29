@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
 
     <div v-if="loading" aria-hidden="true">
       <div class="h-[52vh] min-h-[380px] shimmer"></div>
@@ -8,7 +8,7 @@
       </div>
     </div>
 
-    <div v-else-if="notFound" class="max-w-xl mx-auto px-4 pt-24 text-center">
+    <div v-else-if="notFound" class="max-w-xl mx-auto px-4 pt-14 sm:pt-24 text-center">
       <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
         <span class="material-symbols-rounded icon-32">explore_off</span>
       </span>
@@ -37,7 +37,7 @@
 
         <div class="flex-1"></div>
 
-        <div class="place-hero__content relative z-10 mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 md:px-8 md:pb-24">
+        <div class="place-hero__content relative z-10 mx-auto w-full max-w-6xl px-4 pb-12 sm:pb-20 sm:px-6 md:px-8 md:pb-24">
           <div class="flex flex-wrap gap-2">
             <span v-if="place.type_label" class="hero-tag">{{ place.type_label }}</span>
             <span v-if="bestNow" class="hero-tag hero-tag--accent">
@@ -69,9 +69,9 @@
           </div>
         </section>
 
-        <div class="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
+        <div class="mt-8 sm:mt-12 grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-12">
           <!-- ── เนื้อหาหลัก ── -->
-          <div class="space-y-10 lg:col-span-7">
+          <div class="space-y-7 sm:space-y-10 lg:col-span-7">
             <section v-if="place.summary || place.description" v-reveal>
               <p class="section-kicker">{{ $t('เกี่ยวกับที่นี่') }}</p>
               <p v-if="place.summary" class="mt-3 text-xl font-bold leading-relaxed text-[var(--color-text-dark)]">{{ place.summary }}</p>
@@ -170,7 +170,7 @@
           </aside>
         </div>
 
-        <GuideNextLinks current="/places" class="mt-20" />
+        <GuideNextLinks current="/places" class="mt-12 sm:mt-20" />
       </div>
     </template>
   </div>

@@ -1,11 +1,11 @@
 <template>
   <!-- ตารางรอบที่จะออกเดินทางเร็ว ๆ นี้ — คนจองทริปถามเรื่องวันก่อนเรื่องอื่น
        รวมรอบที่ยังเปิดรับและยังมีที่ว่างจากทุกทริป เรียงตามวันออกเดินทาง -->
-  <section v-if="loading || rows.length" class="bg-white py-16 md:py-20">
+  <section v-if="loading || rows.length" class="bg-white py-10 sm:py-16 md:py-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <SectionTitle
         align="left"
-        class="mb-8 md:mb-10"
+        class="mb-6 sm:mb-8 md:mb-10"
         :title="$t('ออกเดินทางเร็ว ๆ นี้')"
         :subtitle="$t('รอบที่ยังเปิดรับ เรียงตามวันเดินทาง พร้อมที่นั่งว่างตอนนี้')"
       >

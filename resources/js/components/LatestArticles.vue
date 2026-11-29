@@ -1,8 +1,8 @@
 <template>
-  <section v-if="articles.length" class="bg-white py-16 md:py-20">
+  <section v-if="articles.length" class="bg-white py-10 sm:py-16 md:py-20">
     <div class="max-w-7xl mx-auto px-6 md:px-8">
       <SectionTitle
-        class="mb-8 md:mb-10"
+        class="mb-6 sm:mb-8 md:mb-10"
         :title="$t('บทความแนะนำ')"
         :subtitle="$t('คู่มือเตรียมตัว รีวิวเส้นทาง และเรื่องที่ควรรู้ก่อนไป เขียนจากทริปที่เราพาไปเอง')"
       >
@@ -46,7 +46,7 @@
 
       <a
         href="/blog"
-        class="sm:hidden mt-8 flex items-center justify-center gap-1.5 w-full py-3 rounded-full border border-black/10 text-sm font-bold text-[var(--color-primary)]"
+        class="sm:hidden mt-6 sm:mt-8 flex items-center justify-center gap-1.5 w-full py-3 rounded-full border border-black/10 text-sm font-bold text-[var(--color-primary)]"
       >
         {{ $t('บทความทั้งหมด') }}
         <span class="material-symbols-rounded text-[18px]">arrow_forward</span>

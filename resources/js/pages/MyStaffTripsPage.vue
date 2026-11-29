@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-8 pb-24">
+  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-14 sm:pb-24">
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
-      <section class="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <section class="mb-6 sm:mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ตารางงานสตาฟของฉัน</h1>
           <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
@@ -30,16 +30,16 @@
         </div>
       </div>
 
-      <div v-if="loading" class="flex justify-center py-20">
+      <div v-if="loading" class="flex justify-center py-12 sm:py-20">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="!isStaff" class="bg-white rounded-2xl border border-[#E8EEEF] p-10 text-center">
+      <div v-else-if="!isStaff" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">lock</span>
         <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">หน้านี้สำหรับผู้ใช้ที่มีสิทธิ์สตาฟเท่านั้น</p>
       </div>
 
-      <div v-else-if="!schedules.length" class="bg-white rounded-2xl border border-[#E8EEEF] p-10 text-center">
+      <div v-else-if="!schedules.length" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">event_busy</span>
         <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ยังไม่มีงานที่ได้รับมอบหมายในตอนนี้</p>
       </div>

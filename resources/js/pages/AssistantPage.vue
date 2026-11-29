@@ -6,10 +6,10 @@
       :subtitle="$t('พิมพ์แบบที่คิดในหัวได้เลย เช่น งบเท่าไหร่ ไปกี่วัน ไหวแค่ไหน แล้วเราจะหาทริปที่เปิดจองอยู่จริงมาให้')"
       container="max-w-2xl px-4 sm:px-6"
     />
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
 
       <!-- คำถามตัวอย่าง — ลดแรงเสียดทานของช่องเปล่า -->
-      <div v-if="!turns.length" class="flex flex-wrap gap-2 mb-8">
+      <div v-if="!turns.length" class="flex flex-wrap gap-2 mb-6 sm:mb-8">
         <button
           v-for="example in examples"
           :key="example"
@@ -22,7 +22,7 @@
       </div>
 
       <!-- บทสนทนา -->
-      <div class="space-y-6 mb-8">
+      <div class="space-y-6 mb-6 sm:mb-8">
         <div v-for="(turn, i) in turns" :key="i">
           <div v-if="turn.role === 'user'" class="flex justify-end">
             <p class="max-w-[85%] bg-[var(--color-accent)] text-white rounded-2xl rounded-br-md px-4 py-3 font-medium">

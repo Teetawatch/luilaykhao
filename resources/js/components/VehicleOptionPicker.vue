@@ -5,7 +5,7 @@
     ราคาที่แสดงเป็น "ส่วนต่างต่อคน" ตรงกับที่เซิร์ฟเวอร์คิด (บวกท้ายราคาจุดขึ้นรถ)
     ไม่ใช่ราคาเต็มของคันนั้น เพราะราคาเต็มขึ้นกับจุดที่อาจยังไม่ได้เลือก
   -->
-  <div v-if="options.length > 1" class="mb-8 bg-white p-6 md:p-8 rounded-3xl border border-gray-100">
+  <div v-if="options.length > 1" class="mb-6 sm:mb-8 bg-white p-6 md:p-8 rounded-3xl border border-gray-100">
     <div class="flex items-center gap-3 mb-2">
       <div class="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center">
         <span class="material-symbols-rounded text-lg">directions_bus</span>

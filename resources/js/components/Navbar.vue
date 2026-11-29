@@ -242,7 +242,7 @@
                     <span class="text-[13px] font-bold text-text-dark">{{ $t('รายการโปรด') }}</span>
                     <span class="ml-auto text-[11px] font-bold text-text-muted bg-sand px-2 py-0.5 rounded-full">{{ wishlistStore.favorites.length }}</span>
                   </div>
-                  <div v-if="wishlistStore.favorites.length === 0" class="py-8 px-5 text-center">
+                  <div v-if="wishlistStore.favorites.length === 0" class="py-6 sm:py-8 px-5 text-center">
                     <span class="material-symbols-rounded text-[40px] text-sand-dark">favorite_border</span>
                     <p class="mt-2 text-[12px] text-text-muted font-medium">{{ $t('ยังไม่มีรายการโปรด') }}</p>
                   </div>
@@ -320,18 +320,18 @@
                     </div>
                   </div>
 
-                  <div v-if="notificationsLoading" class="py-10 px-5 text-center">
+                  <div v-if="notificationsLoading" class="py-7 sm:py-10 px-5 text-center">
                     <div class="w-8 h-8 mx-auto border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
                     <p class="mt-3 text-[12px] font-bold text-text-muted">{{ $t('กำลังโหลดการแจ้งเตือน...') }}</p>
                   </div>
 
-                  <div v-else-if="notificationError" class="py-10 px-5 text-center">
+                  <div v-else-if="notificationError" class="py-7 sm:py-10 px-5 text-center">
                     <span class="material-symbols-rounded text-[36px] text-red-300">error</span>
                     <p class="mt-2 text-[12px] font-bold text-text-muted">{{ notificationError }}</p>
                     <button type="button" class="mt-3 px-4 py-2 rounded-xl text-[11px] font-black text-primary bg-primary/5 hover:bg-primary/10 transition-colors" @click="loadNotifications">{{ $t('ลองใหม่') }}</button>
                   </div>
 
-                  <div v-else-if="notifications.length === 0" class="py-10 px-5 text-center">
+                  <div v-else-if="notifications.length === 0" class="py-7 sm:py-10 px-5 text-center">
                     <span class="material-symbols-rounded text-[42px] text-sand-dark">notifications_off</span>
                     <p class="mt-2 text-[13px] font-black text-text-dark">{{ $t('ยังไม่มีการแจ้งเตือน') }}</p>
                     <p class="mt-1 text-[11px] font-semibold text-text-muted">{{ $t('ข้อความใหม่จะแสดงในส่วนนี้') }}</p>
@@ -772,7 +772,7 @@
             </div>
 
             <div class="flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-              <div v-if="wishlistStore.favorites.length === 0" class="sheet-item pt-10 text-center" :style="{ '--i': 0 }">
+              <div v-if="wishlistStore.favorites.length === 0" class="sheet-item pt-7 sm:pt-10 text-center" :style="{ '--i': 0 }">
                 <span class="material-symbols-rounded text-[52px] text-sand-dark">favorite_border</span>
                 <p class="mt-3 text-[15px] font-bold text-text-dark">{{ $t('ยังไม่มีรายการโปรด') }}</p>
                 <p class="mt-1 text-[12px] font-medium text-text-muted">{{ $t('กดรูปหัวใจบนทริปที่สนใจ แล้วกลับมาดูที่นี่ได้') }}</p>

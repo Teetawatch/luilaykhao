@@ -7,7 +7,7 @@
       :subtitle="$t('เพราะเราเชื่อว่าการผจญภัยที่ดี ไม่ควรถูกขัดจังหวะด้วยความยุ่งยากในการจองและข้อมูลที่สับสน')"
     >
       <!-- ตัวเลขจริงจาก /stats — ไม่มีก็ไม่โชว์ (เดิมขึ้น "0+" และ "5.0 ดาว" ทั้งที่ยังไม่มีรีวิว) -->
-      <dl v-if="heroStats.length" class="mt-9 flex flex-wrap gap-x-10 gap-y-5 border-t border-white/15 pt-6">
+      <dl v-if="heroStats.length" class="mt-6 sm:mt-9 flex flex-wrap gap-x-7 sm:gap-x-10 gap-y-5 border-t border-white/15 pt-6">
         <div v-for="stat in heroStats" :key="stat.key">
           <dt class="sr-only">{{ stat.label }}</dt>
           <dd class="flex items-center gap-1.5 text-3xl font-extrabold text-white tabular-nums leading-none">
@@ -28,9 +28,9 @@
     <!-- ══════════════════════════════════════════
          OUR STORY
     ══════════════════════════════════════════ -->
-    <section class="py-16 md:py-24">
+    <section class="py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-16 items-center">
           <div class="lg:col-span-7 order-2 lg:order-1 reveal">
             <SectionHeading :eyebrow="$t('จุดเริ่มต้นของเรา')">{{ $t('จากความเจ็บปวด สู่ความตั้งใจที่จะเปลี่ยน') }}</SectionHeading>
             <div class="mt-6 space-y-5 text-base md:text-lg text-[var(--color-text-mid)] leading-relaxed">
@@ -38,7 +38,7 @@
               <p>{{ $t('เราเคยติดอยู่กับข้อมูลทริปที่กระจัดกระจาย การจองที่ต้องรอแอดมินตอบเป็นวัน ๆ และความไม่มั่นใจว่าทริปที่จองไปจะเป็นอย่างไร') }}</p>
               <p>{{ $t('ลุยเลเขาจึงถูกสร้างขึ้น เพื่อให้คุณไม่ต้องพึ่ง "โชค" ในการไปเที่ยว แต่วางแผนและออกเดินทางได้ทันทีที่พร้อม') }}</p>
             </div>
-            <blockquote class="mt-8 rounded-2xl border-l-4 border-[var(--color-accent)] bg-white px-6 py-5">
+            <blockquote class="mt-6 sm:mt-8 rounded-2xl border-l-4 border-[var(--color-accent)] bg-white px-6 py-5">
               <p class="text-xl md:text-2xl font-bold text-[var(--color-text-dark)] leading-snug"> {{ $t('“ช่วงเวลาที่ดีที่สุดในการออกไปเห็นโลก คือตอนที่คุณอยากไปที่สุด”') }} </p>
             </blockquote>
           </div>
@@ -69,12 +69,12 @@
     <!-- ══════════════════════════════════════════
          PART OF YOUR JOURNEY
     ══════════════════════════════════════════ -->
-    <section class="bg-white border-y border-[var(--color-sand-dark)] py-16 md:py-24">
+    <section class="bg-white border-y border-[var(--color-sand-dark)] py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
         <div class="reveal">
           <SectionHeading :eyebrow="$t('ไม่ใช่แค่แพลตฟอร์ม แต่คือเพื่อนร่วมทาง')" tone="gold"> {{ $t('เราอยากเป็น') }}<span class="text-[var(--color-accent)]">{{ $t('ส่วนหนึ่ง') }}</span>{{ $t('ที่ช่วยให้คุณออกไปเที่ยวได้ง่ายขึ้น') }} </SectionHeading>
         </div>
-        <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+        <div class="mt-7 sm:mt-10 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
           <div
             v-for="(item, i) in journey"
             :key="item.title"
@@ -96,12 +96,12 @@
     <!-- ══════════════════════════════════════════
          WHAT WE GIVE
     ══════════════════════════════════════════ -->
-    <section class="py-16 md:py-24">
+    <section class="py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
         <div class="reveal">
           <SectionHeading :eyebrow="$t('ค่านิยมที่เรายึดถือ')" :title="$t('สิ่งที่เราตั้งใจมอบให้คุณ')" />
         </div>
-        <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+        <div class="mt-7 sm:mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
           <IllustratedCard
             v-for="(item, i) in goals"
             :key="item.title"
@@ -116,12 +116,12 @@
     <!-- ══════════════════════════════════════════
          LONG-TERM VISION
     ══════════════════════════════════════════ -->
-    <section class="bg-white border-y border-[var(--color-sand-dark)] py-16 md:py-24">
+    <section class="bg-white border-y border-[var(--color-sand-dark)] py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
         <div class="reveal">
           <SectionHeading :eyebrow="$t('วิสัยทัศน์ในอนาคต')" :title="$t('อนาคตการท่องเที่ยวที่เราสร้างร่วมกัน')" />
         </div>
-        <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+        <div class="mt-7 sm:mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
           <IllustratedCard
             v-for="(item, i) in visions"
             :key="item.title"
@@ -138,14 +138,14 @@
     <!-- ══════════════════════════════════════════
          CLOSING
     ══════════════════════════════════════════ -->
-    <section class="py-16 md:py-24">
+    <section class="py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="reveal relative overflow-hidden rounded-[2rem] bg-[var(--color-primary)] px-6 py-12 sm:px-10 md:px-16 md:py-16">
+        <div class="reveal relative overflow-hidden rounded-[2rem] bg-[var(--color-primary)] px-6 py-8 sm:py-12 sm:px-10 md:px-16 md:py-16">
           <span class="material-symbols-rounded pointer-events-none absolute -top-6 right-4 md:right-10 text-[160px] md:text-[220px] leading-none text-white/[0.06] select-none" aria-hidden="true">verified</span>
           <div class="relative max-w-3xl">
             <h2 class="text-3xl md:text-5xl font-extrabold text-white leading-tight tracking-tight"> {{ $t('การท่องเที่ยวที่คุณ') }}<span class="text-[var(--color-gold)]">{{ $t('วางใจได้') }}</span>{{ $t('ในทุกคลิก') }} </h2>
             <p class="mt-5 text-lg md:text-xl text-white/75 leading-relaxed"> {{ $t('ลบภาพการจองทริปที่วุ่นวายออกไป แล้วเปลี่ยนความกังวลให้เป็นความตื่นเต้นที่จะได้ออกไปเจอโลกกว้าง') }} </p>
-            <div class="mt-9 flex flex-wrap items-center gap-3">
+            <div class="mt-6 sm:mt-9 flex flex-wrap items-center gap-3">
               <router-link to="/trips" class="hero-btn hero-btn--solid"> {{ $t('เริ่มหาทริป') }} <span class="material-symbols-rounded text-[20px]">arrow_forward</span>
               </router-link>
               <router-link to="/how-to-book" class="hero-btn hero-btn--outline">{{ $t('ดูวิธีการจอง') }}</router-link>

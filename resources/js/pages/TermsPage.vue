@@ -12,12 +12,12 @@
     </PageHero>
 
     <!-- CONTENT -->
-    <section class="py-10 md:py-16">
+    <section class="py-7 sm:py-10 md:py-16">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
         <aside class="lg:col-span-3 print:hidden">
           <DocToc :target="doc" />
         </aside>
-        <article ref="doc" class="legal-doc lg:col-span-9 min-w-0 bg-white rounded-3xl p-6 sm:p-8 md:p-12 border border-[var(--color-sand-dark)] space-y-12">
+        <article ref="doc" class="legal-doc lg:col-span-9 min-w-0 bg-white rounded-3xl p-6 sm:p-8 md:p-12 border border-[var(--color-sand-dark)] space-y-8 sm:space-y-12">
 
           <!-- ผู้ให้บริการ — ตัวตนตามใบอนุญาต มาก่อนเนื้อหาอื่นทั้งหมด -->
           <div class="rounded-2xl border border-[var(--color-sand-dark)] bg-[var(--color-sand)] p-6 space-y-3">
@@ -160,7 +160,7 @@
             <p class="text-[var(--color-text-mid)] leading-relaxed"> {{ $t('เงื่อนไขฉบับนี้อยู่ภายใต้บังคับกฎหมายไทย เราอาจปรับปรุงเงื่อนไขได้เป็นครั้งคราวโดยประกาศฉบับใหม่บนหน้านี้ การจองแต่ละครั้งผูกพันตามเงื่อนไขฉบับที่ประกาศอยู่ ณ วันที่ท่านกดยอมรับ ไม่ใช่ฉบับที่แก้ไขภายหลัง') }} </p>
           </div>
 
-          <div class="pt-8 border-t border-[var(--color-sand-dark)] text-sm text-[var(--color-text-muted)] space-y-1">
+          <div class="pt-6 sm:pt-8 border-t border-[var(--color-sand-dark)] text-sm text-[var(--color-text-muted)] space-y-1">
             <p v-if="effectiveLabel">{{ $t('เงื่อนไขฉบับที่ {version} · ปรับปรุงล่าสุดเมื่อ {effectiveLabel}', { version, effectiveLabel }) }}</p>
             <p> {{ $t('สอบถามเพิ่มเติม LINE') }} <a :href="supportLineUrl()" target="_blank" rel="noopener" class="text-[var(--color-accent)] font-semibold hover:underline">{{ supportLine() }}</a> {{ $t('หรือโทร') }} <a :href="supportPhoneHref()" class="text-[var(--color-accent)] font-semibold hover:underline">{{ supportPhone() }}</a>
               ({{ supportHours() }})

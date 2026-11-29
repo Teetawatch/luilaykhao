@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('การแจ้งเตือน')"
       :subtitle="unreadCount > 0 ? $t('คุณมี {unreadCount} รายการใหม่ที่ยังไม่ได้อ่าน', { unreadCount }) : $t('คุณอ่านการแจ้งเตือนครบทุกรายการแล้ว')"
@@ -11,14 +11,14 @@
           <span class="material-symbols-rounded icon-20">done_all</span> {{ $t('อ่านทั้งหมด') }} </button>
       </template>
     </PageHeader>
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
-      <div v-else-if="notifications.length === 0" class="text-center py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
+      <div v-else-if="notifications.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
         <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
           <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">notifications_off</span>
         </div>

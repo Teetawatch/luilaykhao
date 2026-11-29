@@ -31,9 +31,9 @@
     </div>
 
     <!-- Form Side -->
-    <div class="w-full lg:w-1/2 flex items-center justify-center px-6 py-10 md:py-16 lg:px-16 bg-sand/5">
+    <div class="w-full lg:w-1/2 flex items-center justify-center px-6 py-7 sm:py-10 md:py-16 lg:px-16 bg-sand/5">
       <div class="w-full max-w-xl">
-        <div class="text-center lg:text-left mb-10">
+        <div class="text-center lg:text-left mb-7 sm:mb-10">
           <div class="lg:hidden w-16 h-16 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-mountain-sun text-accent text-2xl"></i>
           </div>
@@ -214,7 +214,7 @@
           </button>
         </form>
         <!-- Login Link -->
-        <div class="mt-8 text-center lg:text-left border-t border-sand-dark/50 pt-6">
+        <div class="mt-6 sm:mt-8 text-center lg:text-left border-t border-sand-dark/50 pt-6">
           <p class="text-sm text-text-muted">
             {{ $t('มีบัญชีอยู่แล้ว?') }}
             <router-link :to="{ name: 'login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" class="text-accent hover:text-accent-mid font-semibold inline-flex items-center gap-1 transition-colors">

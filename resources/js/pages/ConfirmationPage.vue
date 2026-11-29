@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gray-50/30 flex flex-col pt-8 pb-24 relative overflow-hidden font-anuphan">
+  <div class="min-h-screen bg-gray-50/30 flex flex-col pt-6 sm:pt-8 pb-14 sm:pb-24 relative overflow-hidden font-anuphan">
     
 
     <!-- Loading -->
@@ -16,12 +16,12 @@
     </div>
 
     <!-- Success State -->
-    <main v-else-if="booking" class="grow flex items-start justify-center px-4 py-8 relative z-10">
+    <main v-else-if="booking" class="grow flex items-start justify-center px-4 py-6 sm:py-8 relative z-10">
       <div class="max-w-4xl w-full">
 
         <!-- Hero Header -->
-        <div class="text-center mb-16 flex flex-col items-center animate-in fade-in slide-in-from-top-8 duration-1000">
-          <div class="mb-8 relative">
+        <div class="text-center mb-10 sm:mb-16 flex flex-col items-center animate-in fade-in slide-in-from-top-8 duration-1000">
+          <div class="mb-6 sm:mb-8 relative">
             <template v-if="booking.status === 'confirmed'">
               <img src="/images/suscess_show.webp" alt="Success" class="w-56 h-auto mx-auto object-contain animate-in zoom-in fade-in duration-700 hover:scale-105 transition-transform" />
             </template>
@@ -59,9 +59,9 @@
           </p>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           <!-- Left Column: Summary & Travelers -->
-          <div class="lg:col-span-7 space-y-8 animate-in fade-in slide-in-from-left-8 duration-700 delay-300 fill-mode-both">
+          <div class="lg:col-span-7 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-left-8 duration-700 delay-300 fill-mode-both">
 
             <!-- ช่วยกันเปิดรอบ — ขึ้นบนสุดเมื่อรอบยังไม่ครบขั้นต่ำและใกล้ถึงวันเดินทาง
                  การ์ดซ่อนตัวเองเมื่อไม่เข้าเงื่อนไข -->
@@ -91,7 +91,7 @@
                   </div>
                 </div>
 
-                <div class="p-6 md:p-10 space-y-8">
+                <div class="p-6 md:p-10 space-y-6 sm:space-y-8">
                   <!-- Meta Header: Ref & Status -->
                   <div class="flex flex-wrap items-center justify-between gap-4">
                     <div class="bg-gray-50 px-5 py-3 rounded-2xl border border-gray-100 flex flex-col">
@@ -113,7 +113,7 @@
                   </div>
 
                   <!-- Details Grid -->
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-6 sm:gap-x-8">
                     <div v-if="booking.passengers?.length" class="sm:col-span-2 rounded-3xl bg-gray-50 border border-gray-100 p-5">
                       <div class="flex items-center gap-3 mb-4">
                         <div class="w-10 h-10 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15">
@@ -388,7 +388,7 @@
             />
 
             <!-- Support / Help Area -->
-            <section class="bg-white rounded-[2rem] border border-gray-100 p-8 group">
+            <section class="bg-white rounded-[2rem] border border-gray-100 p-6 sm:p-8 group">
               <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
                 <div class="w-16 h-16 bg-gray-50 rounded-2.5rem flex items-center justify-center border border-gray-100 group-hover:scale-110 group-hover:bg-accent-tint group-hover:border-accent/15 transition-all duration-500">
                   <span class="material-symbols-rounded text-accent text-[32px]">support_agent</span>
@@ -406,18 +406,18 @@
           </div>
 
           <!-- Right Column: QR Code & Guidance -->
-          <div class="lg:col-span-5 space-y-8 animate-in fade-in slide-in-from-right-8 duration-700 delay-500 fill-mode-both">
+          <div class="lg:col-span-5 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-right-8 duration-700 delay-500 fill-mode-both">
             
             <!-- QR Ticket Card (MAIN FOCUS) -->
-            <section v-if="booking.qr_code && booking.status === 'confirmed'" class="bg-white rounded-[2.5rem] border-2 border-accent/10 p-8 md:p-10 flex flex-col items-center text-center relative overflow-hidden group">
+            <section v-if="booking.qr_code && booking.status === 'confirmed'" class="bg-white rounded-[2.5rem] border-2 border-accent/10 p-6 sm:p-8 md:p-10 flex flex-col items-center text-center relative overflow-hidden group">
               
-              <div class="relative z-10 w-full mb-8">
+              <div class="relative z-10 w-full mb-6 sm:mb-8">
                 <h3 class="text-2xl font-black text-gray-900 mb-2">{{ $t('ใช้ QR นี้สำหรับเช็คอิน') }}</h3>
                 <p class="text-accent/70 font-bold text-sm tracking-wide">{{ $t('โปรดแสดงรหัสนี้แก่เจ้าหน้าที่เมื่อถึงจุดนัดหมาย') }}</p>
               </div>
 
               <!-- QR Visual Container -->
-              <div class="relative z-10 p-6 bg-white rounded-[2.5rem] border-2 border-dashed border-accent/15 group-hover:border-accent/50 transition-all duration-500 mb-8 scale-100 group-hover:scale-[1.02]">
+              <div class="relative z-10 p-6 bg-white rounded-[2.5rem] border-2 border-dashed border-accent/15 group-hover:border-accent/50 transition-all duration-500 mb-6 sm:mb-8 scale-100 group-hover:scale-[1.02]">
                 <canvas ref="qrCanvas" class="mx-auto block" style="image-rendering:pixelated"></canvas>
                 
                 <!-- If checked in overlay -->
@@ -431,13 +431,13 @@
               </div>
 
               <!-- QR Code Text Ref -->
-              <div class="relative z-10 max-w-full overflow-x-auto whitespace-nowrap bg-gray-50 px-6 py-2.5 rounded-2xl border border-gray-100 mb-8 font-mono font-black text-accent-mid text-lg tracking-widest group-hover:bg-accent-tint group-hover:border-accent/15 transition-colors">
+              <div class="relative z-10 max-w-full overflow-x-auto whitespace-nowrap bg-gray-50 px-6 py-2.5 rounded-2xl border border-gray-100 mb-6 sm:mb-8 font-mono font-black text-accent-mid text-lg tracking-widest group-hover:bg-accent-tint group-hover:border-accent/15 transition-colors">
                 {{ booking.qr_code }}
               </div>
 
               <!-- Primary Action: Download -->
               <button @click="saveQR"
-                class="w-full relative z-10 flex items-center justify-center gap-3 px-8 py-5 bg-accent text-white font-black text-lg rounded-[1.5rem] hover:bg-accent-mid hover:-translate-y-1 active:scale-95 transition-all duration-300 group/btn">
+                class="w-full relative z-10 flex items-center justify-center gap-3 px-6 sm:px-8 py-5 bg-accent text-white font-black text-lg rounded-[1.5rem] hover:bg-accent-mid hover:-translate-y-1 active:scale-95 transition-all duration-300 group/btn">
                 <span class="material-symbols-rounded text-[24px] group-hover/btn:animate-bounce">download</span>
                 <span>{{ $t('บันทึก QR Code สำหรับเช็คอิน') }}</span>
               </button>
@@ -449,7 +449,7 @@
             </section>
 
             <!-- Next Steps Guide -->
-            <section v-if="booking.status === 'confirmed'" class="bg-amber-50/50 rounded-[2rem] border border-amber-100 p-8 space-y-6">
+            <section v-if="booking.status === 'confirmed'" class="bg-amber-50/50 rounded-[2rem] border border-amber-100 p-6 sm:p-8 space-y-6">
               <h4 class="text-amber-800 font-black text-lg flex items-center gap-2.5">
                 <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 1">bolt</span>
                 {{ $t('ขั้นตอนถัดไป') }}
@@ -496,8 +496,8 @@
     </main>
 
     <!-- Not Found -->
-    <div v-else class="grow flex items-center justify-center text-center py-16 relative z-10">
-      <div class="bg-white p-12 rounded-[3rem] border border-gray-100 flex flex-col items-center max-w-sm mx-4">
+    <div v-else class="grow flex items-center justify-center text-center py-10 sm:py-16 relative z-10">
+      <div class="bg-white p-8 sm:p-12 rounded-[3rem] border border-gray-100 flex flex-col items-center max-w-sm mx-4">
         <div class="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mb-6 text-red-400">
           <span class="material-symbols-rounded text-[56px]" style="font-variation-settings:'wght' 300">
             {{ loadError === 'forbidden' ? 'lock' : 'error' }}
@@ -505,14 +505,14 @@
         </div>
         <template v-if="loadError === 'forbidden'">
           <h3 class="text-gray-900 font-black text-2xl mb-2">{{ $t('การจองนี้ไม่ใช่ของบัญชีนี้') }}</h3>
-          <p class="text-gray-400 font-bold text-sm mb-8 leading-relaxed">{{ $t('ลองสลับไปบัญชีที่ใช้จอง หรือให้เจ้าของการจองเชิญคุณเข้าร่วมเดินทาง') }}</p>
+          <p class="text-gray-400 font-bold text-sm mb-6 sm:mb-8 leading-relaxed">{{ $t('ลองสลับไปบัญชีที่ใช้จอง หรือให้เจ้าของการจองเชิญคุณเข้าร่วมเดินทาง') }}</p>
           <router-link to="/my-bookings" class="w-full bg-accent text-white py-4 rounded-2xl font-black text-base hover:bg-accent-mid transition-all">
             {{ $t('ดูการจองของฉัน') }}
           </router-link>
         </template>
         <template v-else>
           <h3 class="text-gray-900 font-black text-2xl mb-2">{{ $t('ไม่พบข้อมูลการจอง') }}</h3>
-          <p class="text-gray-400 font-bold text-sm mb-8 leading-relaxed">{{ $t('รหัสการจองอาจไม่ถูกต้อง หรือถูกลบออกจากระบบ กรุณาตรวจสอบอีกครั้ง') }}</p>
+          <p class="text-gray-400 font-bold text-sm mb-6 sm:mb-8 leading-relaxed">{{ $t('รหัสการจองอาจไม่ถูกต้อง หรือถูกลบออกจากระบบ กรุณาตรวจสอบอีกครั้ง') }}</p>
           <router-link to="/trips" class="w-full bg-accent text-white py-4 rounded-2xl font-black text-base hover:bg-accent-mid transition-all">
             {{ $t('กลับไปหน้าทริปทั้งหมด') }}
           </router-link>

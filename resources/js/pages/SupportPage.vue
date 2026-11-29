@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-8 md:pb-12">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-6 sm:pb-8 md:pb-12">
     <PageHeader
       :title="$t('ศูนย์ช่วยเหลือ')"
       :subtitle="$t('คุยกับทีมงานได้ที่นี่ ข้อความอยู่ในเธรดเดียวกันทั้งหมด ทีมงานเห็นประวัติการจองของคุณอยู่แล้ว ไม่ต้องเล่าใหม่ทุกครั้ง')"

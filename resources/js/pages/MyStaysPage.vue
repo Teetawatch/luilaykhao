@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHeader
       :title="$t('ที่พักของฉัน')"
       :subtitle="$t('ใบจองที่พักชุมชนทั้งหมด')"
@@ -17,7 +17,7 @@
         <div v-for="i in 3" :key="i" class="h-28 rounded-3xl shimmer"></div>
       </div>
 
-      <div v-else-if="!items.length" class="mt-8 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-14 text-center">
+      <div v-else-if="!items.length" class="mt-6 sm:mt-8 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-9 sm:py-14 text-center">
         <span class="material-symbols-rounded icon-32 text-[var(--color-accent)]">cottage</span>
         <p class="mt-3 font-extrabold text-[var(--color-text-dark)]">{{ $t('ยังไม่มีการจองที่พัก') }}</p>
         <p class="mt-1 text-sm text-[var(--color-text-muted)]">{{ $t('พักคืนก่อนหรือหลังทริปกับชุมชนใกล้ ๆ ได้เลย') }}</p>

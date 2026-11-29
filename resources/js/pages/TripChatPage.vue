@@ -22,7 +22,7 @@
     </div>
 
     <!-- Error State -->
-    <div v-if="errorMsg" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+    <div v-if="errorMsg" class="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center">
       <div class="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
         <span class="material-symbols-rounded text-3xl text-red-400">lock</span>
       </div>
@@ -41,12 +41,12 @@
 
       <!-- Message Thread -->
       <div ref="threadEl" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" @scroll="onScroll">
-        <div v-if="loading" class="flex justify-center py-8">
+        <div v-if="loading" class="flex justify-center py-6 sm:py-8">
           <div class="w-8 h-8 border-3 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         </div>
 
         <template v-else>
-          <div v-if="messages.length === 0" class="flex flex-col items-center justify-center py-16 text-center">
+          <div v-if="messages.length === 0" class="flex flex-col items-center justify-center py-10 sm:py-16 text-center">
             <div class="w-16 h-16 rounded-full bg-[#E8EEEF] flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-3xl text-[#A0B0B0]">chat_bubble</span>
             </div>

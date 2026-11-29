@@ -1,13 +1,13 @@
 <template>
-  <div class="min-h-screen bg-[#0F3D3E] pt-8 pb-24">
+  <div class="min-h-screen bg-[#0F3D3E] pt-6 sm:pt-8 pb-14 sm:pb-24">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-white/20 border-t-white rounded-full animate-spin"></div>
         <p class="text-white/70 font-medium animate-pulse text-sm">{{ $t('กำลังรวบรวมทริปของคุณ...') }}</p>
       </div>
 
-      <div v-else-if="error" class="bg-white rounded-[20px] p-8 text-center">
+      <div v-else-if="error" class="bg-white rounded-[20px] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">sentiment_dissatisfied</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังดูสรุปทริปนี้ไม่ได้') }}</p>
         <p class="text-[#505E5E] text-sm mb-5">{{ error }}</p>
@@ -16,7 +16,7 @@
 
       <template v-else-if="recap">
         <!-- ยังไม่จบทริป -->
-        <div v-if="!recap.trip_completed" class="bg-white rounded-[20px] p-8 text-center">
+        <div v-if="!recap.trip_completed" class="bg-white rounded-[20px] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">hourglass_top</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ทริปนี้ยังไม่จบ') }}</p>
           <p class="text-[#505E5E] text-sm mb-5"> {{ $t('สรุปการเดินทางจะขึ้นให้ดูหลังกลับจาก {title} แล้ว', { title: recap.trip.title }) }} </p>
@@ -25,7 +25,7 @@
 
         <template v-else>
           <!-- ปก -->
-          <section class="text-center mb-8 pt-4">
+          <section class="text-center mb-6 sm:mb-8 pt-4">
             <p class="text-white/60 text-[13px] font-bold tracking-wide mb-2">{{ $t('สรุปการเดินทาง') }}</p>
             <h1 class="text-3xl font-extrabold text-white leading-tight mb-2">{{ recap.trip.title }}</h1>
             <p class="text-white/70 text-sm">{{ dateRange }}</p>

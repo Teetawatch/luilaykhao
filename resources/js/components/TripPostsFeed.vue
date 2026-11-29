@@ -1,7 +1,7 @@
 <template>
   <!-- ฟีดรูปหลังทริป (UGC) — โพสต์จริงจากลูกค้าที่เคยเดินทาง อ่านอย่างเดียวบนเว็บ -->
-  <section v-if="posts.length > 0" class="mt-16 pt-16 border-t border-gray-200">
-    <div class="mb-10">
+  <section v-if="posts.length > 0" class="mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
+    <div class="mb-7 sm:mb-10">
       <h3 class="text-2xl md:text-4xl font-extrabold text-[var(--color-text-dark)] tracking-tight mb-2">
         {{ $t('ฟีดจากนักเดินทาง') }}
       </h3>
@@ -92,11 +92,11 @@
       </article>
     </div>
 
-    <div v-if="hasMore" class="mt-10 text-center">
+    <div v-if="hasMore" class="mt-7 sm:mt-10 text-center">
       <button
         type="button"
         :disabled="loadingMore"
-        class="inline-flex items-center gap-2 px-8 py-3 rounded-full border-2 border-[var(--color-accent)] text-[var(--color-accent)] font-extrabold hover:bg-[var(--color-accent-mid)] hover:text-white transition-colors disabled:opacity-50"
+        class="inline-flex items-center gap-2 px-6 sm:px-8 py-3 rounded-full border-2 border-[var(--color-accent)] text-[var(--color-accent)] font-extrabold hover:bg-[var(--color-accent-mid)] hover:text-white transition-colors disabled:opacity-50"
         @click="loadMore"
       >
         <span

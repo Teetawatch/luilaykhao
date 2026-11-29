@@ -1,9 +1,9 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pt-6 pb-24 px-4">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pt-6 pb-14 sm:pb-24 px-4">
     <div class="max-w-2xl mx-auto">
       <div v-if="loading" class="h-40 rounded-3xl shimmer"></div>
 
-      <div v-else-if="!data" class="mt-16 text-center">
+      <div v-else-if="!data" class="mt-10 sm:mt-16 text-center">
         <span class="material-symbols-rounded icon-32 text-[var(--color-text-muted)]">link_off</span>
         <p class="mt-3 font-extrabold text-[var(--color-text-dark)]">ลิงก์นี้ใช้ไม่ได้แล้ว</p>
         <p class="mt-1 text-sm text-[var(--color-text-muted)]">ขอลิงก์ใหม่จากทีมงานลุยเลเขาทาง LINE ได้เลยครับ</p>
@@ -83,7 +83,7 @@
           </article>
         </section>
 
-        <p class="mt-8 text-center text-[12px] text-[var(--color-text-muted)]">อย่าส่งลิงก์นี้ต่อให้คนอื่น — ใครมีลิงก์ก็จัดการที่พักนี้ได้</p>
+        <p class="mt-6 sm:mt-8 text-center text-[12px] text-[var(--color-text-muted)]">อย่าส่งลิงก์นี้ต่อให้คนอื่น — ใครมีลิงก์ก็จัดการที่พักนี้ได้</p>
       </template>
     </div>
   </div>

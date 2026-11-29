@@ -18,7 +18,7 @@
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto">
-          <div v-if="loading" class="flex justify-center py-12">
+          <div v-if="loading" class="flex justify-center py-8 sm:py-12">
             <div class="w-8 h-8 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
           </div>
 

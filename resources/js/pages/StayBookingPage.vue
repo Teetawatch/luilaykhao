@@ -1,11 +1,11 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pt-8 pb-24 px-4">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4">
     <div class="max-w-2xl mx-auto">
       <router-link to="/my-stays" class="inline-flex items-center gap-1 text-sm font-bold text-[var(--color-text-muted)] hover:text-[var(--color-accent)]">
         <span class="material-symbols-rounded icon-18">arrow_back</span> {{ $t('ที่พักของฉัน') }} </router-link>
 
       <div v-if="loading" class="mt-6 h-64 rounded-3xl shimmer"></div>
-      <div v-else-if="!b" class="mt-10 text-center text-[var(--color-text-muted)]">{{ $t('ไม่พบใบจองนี้') }}</div>
+      <div v-else-if="!b" class="mt-7 sm:mt-10 text-center text-[var(--color-text-muted)]">{{ $t('ไม่พบใบจองนี้') }}</div>
 
       <template v-else>
         <!-- หัวใบจอง -->

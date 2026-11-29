@@ -1,18 +1,18 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32 font-anuphan">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan">
     <PageHeader
       title="พาร์ทเนอร์ช่วยขาย"
       subtitle="แชร์ลิงก์ของคุณ ลูกค้าจองและจ่ายเงินกับเราโดยตรง คุณได้ค่าคอมเมื่อทริปเดินทางจริง"
       :crumbs="[{ to: '/profile', label: 'บัญชีของฉัน' }]"
       container="max-w-2xl px-4 sm:px-6"
     />
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
-      <div v-if="loading" class="flex justify-center py-24">
+      <div v-if="loading" class="flex justify-center py-14 sm:py-24">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="!data" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+      <div v-else-if="!data" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[40px] text-[#889696]">handshake</span>
         <p class="mt-2 font-bold text-[#1a1c1c]">บัญชีนี้ยังไม่ได้เป็นพาร์ทเนอร์</p>
         <p class="mt-1 text-sm text-[#505E5E]">อยากช่วยขายทริปและรับค่าคอม ทักทีมงานได้เลยครับ</p>

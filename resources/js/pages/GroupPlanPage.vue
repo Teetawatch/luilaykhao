@@ -1,15 +1,15 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-8 pb-32">
+  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32">
     <div class="max-w-2xl mx-auto px-4 sm:px-6">
 
       <!-- Loading -->
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
       </div>
 
       <!-- ไม่พบกลุ่ม -->
-      <div v-else-if="notFound" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+      <div v-else-if="notFound" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">link_off</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ไม่พบกลุ่มนี้') }}</p>
         <p class="text-[#505E5E] text-sm mb-5">{{ $t('ลิงก์อาจหมดอายุ หรือหัวหน้ากลุ่มยกเลิกไปแล้ว') }}</p>
@@ -102,11 +102,11 @@
           <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('เลือกที่นั่งของคุณ') }}</h2>
           <p class="text-[12px] text-[#8A9A9A] mb-4"> {{ $t('เลือกได้คนละ 1 ที่ ที่นั่งที่เพื่อนเลือกแล้วจะขึ้นชื่อไว้') }} </p>
 
-          <div v-if="seatsLoading" class="py-10 flex justify-center">
+          <div v-if="seatsLoading" class="py-7 sm:py-10 flex justify-center">
             <div class="w-8 h-8 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
           </div>
 
-          <div v-else-if="!seats.length" class="text-center py-8 text-sm text-[#8A9A9A]"> {{ $t('รอบนี้ไม่มีผังที่นั่ง — หัวหน้ากลุ่มกดจองรวมได้เลย') }} </div>
+          <div v-else-if="!seats.length" class="text-center py-6 sm:py-8 text-sm text-[#8A9A9A]"> {{ $t('รอบนี้ไม่มีผังที่นั่ง — หัวหน้ากลุ่มกดจองรวมได้เลย') }} </div>
 
           <div v-else class="grid grid-cols-3 sm:grid-cols-4 gap-2">
             <button

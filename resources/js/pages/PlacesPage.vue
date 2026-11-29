@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHero
       image="/images/landscape.webp"
       :title="$t('สถานที่ธรรมชาติในไทย')"
@@ -13,8 +13,8 @@
     </PageHero>
 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-      <!-- ตัวกรอง — ลอยทับขอบล่างของหัวหน้า -->
-      <div class="filter-bar relative z-10 -mt-7">
+      <!-- ตัวกรอง — ใต้แถบ TrustStrip ของ PageHero (เดิม -mt-7 ลอยทับรูป แต่พอมีแถบ TrustStrip ก็ไปทับตัวหนังสือแทน) -->
+      <div class="filter-bar relative z-10 mt-5">
         <div class="flex gap-2 overflow-x-auto no-scrollbar">
           <label v-for="f in FILTERS" :key="f.key" class="filter-pill" :class="{ 'is-set': isSet(f.key) }">
             <span class="material-symbols-rounded filter-pill__icon">{{ f.icon }}</span>
@@ -29,10 +29,10 @@
         </div>
       </div>
 
-      <p v-if="!loading" class="mt-8 mb-4 text-sm font-bold text-[var(--color-text-muted)]">
+      <p v-if="!loading" class="mt-6 sm:mt-8 mb-4 text-sm font-bold text-[var(--color-text-muted)]">
         <template v-if="places.length">{{ $t('พบ') }} <span class="text-[var(--color-text-dark)]">{{ places.length }}</span> {{ $t('ที่') }}</template>
       </p>
-      <div v-else class="mt-8 mb-4 h-5"></div>
+      <div v-else class="mt-6 sm:mt-8 mb-4 h-5"></div>
 
       <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-hidden="true">
         <div v-for="i in 6" :key="i" class="rounded-3xl bg-white border border-[var(--color-sand-dark)] overflow-hidden">
@@ -44,7 +44,7 @@
         </div>
       </div>
 
-      <div v-else-if="!places.length" class="rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-16 text-center">
+      <div v-else-if="!places.length" class="rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-10 sm:py-16 text-center">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
           <span class="material-symbols-rounded icon-32">travel_explore</span>
         </span>
@@ -103,7 +103,7 @@
         </router-link>
       </div>
 
-      <GuideNextLinks current="/places" class="mt-20" />
+      <GuideNextLinks current="/places" class="mt-12 sm:mt-20" />
     </div>
   </div>
 </template>

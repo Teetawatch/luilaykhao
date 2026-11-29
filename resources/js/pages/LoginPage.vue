@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-sand/20">
+  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-sand/20">
     <div class="w-full max-w-md">
       <!-- Card -->
-      <div class="bg-white rounded-3xl p-8 shadow-sand-dark/10 border border-sand-dark/30">
-        <div class="text-center mb-8">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sand-dark/10 border border-sand-dark/30">
+        <div class="text-center mb-6 sm:mb-8">
           <div class="w-20 h-20 flex items-center justify-center mx-auto mb-5">
             <img src="/images/logo.png?v=2" alt="Luilaykhao" class="w-20 h-20 object-contain" />
           </div>
@@ -66,7 +66,7 @@
         </form>
 
         <!-- Divider -->
-        <div class="relative my-8 text-center">
+        <div class="relative my-6 sm:my-8 text-center">
           <div class="absolute inset-0 flex items-center" aria-hidden="true">
             <div class="w-full border-t border-sand-dark/40"></div>
           </div>
@@ -95,7 +95,7 @@
         </div>
 
         <!-- Register Link -->
-        <div class="mt-8 text-center border-t border-sand-dark/50 pt-6">
+        <div class="mt-6 sm:mt-8 text-center border-t border-sand-dark/50 pt-6">
           <p class="text-sm text-text-muted">
             {{ $t('ยังไม่มีบัญชี?') }}
             <router-link :to="{ name: 'register', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" class="text-accent hover:text-accent-mid font-semibold inline-flex items-center gap-1 transition-colors">

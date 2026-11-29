@@ -14,9 +14,9 @@
   </div>
 
   <!-- Main Content -->
-  <div v-else class="font-['DB Heavent', 'Anuphan'] bg-[#f9f9f9] min-h-screen pt-8 pb-32 lg:pb-24 px-4 md:px-8 lg:px-12">
+  <div v-else class="font-['DB Heavent', 'Anuphan'] bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-16 sm:pb-32 lg:pb-24 px-4 md:px-8 lg:px-12">
     <!-- Progress Stepper -->
-    <div class="flex items-center justify-center mb-12 max-w-7xl mx-auto pay-rise">
+    <div class="flex items-center justify-center mb-8 sm:mb-12 max-w-7xl mx-auto pay-rise">
       <div class="flex items-center w-full max-w-2xl">
         <div class="flex flex-col items-center flex-1">
           <div class="w-10 h-10 rounded-full bg-[#b4eae9] text-[#376b6a] flex items-center justify-center mb-2 font-bold text-sm">1</div>
@@ -36,7 +36,7 @@
     </div>
 
     <!-- ทีมงานกันที่นั่งไว้ให้ — ไม่ต้องนับถอยหลังสิบนาทีแบบจองเอง -->
-    <div v-if="isOnHold" class="max-w-7xl mx-auto mb-10 pay-rise" style="--d: 60ms">
+    <div v-if="isOnHold" class="max-w-7xl mx-auto mb-7 sm:mb-10 pay-rise" style="--d: 60ms">
       <div class="bg-accent-tint border border-accent/15 rounded-3xl p-5 md:p-6 flex items-center gap-4">
         <div class="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center shrink-0">
           <span class="material-symbols-rounded text-[var(--color-accent)] text-2xl">event_seat</span>
@@ -51,7 +51,7 @@
     </div>
 
     <!-- Urgency Message & Timer -->
-    <div v-if="seatsStore.countdownSeconds > 0" class="max-w-7xl mx-auto mb-10 pay-rise" style="--d: 60ms">
+    <div v-if="seatsStore.countdownSeconds > 0" class="max-w-7xl mx-auto mb-7 sm:mb-10 pay-rise" style="--d: 60ms">
       <div class="bg-red-50 border border-red-100 rounded-3xl p-5 md:p-6 mb-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-4">
           <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
@@ -69,14 +69,14 @@
     </div>
 
     <!-- Two-column layout -->
-    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 items-start">
 
       <!-- LEFT: Payment Flow -->
-      <div class="lg:col-span-8 space-y-8 pb-10">
+      <div class="lg:col-span-8 space-y-6 sm:space-y-8 pb-7 sm:pb-10">
 
         <!-- ── Step Instructions ── -->
         <div class="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 pay-rise" style="--d: 120ms">
-           <h2 class="text-xl font-bold mb-8 text-gray-900 flex items-center gap-2">
+           <h2 class="text-xl font-bold mb-6 sm:mb-8 text-gray-900 flex items-center gap-2">
             <span class="material-symbols-rounded text-accent">checklist</span>
             {{ $t('ขั้นตอนการชำระเงิน') }}
           </h2>
@@ -321,7 +321,7 @@
           </div>
 
           <!-- Divider -->
-          <div v-if="!useBeam" class="flex items-center gap-4 mt-6 mb-8">
+          <div v-if="!useBeam" class="flex items-center gap-4 mt-6 mb-6 sm:mb-8">
             <div class="flex-1 h-[2px] bg-gray-50"></div>
             <span class="text-[11px] text-gray-400 font-black uppercase tracking-[0.2em]">{{ $t('หลักฐานการโอนเงิน') }}</span>
             <div class="flex-1 h-[2px] bg-gray-50"></div>
@@ -342,7 +342,7 @@
               @dragover.prevent="isDragging = true"
               @dragleave.prevent="isDragging = false"
               @drop.prevent="handleDrop"
-              class="group relative flex flex-col items-center justify-center gap-4 border-3 border-dashed rounded-[2.5rem] py-12 px-6 cursor-pointer transition-all duration-500"
+              class="group relative flex flex-col items-center justify-center gap-4 border-3 border-dashed rounded-[2.5rem] py-8 sm:py-12 px-6 cursor-pointer transition-all duration-500"
               :class="[
                 isDragging ? 'border-accent bg-accent-tint scale-[0.99]' : 'border-gray-200 bg-gray-50/50 hover:border-accent/50 hover:bg-accent-tint/40',
                 slipPreview ? 'border-none p-0 overflow-hidden bg-transparent' : ''
@@ -454,10 +454,10 @@
             </div>
           </div>
 
-          <div class="p-8">
+          <div class="p-6 sm:p-8">
             <h2 class="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-6">{{ $t('รายละเอียดการจอง') }}</h2>
 
-            <div class="space-y-4 mb-8">
+            <div class="space-y-4 mb-6 sm:mb-8">
                <div v-if="booking.seats?.length" class="flex items-center gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-100 pay-rise">
                  <div class="w-10 h-10 rounded-xl bg-white text-accent flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-xl">airline_seat_recline_extra</span>
@@ -514,7 +514,7 @@
             </div>
 
             <!-- Price Summary -->
-            <div class="space-y-3 pt-6 border-t border-gray-100 mb-8">
+            <div class="space-y-3 pt-6 border-t border-gray-100 mb-6 sm:mb-8">
                <div class="flex justify-between items-center text-sm">
                   <span class="font-bold text-gray-500">{{ $t('ยอดรวมทั้งหมด') }}</span>
                   <span class="font-bold text-gray-900">{{ $t('฿{Number}', { Number: Number(booking.total_amount).toLocaleString() }) }}</span>
@@ -609,7 +609,7 @@
             </Transition>
 
             <!-- Verification promise -->
-            <div class="mt-8 pt-6 border-t border-gray-50">
+            <div class="mt-6 sm:mt-8 pt-6 border-t border-gray-50">
                <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-accent-tint flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-accent text-base" style="font-variation-settings:'FILL' 1">{{ useBeam ? 'bolt' : 'av_timer' }}</span>

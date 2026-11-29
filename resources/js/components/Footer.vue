@@ -2,7 +2,7 @@
   <footer class="site-footer mt-auto bg-[var(--color-primary)] text-white/75">
     <!-- แถบติดต่อด่วน — แบบเว็บบริษัทนำเที่ยว: เบอร์โทรตัวใหญ่ + LINE ก่อนถึงคอลัมน์ลิงก์ -->
     <div class="border-b border-white/10">
-      <div class="max-w-7xl mx-auto px-6 lg:px-8 py-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div class="max-w-7xl mx-auto px-6 lg:px-8 py-6 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <p class="text-xl md:text-2xl font-bold text-white">{{ $t('สอบถามข้อมูลและจองทริป') }}</p>
           <p class="mt-1 text-[15px] text-white/65">{{ $t('{supportHours} · ตอบทุกคำถามก่อนตัดสินใจ', { supportHours: supportHours() }) }}</p>
@@ -20,8 +20,8 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 lg:px-8 py-14">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+    <div class="max-w-7xl mx-auto px-6 lg:px-8 py-9 sm:py-14">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-8">
         <!-- แบรนด์ -->
         <div class="lg:col-span-4">
           <router-link to="/" class="inline-flex items-center gap-3">
@@ -127,7 +127,7 @@
 
       <!-- ตัวตนตามใบอนุญาต — สิ่งที่แยกผู้ประกอบการจริงออกจากเพจขายทริป
            และเป็นที่แรกที่คนมองหาเวลาจะเช็คว่าเว็บนี้เชื่อได้ไหม -->
-      <div class="mt-12 rounded-xl border border-white/10 bg-white/[0.04] p-5 flex flex-col sm:flex-row sm:items-start gap-4">
+      <div class="mt-8 sm:mt-12 rounded-xl border border-white/10 bg-white/[0.04] p-5 flex flex-col sm:flex-row sm:items-start gap-4">
         <span class="w-10 h-10 rounded-full bg-[var(--color-accent)] text-white flex items-center justify-center shrink-0">
           <span class="material-symbols-rounded icon-20" style="font-variation-settings:'FILL' 1">verified_user</span>
         </span>

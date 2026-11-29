@@ -135,3 +135,139 @@
   src: url('DBHeavent-BlackItalic.woff2') format('woff2'),
        url('DBHeavent-BlackItalic.woff') format('woff');
 }
+
+/*
+ * มือถือ (จอแคบกว่า 640px) — 152% ข้างบนตั้งไว้ดูบนจอคอม พอเป็นจอโทรศัพท์ตัวหนังสือ
+ * ทุกหน้าใหญ่จนล้นการ์ด/ปุ่ม (เจ้าของแจ้ง 2026-11-29) จึงประกาศหน้าฟอนต์ชุดเดิมซ้ำ
+ * ด้วย 140% (≈ ขนาดเท่า Anuphan) เฉพาะจอแคบ — ไฟล์เดียวกัน ไม่โหลดเพิ่ม
+ * @font-face ที่ชื่อ/น้ำหนัก/สไตล์ซ้ำกัน ตัวที่ประกาศทีหลังชนะ บล็อกนี้จึงต้องอยู่ท้ายไฟล์
+ * ปรับขนาดบนมือถือได้ที่เลข 140% ในบล็อกนี้ (ใช้ด้วยกันทั้ง SPA และหน้า Blade)
+ */
+@media (max-width: 639.98px) {
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 100;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Thin.woff2') format('woff2'),
+         url('DBHeavent-Thin.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 100;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-ThinItalic.woff2') format('woff2'),
+         url('DBHeavent-ThinItalic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 200;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-ExtraLight.woff2') format('woff2'),
+         url('DBHeavent-ExtraLight.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 200;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-ExtraLightItalic.woff2') format('woff2'),
+         url('DBHeavent-ExtraLightItalic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 300;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Light.woff2') format('woff2'),
+         url('DBHeavent-Light.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 300;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-LightItalic.woff2') format('woff2'),
+         url('DBHeavent-LightItalic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Regular.woff2') format('woff2'),
+         url('DBHeavent-Regular.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Italic.woff2') format('woff2'),
+         url('DBHeavent-Italic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Medium.woff2') format('woff2'),
+         url('DBHeavent-Medium.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 500;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-MediumItalic.woff2') format('woff2'),
+         url('DBHeavent-MediumItalic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Bold.woff2') format('woff2'),
+         url('DBHeavent-Bold.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-BoldItalic.woff2') format('woff2'),
+         url('DBHeavent-BoldItalic.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-Black.woff2') format('woff2'),
+         url('DBHeavent-Black.woff') format('woff');
+  }
+  @font-face {
+    font-family: 'DB Heavent';
+    font-style: italic;
+    font-weight: 900;
+    font-display: swap;
+    size-adjust: 140%;
+    src: url('DBHeavent-BlackItalic.woff2') format('woff2'),
+         url('DBHeavent-BlackItalic.woff') format('woff');
+  }
+}

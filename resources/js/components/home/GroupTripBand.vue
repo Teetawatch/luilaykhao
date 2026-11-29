@@ -1,9 +1,9 @@
 <template>
   <!-- ไปเป็นกลุ่ม / เหมาทริป — หลังบ้านมีระบบเหมาทริปอยู่แล้ว (ขอ → ทีมงานเสนอราคา →
        เปิดรอบเฉพาะกลุ่ม) หน้าเว็บจึงชวนคุยผ่าน LINE/โทร ซึ่งเป็นทางที่ลูกค้าใช้จริง -->
-  <section class="bg-[var(--color-accent-tint)] py-16 md:py-20">
+  <section class="bg-[var(--color-accent-tint)] py-10 sm:py-16 md:py-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+      <div class="grid items-center gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-14">
         <div class="relative overflow-hidden rounded-2xl aspect-[4/3] lg:aspect-[5/4] bg-[var(--color-sand-dark)]">
           <img :src="image" :alt="$t('ทริปกลุ่มกับลุยเลเขา')" loading="lazy" class="absolute inset-0 w-full h-full object-cover" />
           <span class="absolute left-4 bottom-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-bold text-[var(--color-text-dark)]">
@@ -33,7 +33,7 @@
             </li>
           </ul>
 
-          <div class="mt-8 flex flex-wrap items-center gap-3">
+          <div class="mt-6 sm:mt-8 flex flex-wrap items-center gap-3">
             <a :href="supportLineUrl()" target="_blank" rel="noopener" class="group-btn group-btn--line">
               <i class="fa-brands fa-line" aria-hidden="true"></i>
               {{ $t('ขอใบเสนอราคาทางไลน์') }}

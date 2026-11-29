@@ -14,7 +14,7 @@
   </div>
 
   <!-- Main Content -->
-  <div v-else class="font-anuphan bg-[#f9f9f9] min-h-screen pt-8 pb-24 px-4 md:px-8 lg:px-12">
+  <div v-else class="font-anuphan bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
 
     <!-- Back Button -->
     <div class="max-w-4xl mx-auto mb-6">
@@ -22,7 +22,7 @@
         <span class="material-symbols-rounded text-[18px]">arrow_back</span> {{ $t('กลับไปหน้าการจองของฉัน') }} </router-link>
     </div>
 
-    <div class="max-w-4xl mx-auto space-y-8">
+    <div class="max-w-4xl mx-auto space-y-6 sm:space-y-8">
 
       <!-- Header -->
       <div class="text-center">
@@ -164,7 +164,7 @@
         <div v-if="!useBeam" class="space-y-4 mb-6">
           <label class="block text-sm font-black text-gray-700">{{ $t('อัปโหลดสลิป') }} <span class="text-red-500">*</span></label>
           <div @click="slipInputRef?.click()"
-            class="flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-2xl py-10 px-6 cursor-pointer transition-all"
+            class="flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-2xl py-7 sm:py-10 px-6 cursor-pointer transition-all"
             :class="slipPreview ? 'border-green-300 bg-green-50/30' : 'border-gray-200 hover:border-amber-300 bg-gray-50/50'">
             <template v-if="!slipPreview">
               <span class="material-symbols-rounded text-3xl text-gray-400">cloud_upload</span>
@@ -180,7 +180,7 @@
         </div>
 
         <!-- Transfer Date/Time -->
-        <div v-if="!useBeam" class="grid grid-cols-2 gap-4 mb-8">
+        <div v-if="!useBeam" class="grid grid-cols-2 gap-4 mb-6 sm:mb-8">
           <div>
             <label class="text-xs font-black text-gray-400 uppercase tracking-widest mb-1 block">{{ $t('วันที่โอน') }}</label>
             <input v-model="transferDate" type="date" class="w-full px-4 py-3 rounded-xl border border-gray-100 bg-white text-sm font-bold focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 outline-none" />
@@ -207,7 +207,7 @@
       </section>
 
       <!-- All Paid -->
-      <section v-else class="bg-green-50 rounded-3xl p-8 border border-green-200 text-center">
+      <section v-else class="bg-green-50 rounded-3xl p-6 sm:p-8 border border-green-200 text-center">
         <span class="material-symbols-rounded text-green-500 text-5xl mb-4 block" style="font-variation-settings:'FILL' 1">task_alt</span>
         <h2 class="text-xl font-black text-green-800 mb-2">{{ $t('ชำระครบทุกงวดแล้ว!') }}</h2>
         <p class="text-sm font-bold text-green-600">{{ $t('ขอบคุณที่ชำระเงินครบถ้วน เตรียมตัวออกทริปได้เลย') }}</p>

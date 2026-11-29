@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('ทริปเดือน{p}', { p: data.month_label || '' })"
       :crumb-label="$t('ปฏิทินทริป')"
@@ -13,7 +13,7 @@
           <span class="material-symbols-rounded icon-18">content_copy</span> {{ $t('ก๊อปรายการเป็นข้อความ') }} </button>
       </template>
     </PageHeader>
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <!-- เลือกเดือน -->
       <div class="flex gap-2 overflow-x-auto scrollbar-none pb-1 mb-6">
@@ -39,7 +39,7 @@
 
       <template v-else>
         <!-- ทริปไฟไหม้ -->
-        <section v-if="data.hot?.length" class="mb-8">
+        <section v-if="data.hot?.length" class="mb-6 sm:mb-8">
           <div class="flex items-baseline gap-2 mb-1">
             <h2 class="text-lg font-bold text-[#1a1c1c]">{{ $t('🔥 ทริปไฟไหม้') }}</h2>
             <span class="text-xs text-[#505E5E]">{{ $t('ออกเดินทางใน {hot_days} วัน · ยังมีที่ว่าง', { hot_days: data.hot_days }) }}</span>
@@ -82,7 +82,7 @@
         </section>
 
         <!-- ไม่มีรอบในเดือนนี้ -->
-        <div v-if="!data.days?.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+        <div v-if="!data.days?.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">calendar_month</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('เดือนนี้ยังไม่มีรอบเปิดจอง') }}</p>
           <p class="text-[#505E5E] text-sm mb-4">{{ $t('ลองดูเดือนถัดไป หรือทักทีมงานให้ช่วยจัดรอบให้ได้เลยครับ') }}</p>
@@ -154,7 +154,7 @@
         </section>
       </template>
 
-      <div class="mt-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 text-center">
+      <div class="mt-6 sm:mt-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 text-center">
         <p class="text-[#1a1c1c] font-bold mb-1">{{ $t('ไม่เจอวันที่สะดวก?') }}</p>
         <p class="text-[#505E5E] text-sm mb-4">{{ $t('บอกวันที่ไหวกับจำนวนคน เดี๋ยวทีมงานช่วยจัดรอบให้ครับ') }}</p>
         <div class="flex flex-wrap gap-2 justify-center">

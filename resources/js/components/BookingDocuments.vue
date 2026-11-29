@@ -1,7 +1,7 @@
 <template>
   <!-- ทริปที่ไม่ได้ขอเอกสารอะไร ไม่ต้องมีกล่องนี้เลย -->
   <section v-if="requirements.length" class="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden">
-    <div class="px-8 py-5 border-b border-gray-100 flex items-center gap-3"
+    <div class="px-6 sm:px-8 py-5 border-b border-gray-100 flex items-center gap-3"
       :class="hasMissing ? 'bg-amber-50' : 'bg-gray-50'">
       <span class="material-symbols-rounded text-[22px]"
         :class="hasMissing ? 'text-amber-600' : 'text-violet-600'">attach_file</span>

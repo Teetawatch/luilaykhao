@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHero
       image="/images/landscape.webp"
       :title="$t('ที่พักชุมชนใกล้ทริป')"
@@ -53,7 +53,7 @@
 
       <p v-if="filters.trip && !loading" class="mt-6 text-sm font-bold text-[var(--color-text-mid)]"> {{ $t('ที่พักใกล้ทริปที่คุณดูอยู่') }} </p>
 
-      <div v-if="loading" class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-hidden="true">
+      <div v-if="loading" class="mt-6 sm:mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-hidden="true">
         <div v-for="i in 6" :key="i" class="rounded-3xl bg-white border border-[var(--color-sand-dark)] overflow-hidden">
           <div class="aspect-[4/3] shimmer"></div>
           <div class="p-5 space-y-3">
@@ -63,7 +63,7 @@
         </div>
       </div>
 
-      <div v-else-if="!stays.length" class="mt-8 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-16 text-center">
+      <div v-else-if="!stays.length" class="mt-6 sm:mt-8 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-10 sm:py-16 text-center">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
           <span class="material-symbols-rounded icon-32">cottage</span>
         </span>
@@ -71,7 +71,7 @@
         <p class="mt-1 text-sm text-[var(--color-text-muted)]">{{ $t('เรากำลังชวนชุมชนใหม่ ๆ มาร่วม ลองล้างตัวกรองดูก่อนนะครับ') }}</p>
       </div>
 
-      <div v-else v-reveal.stagger class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div v-else v-reveal.stagger class="mt-6 sm:mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <router-link v-for="stay in stays" :key="stay.id" :to="`/stays/${stay.slug}`" class="stay-card group">
           <div class="zoom-media relative aspect-[4/3] bg-[var(--color-primary)]">
             <img v-if="stay.cover_image" :src="stay.cover_image" :alt="stay.name" loading="lazy" class="h-full w-full object-cover" />

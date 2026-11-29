@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24 print:bg-white print:pb-0">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24 print:bg-white print:pb-0">
     <PageHero
       class="print:hidden"
       image="/images/hiking.webp"
@@ -18,7 +18,7 @@
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
         <!-- ── ข้างซ้าย: ตัวเลือก + ความคืบหน้า (ค้างไว้ระหว่างเลื่อนบนจอใหญ่) ── -->
-        <aside class="relative z-10 -mt-8 lg:col-span-4 print:hidden">
+        <aside class="relative z-10 mt-5 lg:col-span-4 print:hidden">
           <div class="space-y-4 lg:sticky lg:top-24">
             <section class="side-card">
               <div class="flex items-center gap-5">
@@ -71,7 +71,7 @@
         </aside>
 
         <!-- ── รายการ ── -->
-        <div class="pt-2 lg:col-span-8 lg:pt-10 print:pt-0">
+        <div class="pt-2 lg:col-span-8 lg:pt-5 print:pt-0">
           <Transition name="done-banner">
             <div v-if="isDone" class="done-banner print:hidden">
               <span class="done-banner__icon material-symbols-rounded">celebration</span>
@@ -130,7 +130,7 @@
         </div>
       </div>
 
-      <GuideNextLinks current="/checklist" class="mt-20 print:hidden" />
+      <GuideNextLinks current="/checklist" class="mt-12 sm:mt-20 print:hidden" />
     </div>
   </div>
 </template>

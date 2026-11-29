@@ -149,10 +149,10 @@
             </div>
 
             <ul ref="listEl" class="hs-list" role="listbox" :aria-label="$t('ทริปทั้งหมด')">
-              <li v-if="loading && !tripOptions.length" class="px-4 py-8 text-center text-sm text-gray-400">
+              <li v-if="loading && !tripOptions.length" class="px-4 py-6 sm:py-8 text-center text-sm text-gray-400">
                 {{ $t('กำลังโหลดทริป...') }}
               </li>
-              <li v-else-if="!tripOptions.length" class="px-4 py-8 text-center text-sm text-gray-500">
+              <li v-else-if="!tripOptions.length" class="px-4 py-6 sm:py-8 text-center text-sm text-gray-500">
                 {{ $t('ไม่พบทริปที่ตรงกับ “{tripQuery}”', { tripQuery }) }}
               </li>
               <li
@@ -211,7 +211,7 @@
             </div>
 
             <ul ref="listEl" class="hs-list" role="listbox" :aria-label="$t('รอบวันเดินทาง')">
-              <li v-if="!selectedTrip" class="px-6 py-10 text-center">
+              <li v-if="!selectedTrip" class="px-6 py-7 sm:py-10 text-center">
                 <span class="material-symbols-rounded hs-ico hs-ico--lg text-gray-300">explore</span>
                 <p class="mt-2 text-sm text-gray-500">{{ $t('เลือกทริปก่อน แล้วรอบที่ยังว่างจะขึ้นตรงนี้') }}</p>
                 <button
@@ -227,7 +227,7 @@
                 <span v-for="n in 3" :key="n" class="block h-14 rounded-2xl bg-gray-100 animate-pulse"></span>
               </li>
 
-              <li v-else-if="!schedules.length" class="px-6 py-10 text-center text-sm text-gray-500">
+              <li v-else-if="!schedules.length" class="px-6 py-7 sm:py-10 text-center text-sm text-gray-500">
                 {{ $t('รอบของทริปนี้เต็มหรือยังไม่เปิดขาย —') }}
                 <button type="button" class="font-bold text-[var(--color-accent)] hover:underline" @click="goBook">
                   {{ $t('ดูรายละเอียดทริป') }}

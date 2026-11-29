@@ -17,9 +17,9 @@
     <!-- ══════════════════════════════════════════
          PROBLEMS SECTION
     ══════════════════════════════════════════ -->
-    <section id="problems" class="scroll-mt-20 py-16 md:py-24">
+    <section id="problems" class="scroll-mt-20 py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-16">
 
           <!-- หัวข้อ — ค้างอยู่ทางซ้ายบนจอใหญ่ระหว่างเลื่อนดูรายการ -->
           <header class="lg:col-span-4 reveal-section">
@@ -31,7 +31,7 @@
               <h2 class="mt-3 text-3xl md:text-4xl font-extrabold text-[var(--color-text-dark)] leading-tight tracking-tight">
                 {{ content.section_title }}
               </h2>
-              <div v-if="problems.length" class="mt-8 flex items-end gap-3">
+              <div v-if="problems.length" class="mt-6 sm:mt-8 flex items-end gap-3">
                 <span class="text-6xl font-extrabold leading-none text-[var(--color-text-dark)] tabular-nums">{{ problems.length }}</span>
                 <span class="pb-1.5 text-sm font-bold text-[var(--color-text-muted)] leading-snug"> {{ $t('อุปสรรคที่ทำให้') }}<br />{{ $t('ทริปไม่ได้เกิดขึ้น') }} </span>
               </div>
@@ -71,9 +71,9 @@
     <!-- ══════════════════════════════════════════
          QUOTE SECTION
     ══════════════════════════════════════════ -->
-    <section v-if="quote" class="pb-16 md:pb-24">
+    <section v-if="quote" class="pb-10 sm:pb-16 md:pb-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="reveal-section relative overflow-hidden rounded-[2rem] bg-[var(--color-primary)] px-6 py-12 sm:px-10 md:px-16 md:py-16">
+        <div class="reveal-section relative overflow-hidden rounded-[2rem] bg-[var(--color-primary)] px-6 py-8 sm:py-12 sm:px-10 md:px-16 md:py-16">
           <span class="material-symbols-rounded pointer-events-none absolute -top-6 right-4 md:right-10 text-[160px] md:text-[220px] leading-none text-white/[0.06] select-none" aria-hidden="true">format_quote</span>
 
           <div class="relative max-w-3xl">
@@ -85,7 +85,7 @@
               “{{ quote }}”
             </blockquote>
 
-            <div v-if="content.cta_label" class="mt-10 flex flex-wrap items-center gap-3">
+            <div v-if="content.cta_label" class="mt-7 sm:mt-10 flex flex-wrap items-center gap-3">
               <router-link
                 to="/goal"
                 class="inline-flex items-center gap-2 rounded-2xl bg-[var(--color-accent-light)] px-6 py-3.5 text-[15px] font-bold text-[var(--color-primary)] transition-colors hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-accent-light)]/40"

@@ -1,22 +1,22 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('สมุดสะสมการเดินทาง')"
       :subtitle="$t('ทุกทริปที่คุณเดินจบแล้ว รวมกันเป็นตัวเลขของคุณเอง')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-3xl px-4 sm:px-6"
     />
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <!-- Loading -->
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <template v-else>
         <!-- ยังไม่มีทริปที่จบ -->
-        <div v-if="!stats?.trips_count" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+        <div v-if="!stats?.trips_count" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">hiking</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('สมุดยังว่างอยู่') }}</p>
           <p class="text-[#505E5E] text-sm mb-5"> {{ $t('พอคุณเดินจบทริปแรก ตัวเลขและตราสะสมจะเริ่มบันทึกลงที่นี่เอง') }} </p>

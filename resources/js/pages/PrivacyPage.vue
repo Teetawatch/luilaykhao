@@ -12,12 +12,12 @@
     </PageHero>
 
     <!-- CONTENT -->
-    <section class="py-10 md:py-16">
+    <section class="py-7 sm:py-10 md:py-16">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
         <aside class="lg:col-span-3 print:hidden">
           <DocToc :target="doc" />
         </aside>
-        <article ref="doc" class="legal-doc lg:col-span-9 min-w-0 bg-white rounded-3xl p-6 sm:p-8 md:p-12 border border-[var(--color-sand-dark)] space-y-12">
+        <article ref="doc" class="legal-doc lg:col-span-9 min-w-0 bg-white rounded-3xl p-6 sm:p-8 md:p-12 border border-[var(--color-sand-dark)] space-y-8 sm:space-y-12">
 
           <!-- ผู้ควบคุมข้อมูลส่วนบุคคล — PDPA บังคับให้ระบุ ไม่ใช่ของประดับ -->
           <div class="rounded-2xl border border-[var(--color-sand-dark)] bg-[var(--color-sand)] p-6 space-y-3">
@@ -137,7 +137,7 @@
             <p class="text-[var(--color-text-mid)] leading-relaxed"> {{ $t('บัญชีผู้ใช้มีไว้สำหรับผู้ที่มีอายุ 18 ปีขึ้นไป ผู้เดินทางที่เป็นผู้เยาว์ต้องจองผ่านผู้ปกครอง ซึ่งเป็นผู้ให้ข้อมูลและความยินยอมแทน') }} </p>
           </div>
 
-          <div class="pt-8 border-t border-[var(--color-sand-dark)] space-y-4">
+          <div class="pt-6 sm:pt-8 border-t border-[var(--color-sand-dark)] space-y-4">
             <h2 class="text-xl font-extrabold text-[var(--color-text-dark)] flex items-center gap-3">
               <span class="w-2 h-6 bg-[var(--color-accent)] rounded-full"></span> {{ $t('ติดต่อเราเรื่องข้อมูลส่วนบุคคล') }} </h2>
             <div class="flex flex-col sm:flex-row gap-4">

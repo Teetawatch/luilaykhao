@@ -1,10 +1,10 @@
 <template>
   <!-- ปลายทางยอดนิยม — นับจากทริปที่เปิดอยู่จริง จัดเป็นโมเสก (ใบแรกใหญ่ 2x2)
        แตะแล้วไปหน้าทริปทั้งหมดที่ค้นด้วยชื่อจังหวัด (TripController ค้นคอลัมน์ location ด้วย) -->
-  <section v-if="places.length >= 3" class="bg-white py-16 md:py-24">
+  <section v-if="places.length >= 3" class="bg-white py-10 sm:py-16 md:py-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <SectionTitle
-        class="mb-10 md:mb-12"
+        class="mb-7 sm:mb-10 md:mb-12"
         :title="$t('ปลายทางยอดนิยม')"
         :subtitle="$t('จังหวัดที่มีทริปเปิดให้จองมากที่สุดตอนนี้')"
       />

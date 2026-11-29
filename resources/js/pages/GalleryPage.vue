@@ -6,17 +6,17 @@
       image="/images/landscape.webp"
     />
 
-    <section class="py-14 md:py-20">
+    <section class="py-9 sm:py-14 md:py-20">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
 
         <!-- Loading -->
-        <div v-if="loading" class="text-center py-24">
+        <div v-if="loading" class="text-center py-14 sm:py-24">
           <div class="w-14 h-14 border-4 border-white border-t-[var(--color-accent)] rounded-full animate-spin mx-auto"></div>
           <p class="mt-6 text-[var(--color-text-dark)] font-extrabold">{{ $t('กำลังโหลดรูป...') }}</p>
         </div>
 
         <!-- Error -->
-        <div v-else-if="error" class="text-center py-20 bg-red-50 rounded-[2rem] border border-red-100">
+        <div v-else-if="error" class="text-center py-12 sm:py-20 bg-red-50 rounded-[2rem] border border-red-100">
           <span class="material-symbols-rounded text-5xl text-red-300 mb-4">wifi_off</span>
           <h3 class="text-xl font-extrabold text-[var(--color-text-dark)] mb-2">{{ $t('โหลดภาพไม่สำเร็จ') }}</h3>
           <p class="text-[var(--color-text-muted)] font-medium mb-6">{{ error }}</p>
@@ -25,7 +25,7 @@
         </div>
 
         <!-- Empty -->
-        <div v-else-if="images.length === 0" class="text-center py-20 bg-white rounded-[2rem] border border-dashed border-[var(--color-sand-dark)]">
+        <div v-else-if="images.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[2rem] border border-dashed border-[var(--color-sand-dark)]">
           <span class="material-symbols-rounded text-5xl text-[var(--color-text-muted)] mb-4">photo_library</span>
           <h3 class="text-xl font-extrabold text-[var(--color-text-dark)] mb-2">{{ $t('ยังไม่มีรูปจากผู้ร่วมทริป') }}</h3>
           <p class="text-[var(--color-text-muted)] font-medium">{{ $t('รูปจะขึ้นที่นี่เมื่อมีคนกลับจากทริปแล้วรีวิวพร้อมแนบรูป') }}</p>
@@ -33,7 +33,7 @@
 
         <template v-else>
           <!-- ที่มาของรูป — บอกตรง ๆ ว่านี่ไม่ใช่รูปที่ทีมงานคัดมา -->
-          <p class="text-center text-sm font-bold text-[var(--color-text-muted)] mb-8">
+          <p class="text-center text-sm font-bold text-[var(--color-text-muted)] mb-6 sm:mb-8">
             {{ $t('{total} รูป จากรีวิวของผู้ร่วมทริป · เรียงตามวันที่ไปล่าสุด', { total: total.toLocaleString() }) }} </p>
 
           <!-- Justified rows -->
@@ -60,7 +60,7 @@
             </button>
           </div>
 
-          <div v-if="hasMore" class="mt-10 text-center">
+          <div v-if="hasMore" class="mt-7 sm:mt-10 text-center">
             <button
               @click="loadMore"
               :disabled="loadingMore"

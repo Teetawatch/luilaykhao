@@ -1,10 +1,10 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <div v-if="loading" aria-hidden="true">
       <div class="h-[46vh] min-h-[340px] shimmer"></div>
     </div>
 
-    <div v-else-if="notFound" class="max-w-xl mx-auto px-4 pt-24 text-center">
+    <div v-else-if="notFound" class="max-w-xl mx-auto px-4 pt-14 sm:pt-24 text-center">
       <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
         <span class="material-symbols-rounded icon-32">cottage</span>
       </span>
@@ -23,7 +23,7 @@
           <span class="truncate text-white">{{ stay.name }}</span>
         </nav>
         <div class="flex-1"></div>
-        <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6 md:px-8">
+        <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-7 sm:pb-10 sm:px-6 md:px-8">
           <div class="flex flex-wrap gap-2">
             <span class="hero-tag">{{ stay.type_label }}</span>
           </div>
@@ -36,9 +36,9 @@
         </div>
       </section>
 
-      <div class="mx-auto max-w-6xl px-4 sm:px-6 md:px-8 mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 md:px-8 mt-6 sm:mt-8 grid gap-6 sm:gap-8 lg:grid-cols-[1fr_380px]">
         <!-- ── เนื้อหา ── -->
-        <div class="min-w-0 space-y-10">
+        <div class="min-w-0 space-y-7 sm:space-y-10">
           <section v-if="stay.summary || stay.description">
             <h2 class="section-kicker">{{ $t('ที่พักนี้') }}</h2>
             <p v-if="stay.summary" class="mt-3 text-lg font-bold text-[var(--color-text-dark)]">{{ stay.summary }}</p>

@@ -1,13 +1,13 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-8 pb-32 font-anuphan">
+  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-anuphan">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
-      <div v-if="loading" class="flex justify-center py-24">
+      <div v-if="loading" class="flex justify-center py-14 sm:py-24">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
       <!-- ลิงก์ไม่มีอยู่ -->
-      <div v-else-if="notFound" class="bg-white rounded-[24px] border border-[#E8EEEF] p-8 text-center">
+      <div v-else-if="notFound" class="bg-white rounded-[24px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-4xl text-[#E11D48]">link_off</span>
         <h1 class="text-xl font-black text-[#1a1c1c] mt-3 mb-2">{{ $t('ใช้ลิงก์นี้ไม่ได้') }}</h1>
         <p class="text-sm text-[#505E5E] leading-relaxed mb-6">{{ notFound }}</p>

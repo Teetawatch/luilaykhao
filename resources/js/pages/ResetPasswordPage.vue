@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-sand/20">
+  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-sand/20">
     <div class="w-full max-w-md">
-      <div class="bg-white rounded-3xl p-8 border border-sand-dark/30">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 border border-sand-dark/30">
 
-        <div class="text-center mb-8">
+        <div class="text-center mb-6 sm:mb-8">
           <div class="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mx-auto mb-5">
             <i class="fa-solid fa-lock-open text-accent text-2xl"></i>
           </div>

@@ -1,19 +1,19 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('กลุ่มไปด้วยกัน')"
       :subtitle="$t('กลุ่มที่คุณตั้งเองหรือถูกเพื่อนชวน แต่ละคนเลือกที่นั่งของตัวเอง แล้วค่อยจองรวมทีเดียว')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-2xl px-4 sm:px-6"
     />
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
       </div>
 
-      <div v-else-if="!plans.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+      <div v-else-if="!plans.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">group</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีกลุ่ม') }}</p>
         <p class="text-[#505E5E] text-sm mb-5"> {{ $t('เปิดหน้าทริปที่อยากไป แล้วกด "ชวนเพื่อนไปด้วยกัน" เพื่อตั้งกลุ่มแรกของคุณ') }} </p>

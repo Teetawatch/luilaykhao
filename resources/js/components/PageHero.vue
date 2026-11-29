@@ -27,7 +27,7 @@
 
         <slot />
 
-        <div v-if="$slots.actions" class="mt-9 flex flex-wrap items-center gap-3">
+        <div v-if="$slots.actions" class="mt-6 sm:mt-9 flex flex-wrap items-center gap-3">
           <slot name="actions" />
         </div>
       </div>

@@ -1,14 +1,14 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32 font-anuphan">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan">
     <PageHeader
       :title="$t('ชวนเพื่อน รับแต้ม')"
       :subtitle="$t('แชร์โค้ดให้เพื่อน เมื่อเพื่อนจองทริปแรกสำเร็จ รับแต้มทั้งคู่')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-2xl px-4 sm:px-6"
     />
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
-      <div v-if="loading" class="flex justify-center py-24">
+      <div v-if="loading" class="flex justify-center py-14 sm:py-24">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
@@ -90,7 +90,7 @@
             </div>
           </div>
         </div>
-        <div v-else class="bg-white rounded-[20px] border border-dashed border-[#E8EEEF] p-8 text-center">
+        <div v-else class="bg-white rounded-[20px] border border-dashed border-[#E8EEEF] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-4xl text-[#A0B0B0] mb-2">group_add</span>
           <p class="text-sm font-bold text-[#505E5E]">{{ $t('ยังไม่มีเพื่อนที่ชวน — แชร์โค้ดด้านบนได้เลย!') }}</p>
         </div>

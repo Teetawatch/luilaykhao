@@ -1,12 +1,12 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('รีวิวของฉัน')"
       :subtitle="$t('แบ่งปันประสบการณ์การเดินทางของคุณ')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-3xl px-4 sm:px-6"
     />
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <!-- Write Review Modal -->
       <div v-if="showModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
@@ -48,7 +48,7 @@
           </div>
 
           <!-- Image Upload -->
-          <div class="mb-8">
+          <div class="mb-6 sm:mb-8">
             <label class="text-sm font-bold text-[#1a1c1c] mb-3 flex items-center justify-between" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
               <span>{{ $t('สมุดภาพ (สูงสุด 5 รูป)') }}</span>
               <span class="text-xs font-normal text-[#889696]">{{ $t('{imagesCount}/5 รูป', { imagesCount: form.images.length }) }}</span>
@@ -94,14 +94,14 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', 'Anuphan', sans-serif;">{{ $t('กำลังโหลดข้อมูลรีวิว...') }}</p>
       </div>
 
       <template v-else>
         <!-- Pending Reviews -->
-        <div v-if="pendingBookings.length > 0" class="mb-10">
+        <div v-if="pendingBookings.length > 0" class="mb-7 sm:mb-10">
           <h2 class="text-xl font-bold text-[#1a1c1c] mb-4 flex items-center gap-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
             <span class="material-symbols-rounded text-[#D97706]">pending_actions</span> {{ $t('รอการรีวิว ({pendingBookingsCount})', { pendingBookingsCount: pendingBookings.length }) }} </h2>
           <div class="space-y-4">
@@ -141,7 +141,7 @@
           <h2 class="text-xl font-bold text-[#1a1c1c] mb-4 flex items-center gap-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
             <span class="material-symbols-rounded text-[var(--color-accent)]">reviews</span> {{ $t('รีวิวที่เขียนแล้ว ({myReviewsCount})', { myReviewsCount: myReviews.length }) }} </h2>
 
-           <div v-if="myReviews.length === 0 && pendingBookings.length === 0" class="text-center py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
+           <div v-if="myReviews.length === 0 && pendingBookings.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
              <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
                <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">rate_review</span>
              </div>

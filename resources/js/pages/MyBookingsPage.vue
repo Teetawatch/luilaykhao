@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32 font-anuphan relative overflow-hidden">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan relative overflow-hidden">
     <PageHeader
       :title="$t('การจองของฉัน')"
       :subtitle="$t('ดูสถานะการจอง ชำระเงินงวดถัดไป และตั๋วเดินทางของทุกทริปได้ที่นี่')"
@@ -14,13 +14,13 @@
       </template>
     </PageHeader>
 
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-8 relative z-10">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 relative z-10">
 
       <!-- คิวรอที่นั่งของฉัน -->
       <MyWaitlist />
 
       <!-- Tabs -->
-      <div class="flex gap-1.5 mb-8 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-fit border border-[#E8EEEF]">
+      <div class="flex gap-1.5 mb-6 sm:mb-8 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-fit border border-[#E8EEEF]">
         <button
           @click="activeTab = 'upcoming'"
           class="px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2"
@@ -46,13 +46,13 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="bookingStore.loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="bookingStore.loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูลการจอง...') }}</p>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="filteredBookings.length === 0" class="text-center py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
+      <div v-else-if="filteredBookings.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
         <div class="relative z-10 flex flex-col items-center px-4">
           <div class="w-24 h-24 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5 border border-[#E8EEEF]">
             <span class="material-symbols-rounded text-[44px] text-[#8FA5A5]">
@@ -352,7 +352,7 @@
         </article>
 
         <!-- Pagination -->
-        <nav v-if="lastPage > 1" class="flex justify-center items-center mt-8 gap-2" :aria-label="$t('หน้าของรายการจอง')">
+        <nav v-if="lastPage > 1" class="flex justify-center items-center mt-6 sm:mt-8 gap-2" :aria-label="$t('หน้าของรายการจอง')">
           <button
             :disabled="currentPage === 1"
             @click="load(currentPage - 1)"

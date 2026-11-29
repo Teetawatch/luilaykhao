@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-sand/20">
+  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-sand/20">
     <div class="w-full max-w-md">
-      <div class="bg-white rounded-3xl p-8 border border-sand-dark/30">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 border border-sand-dark/30">
 
-        <div class="text-center mb-8">
+        <div class="text-center mb-6 sm:mb-8">
           <div class="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mx-auto mb-5">
             <i class="fa-solid fa-key text-accent text-2xl"></i>
           </div>
@@ -66,7 +66,7 @@
           </button>
         </form>
 
-        <div class="mt-8 text-center border-t border-sand-dark/50 pt-6">
+        <div class="mt-6 sm:mt-8 text-center border-t border-sand-dark/50 pt-6">
           <router-link to="/login" class="text-sm text-accent hover:text-accent-mid font-semibold inline-flex items-center gap-1.5">
             <i class="fa-solid fa-arrow-left text-xs"></i>
             {{ $t('กลับไปหน้าเข้าสู่ระบบ') }}

@@ -1,8 +1,8 @@
 <template>
-  <section v-if="photos.length" class="bg-[var(--color-sand)] py-12 md:py-16">
+  <section v-if="photos.length" class="bg-[var(--color-sand)] py-8 sm:py-12 md:py-16">
     <div class="max-w-7xl mx-auto px-6 md:px-8">
       <SectionTitle
-        class="mb-8 md:mb-10"
+        class="mb-6 sm:mb-8 md:mb-10"
         :title="$t('รูปจริงจากคนที่ไปมาแล้ว')"
         :subtitle="$t('จากทริปที่เพิ่งกลับมา ผู้ร่วมทริปถ่ายและโพสต์เอง')"
       >
@@ -29,7 +29,7 @@
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
           <!-- แถบล่างพอให้อ่านชื่อออก ไม่คลุมทั้งรูป -->
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8">
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-6 sm:pt-8">
             <div class="text-white text-[12px] font-bold leading-tight line-clamp-1">
               {{ photo.tripTitle }}
             </div>

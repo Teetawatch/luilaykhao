@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-24">
+  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHero
       image="/images/phusoidao.webp"
       :title="$t('เดือนไหนไปไหนดี')"
@@ -12,7 +12,7 @@
         <div class="h-56 rounded-3xl shimmer"></div>
       </div>
 
-      <div v-else-if="!hasAnyData" class="relative z-10 -mt-7 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-16 text-center">
+      <div v-else-if="!hasAnyData" class="relative z-10 -mt-7 rounded-3xl bg-white border border-[var(--color-sand-dark)] px-6 py-10 sm:py-16 text-center">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
           <span class="material-symbols-rounded icon-32">calendar_month</span>
         </span>
@@ -43,7 +43,7 @@
         </div>
 
         <Transition :name="direction > 0 ? 'month-next' : 'month-prev'" mode="out-in">
-          <div v-if="active" :key="active.month" class="mt-8">
+          <div v-if="active" :key="active.month" class="mt-6 sm:mt-8">
             <!-- หัวเดือน -->
             <section class="month-head">
               <div class="min-w-0">
@@ -70,7 +70,7 @@
             </section>
 
             <!-- ที่ที่ควรไป -->
-            <section v-if="active.best.length" class="mt-8">
+            <section v-if="active.best.length" class="mt-6 sm:mt-8">
               <h3 class="section-kicker">{{ $t('ช่วงที่ควรไป') }}</h3>
               <div v-reveal.stagger class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 <router-link v-for="place in active.best" :key="place.id" :to="`/places/${place.slug}`" class="best-card group">
@@ -90,7 +90,7 @@
             </section>
 
             <!-- ที่ที่ปิด -->
-            <section v-if="active.closed.length" class="mt-8 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6">
+            <section v-if="active.closed.length" class="mt-6 sm:mt-8 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6">
               <h3 class="flex items-center gap-2 text-[15px] font-extrabold text-[#B42318]">
                 <span class="material-symbols-rounded icon-20">block</span> {{ $t('ปิดในเดือนนี้') }} </h3>
               <p class="mt-1 text-[13px] text-[var(--color-text-muted)]">{{ $t('อย่าเพิ่งวางแผนไป ยังเข้าไม่ได้') }}</p>
@@ -110,7 +110,7 @@
         </Transition>
 
         <!-- ภาพรวมทั้งปี — ทุกสถานที่ในตารางเดียว กดหัวเดือนเพื่อดูรายละเอียดเดือนนั้น -->
-        <section v-if="yearRows.length" v-reveal class="mt-16 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6 md:p-8">
+        <section v-if="yearRows.length" v-reveal class="mt-10 sm:mt-16 rounded-3xl border border-[var(--color-sand-dark)] bg-white p-6 md:p-8">
           <h3 class="section-kicker">{{ $t('ภาพรวมทั้งปี') }}</h3>
           <p class="mt-1 text-[13px] text-[var(--color-text-muted)]">{{ $t('เขียว = ช่วงที่ควรไป · แดง = ปิด · เทา = ไปได้แต่ไม่ใช่ช่วงพีค') }}</p>
 
@@ -139,7 +139,7 @@
         <p class="mt-6 text-center text-[13px] text-[var(--color-text-muted)]"> {{ $t('ข้อมูลช่วงปิดอ้างอิงประกาศของอุทยาน อาจเปลี่ยนได้ตามสภาพอากาศแต่ละปี') }} </p>
       </template>
 
-      <GuideNextLinks current="/seasons" class="mt-20" />
+      <GuideNextLinks current="/seasons" class="mt-12 sm:mt-20" />
     </div>
   </div>
 </template>

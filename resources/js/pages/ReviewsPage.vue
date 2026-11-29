@@ -1,5 +1,5 @@
 <template>
-  <div class="reviews-page font-anuphan bg-[var(--color-sand)] min-h-screen pb-20">
+  <div class="reviews-page font-anuphan bg-[var(--color-sand)] min-h-screen pb-12 sm:pb-20">
 
     <!-- ══════════════════════════════════════════
          HEADER
@@ -16,7 +16,7 @@
       </template>
     </PageHero>
 
-    <div id="reviews" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-10 scroll-mt-20">
+    <div id="reviews" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 md:pt-10 scroll-mt-20">
 
       <!-- ══════════════════════════════════════════
            OVERVIEW
@@ -135,7 +135,7 @@
           </div>
 
           <!-- Error -->
-          <div v-else-if="error" class="mt-4 rounded-3xl border border-[var(--color-sand-dark)] bg-white px-6 py-14 text-center">
+          <div v-else-if="error" class="mt-4 rounded-3xl border border-[var(--color-sand-dark)] bg-white px-6 py-9 sm:py-14 text-center">
             <span class="material-symbols-rounded text-5xl text-[var(--color-text-muted)]/50">wifi_off</span>
             <h2 class="mt-3 text-lg font-extrabold text-[var(--color-text-dark)]">{{ $t('โหลดรีวิวไม่สำเร็จ') }}</h2>
             <p class="mt-1 text-sm text-[var(--color-text-muted)]">{{ error }}</p>
@@ -144,7 +144,7 @@
           </div>
 
           <!-- Empty -->
-          <div v-else-if="!reviews.length" class="mt-4 rounded-3xl border border-dashed border-[var(--color-sand-dark)] bg-white px-6 py-14 text-center">
+          <div v-else-if="!reviews.length" class="mt-4 rounded-3xl border border-dashed border-[var(--color-sand-dark)] bg-white px-6 py-9 sm:py-14 text-center">
             <span class="material-symbols-rounded text-5xl text-[var(--color-text-muted)]/50">rate_review</span>
             <h2 class="mt-3 text-lg font-extrabold text-[var(--color-text-dark)]">{{ hasFilter ? $t('ไม่มีรีวิวที่ตรงกับตัวกรองนี้') : $t('ยังไม่มีรีวิว') }}</h2>
             <p class="mt-1 text-sm text-[var(--color-text-muted)]">{{ hasFilter ? $t('ลองเลือกตัวกรองอื่นดูนะครับ') : $t('รีวิวที่ผ่านการอนุมัติแล้วจะแสดงที่หน้านี้') }}</p>
@@ -265,7 +265,7 @@
           </div>
 
           <!-- Pagination -->
-          <nav v-if="!error && lastPage > 1" class="mt-8 flex justify-center items-center gap-1.5" :aria-label="$t('หน้ารีวิว')">
+          <nav v-if="!error && lastPage > 1" class="mt-6 sm:mt-8 flex justify-center items-center gap-1.5" :aria-label="$t('หน้ารีวิว')">
             <button type="button" class="page-btn" :disabled="currentPage <= 1 || loading" :aria-label="$t('หน้าก่อนหน้า')" @click="goToPage(currentPage - 1)">
               <span class="material-symbols-rounded">chevron_left</span>
             </button>
@@ -287,7 +287,7 @@
           </nav>
 
           <!-- CTA -->
-          <div class="mt-10 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white flex flex-col md:flex-row md:items-center gap-5">
+          <div class="mt-7 sm:mt-10 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white flex flex-col md:flex-row md:items-center gap-5">
             <div class="flex-1">
               <p class="font-extrabold text-xl">{{ $t('เคยไปทริปกับเราแล้ว?') }}</p>
               <p class="mt-1 text-sm md:text-base text-white/70 leading-relaxed">{{ $t('เล่าให้คนที่กำลังตัดสินใจฟังหน่อย รีวิวของคุณช่วยเขาได้มาก') }}</p>

@@ -50,7 +50,7 @@
           <section>
             <p class="text-sm font-bold text-[#1a1c1c] mb-2.5">{{ $t('เลือกรอบเดินทางใหม่') }}</p>
 
-            <div v-if="loading" class="py-10 flex justify-center">
+            <div v-if="loading" class="py-7 sm:py-10 flex justify-center">
               <div class="w-8 h-8 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
             </div>
 

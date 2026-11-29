@@ -1,12 +1,12 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('ฟีดจากนักเดินทาง')"
       :subtitle="$t('รูปที่คนไปมาแล้วโพสต์เอง ไม่ได้ผ่านการคัดของทีมงาน')"
       :crumbs="[{ to: '/reviews', label: $t('รีวิว & ชุมชน') }]"
       container="max-w-5xl px-4 sm:px-6"
     />
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <div v-else-if="!posts.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-8 text-center">
+      <div v-else-if="!posts.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">photo_library</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีโพสต์ในฟีด') }}</p>
         <p class="text-[#505E5E] text-sm">{{ $t('พอมีคนกลับจากทริปและแชร์รูป จะขึ้นที่นี่') }}</p>
@@ -105,7 +105,7 @@
           </article>
         </div>
 
-        <div v-if="hasMore" class="mt-8 text-center">
+        <div v-if="hasMore" class="mt-6 sm:mt-8 text-center">
           <button
             type="button"
             :disabled="loadingMore"

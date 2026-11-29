@@ -8,7 +8,7 @@
       :loading="loading"
     >
       <!-- Search -->
-      <div class="mt-8 relative max-w-xl">
+      <div class="mt-6 sm:mt-8 relative max-w-xl">
         <span class="material-symbols-rounded absolute left-4 top-1/2 -translate-y-1/2 text-[22px] text-[var(--color-text-muted)] pointer-events-none">search</span>
         <input
           v-model="query"
@@ -31,9 +31,9 @@
       </div>
     </PageHero>
 
-    <section class="py-12 md:py-20">
+    <section class="py-8 sm:py-12 md:py-20">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12">
 
           <!-- Categories -->
           <nav v-if="groups.length > 1" class="lg:col-span-3" :aria-label="$t('หมวดคำถาม')">
@@ -67,14 +67,14 @@
               <div v-for="n in 6" :key="n" class="h-16 rounded-2xl bg-white border border-[var(--color-sand-dark)] animate-pulse"></div>
             </div>
 
-            <div v-else-if="query && !matchCount" class="rounded-3xl border border-dashed border-[var(--color-sand-dark)] bg-white px-6 py-14 text-center">
+            <div v-else-if="query && !matchCount" class="rounded-3xl border border-dashed border-[var(--color-sand-dark)] bg-white px-6 py-9 sm:py-14 text-center">
               <span class="material-symbols-rounded text-5xl text-[var(--color-text-muted)]/50">search_off</span>
               <p class="mt-3 text-lg font-extrabold text-[var(--color-text-dark)]">{{ $t('ไม่พบคำถามที่ตรงกับคำค้นหา') }}</p>
               <p class="mt-1 text-sm text-[var(--color-text-muted)]">{{ $t('ลองใช้คำอื่น หรือถามทีมงานโดยตรงได้เลยครับ') }}</p>
               <button type="button" class="mt-5 rounded-xl border border-[var(--color-sand-dark)] px-5 py-2.5 text-sm font-bold text-[var(--color-text-dark)] hover:border-[var(--color-accent)]" @click="query = ''">{{ $t('ล้างคำค้นหา') }}</button>
             </div>
 
-            <div v-else class="space-y-10">
+            <div v-else class="space-y-7 sm:space-y-10">
               <section
                 v-for="group in visibleGroups"
                 :id="group.id"
@@ -110,7 +110,7 @@
             </div>
 
             <!-- Still need help -->
-            <div class="mt-12 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white flex flex-col md:flex-row md:items-center gap-5">
+            <div class="mt-8 sm:mt-12 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white flex flex-col md:flex-row md:items-center gap-5">
               <div class="flex-1">
                 <p class="text-xl font-extrabold">{{ content.footer_text || $t('ยังไม่เจอคำตอบที่ต้องการ?') }}</p>
                 <p class="mt-1 text-[15px] text-white/70">{{ $t('ทีมงานตอบทาง LINE {supportLine} · {supportHours}', { supportLine: supportLine(), supportHours: supportHours() }) }}</p>

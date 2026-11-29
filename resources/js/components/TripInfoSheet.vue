@@ -36,15 +36,15 @@
       </div>
 
       <div class="flex-1 overflow-y-auto px-4 py-4" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
-        <div v-if="loading" class="flex justify-center py-10">
+        <div v-if="loading" class="flex justify-center py-7 sm:py-10">
           <div class="w-7 h-7 border-[3px] border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         </div>
 
-        <p v-else-if="errorMsg" class="text-sm text-[#505E5E] text-center py-10">{{ errorMsg }}</p>
+        <p v-else-if="errorMsg" class="text-sm text-[#505E5E] text-center py-7 sm:py-10">{{ errorMsg }}</p>
 
         <!-- ── กำหนดการ ───────────────────────────────────────────────── -->
         <template v-else-if="active === 'itinerary'">
-          <p v-if="itineraryItems.length === 0" class="text-sm text-[#505E5E] text-center py-10"> {{ $t('ทีมงานจะลงกำหนดการให้ก่อนเดินทางครับ') }} </p>
+          <p v-if="itineraryItems.length === 0" class="text-sm text-[#505E5E] text-center py-7 sm:py-10"> {{ $t('ทีมงานจะลงกำหนดการให้ก่อนเดินทางครับ') }} </p>
 
           <template v-else>
             <!-- หมายเหตุเดียวกับหน้ากำหนดการในแอป: แผนนี้เป็นของทริป ไม่ใช่ของรอบ -->
@@ -107,7 +107,7 @@
 
         <!-- ── อาหาร (คำและตัวเลขมาจาก TripMealPlan ฝั่งเซิร์ฟเวอร์) ───────── -->
         <template v-else-if="active === 'meals'">
-          <p v-if="!info.meals" class="text-sm text-[#505E5E] text-center py-10">{{ pendingCopy('meals') }}</p>
+          <p v-if="!info.meals" class="text-sm text-[#505E5E] text-center py-7 sm:py-10">{{ pendingCopy('meals') }}</p>
 
           <template v-else>
             <div class="p-4 rounded-[16px] border border-[var(--color-accent)]/25 bg-[var(--color-accent)]/[0.04] mb-4">

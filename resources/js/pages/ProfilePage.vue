@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-24 font-anuphan">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-14 sm:pb-24 font-anuphan">
 
     <!-- ══════════════════════════════════════════
          PROFILE HEADER
@@ -9,7 +9,7 @@
         <img src="/images/khaochangphueak.webp" alt="" class="w-full h-full object-cover opacity-30" />
       </div>
 
-      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-24">
+      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-16 md:pt-24">
         <div class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 sm:p-6 md:p-8">
           <div class="flex flex-col md:flex-row md:items-center gap-6">
 

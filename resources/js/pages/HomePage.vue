@@ -35,7 +35,7 @@
         <div class="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/5"></div>
         <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/35 to-transparent"></div>
 
-        <div class="relative z-10 h-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-20 flex items-center pb-16 md:pb-20">
+        <div class="relative z-10 h-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-20 flex items-center pb-10 sm:pb-16 md:pb-20">
           <div class="hero-copy max-w-md sm:max-w-lg lg:max-w-xl">
             <p v-if="slide.kicker" class="hero-kicker flex flex-wrap items-center gap-2 mb-3">
               <span class="hero-badge">
@@ -166,7 +166,7 @@
         <!-- รายการสไลด์ด้านขวา (จอใหญ่) — เติมพื้นที่ว่างฝั่งขวา และบอกว่ามีทริปอะไรต่อจากนี้
              แถบเขียวใต้รายการที่เปิดอยู่ไล่ตามเวลาที่เหลือก่อนสไลด์เปลี่ยนเอง -->
         <div v-if="showHeroRail" class="absolute inset-0 z-20 pointer-events-none hidden lg:block">
-          <div class="h-full max-w-7xl mx-auto px-20 flex items-center justify-end pb-20">
+          <div class="h-full max-w-7xl mx-auto px-12 sm:px-20 flex items-center justify-end pb-12 sm:pb-20">
             <nav class="hero-rail pointer-events-auto" :aria-label="$t('เลือกสไลด์')">
               <div class="flex items-baseline justify-between px-1.5 pb-2">
                 <span class="text-[13px] font-bold text-white/90">{{ $t('ทริปแนะนำ') }}</span>
@@ -262,11 +262,11 @@
     <section
       v-if="visibleStats.length"
       ref="statsSection"
-      class="bg-[var(--color-primary)] py-16 md:py-20"
+      class="bg-[var(--color-primary)] py-10 sm:py-16 md:py-20"
     >
       <div class="max-w-7xl mx-auto px-6 md:px-8">
-        <SectionTitle dark class="mb-10 md:mb-12" :title="$t('ตัวเลขจากการเดินทางจริง')" :subtitle="$t('คำนวณจากรอบที่เดินทางจบแล้วในระบบ อัปเดตอัตโนมัติทุกชั่วโมง')" />
-        <div class="grid grid-cols-2 gap-y-10 gap-x-4" :class="statsGridColsClass">
+        <SectionTitle dark class="mb-7 sm:mb-10 md:mb-12" :title="$t('ตัวเลขจากการเดินทางจริง')" :subtitle="$t('คำนวณจากรอบที่เดินทางจบแล้วในระบบ อัปเดตอัตโนมัติทุกชั่วโมง')" />
+        <div class="grid grid-cols-2 gap-y-7 sm:gap-y-10 gap-x-4" :class="statsGridColsClass">
           <div
             v-for="(stat, index) in visibleStats"
             :key="stat.label"
@@ -291,9 +291,9 @@
     <!-- ══════════════════════════════════════════
          TESTIMONIALS SECTION
     ══════════════════════════════════════════ -->
-    <section class="py-16 md:py-24 bg-white relative overflow-hidden">
+    <section class="py-10 sm:py-16 md:py-24 bg-white relative overflow-hidden">
       <div class="max-w-7xl mx-auto px-6 md:px-8">
-        <SectionTitle class="mb-10 md:mb-12" :title="$t('รีวิวจากลูกค้า')" :subtitle="$t('เสียงจริงจากผู้ร่วมทริปที่ออกเดินทางไปกับเรา')" />
+        <SectionTitle class="mb-7 sm:mb-10 md:mb-12" :title="$t('รีวิวจากลูกค้า')" :subtitle="$t('เสียงจริงจากผู้ร่วมทริปที่ออกเดินทางไปกับเรา')" />
       </div>
 
       <!-- Continuous marquee slider (full-bleed) -->
@@ -380,7 +380,7 @@
         </div>
       </div>
       <div v-else class="max-w-7xl mx-auto px-6 md:px-8">
-        <div class="text-center py-12 bg-white/50 rounded-xl border-2 border-dashed border-gray-200">
+        <div class="text-center py-8 sm:py-12 bg-white/50 rounded-xl border-2 border-dashed border-gray-200">
           <p class="text-[var(--color-text-muted)] font-bold">{{ $t('ยังไม่มีรีวิวจากนักเดินทาง') }}</p>
         </div>
       </div>
@@ -391,7 +391,7 @@
     <!-- ══════════════════════════════════════════
          WHY US SECTION
     ══════════════════════════════════════════ -->
-    <section class="py-16 md:py-24 bg-[var(--color-sand)] relative overflow-hidden">
+    <section class="py-10 sm:py-16 md:py-24 bg-[var(--color-sand)] relative overflow-hidden">
 
       <div class="max-w-7xl mx-auto px-6 md:px-8 relative z-10">
         <SectionTitle
@@ -400,11 +400,11 @@
           :subtitle="$t('บริษัทนำเที่ยวที่จดทะเบียนถูกต้อง ดูแลตั้งแต่ก่อนออกเดินทางจนกลับถึงบ้าน')"
         />
         
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-10 mt-16 md:mt-12 items-stretch">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 md:gap-10 mt-10 sm:mt-16 md:mt-12 items-stretch">
           <div
             v-for="(trust, idx) in trustItems"
             :key="trust.title"
-            class="bg-white p-6 md:p-7 pt-28 md:pt-32 rounded-2xl transition-all duration-500 border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/30 cursor-default group relative mt-24 text-center flex flex-col justify-between"
+            class="bg-white p-6 md:p-7 pt-16 sm:pt-28 md:pt-32 rounded-2xl transition-all duration-500 border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/30 cursor-default group relative mt-14 sm:mt-24 text-center flex flex-col justify-between"
           >
             <!-- Image Wrapper (Out-of-bound) -->
             <div class="absolute -top-24 md:-top-28 left-1/2 -translate-x-1/2 z-20 transition-all duration-700 group-hover:scale-110 group-hover:-translate-y-4">
@@ -419,7 +419,7 @@
               <h3 class="text-xl md:text-2xl font-bold text-[var(--color-text-dark)] mb-3 group-hover:text-[var(--color-accent)] transition-colors">{{ trust.title }}</h3>
               <p class="text-[var(--color-text-mid)] text-base font-medium leading-relaxed mx-auto max-w-xs">{{ trust.desc }}</p>
               <!-- Decorative Line mimicking AboutPage -->
-              <div class="mt-auto pt-8">
+              <div class="mt-auto pt-6 sm:pt-8">
                 <div class="mx-auto w-12 h-1.5 bg-[var(--color-accent)]/20 group-hover:bg-[var(--color-accent)] transition-all duration-500 rounded-full"></div>
               </div>
             </div>
@@ -436,10 +436,10 @@
     <!-- ══════════════════════════════════════════
          ปิดท้าย — หาไม่เจอก็มีทางไปต่อ (พื้นสว่าง ไม่ชนแถบติดต่อสีเข้มของ footer)
     ══════════════════════════════════════════ -->
-    <section class="bg-white py-16 md:py-20 border-t border-[var(--color-sand-dark)]">
+    <section class="bg-white py-10 sm:py-16 md:py-20 border-t border-[var(--color-sand-dark)]">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionTitle
-          class="mb-10"
+          class="mb-7 sm:mb-10"
           :title="$t('ยังหาทริปที่ใช่ไม่เจอ?')"
           :subtitle="$t('เลือกทางที่สะดวก ให้ระบบแนะนำ ถามผู้ช่วย หรือคุยกับทีมงานโดยตรง')"
         />

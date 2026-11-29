@@ -16,9 +16,9 @@
       </template>
     </PageHero>
 
-    <section class="py-16 md:py-24">
+    <section class="py-10 sm:py-16 md:py-24">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-16">
 
           <header class="lg:col-span-4 reveal">
             <div class="lg:sticky lg:top-28">
@@ -33,7 +33,7 @@
               <li
                 v-for="(step, index) in steps"
                 :key="index"
-                class="step reveal relative flex gap-5 pb-8 last:pb-0"
+                class="step reveal relative flex gap-5 pb-6 sm:pb-8 last:pb-0"
                 :style="{ '--reveal-delay': `${Math.min(index, 4) * 0.06}s` }"
               >
                 <!-- เส้นเชื่อมระหว่างขั้น -->
@@ -56,7 +56,7 @@
             </div>
 
             <!-- Help -->
-            <div v-if="content.help_title" class="reveal mt-10 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white">
+            <div v-if="content.help_title" class="reveal mt-7 sm:mt-10 rounded-3xl bg-[var(--color-primary)] p-6 md:p-8 text-white">
               <div class="flex flex-col md:flex-row md:items-center gap-5">
                 <span class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
                   <span class="material-symbols-rounded text-[26px] text-[var(--color-accent-light)]">support_agent</span>

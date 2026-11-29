@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!seatMap || !seatMap.has_seat_map" class="text-center py-12">
+  <div v-if="!seatMap || !seatMap.has_seat_map" class="text-center py-8 sm:py-12">
     <span class="material-symbols-rounded text-5xl text-gray-200 mb-3 block" style="font-variation-settings:'FILL' 0,'wght' 200">airline_seat_recline_normal</span>
     <p class="font-bold text-gray-400">{{ $t('ทริปนี้ไม่มีผังที่นั่ง') }}</p>
     <p class="text-sm text-gray-400 mt-1">{{ $t('ที่นั่งว่าง: {v} / {v2}', { v: seatMap?.available_seats ?? 0, v2: seatMap?.total_seats ?? 0 }) }}</p>

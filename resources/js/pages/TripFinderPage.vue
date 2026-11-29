@@ -1,21 +1,21 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-16">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-10 sm:pb-16">
     <PageHeader
       :title="$t('ค้นหาทริปที่ใช่')"
       :subtitle="$t('ตอบคำถามสั้น ๆ ไม่กี่ข้อ แล้วเราจะคัดทริปที่เปิดจองอยู่จริงมาให้')"
       container="max-w-3xl px-4 sm:px-6"
     />
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8 md:pt-10">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 md:pt-10">
 
       <!-- ─── Quiz ─── -->
       <template v-if="phase === 'quiz'">
-        <div class="text-center mb-8">
+        <div class="text-center mb-6 sm:mb-8">
           <h2 class="text-2xl md:text-3xl font-bold text-[var(--color-text-dark)] leading-tight">{{ steps[step].title }}</h2>
           <p class="text-[var(--color-text-muted)] text-base md:text-lg font-medium mt-3">{{ steps[step].subtitle }}</p>
         </div>
 
         <!-- progress dots -->
-        <div class="flex items-center justify-center gap-2.5 mb-10">
+        <div class="flex items-center justify-center gap-2.5 mb-7 sm:mb-10">
           <span v-for="(s, i) in steps" :key="i"
             class="h-2 rounded-full transition-all duration-500"
             :class="i === step ? 'w-8 bg-[var(--color-accent)]' : i < step ? 'w-2 bg-[var(--color-accent)]/50' : 'w-2 bg-[var(--color-sand-dark)]'"></span>
@@ -37,7 +37,7 @@
         </Transition>
 
         <!-- nav -->
-        <div class="flex items-center justify-between mt-10">
+        <div class="flex items-center justify-between mt-7 sm:mt-10">
           <button v-if="step > 0" @click="back"
             class="inline-flex items-center gap-1.5 text-[var(--color-text-mid)] hover:text-[var(--color-text-dark)] font-bold text-sm px-4 py-2.5 rounded-full hover:bg-white transition-all cursor-pointer">
             <span class="material-symbols-rounded text-[20px]">arrow_back</span> {{ $t('ย้อนกลับ') }} </button>
@@ -49,14 +49,14 @@
 
       <!-- ─── Results ─── -->
       <template v-else>
-        <div class="text-center mb-8">
+        <div class="text-center mb-6 sm:mb-8">
           <h2 class="text-2xl md:text-3xl font-bold text-[var(--color-text-dark)] leading-tight">
             {{ loading ? $t('กำลังค้นหา…') : results.length ? $t('ทริปที่ใช่สำหรับคุณ') : $t('ยังไม่เจอทริปที่ตรงเป๊ะ') }}
           </h2>
           <p v-if="selectionSummary" class="text-[var(--color-text-muted)] text-base font-medium mt-3">{{ selectionSummary }}</p>
         </div>
 
-        <div v-if="loading" class="flex justify-center py-24">
+        <div v-if="loading" class="flex justify-center py-14 sm:py-24">
           <div class="w-12 h-12 rounded-full border-4 border-[var(--color-sand-dark)] border-t-[var(--color-accent)] animate-spin"></div>
         </div>
 
@@ -72,18 +72,18 @@
               class="animate-fade-in-up" :style="{ animationDelay: `${i * 0.07}s` }" />
           </div>
 
-          <div v-else class="text-center py-16 bg-white rounded-[2rem] border border-gray-100">
+          <div v-else class="text-center py-10 sm:py-16 bg-white rounded-[2rem] border border-gray-100">
             <span class="material-symbols-rounded text-[56px] text-[var(--color-sand-dark)]">travel_explore</span>
             <p class="text-[var(--color-text-muted)] font-medium mt-3">{{ $t('ลองเริ่มใหม่แล้วปรับเงื่อนไขให้กว้างขึ้นนะครับ') }}</p>
           </div>
 
           <!-- actions -->
-          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mt-10">
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mt-7 sm:mt-10">
             <button @click="viewAll"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--color-accent)] text-white px-8 py-4 rounded-full text-base font-extrabold hover:bg-[var(--color-accent-mid)] transition-all duration-300 hover:-translate-y-1 cursor-pointer">
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--color-accent)] text-white px-6 sm:px-8 py-4 rounded-full text-base font-extrabold hover:bg-[var(--color-accent-mid)] transition-all duration-300 hover:-translate-y-1 cursor-pointer">
               <span class="material-symbols-rounded text-[20px]">grid_view</span> {{ $t('ดูทั้งหมดในหน้าทริป') }} </button>
             <button @click="restart"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-[var(--color-text-dark)] px-8 py-4 rounded-full text-base font-extrabold border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-all duration-300 cursor-pointer">
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-[var(--color-text-dark)] px-6 sm:px-8 py-4 rounded-full text-base font-extrabold border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-all duration-300 cursor-pointer">
               <span class="material-symbols-rounded text-[20px]">restart_alt</span> {{ $t('เริ่มใหม่') }} </button>
           </div>
         </template>

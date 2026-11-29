@@ -1,17 +1,17 @@
 <template>
   <!-- ทริปตามประเภท — แท็บเดียวสลับหมวด แทนการวางหมวดละ section ยาวต่อกัน
        หมวดมาจากแอดมิน (/categories) และขึ้นเฉพาะหมวดที่มีทริปเปิดอยู่จริง -->
-  <section class="bg-[var(--color-sand)] py-16 md:py-24">
+  <section class="bg-[var(--color-sand)] py-10 sm:py-16 md:py-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <SectionTitle
-        class="mb-8"
+        class="mb-6 sm:mb-8"
         :title="$t('แพ็กเกจทริปของเรา')"
         :subtitle="$t('เลือกตามประเภทที่ชอบ ทุกทริปบอกระยะทาง ความยาก และรอบถัดไปไว้ให้ดูก่อนจอง')"
       />
 
       <div
         v-if="tabs.length > 1"
-        class="showcase-tabs mb-8 md:mb-10"
+        class="showcase-tabs mb-6 sm:mb-8 md:mb-10"
         role="tablist"
         :aria-label="$t('ประเภททริป')"
       >
@@ -39,7 +39,7 @@
         <PackageCard v-for="trip in visibleTrips" :key="trip.id" :trip="trip" />
       </div>
 
-      <div class="mt-10 text-center">
+      <div class="mt-7 sm:mt-10 text-center">
         <router-link :to="moreLink" class="showcase-more">
           {{ moreLabel }}
           <span class="material-symbols-rounded icon-22">chevron_right</span>

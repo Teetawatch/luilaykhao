@@ -1,6 +1,6 @@
 <template>
   <!-- pb บนมือถือเผื่อแถบจองที่ fixed ด้านล่าง (สูงขึ้นเมื่อมีบรรทัดผ่อนชำระ) -->
-  <div class="trip-detail-page bg-[var(--color-sand)] min-h-screen font-anuphan selection:bg-[var(--color-accent)] selection:text-white pb-32 lg:pb-20">
+  <div class="trip-detail-page bg-[var(--color-sand)] min-h-screen font-anuphan selection:bg-[var(--color-accent)] selection:text-white pb-16 sm:pb-32 lg:pb-20">
     <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center min-h-[70vh]">
       <div class="flex flex-col items-center gap-5">
@@ -59,7 +59,7 @@
         <div class="flex-1"></div>
 
         <!-- Title block -->
-        <div class="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-8 md:px-12 md:pb-10 lg:px-16">
+        <div class="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-6 sm:pb-8 md:px-12 md:pb-10 lg:px-16">
           <div class="hero-content max-w-4xl">
             <div class="mb-5 flex flex-wrap items-center gap-2.5">
               <span class="rounded-full px-4 py-1.5 text-[12px] font-extrabold uppercase tracking-widest text-white" :class="typeBadgeClass">
@@ -113,7 +113,7 @@
 
         <!-- Glass booking bar. Hidden on mobile — the sticky bottom bar already covers it. -->
         <div class="relative z-10 hidden border-t border-white/15 bg-black/30 backdrop-blur-xl md:block">
-          <div class="mx-auto flex w-full max-w-screen-2xl items-center gap-6 px-12 py-4 lg:px-16">
+          <div class="mx-auto flex w-full max-w-screen-2xl items-center gap-6 px-8 sm:px-12 py-4 lg:px-16">
             <div>
               <p class="text-[11px] font-bold uppercase tracking-wider text-white/60">{{ $t('เริ่มต้น / ท่าน') }}</p>
               <div class="mt-0.5 flex items-baseline gap-2">
@@ -167,11 +167,11 @@
       </div>
 
       <!-- Content Grid -->
-      <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 md:px-8 py-16">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
+      <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 md:px-8 py-10 sm:py-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-14">
 
           <!-- Left Column: Details -->
-          <div class="lg:col-span-8 space-y-20">
+          <div class="lg:col-span-8 space-y-12 sm:space-y-20">
 
             <!--
               แกลเลอรี — รูปและวิดีโอของทริปอยู่ในชุดเดียวกัน กดแล้วเปิดดูเต็มจอต่อกันได้
@@ -285,7 +285,7 @@
               </button>
 
               <!-- ข้อมูลเส้นทางแบบตัวเลข — คนที่จริงจังกับการเดินป่าดูอันนี้ ไม่ได้ดูคำโฆษณา -->
-              <div v-if="routeFacts.length" class="mt-10 pt-8 border-t border-gray-100">
+              <div v-if="routeFacts.length" class="mt-7 sm:mt-10 pt-6 sm:pt-8 border-t border-gray-100">
                 <h3 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-5">{{ $t('ข้อมูลเส้นทาง') }}</h3>
                 <dl class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
                   <div v-for="fact in routeFacts" :key="fact.label">
@@ -315,13 +315,13 @@
                 </div>
               </div>
 
-              <TripReadinessCard v-if="routeFacts.length" :slug="route.params.slug" class="mt-8" />
+              <TripReadinessCard v-if="routeFacts.length" :slug="route.params.slug" class="mt-6 sm:mt-8" />
             </section>
 
             <!-- Itinerary (Day by Day) -->
             <!-- Itinerary (Day by Day) -->
             <section v-if="itinerarySectors.length > 0" class="itinerary-section scroll-mt-32" id="itinerary">
-              <div class="flex items-end justify-between gap-4 mb-8 flex-wrap">
+              <div class="flex items-end justify-between gap-4 mb-6 sm:mb-8 flex-wrap">
                 <header class="ed-head">
                   <span class="ed-kicker">{{ $t('กำหนดการ') }}</span>
                   <h2 class="ed-title">{{ $t('แผนการเดินทาง') }}</h2>
@@ -343,7 +343,7 @@
               </div>
 
               <!-- แถบเลือกช่วง — ติดอยู่ใต้เมนูของหน้า (navbar 64px + page-nav ~55px) -->
-              <div v-if="itinerarySectors.length > 1" class="sector-tabs-container sticky top-[7.5rem] z-[30] bg-[var(--color-sand)]/95 backdrop-blur-md -mx-4 px-4 py-3 mb-8 md:mx-0 md:px-3 md:rounded-3xl border-b md:border border-gray-100">
+              <div v-if="itinerarySectors.length > 1" class="sector-tabs-container sticky top-[7.5rem] z-[30] bg-[var(--color-sand)]/95 backdrop-blur-md -mx-4 px-4 py-3 mb-6 sm:mb-8 md:mx-0 md:px-3 md:rounded-3xl border-b md:border border-gray-100">
                 <div class="flex gap-2 overflow-x-auto no-scrollbar scroll-smooth">
                   <button
                     v-for="(sector, sIdx) in itinerarySectors"
@@ -359,14 +359,14 @@
                 </div>
               </div>
 
-              <div class="sectors-container space-y-16">
+              <div class="sectors-container space-y-10 sm:space-y-16">
                 <div
                   v-for="(sector, sIdx) in itinerarySectors"
                   :key="sIdx"
                   :id="`sector-${sIdx}`"
                   class="itinerary-sector scroll-mt-48"
                 >
-                  <div v-if="itinerarySectors.length > 1" class="sector-header flex items-center gap-4 mb-8">
+                  <div v-if="itinerarySectors.length > 1" class="sector-header flex items-center gap-4 mb-6 sm:mb-8">
                     <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-[var(--color-accent)] border border-[var(--color-accent)]/10">
                       <span class="material-symbols-rounded text-2xl">map</span>
                     </div>
@@ -486,7 +486,7 @@
 
             <!-- Preparations Section -->
             <section v-if="trip.preparations && trip.preparations.length > 0" id="prepare" class="preparations-section scroll-mt-32">
-              <header class="ed-head mb-8">
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ก่อนออกเดินทาง') }}</span>
                 <h2 class="ed-title">{{ $t('สิ่งที่ต้องเตรียม') }}</h2>
               </header>
@@ -504,13 +504,13 @@
 
             <!-- Highlights -->
             <section v-if="highlights.length" id="highlights" v-reveal class="scroll-mt-32">
-              <header class="ed-head mb-8">
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ไฮไลต์') }}</span>
                 <h2 class="ed-title">{{ $t('จุดเด่นของทริป') }}</h2>
               </header>
 
               <!-- Image-led editorial feature when a gallery photo is available -->
-              <div v-if="hlImage" class="grid lg:grid-cols-2 gap-8 lg:gap-10 items-stretch">
+              <div v-if="hlImage" class="grid lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-10 items-stretch">
                 <figure class="hl-figure relative overflow-hidden rounded-[2rem] min-h-[320px] lg:min-h-full">
                   <img :src="hlImage" :alt="trip.title" loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.5s] ease-out hover:scale-105" @error="hlImageFailed = true" />
                   <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"></div>
@@ -557,7 +557,7 @@
               ทั้งคำและตัวเลขมาจากเซิร์ฟเวอร์ (TripMealPlan) หน้านี้แค่วาด
             -->
             <section v-if="trip.meals" id="meals" v-reveal class="scroll-mt-32">
-              <header class="ed-head mb-8">
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('อาหารระหว่างทริป') }}</span>
                 <h2 class="ed-title">{{ $t('มื้ออาหาร') }}</h2>
               </header>
@@ -598,7 +598,7 @@
 
             <!-- Inclusions / Exclusions -->
             <section id="included" v-reveal class="scroll-mt-32">
-              <header class="ed-head mb-8">
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('รายละเอียดราคา') }}</span>
                 <h2 class="ed-title">{{ $t('สิ่งที่รวมและไม่รวม') }}</h2>
               </header>
@@ -638,12 +638,12 @@
               "ต้องขอวีซ่าไหม" คือคำถามแรกที่ตัดสินว่าลูกค้าจองรอบนี้ทันหรือไม่ และเป็น
               คำถามที่หน้านี้เคยไม่ตอบเลย ทีมงานจึงต้องตอบซ้ำในแชททุกคน
             -->
-            <section v-if="trip.is_international" v-reveal class="bg-white p-8 md:p-12 rounded-[2rem] border border-gray-100">
+            <section v-if="trip.is_international" v-reveal class="bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
               <header class="ed-head mb-2">
                 <span class="ed-kicker">{{ $t('ก่อนตัดสินใจ') }}</span>
                 <h2 class="ed-title">{{ $t('เอกสารและข้อควรรู้') }}</h2>
               </header>
-              <p class="text-[var(--color-text-muted)] font-medium mb-8">
+              <p class="text-[var(--color-text-muted)] font-medium mb-6 sm:mb-8">
                 {{ $t('{v}สำหรับผู้ถือพาสปอร์ตไทย', { v: trip.country_label ? `${trip.country_label} · ` : '' }) }}
               </p>
 
@@ -724,12 +724,12 @@
             </section>
 
             <!-- Cancellation / refund policy -->
-            <section v-if="trip.cancellation_policy" v-reveal class="cancellation-section bg-white p-8 md:p-12 rounded-[2rem] border border-gray-100">
+            <section v-if="trip.cancellation_policy" v-reveal class="cancellation-section bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
               <header class="ed-head mb-2">
                 <span class="ed-kicker">{{ $t('ความยืดหยุ่น') }}</span>
                 <h2 class="ed-title">{{ $t('นโยบายการยกเลิกและคืนเงิน') }}</h2>
               </header>
-              <p class="text-[var(--color-text-muted)] font-medium mb-8">
+              <p class="text-[var(--color-text-muted)] font-medium mb-6 sm:mb-8">
                 <template v-if="trip.is_international">
                   {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ เพราะตั๋วเครื่องบินออกเป็นชื่อผู้เดินทางและคืนเงินไม่ได้') }}
                 </template>
@@ -770,7 +770,7 @@
             </section>
 
             <!-- FAQ -->
-            <section v-if="trip.faqs && trip.faqs.length" v-reveal class="faq-section bg-white p-8 md:p-12 rounded-[2rem] border border-gray-100">
+            <section v-if="trip.faqs && trip.faqs.length" v-reveal class="faq-section bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
               <header class="ed-head mb-6">
                 <span class="ed-kicker">{{ $t('คำถามที่พบบ่อย') }}</span>
                 <h2 class="ed-title">{{ $t('เรื่องที่คนถามบ่อยก่อนไป') }}</h2>
@@ -869,12 +869,12 @@
                   </span>
                 </div>
 
-                <p v-if="isTrekking && regionOptions.length" class="text-sm font-medium text-gray-400 mb-8">
+                <p v-if="isTrekking && regionOptions.length" class="text-sm font-medium text-gray-400 mb-6 sm:mb-8">
                   {{ $t('* ราคาขึ้นอยู่กับภูมิภาคที่ขึ้นรถ') }}
                 </p>
-                <div v-else class="mb-8"></div>
+                <div v-else class="mb-6 sm:mb-8"></div>
 
-                <div class="mb-8 p-4 rounded-[1.25rem] bg-[var(--color-sand)] border border-gray-100">
+                <div class="mb-6 sm:mb-8 p-4 rounded-[1.25rem] bg-[var(--color-sand)] border border-gray-100">
                   <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-3">{{ $t('ขั้นตอนการจอง') }}</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
                     <div class="px-3 py-2 rounded-lg border"
@@ -898,16 +898,16 @@
                   </div>
                 </div>
 
-                <hr class="border-gray-100 mb-8" />
+                <hr class="border-gray-100 mb-6 sm:mb-8" />
 
                 <!-- ── Step 1: Region Selection (Trekking only) ── -->
-                <div v-if="isTrekking" class="mb-8">
+                <div v-if="isTrekking" class="mb-6 sm:mb-8">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">location_on</span>
                     {{ $t('เลือกภูมิภาคที่จะขึ้นรถ') }}
                   </label>
 
-                  <div v-if="schedulesLoading" class="py-8 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
+                  <div v-if="schedulesLoading" class="py-6 sm:py-8 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
                     <div class="w-8 h-8 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin mx-auto mb-3"></div>
                     <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
                   </div>
@@ -956,7 +956,7 @@
                 </div>
 
                 <!-- Join Trip Option -->
-                <div v-if="selectedSchedule?.join_trip_enabled" class="mb-8 p-6 rounded-[1.5rem] border-2 transition-all duration-300"
+                <div v-if="selectedSchedule?.join_trip_enabled" class="mb-6 sm:mb-8 p-6 rounded-[1.5rem] border-2 transition-all duration-300"
                   :class="isJoinTrip ? 'border-accent bg-accent-tint' : 'border-dashed border-gray-200 bg-white'">
                   <div class="flex items-start gap-4">
                     <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
@@ -996,13 +996,13 @@
                 </div>
 
                 <!-- ── Step 1b: Schedule Selection (non-trekking) ── -->
-                <div v-if="!isTrekking" class="mb-8">
+                <div v-if="!isTrekking" class="mb-6 sm:mb-8">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">calendar_month</span>
                     {{ $t('เลือกวันเดินทาง') }}
                   </label>
 
-                  <div v-if="schedulesLoading" class="py-8 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
+                  <div v-if="schedulesLoading" class="py-6 sm:py-8 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
                     <div class="w-8 h-8 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin mx-auto mb-3"></div>
                     <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
                   </div>
@@ -1023,7 +1023,7 @@
                 </div>
 
                 <!-- ── Step 2 (Trekking): Date + Pickup for selected region ── -->
-                <div v-if="isTrekking && selectedRegion" class="mb-8 animate-fade-in">
+                <div v-if="isTrekking && selectedRegion" class="mb-6 sm:mb-8 animate-fade-in">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">calendar_month</span>
                     {{ $t('เลือกวันเดินทาง') }}
@@ -1047,7 +1047,7 @@
 
 
                 <!-- ── Price Summary ── -->
-                <div v-if="selectedSchedule" class="p-5 bg-[var(--color-sand)] rounded-[1.25rem] mb-8 space-y-3 stagger-in border border-gray-100">
+                <div v-if="selectedSchedule" class="p-5 bg-[var(--color-sand)] rounded-[1.25rem] mb-6 sm:mb-8 space-y-3 stagger-in border border-gray-100">
                   <div v-if="selectedPickup" class="flex justify-between items-center text-sm font-bold text-[var(--color-text-dark)]">
                     <span class="flex items-center gap-2">
                       <span class="material-symbols-rounded text-[var(--color-accent)] text-[18px]">location_on</span>
@@ -1070,16 +1070,16 @@
                 </div>
 
                 <!-- จุดรับที่แพงกว่าราคารอบ = มีรถวิ่งมารับถึงจุดขึ้นรถจุดแรก ให้เห็นว่าเป็นรถแบบไหน -->
-                <PickupVehicleGuide v-if="pickupHasSurcharge" has-surcharge class="mb-8" />
+                <PickupVehicleGuide v-if="pickupHasSurcharge" has-surcharge class="mb-6 sm:mb-8" />
 
                 <!-- พยากรณ์อากาศวันเดินทาง (แสดงเมื่อ backend แนบมากับรอบที่เลือก) -->
-                <WeatherBadge v-if="selectedSchedule?.weather" :weather="selectedSchedule.weather" class="mb-8" />
+                <WeatherBadge v-if="selectedSchedule?.weather" :weather="selectedSchedule.weather" class="mb-6 sm:mb-8" />
 
                 <!--
                   รูปจริงจากรอบที่ไป "เดือนเดียวกัน" กับรอบที่เลือก
                   — ตอบคำถามที่รูปโปรโมทตอบไม่ได้: เดือนนี้ฟ้าเป็นยังไง คนเยอะไหม ใส่อะไรกัน
                 -->
-                <div v-if="monthPhotos.length" class="mb-8 p-5 rounded-[1.25rem] border border-gray-100 bg-[var(--color-sand)]">
+                <div v-if="monthPhotos.length" class="mb-6 sm:mb-8 p-5 rounded-[1.25rem] border border-gray-100 bg-[var(--color-sand)]">
                   <div class="flex items-start gap-2.5 mb-4">
                     <span class="material-symbols-rounded text-[var(--color-text-muted)] text-[18px] mt-0.5">calendar_month</span>
                     <div>
@@ -1245,8 +1245,8 @@
         <TripPostsFeed v-if="trip.slug" :slug="trip.slug" />
 
         <!-- Reviews Section (Moved to bottom for Mobile flow) -->
-        <section id="reviews" class="scroll-mt-32 mt-16 pt-16 border-t border-gray-200">
-          <div class="flex items-center justify-between mb-10">
+        <section id="reviews" class="scroll-mt-32 mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
+          <div class="flex items-center justify-between mb-7 sm:mb-10">
             <div class="min-w-0">
               <header class="ed-head mb-3">
                 <span class="ed-kicker">{{ $t('เสียงจากผู้ร่วมทริป') }}</span>
@@ -1269,7 +1269,7 @@
           <div
             v-if="albumPhotos.length > 0"
             v-reveal
-            class="mb-12 bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100"
+            class="mb-8 sm:mb-12 bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100"
           >
             <div class="flex items-center gap-3.5 mb-6">
               <span class="sec-icon"><span class="material-symbols-rounded">photo_library</span></span>
@@ -1311,7 +1311,7 @@
             </div>
           </div>
 
-          <div v-if="reviewsLoading" class="flex justify-center py-20">
+          <div v-if="reviewsLoading" class="flex justify-center py-12 sm:py-20">
             <div class="w-12 h-12 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
           </div>
 
@@ -1401,11 +1401,11 @@
             </div>
 
             <!-- Load More -->
-            <div v-if="displayedReviews.length < reviews.length || reviewsHasMore" class="mt-10 text-center">
+            <div v-if="displayedReviews.length < reviews.length || reviewsHasMore" class="mt-7 sm:mt-10 text-center">
               <button
                 @click="loadMoreReviews"
                 :disabled="reviewsLoadingMore"
-                class="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full border-2 border-[var(--color-accent)]/25 text-[var(--color-accent)] font-extrabold text-base hover:bg-[var(--color-accent)] hover:text-white hover:border-[var(--color-accent)] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                class="inline-flex items-center gap-2.5 px-6 sm:px-8 py-3.5 rounded-full border-2 border-[var(--color-accent)]/25 text-[var(--color-accent)] font-extrabold text-base hover:bg-[var(--color-accent)] hover:text-white hover:border-[var(--color-accent)] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 <span v-if="reviewsLoadingMore" class="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
                 <span v-else class="material-symbols-rounded text-[20px]">expand_more</span>
@@ -1418,7 +1418,7 @@
             </div>
           </div>
 
-          <div v-else class="text-center py-20 bg-white/50 rounded-[2.5rem] border border-dashed border-gray-200">
+          <div v-else class="text-center py-12 sm:py-20 bg-white/50 rounded-[2.5rem] border border-dashed border-gray-200">
             <div class="w-16 h-16 bg-[var(--color-sand)] rounded-full flex items-center justify-center mx-auto mb-4">
               <span class="material-symbols-rounded text-gray-300 text-3xl">rate_review</span>
             </div>
@@ -1428,8 +1428,8 @@
         </section>
 
         <!-- ที่พักชุมชนใกล้ทริปนี้ — คืนก่อน/หลังทริป -->
-        <section v-if="nearbyStays.length" class="mt-16 pt-16 border-t border-gray-200">
-          <div class="flex items-end justify-between gap-4 mb-8">
+        <section v-if="nearbyStays.length" class="mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
+          <div class="flex items-end justify-between gap-4 mb-6 sm:mb-8">
             <div>
               <header class="ed-head mb-2">
                 <span class="ed-kicker">{{ $t('ที่พักชุมชน') }}</span>
@@ -1456,8 +1456,8 @@
         </section>
 
         <!-- Related trips — "you may also like" -->
-        <section v-if="relatedTrips.length" class="mt-16 pt-16 border-t border-gray-200">
-          <div class="flex items-end justify-between gap-4 mb-8">
+        <section v-if="relatedTrips.length" class="mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
+          <div class="flex items-end justify-between gap-4 mb-6 sm:mb-8">
             <div>
               <header class="ed-head mb-2">
                 <span class="ed-kicker">{{ $t('ทริปใกล้เคียง') }}</span>
@@ -1513,13 +1513,13 @@
         </div>
       </div>
     </div>
-    <div v-else class="text-center py-32 bg-white m-8 rounded-[2rem] border border-gray-100 max-w-3xl mx-auto">
+    <div v-else class="text-center py-16 sm:py-32 bg-white m-6 sm:m-8 rounded-[2rem] border border-gray-100 max-w-3xl mx-auto">
       <div class="w-24 h-24 bg-[var(--color-sand)] rounded-full flex items-center justify-center mx-auto mb-6">
         <span class="material-symbols-rounded text-gray-300 text-5xl">explore_off</span>
       </div>
       <h3 class="text-[var(--color-text-dark)] text-2xl font-extrabold mb-3">{{ $t('ไม่พบข้อมูลทริป') }}</h3>
-      <p class="text-[var(--color-text-muted)] text-base font-medium mb-8">{{ $t('ทริปที่คุณค้นหาอาจถูกลบหรือไม่มีอยู่ในระบบ') }}</p>
-      <router-link to="/trips" class="inline-flex items-center gap-2 bg-[var(--color-accent)] text-white px-8 py-3.5 rounded-full text-base font-extrabold hover:bg-[var(--color-accent-mid)] transition-all duration-300 hover:-translate-y-1">
+      <p class="text-[var(--color-text-muted)] text-base font-medium mb-6 sm:mb-8">{{ $t('ทริปที่คุณค้นหาอาจถูกลบหรือไม่มีอยู่ในระบบ') }}</p>
+      <router-link to="/trips" class="inline-flex items-center gap-2 bg-[var(--color-accent)] text-white px-6 sm:px-8 py-3.5 rounded-full text-base font-extrabold hover:bg-[var(--color-accent-mid)] transition-all duration-300 hover:-translate-y-1">
         <span class="material-symbols-rounded text-[20px]">arrow_back</span>
         {{ $t('กลับไปหน้ากิจกรรมทั้งหมด') }}
       </router-link>
@@ -1667,7 +1667,7 @@
             </div>
 
             <!-- Caption / Counter / Thumbnails Container -->
-            <div class="mt-8 w-full max-w-4xl animate-fade-in-up">
+            <div class="mt-6 sm:mt-8 w-full max-w-4xl animate-fade-in-up">
               <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 px-4">
                 <div class="text-white">
                   <p class="font-black text-2xl md:text-3xl mb-1 tracking-tight">{{ trip.title }}</p>
@@ -1819,7 +1819,7 @@
                 </div>
               </div>
               
-              <div v-else class="text-center py-16 bg-white rounded-3xl border border-dashed border-gray-200">
+              <div v-else class="text-center py-10 sm:py-16 bg-white rounded-3xl border border-dashed border-gray-200">
                 <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mx-auto mb-4">
                   <span class="material-symbols-rounded text-gray-300 text-5xl">event_busy</span>
                 </div>
@@ -1931,7 +1931,7 @@
               <!-- Body -->
               <div class="overflow-y-auto px-6 py-5 custom-scrollbar flex-1">
                 <!-- Loading -->
-                <div v-if="seatMapPreviewLoading" class="py-16 flex flex-col items-center gap-4">
+                <div v-if="seatMapPreviewLoading" class="py-10 sm:py-16 flex flex-col items-center gap-4">
                   <div class="w-10 h-10 border-4 border-gray-100 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
                   <p class="text-sm font-bold text-[var(--color-text-muted)]">{{ $t('กำลังโหลดผังที่นั่ง...') }}</p>
                 </div>
@@ -1945,7 +1945,7 @@
                 />
 
                 <!-- Error / no seat map -->
-                <div v-else class="py-16 flex flex-col items-center gap-3 text-center">
+                <div v-else class="py-10 sm:py-16 flex flex-col items-center gap-3 text-center">
                   <span class="material-symbols-rounded text-5xl text-gray-200" style="font-variation-settings:'FILL' 0,'wght' 200">airline_seat_recline_normal</span>
                   <p class="text-sm font-bold text-gray-400">{{ $t('ไม่มีข้อมูลผังที่นั่ง') }}</p>
                 </div>

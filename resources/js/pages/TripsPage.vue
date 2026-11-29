@@ -1,5 +1,5 @@
 <template>
-  <div class="pb-24 bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
+  <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
     <!-- หัวหน้า: ชื่อ/คำอธิบายเปลี่ยนตามตัวกรอง ช่องค้นหาอยู่ฝั่งขวา
          แท็บในประเทศ/ต่างประเทศวางเส้นใต้ทับขอบล่างของหัว (flush + -mb-px) -->
     <PageHeader
@@ -70,7 +70,7 @@
         </div>
       </section>
 
-      <div class="mt-8 flex flex-col lg:flex-row gap-8 lg:gap-12">
+      <div class="mt-6 sm:mt-8 flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-12">
 
         <!-- ══════════════════════════════════════════
              ตัวกรอง — คงที่ด้านซ้ายบนจอใหญ่ / เปิดเป็นแผ่นเลื่อนขึ้นบนมือถือ
@@ -147,7 +147,7 @@
           </div>
 
           <!-- โครงการ์ดระหว่างโหลด บอกล่วงหน้าว่าผลลัพธ์จะมาในรูปแบบไหน -->
-          <div v-if="tripsStore.loading" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-x-6 gap-y-10">
+          <div v-if="tripsStore.loading" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-x-6 gap-y-7 sm:gap-y-10">
             <div v-for="n in 8" :key="n">
               <div class="rounded-2xl aspect-[4/5] skeleton"></div>
               <div class="pt-3.5 space-y-2.5">
@@ -160,12 +160,12 @@
           </div>
 
           <!-- ไม่พบอะไรเลย -->
-          <div v-else-if="tripsStore.trips.length === 0" class="text-center py-24 bg-white rounded-[2rem] border border-gray-100 px-6">
+          <div v-else-if="tripsStore.trips.length === 0" class="text-center py-14 sm:py-24 bg-white rounded-[2rem] border border-gray-100 px-6">
             <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mx-auto mb-6">
               <span class="material-symbols-rounded text-gray-300 text-5xl">explore_off</span>
             </div>
             <h3 class="text-[var(--color-text-dark)] text-xl md:text-2xl font-extrabold mb-3">{{ $t('ยังไม่มีทริปที่ตรงกับที่เลือกไว้') }}</h3>
-            <p class="text-[var(--color-text-muted)] text-base font-medium mb-8 max-w-md mx-auto">
+            <p class="text-[var(--color-text-muted)] text-base font-medium mb-6 sm:mb-8 max-w-md mx-auto">
               {{ emptyHint }}
             </p>
             <button @click="clearAndFetch"
@@ -177,7 +177,7 @@
 
           <!-- ผลลัพธ์ -->
           <div v-else>
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-x-6 gap-y-10">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-x-6 gap-y-7 sm:gap-y-10">
               <PackageCard
                 v-for="(trip, index) in tripsStore.trips"
                 :key="trip.id"
@@ -188,7 +188,7 @@
 
             <!-- แบ่งหน้า -->
             <div v-if="tripsStore.meta && tripsStore.meta.last_page > 1"
-              class="mt-14 flex justify-center items-center gap-1 bg-white p-3 rounded-full w-max mx-auto border border-gray-100">
+              class="mt-9 sm:mt-14 flex justify-center items-center gap-1 bg-white p-3 rounded-full w-max mx-auto border border-gray-100">
               <button
                 @click="goToPage(tripsStore.meta.current_page - 1)"
                 :disabled="tripsStore.meta.current_page <= 1"

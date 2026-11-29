@@ -1,22 +1,22 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('แต้มสะสม')"
       :subtitle="$t('สะสมแต้มจากการจองและแลกรับของรางวัลสุดคุ้ม')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-3xl px-4 sm:px-6"
     />
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <!-- Loading -->
-      <div v-if="loading" class="flex flex-col items-center justify-center py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', 'Anuphan', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <template v-else>
         <!-- Account Card -->
-        <div class="relative rounded-[24px] overflow-hidden mb-8 text-white transition-colors"
+        <div class="relative rounded-[24px] overflow-hidden mb-6 sm:mb-8 text-white transition-colors"
           :class="tierBg">
           <div class="absolute inset-0 opacity-5" style="background:repeating-linear-gradient(45deg,#fff 0,#fff 1px,transparent 0,transparent 50%);background-size:20px 20px;"></div>
           <div class="relative p-6 sm:p-8">
@@ -29,7 +29,7 @@
               <span class="material-symbols-rounded text-[48px] opacity-90" style="font-variation-settings:'FILL' 1;">explore</span>
             </div>
             
-            <div class="flex flex-wrap gap-8 mb-4">
+            <div class="flex flex-wrap gap-6 sm:gap-8 mb-4">
               <div>
                 <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('แต้มคงเหลือ') }}</p>
                 <p class="text-4xl font-extrabold tracking-tight" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ account?.points?.toLocaleString() }}</p>
@@ -70,7 +70,7 @@
 
         <!-- สิทธิ์ที่ได้ตอนนี้ + บันไดระดับ — ทั้งชื่อและเกณฑ์มาจาก API ทั้งหมด
              เพื่อให้เว็บกับแอปพูดตรงกันเสมอ -->
-        <section v-if="account?.perks?.length" class="mb-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
+        <section v-if="account?.perks?.length" class="mb-6 sm:mb-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
           <h2 class="text-[13px] font-bold text-[#505E5E] mb-4">{{ $t('สิทธิ์ที่คุณได้ตอนนี้') }}</h2>
           <ul class="grid sm:grid-cols-2 gap-2.5">
             <li v-for="perk in account.perks" :key="perk.key" class="flex items-start gap-2.5 text-sm font-medium text-[#1a1c1c]">
@@ -80,7 +80,7 @@
           </ul>
         </section>
 
-        <section v-if="account?.tiers?.length" class="mb-8 bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
+        <section v-if="account?.tiers?.length" class="mb-6 sm:mb-8 bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
           <h2 class="text-[13px] font-bold text-[#505E5E] px-5 sm:px-6 pt-5 pb-3">{{ $t('ระดับสมาชิกทั้งหมด') }}</h2>
           <div v-for="step in account.tiers" :key="step.code"
             class="px-5 sm:px-6 py-4 border-t border-[#F0F4F4]"
@@ -105,7 +105,7 @@
         </section>
 
         <!-- Tabs -->
-        <div class="flex gap-2 mb-8 bg-[#E8EEEF] p-1.5 rounded-[16px] w-fit max-w-full overflow-x-auto">
+        <div class="flex gap-2 mb-6 sm:mb-8 bg-[#E8EEEF] p-1.5 rounded-[16px] w-fit max-w-full overflow-x-auto">
           <button
             v-for="tab in tabs"
             :key="tab.key"
@@ -122,7 +122,7 @@
 
         <!-- Rewards Tab -->
         <div v-if="activeTab === 'rewards'">
-          <div v-if="rewards.length === 0" class="text-center py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
+          <div v-if="rewards.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">card_giftcard</span>
             </div>
@@ -164,7 +164,7 @@
 
         <!-- Coupons Tab -->
         <div v-else-if="activeTab === 'coupons'">
-          <div v-if="coupons.length === 0" class="text-center py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
+          <div v-if="coupons.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">local_activity</span>
             </div>
@@ -206,7 +206,7 @@
 
         <!-- History Tab -->
         <div v-else-if="activeTab === 'history'">
-          <div v-if="!account?.transactions?.length" class="text-center py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
+          <div v-if="!account?.transactions?.length" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">history</span>
             </div>
@@ -246,7 +246,7 @@
 
       <!-- Redeem Success Modal -->
       <div v-if="redeemResult" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
-        <div class="bg-white rounded-[24px] w-full max-w-sm p-8 text-center relative">
+        <div class="bg-white rounded-[24px] w-full max-w-sm p-6 sm:p-8 text-center relative">
           <div class="w-20 h-20 bg-[#E3F2F2] rounded-full flex items-center justify-center mx-auto mb-5 border-4 border-white">
             <span class="material-symbols-rounded text-[40px] text-[var(--color-accent)]">check_circle</span>
           </div>

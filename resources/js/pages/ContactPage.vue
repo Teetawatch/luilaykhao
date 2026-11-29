@@ -9,22 +9,22 @@
     />
 
     <!-- Contact Info & Form -->
-    <section class="py-10 md:py-16 px-6 md:px-8">
+    <section class="py-7 sm:py-10 md:py-16 px-6 md:px-8">
       <div class="max-w-7xl mx-auto">
         <!-- Quick Contact Buttons -->
-        <div class="flex flex-col sm:flex-row gap-3 mb-12 justify-center lg:justify-start">
+        <div class="flex flex-col sm:flex-row gap-3 mb-8 sm:mb-12 justify-center lg:justify-start">
           <a :href="supportLineUrl()" target="_blank" rel="noopener"
-             class="flex-1 max-w-xs flex items-center justify-center gap-3 px-8 py-4 bg-[#06C755] text-white rounded-2xl font-bold text-lg hover:bg-[#05b34c] active:scale-[0.98] transition-all">
+             class="flex-1 max-w-xs flex items-center justify-center gap-3 px-6 sm:px-8 py-4 bg-[#06C755] text-white rounded-2xl font-bold text-lg hover:bg-[#05b34c] active:scale-[0.98] transition-all">
             <i class="fab fa-line text-2xl"></i> {{ $t('แชทผ่าน LINE') }} </a>
           <a :href="supportPhoneHref()"
-             class="flex-1 max-w-xs flex items-center justify-center gap-3 px-8 py-4 bg-accent text-white rounded-2xl font-bold text-lg hover:bg-accent-mid active:scale-[0.98] transition-all">
+             class="flex-1 max-w-xs flex items-center justify-center gap-3 px-6 sm:px-8 py-4 bg-accent text-white rounded-2xl font-bold text-lg hover:bg-accent-mid active:scale-[0.98] transition-all">
             <span class="material-symbols-rounded">call</span> {{ $t('โทร {supportPhone}', { supportPhone: supportPhone() }) }}
           </a>
         </div>
 
         <!-- คนที่ล็อกอินแล้วมีเธรดช่วยเหลือที่ทีมงานเห็นประวัติการจอง — ดีกว่าอีเมลกล่องรวม -->
         <router-link v-if="auth.isLoggedIn" to="/support"
-          class="mb-12 flex items-start gap-4 p-5 md:p-6 bg-white rounded-[2rem] border border-primary/20 hover:border-primary transition-colors">
+          class="mb-8 sm:mb-12 flex items-start gap-4 p-5 md:p-6 bg-white rounded-[2rem] border border-primary/20 hover:border-primary transition-colors">
           <div class="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
             <span class="material-symbols-rounded text-primary">support_agent</span>
           </div>
@@ -35,17 +35,17 @@
           <span class="material-symbols-rounded text-text-muted shrink-0">chevron_right</span>
         </router-link>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-20">
           
           <!-- Contact Details -->
-          <div class="lg:col-span-5 space-y-12">
+          <div class="lg:col-span-5 space-y-8 sm:space-y-12">
             <div>
-              <h2 class="text-3xl font-bold text-[var(--color-text-dark)] mb-8 flex items-center gap-3"> {{ $t('ช่องทางการติดต่อ') }} <div class="h-1 flex-grow bg-sand-dark rounded-full overflow-hidden">
+              <h2 class="text-3xl font-bold text-[var(--color-text-dark)] mb-6 sm:mb-8 flex items-center gap-3"> {{ $t('ช่องทางการติดต่อ') }} <div class="h-1 flex-grow bg-sand-dark rounded-full overflow-hidden">
                   <div class="h-full bg-primary w-1/4 rounded-full"></div>
                 </div>
               </h2>
               
-              <div class="space-y-8">
+              <div class="space-y-6 sm:space-y-8">
                 <!-- LINE (Highlighted) -->
                 <div class="flex gap-5 group p-6 bg-white rounded-[2rem] border border-[#06C755]/20 transition-all duration-300">
                   <div class="w-14 h-14 bg-[#06C755] rounded-2xl flex items-center justify-center shrink-0">
@@ -96,7 +96,7 @@
             </div>
 
             <!-- Social Links -->
-            <div class="pt-8 px-6">
+            <div class="pt-6 sm:pt-8 px-6">
               <h3 class="text-sm font-bold text-text-muted uppercase tracking-widest mb-6">{{ $t('ติดตามเราได้ที่') }}</h3>
               <div class="flex gap-4">
                 <a v-for="social in socials" :key="social.label" :href="social.href" target="_blank" rel="noopener"
@@ -110,14 +110,14 @@
 
           <!-- Contact Form -->
           <div class="lg:col-span-7">
-            <div class="bg-white rounded-[2.5rem] p-8 md:p-12 border border-sand-dark/20">
+            <div class="bg-white rounded-[2.5rem] p-6 sm:p-8 md:p-12 border border-sand-dark/20">
               <div>
                 <h3 class="text-2xl font-bold text-text-dark mb-2">{{ $t('ส่งข้อความหาเรา') }}</h3>
-                <p class="text-text-muted mb-10">{{ $t('เขียนรายละเอียดที่ต้องการให้ช่วย ทีมงานจะติดต่อกลับทางอีเมลหรือเบอร์ที่ให้ไว้') }}</p>
+                <p class="text-text-muted mb-7 sm:mb-10">{{ $t('เขียนรายละเอียดที่ต้องการให้ช่วย ทีมงานจะติดต่อกลับทางอีเมลหรือเบอร์ที่ให้ไว้') }}</p>
 
                 <!-- Success Message -->
                 <div v-if="submitted"
-                     class="mb-8 p-6 bg-green-50 border border-green-100 rounded-2xl">
+                     class="mb-6 sm:mb-8 p-6 bg-green-50 border border-green-100 rounded-2xl">
                   <div class="flex items-center gap-4">
                     <div class="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center shrink-0">
                       <span class="material-symbols-rounded text-white">check</span>
@@ -179,7 +179,7 @@
 
                     <div class="space-y-2">
                       <label class="text-sm font-bold text-text-dark ml-1">{{ $t('แนบรูปภาพ (รูปตอนไปเดินป่า / ใบเซอร์ / อื่นๆ)') }}</label>
-                      <label class="flex flex-col items-center justify-center gap-2 px-6 py-8 bg-white border-2 border-dashed border-sand-dark/60 rounded-2xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-all duration-300 text-center">
+                      <label class="flex flex-col items-center justify-center gap-2 px-6 py-6 sm:py-8 bg-white border-2 border-dashed border-sand-dark/60 rounded-2xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-all duration-300 text-center">
                         <span class="material-symbols-rounded text-3xl text-primary">add_photo_alternate</span>
                         <span class="text-sm font-bold text-text-dark">{{ $t('เลือกรูปภาพ') }}</span>
                         <span class="text-xs text-text-muted">{{ $t('รองรับ JPG, PNG (สูงสุด 8MB ต่อรูป)') }}</span>
