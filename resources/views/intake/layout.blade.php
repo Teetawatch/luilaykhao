@@ -9,7 +9,7 @@
     ผ่านเบราว์เซอร์ในแอปไลน์/เฟส/ไอจี ที่บางเครื่องโหลดของข้ามโดเมนไม่ผ่าน
 --}}
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() === 'en' ? 'en' : 'th' }}">
+<html lang="{{ \App\Support\AppLocale::htmlLang() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

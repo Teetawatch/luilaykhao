@@ -52,7 +52,7 @@ class AppLocaleTest extends TestCase
 
     public function test_unknown_languages_fall_back_to_thai(): void
     {
-        $this->assertSame('th', $this->localeFor([AppLocale::HEADER => 'zh']));
+        $this->assertSame('th', $this->localeFor([AppLocale::HEADER => 'ja']));
         $this->assertSame('th', $this->localeFor([AppLocale::HEADER => '']));
     }
 
@@ -138,30 +138,34 @@ class AppLocaleTest extends TestCase
     {
         // แม่แบบ SMS เป็น sprintf — คำแปลต้องมี %s/%d ครบและเรียงเหมือนต้นฉบับ
         // ไม่งั้นชื่อทริปไปโผล่ตรงยอดเงิน
-        $translations = json_decode(file_get_contents(lang_path('en.json')), true);
+        foreach (['en', 'zh'] as $locale) {
+            $translations = json_decode(file_get_contents(lang_path("{$locale}.json")), true);
 
-        foreach ($translations as $thai => $english) {
-            preg_match_all('/%[sd]/', $thai, $expected);
-            preg_match_all('/%[sd]/', $english, $actual);
-            $this->assertSame($expected[0], $actual[0], $thai);
+            foreach ($translations as $thai => $translated) {
+                preg_match_all('/%[sd]/', $thai, $expected);
+                preg_match_all('/%[sd]/', $translated, $actual);
+                $this->assertSame($expected[0], $actual[0], "[{$locale}] {$thai}");
+            }
         }
     }
 
     public function test_every_translation_keeps_its_placeholders(): void
     {
         // คำแปลที่ทำ :placeholder หาย จะโชว์ค่าว่างหรือ ":seat" ดิบ ๆ ให้ลูกค้า
-        $translations = json_decode(file_get_contents(lang_path('en.json')), true);
+        foreach (['en', 'zh'] as $locale) {
+            $translations = json_decode(file_get_contents(lang_path("{$locale}.json")), true);
 
-        foreach ($translations as $thai => $english) {
-            preg_match_all('/:([a-z_]+)/', $thai, $expected);
-            preg_match_all('/:([a-z_]+)/', $english, $actual);
-            // รูปเอกพจน์|พหูพจน์ ("{1} :count meal|[2,*] :count meals") ใช้ตัวแปรเดิมซ้ำได้
-            $expected = array_values(array_unique($expected[1]));
-            $actual = array_values(array_unique($actual[1]));
-            sort($expected);
-            sort($actual);
-            $this->assertSame($expected, $actual, $thai);
-            $this->assertDoesNotMatchRegularExpression('/[\x{0E01}-\x{0E3A}\x{0E40}-\x{0E5B}]/u', $english, $thai);
+            foreach ($translations as $thai => $translated) {
+                preg_match_all('/:([a-z_]+)/', $thai, $expected);
+                preg_match_all('/:([a-z_]+)/', $translated, $actual);
+                // รูปเอกพจน์|พหูพจน์ ("{1} :count meal|[2,*] :count meals") ใช้ตัวแปรเดิมซ้ำได้
+                $expected = array_values(array_unique($expected[1]));
+                $actual = array_values(array_unique($actual[1]));
+                sort($expected);
+                sort($actual);
+                $this->assertSame($expected, $actual, "[{$locale}] {$thai}");
+                $this->assertDoesNotMatchRegularExpression('/[\x{0E01}-\x{0E3A}\x{0E40}-\x{0E5B}]/u', $translated, "[{$locale}] {$thai}");
+            }
         }
     }
 

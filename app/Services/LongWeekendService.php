@@ -270,17 +270,30 @@ class LongWeekendService
         return [$first, $last->lt($first) ? $first : $last];
     }
 
-    /** "ศ. 4 ธ.ค." / "Fri 4 Dec" */
+    /** "ศ. 4 ธ.ค." / "Fri 4 Dec" / "12月4日 周五" */
     private function dayLabel(CarbonImmutable $date): string
     {
-        return AppLocale::isEnglish()
-            ? $date->locale('en')->isoFormat('ddd D MMM')
-            : $date->locale('th')->isoFormat('dd D MMM');
+        return match (true) {
+            AppLocale::isEnglish() => $date->locale('en')->isoFormat('ddd D MMM'),
+            AppLocale::isChinese() => $date->locale('zh_CN')->isoFormat('M月D日 ddd'),
+            default => $date->locale('th')->isoFormat('dd D MMM'),
+        };
     }
 
-    /** "ส. 5 – จ. 7 ธ.ค. 2569" / "Sat 5 – Mon 7 Dec 2026" */
+    /** "ส. 5 – จ. 7 ธ.ค. 2569" / "Sat 5 – Mon 7 Dec 2026" / "2026年12月5日（周六）– 7日（周一）" */
     private function rangeLabel(CarbonImmutable $start, CarbonImmutable $end): string
     {
+        if (AppLocale::isChinese()) {
+            $day = fn (CarbonImmutable $d, string $format) => $d->locale('zh_CN')->isoFormat($format.'（ddd）');
+            $tail = match (true) {
+                $start->year !== $end->year => $day($end, 'YYYY年M月D日'),
+                ! $start->isSameMonth($end) => $day($end, 'M月D日'),
+                default => $day($end, 'D日'),
+            };
+
+            return $day($start, 'YYYY年M月D日').' – '.$tail;
+        }
+
         $english = AppLocale::isEnglish();
         $locale = $english ? 'en' : 'th';
         $weekday = $english ? 'ddd' : 'dd';

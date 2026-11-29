@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\App;
  * ภาษาของข้อความที่ server สร้างให้ลูกค้า
  *
  * ภาษาไทยคือภาษาต้นฉบับ: ข้อความในโค้ดเขียนเป็นไทย แล้วครอบด้วย `__()` ส่วน
- * คำแปลอยู่ใน `lang/en.json` ที่ใช้ข้อความไทยเป็นคีย์ ข้อความที่ยังไม่มีคำแปล
- * จึงออกมาเป็นไทยเหมือนเดิม และลูกค้าภาษาไทยไม่เห็นอะไรเปลี่ยน
+ * คำแปลอยู่ใน `lang/en.json` และ `lang/zh.json` (จีนตัวย่อ) ที่ใช้ข้อความไทยเป็นคีย์
+ * ข้อความที่ยังไม่มีคำแปลจึงออกมาเป็นไทยเหมือนเดิม และลูกค้าภาษาไทยไม่เห็นอะไรเปลี่ยน
+ * (ภาษาจีนที่ยังไม่มีคำแปล ได้อังกฤษก่อน — fallback_locale = en)
  *
  * ภาษามาจาก header `X-App-Language` ที่แอปส่งเท่านั้น ไม่อ่าน `Accept-Language`
  * เพราะเว็บเรียก API ชุดเดียวกัน และเบราว์เซอร์ของคนไทยจำนวนมากตั้งเป็น
@@ -24,7 +25,9 @@ class AppLocale
 
     public const ENGLISH = 'en';
 
-    public const SUPPORTED = [self::THAI, self::ENGLISH];
+    public const CHINESE = 'zh';
+
+    public const SUPPORTED = [self::THAI, self::ENGLISH, self::CHINESE];
 
     public const HEADER = 'X-App-Language';
 
@@ -46,7 +49,7 @@ class AppLocale
             return null;
         }
 
-        // "en", "en-US", "en_GB" → en
+        // "en", "en-US", "en_GB" → en · "zh", "zh-CN", "zh_Hans" → zh
         $code = strtolower(substr(trim($value), 0, 2));
 
         return in_array($code, self::SUPPORTED, true) ? $code : null;
@@ -55,6 +58,40 @@ class AppLocale
     public static function isEnglish(): bool
     {
         return app()->getLocale() === self::ENGLISH;
+    }
+
+    public static function isChinese(): bool
+    {
+        return app()->getLocale() === self::CHINESE;
+    }
+
+    /**
+     * ไม่ใช่ภาษาไทย (อังกฤษ/จีน) — ปี ค.ศ., ไม่มี "น." ต่อท้ายเวลา, ใช้ชื่อภาษาอังกฤษ
+     * ของสิ่งที่ไม่มีชื่อจีน (วันหยุด ชื่อบริษัท)
+     */
+    public static function isForeign(): bool
+    {
+        return app()->getLocale() !== self::THAI;
+    }
+
+    /** ค่า <html lang> ของหน้าที่เซิร์ฟเวอร์สร้าง (จีนตัวย่อ = zh-Hans) */
+    public static function htmlLang(): string
+    {
+        return match (app()->getLocale()) {
+            self::ENGLISH => 'en',
+            self::CHINESE => 'zh-Hans',
+            default => 'th',
+        };
+    }
+
+    /** locale ของ Carbon สำหรับชื่อวัน/เดือน (isoFormat) */
+    public static function carbonLocale(): string
+    {
+        return match (app()->getLocale()) {
+            self::ENGLISH => 'en',
+            self::CHINESE => 'zh_CN',
+            default => 'th',
+        };
     }
 
     /**
@@ -69,48 +106,60 @@ class AppLocale
     {
         $replace = ['count' => $count] + $replace;
 
-        return self::isEnglish() ? trans_choice($thai, $count, $replace) : __($thai, $replace);
+        // ภาษาจีนไม่มีรูปพหูพจน์ แต่คำแปลอาจเขียนแบบ "{1} …|[2,*] …" ไว้ (หรือตกไปใช้
+        // คำแปลอังกฤษที่มีรูปพหูพจน์) — trans_choice เลือกให้ถูกทั้งสองกรณี
+        return self::isForeign() ? trans_choice($thai, $count, $replace) : __($thai, $replace);
     }
 
     /**
-     * วันที่สั้นตามภาษาของ request: "25 ก.ค. 2569" หรือ "25 Jul 2026"
+     * วันที่สั้นตามภาษาของ request: "25 ก.ค. 2569", "25 Jul 2026" หรือ "2026年7月25日"
      */
     public static function shortDate(\DateTimeInterface $date): string
     {
-        return self::isEnglish()
-            ? Carbon::instance($date)->format('j M Y')
-            : ThaiDate::short($date);
+        return match (app()->getLocale()) {
+            self::ENGLISH => Carbon::instance($date)->format('j M Y'),
+            self::CHINESE => Carbon::instance($date)->format('Y年n月j日'),
+            default => ThaiDate::short($date),
+        };
     }
 
-    /** วันที่เต็มตามภาษา: "25 กรกฎาคม 2569" หรือ "25 July 2026" */
+    /** วันที่เต็มตามภาษา: "25 กรกฎาคม 2569", "25 July 2026" หรือ "2026年7月25日" */
     public static function fullDate(?\DateTimeInterface $date): string
     {
         if ($date === null) {
             return '-';
         }
 
-        return self::isEnglish()
-            ? Carbon::instance($date)->format('j F Y')
-            : ThaiDate::full(Carbon::instance($date));
+        return match (app()->getLocale()) {
+            self::ENGLISH => Carbon::instance($date)->format('j F Y'),
+            self::CHINESE => Carbon::instance($date)->format('Y年n月j日'),
+            default => ThaiDate::full(Carbon::instance($date)),
+        };
     }
 
-    /** วันที่+เวลาแบบสั้น (ยังไม่รวม " น."): "25 ก.ค. 2569 14:30" หรือ "25 Jul 2026 14:30" */
+    /** วันที่+เวลาแบบสั้น (ยังไม่รวม " น."): "25 ก.ค. 2569 14:30", "25 Jul 2026 14:30", "2026年7月25日 14:30" */
     public static function shortDateTime(?\DateTimeInterface $date): string
     {
         if ($date === null) {
             return '-';
         }
 
-        return self::isEnglish()
-            ? Carbon::instance($date)->format('j M Y H:i')
-            : ThaiDate::shortTime(Carbon::instance($date));
+        return match (app()->getLocale()) {
+            self::ENGLISH => Carbon::instance($date)->format('j M Y H:i'),
+            self::CHINESE => Carbon::instance($date)->format('Y年n月j日 H:i'),
+            default => ThaiDate::shortTime(Carbon::instance($date)),
+        };
     }
 
-    /** ช่วงวันที่: "12 – 14 กรกฎาคม 2569" หรือ "12 – 14 July 2026" */
+    /** ช่วงวันที่: "12 – 14 กรกฎาคม 2569", "12 – 14 July 2026" หรือ "2026年7月12日 – 14日" */
     public static function dateRange(?\DateTimeInterface $from, ?\DateTimeInterface $to): string
     {
-        if (! self::isEnglish()) {
+        if (! self::isForeign()) {
             return ThaiDate::range($from ? Carbon::instance($from) : null, $to ? Carbon::instance($to) : null);
+        }
+
+        if (self::isChinese()) {
+            return self::chineseRange($from, $to);
         }
 
         if ($from === null) {
@@ -130,6 +179,28 @@ class AppLocale
         $head = $from->month === $to->month ? $from->format('j') : $from->format('j F');
 
         return $head.' – '.self::fullDate($to);
+    }
+
+    /** "2026年7月12日 – 14日" · "2026年7月30日 – 8月2日" · "2026年12月30日 – 2027年1月2日" */
+    private static function chineseRange(?\DateTimeInterface $from, ?\DateTimeInterface $to): string
+    {
+        if ($from === null) {
+            return self::fullDate($to);
+        }
+
+        $from = Carbon::instance($from);
+        if ($to === null || $from->isSameDay($to)) {
+            return self::fullDate($from);
+        }
+
+        $to = Carbon::instance($to);
+        $tail = match (true) {
+            $from->year !== $to->year => $to->format('Y年n月j日'),
+            $from->month !== $to->month => $to->format('n月j日'),
+            default => $to->format('j日'),
+        };
+
+        return $from->format('Y年n月j日').' – '.$tail;
     }
 
     /**

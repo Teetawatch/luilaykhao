@@ -86,13 +86,11 @@ class ChineseSiteShellTest extends TestCase
     {
         SiteLocale::serve(SiteLocale::CHINESE);
 
-        // ภาษาของ request เป็นอังกฤษ (เนื้อหา วันที่) แต่หน้าเป็นจีน
-        $this->assertSame('en', app()->getLocale());
+        $this->assertSame('zh', app()->getLocale());
         $this->assertSame(SiteLocale::CHINESE, SiteLocale::current());
         $this->assertSame('全部行程', SiteLocale::text('ทริปทั้งหมด'));
         $this->assertSame('ข้อความที่ไม่มีคำแปล', SiteLocale::text('ข้อความที่ไม่มีคำแปล'));
 
-        // เปลี่ยนภาษาของ request ทีหลัง (เช่น API ใน request ถัดไป) ไม่ค้างเป็นจีน
         app()->setLocale('th');
         $this->assertSame(SiteLocale::THAI, SiteLocale::current());
 

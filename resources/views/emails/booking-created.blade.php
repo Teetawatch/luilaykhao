@@ -148,7 +148,7 @@
       @if($terms['status'] !== 'none' && ! empty($terms['lines']))
         <p class="alert-title">{{ __('เงื่อนไขการจองที่คุณได้ยอมรับไว้') }}</p>
         <p class="alert-text">
-          @if(\App\Support\AppLocale::isEnglish())
+          @if(\App\Support\AppLocale::isForeign())
             <span class="t-muted">{{ __('ข้อความด้านล่างคือเงื่อนไขฉบับภาษาไทยที่มีผลผูกพัน คำแปลภาษาอังกฤษอยู่ที่หน้าเงื่อนไขการให้บริการบนเว็บไซต์') }}</span><br />
           @endif
           @foreach($terms['lines'] as $i => $line)
@@ -162,7 +162,7 @@
       @else
         <p class="alert-title">{{ __('เงื่อนไขการจอง') }}</p>
         <p class="alert-text">
-          @if(\App\Support\AppLocale::isEnglish())
+          @if(\App\Support\AppLocale::isForeign())
             <span class="t-muted">{{ __('ข้อความด้านล่างคือเงื่อนไขฉบับภาษาไทยที่มีผลผูกพัน คำแปลภาษาอังกฤษอยู่ที่หน้าเงื่อนไขการให้บริการบนเว็บไซต์') }}</span><br />
           @endif
           @foreach(\App\Support\LegalPolicy::bookingTerms() as $i => $line)

@@ -13,9 +13,8 @@
  * คำแปลอยู่ใน en.json / zh.json (คีย์ = ข้อความไทย) โหลดเฉพาะภาษาที่เปิด — ลูกค้าไทย
  * ไม่ต้องดาวน์โหลดอะไรเพิ่ม
  *
- * หน้าจีน: ข้อความของหน้าเว็บเป็นจีน เนื้อหาทริปขอเป็นจีน (X-Content-Language ใน
- * lib/apiBase.js — ช่องที่ยังไม่แปลได้อังกฤษ) ส่วนข้อความจากเซิร์ฟเวอร์ (error อีเมล
- * push) ยังมีแค่ไทยกับอังกฤษ จึงขอเป็นอังกฤษ (CONTENT_LOCALE = ภาษาของ X-App-Language)
+ * หน้าจีนขอ API เป็นจีน (X-App-Language: zh ใน lib/apiBase.js) — ข้อความเซิร์ฟเวอร์
+ * จาก lang/zh.json เนื้อหาทริปเป็นจีน ช่องที่ยังไม่แปลได้อังกฤษ
  * ส่วนที่ "ไม่ใช่หน้าไทย" (ปี ค.ศ., ไม่มี "น." ต่อท้ายเวลา, เงื่อนไขฉบับแปล) ใช้ isForeign
  */
 import { createTranslator } from './translate.js';
@@ -58,9 +57,6 @@ export const isEnglish = LOCALE === ENGLISH;
 export const isChinese = LOCALE === CHINESE;
 /** หน้าไม่ใช่ภาษาไทย — ปี ค.ศ., เวลาไม่มี "น.", เนื้อหาฉบับแปล */
 export const isForeign = LOCALE !== THAI;
-
-/** ภาษาของข้อความจากเซิร์ฟเวอร์ (X-App-Language) — ยังไม่มีภาษาจีน หน้าจีนจึงขออังกฤษ */
-export const CONTENT_LOCALE = isForeign ? ENGLISH : THAI;
 
 /** base ของ vue-router */
 export const ROUTER_BASE = isForeign ? `/${LOCALE}/` : '/';

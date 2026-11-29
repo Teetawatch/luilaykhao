@@ -198,6 +198,7 @@ class ChatPushTranslationTest extends TestCase
 
         $this->assertSame('📷 Sent a photo', $text->inLanguage('en', fn () => $text->preview($photo, null)));
         $this->assertSame('📷 ส่งรูปภาพ', $text->inLanguage('th', fn () => $text->preview($photo, null)));
-        $this->assertSame('🎤 Voice message 1:05', $text->inLanguage('zh', fn () => $text->preview($voice, null)));
+        // คนอ่านจีนได้คำประกอบจาก lang/zh.json (ไม่ใช่อังกฤษแล้ว)
+        $this->assertSame('🎤 语音消息 1:05', $text->inLanguage('zh', fn () => $text->preview($voice, null)));
     }
 }

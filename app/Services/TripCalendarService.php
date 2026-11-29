@@ -125,7 +125,11 @@ class TripCalendarService
             ->map(fn (CarbonImmutable $month) => [
                 'value' => $month->format('Y-m'),
                 'label' => $this->monthYear($month),
-                'short_label' => AppLocale::isEnglish() ? $month->format('F') : ThaiDate::monthName($month->month),
+                'short_label' => match (true) {
+                    AppLocale::isEnglish() => $month->format('F'),
+                    AppLocale::isChinese() => $month->format('n').'月',
+                    default => ThaiDate::monthName($month->month),
+                },
                 'is_current' => $month->isSameMonth($today),
                 'is_selected' => $month->isSameMonth($selected),
             ])
@@ -309,15 +313,21 @@ class TripCalendarService
 
     private function weekday(CarbonImmutable $date): string
     {
-        return AppLocale::isEnglish()
-            ? $date->locale('en')->isoFormat('ddd')
-            : $date->locale('th')->isoFormat('dd');
+        return match (true) {
+            AppLocale::isEnglish() => $date->locale('en')->isoFormat('ddd'),
+            AppLocale::isChinese() => $date->locale('zh_CN')->isoFormat('ddd'),
+            default => $date->locale('th')->isoFormat('dd'),
+        };
     }
 
-    /** "กรกฎาคม 2569" หรือ "July 2026" */
+    /** "กรกฎาคม 2569", "July 2026" หรือ "2026年7月" */
     private function monthYear(CarbonImmutable $month): string
     {
-        return AppLocale::isEnglish() ? $month->format('F Y') : ThaiDate::monthYear($month);
+        return match (true) {
+            AppLocale::isEnglish() => $month->format('F Y'),
+            AppLocale::isChinese() => $month->format('Y年n月'),
+            default => ThaiDate::monthYear($month),
+        };
     }
 
     /**

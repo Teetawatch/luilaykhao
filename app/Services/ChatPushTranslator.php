@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChatMessage;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Support\AppLocale;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Sleep;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 /**
  * push ของแชท (ห้องรวม / แชทส่วนตัว / ซัพพอร์ต) เป็นภาษาของคนรับ — แบบเดียวกับ
  * ที่เขาเห็นในห้อง: ข้อความของคนพิมพ์ใช้คำแปลอัตโนมัติ (ChatTranslationService),
- * คำประกอบของ push ("กล่าวถึงคุณ", "ส่งรูปภาพ", ชื่อทริป) ใช้ lang/en.json
+ * คำประกอบของ push ("กล่าวถึงคุณ", "ส่งรูปภาพ", ชื่อทริป) ใช้ lang/en.json / lang/zh.json
  *
  * คนรับที่อ่านไทย หรือข้อความที่เป็นภาษาของเขาอยู่แล้ว ได้ push ทันทีโดยไม่รอ
  * อะไรเลย คนที่ต้องรอคำแปลจะได้ช้ากว่าราวหนึ่งถึงสองวินาที ถ้าแปลไม่ทัน หรือ
@@ -86,8 +87,8 @@ class ChatPushTranslator
     }
 
     /**
-     * ทำงาน $callback ด้วยภาษาของคำประกอบ push — th = ไทย, ภาษาอื่นใช้อังกฤษ
-     * (แอปยังไม่มีหน้าภาษาจีน คนอ่านจีนได้คำประกอบอังกฤษ + ข้อความแปลเป็นจีน)
+     * ทำงาน $callback ด้วยภาษาของคำประกอบ push — th / en / zh (lang/zh.json)
+     * ภาษาที่เซิร์ฟเวอร์ไม่มีคำแปลใช้อังกฤษ
      *
      * @template T
      *
@@ -97,7 +98,7 @@ class ChatPushTranslator
     public function inLanguage(string $lang, callable $callback): mixed
     {
         $previous = App::getLocale();
-        App::setLocale($lang === 'th' ? 'th' : 'en');
+        App::setLocale(in_array($lang, AppLocale::SUPPORTED, true) ? $lang : AppLocale::ENGLISH);
 
         try {
             return $callback();

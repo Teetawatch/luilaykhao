@@ -36,6 +36,6 @@ class PublicHoliday extends Model
     /** ชื่อตามภาษาของ request */
     public function label(): string
     {
-        return AppLocale::isEnglish() && filled($this->name_en) ? (string) $this->name_en : (string) $this->name;
+        return AppLocale::isForeign() && filled($this->name_en) ? (string) $this->name_en : (string) $this->name;
     }
 }

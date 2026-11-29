@@ -272,13 +272,18 @@ class TripSchedule extends Model
      */
     public function departureLabel(): string
     {
-        if (! AppLocale::isEnglish()) {
+        if (! AppLocale::isForeign()) {
             return $this->departureLabelThai();
         }
 
-        return $this->departs_at
-            ? AppLocale::fullDate($this->departs_at).' at '.$this->departs_at->format('H:i')
-            : AppLocale::fullDate($this->departure_date);
+        if (! $this->departs_at) {
+            return AppLocale::fullDate($this->departure_date);
+        }
+
+        // อังกฤษ "12 June 2026 at 23:30" · จีน "2026年6月12日 23:30"
+        return AppLocale::fullDate($this->departs_at)
+            .(AppLocale::isChinese() ? ' ' : ' at ')
+            .$this->departs_at->format('H:i');
     }
 
     /** ช่วงวันเดินทางตามภาษาของข้อความ */
@@ -342,10 +347,10 @@ class TripSchedule extends Model
     /**
      * ข้อความวันเดินทางแบบสั้น เช่น "12/06/2026 23:30 น." — ใช้ใน SMS
      */
-    /** departureLabelShort() ตามภาษาของข้อความ (SMS ถึงลูกค้าภาษาอังกฤษ) */
+    /** departureLabelShort() ตามภาษาของข้อความ (SMS ถึงลูกค้าภาษาอังกฤษ/จีน) */
     public function departureLabelShortLocalized(): string
     {
-        if (! AppLocale::isEnglish()) {
+        if (! AppLocale::isForeign()) {
             return $this->departureLabelShort();
         }
 

@@ -7,7 +7,6 @@ use App\Jobs\SendLineMessageJob;
 use App\Services\FcmService;
 use App\Services\LineMessagingService;
 use App\Services\NotificationTranslator;
-use App\Support\AppLocale;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Log;
@@ -55,9 +54,9 @@ class SmartNotification extends Model
             'broadcast_dispatch_id' => $dispatchId,
         ]);
 
-        // ลูกค้าที่ใช้ภาษาอังกฤษ: แปลในคิวก่อนแล้วค่อยส่ง (ดู NotificationTranslator)
+        // ลูกค้าที่ใช้ภาษาอังกฤษ/จีน: แปลในคิวก่อนแล้วค่อยส่ง (ดู NotificationTranslator)
         $translator = app(NotificationTranslator::class);
-        if ($translator->needs($type, $title, $body) && $translator->localeFor($userId) === AppLocale::ENGLISH) {
+        if ($translator->needs($type, $title, $body) && NotificationTranslator::translates($translator->localeFor($userId))) {
             DeliverTranslatedNotificationJob::dispatch($notification->id)->afterCommit();
 
             return $notification;
@@ -98,18 +97,22 @@ class SmartNotification extends Model
         array $data = [],
         ?int $dispatchId = null,
     ): array {
-        // ประกาศถึงหลายคน: แปลครั้งเดียวให้ทุกคนที่ใช้ภาษาอังกฤษ (งานนี้วิ่งในคิวอยู่แล้ว)
+        // ประกาศถึงหลายคน: แปลครั้งเดียวต่อภาษาให้ทุกคนที่ใช้ภาษานั้น (งานนี้วิ่งในคิวอยู่แล้ว)
         $translator = app(NotificationTranslator::class);
-        $englishIds = $translator->needs($type, $title, $body) && $userIds !== []
-            ? array_flip(User::whereIn('id', $userIds)->where('locale', AppLocale::ENGLISH)->pluck('id')->all())
+        /** @var array<int, string> $localeOf user id → en|zh */
+        $localeOf = $translator->needs($type, $title, $body) && $userIds !== []
+            ? User::whereIn('id', $userIds)->whereIn('locale', NotificationTranslator::LOCALES)->pluck('locale', 'id')->all()
             : [];
-        $english = $englishIds !== [] ? $translator->translate($title, $body) : null;
+        $translated = [];
+        foreach (array_unique(array_values($localeOf)) as $locale) {
+            $translated[$locale] = $translator->translate($title, $body, $locale);
+        }
 
         $notifications = array_map(fn (int $userId) => static::create([
             'user_id' => $userId,
             'type' => $type,
-            'title' => isset($englishIds[$userId]) ? $english['title'] : $title,
-            'body' => isset($englishIds[$userId]) ? $english['body'] : $body,
+            'title' => isset($localeOf[$userId]) ? $translated[$localeOf[$userId]]['title'] : $title,
+            'body' => isset($localeOf[$userId]) ? $translated[$localeOf[$userId]]['body'] : $body,
             'data' => $data,
             'broadcast_dispatch_id' => $dispatchId,
         ]), $userIds);

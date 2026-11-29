@@ -229,7 +229,7 @@ class SharedExpenseService
         $opensLabel = null;
         if ($opens) {
             $opensLabel = $schedule->departs_at
-                ? AppLocale::shortDateTime($opens).(AppLocale::isEnglish() ? '' : ' น.')
+                ? AppLocale::shortDateTime($opens).(AppLocale::isForeign() ? '' : ' น.')
                 : AppLocale::shortDate($opens);
         }
 

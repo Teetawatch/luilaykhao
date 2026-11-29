@@ -10,8 +10,8 @@
   $supportPhone = \App\Support\SiteSettings::supportPhone() ?: config('company.phone');
   $supportLine  = \App\Support\SiteSettings::supportLine();
   $supportHours = \App\Support\SiteSettings::supportHours();
-  // อีเมลภาษาอังกฤษ: ชื่อบริษัทภาษาไทยอ่านไม่ออก — ใช้ชื่อแบรนด์ภาษาอังกฤษแทน
-  $english = \App\Support\AppLocale::isEnglish();
+  // อีเมลภาษาอังกฤษ/จีน: ชื่อบริษัทภาษาไทยอ่านไม่ออก — ใช้ชื่อแบรนด์ภาษาอังกฤษแทน
+  $english = \App\Support\AppLocale::isForeign();
   $brandName = $english ? 'Luilaykhao' : config('company.name', 'ลุยเลเขา').' (Luilaykhao)';
   $legalName = $english ? (config('company.legal_name_en') ?: 'Luilaykhao') : (config('company.legal_name') ?: config('company.name', 'ลุยเลเขา'));
 @endphp

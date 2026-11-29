@@ -6,7 +6,7 @@
  * แล้ว API ยิงผิดที่ ที่นี่รับได้ทั้งสองรูป ("http://host" หรือ "http://host/api/v1")
  * และว่าง = โดเมนเดียวกับหน้าเว็บ
  */
-import { CHINESE, CONTENT_LOCALE, ENGLISH, isChinese, isForeign, savedLocale } from '../i18n/index.js';
+import { LOCALE, isForeign, savedLocale } from '../i18n/index.js';
 
 const raw = String(import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -29,13 +29,9 @@ export const CLIENT_HEADERS = Object.freeze({
 });
 
 function languageHeader() {
-  // ข้อความจากเซิร์ฟเวอร์ (error อีเมล push) ยังไม่มีภาษาจีน — หน้าจีนขอฉบับอังกฤษ
-  // ส่วนเนื้อหาทริป (ชื่อ FAQ จุดรับ) ขอเป็นจีนแยกด้วย X-Content-Language
-  // (ดู App\Support\ContentLocale — ช่องที่ยังไม่แปลจีน เซิร์ฟเวอร์ส่งอังกฤษมา)
-  const saved = savedLocale();
-  const lang = isForeign ? CONTENT_LOCALE : (saved === CHINESE ? ENGLISH : saved);
-  const headers = lang ? { 'X-App-Language': lang } : {};
-  if (isChinese) headers['X-Content-Language'] = CHINESE;
+  // หน้าจีน: ข้อความเซิร์ฟเวอร์จาก lang/zh.json เนื้อหาทริปเป็นจีน (ช่องที่ยังไม่แปล
+  // เซิร์ฟเวอร์ส่งอังกฤษมา) และ push/อีเมล/SMS/LINE ถึงคนนี้เป็นจีน (users.locale = zh)
+  const lang = isForeign ? LOCALE : savedLocale();
 
-  return headers;
+  return lang ? { 'X-App-Language': lang } : {};
 }

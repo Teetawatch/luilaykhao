@@ -36,9 +36,12 @@ class DeliverTranslatedNotificationJob implements ShouldQueue
             return;
         }
 
-        $english = $translator->translate((string) $notification->title, (string) $notification->body);
-        if ($english['title'] !== $notification->title || $english['body'] !== $notification->body) {
-            $notification->forceFill($english)->save();
+        $locale = $translator->localeFor((int) $notification->user_id);
+        $translated = NotificationTranslator::translates($locale)
+            ? $translator->translate((string) $notification->title, (string) $notification->body, $locale)
+            : ['title' => (string) $notification->title, 'body' => (string) $notification->body];
+        if ($translated['title'] !== $notification->title || $translated['body'] !== $notification->body) {
+            $notification->forceFill($translated)->save();
         }
 
         try {

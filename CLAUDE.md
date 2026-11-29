@@ -143,10 +143,11 @@ Trip (slug-routed)
 - Admin/operator routes live under `/api/v1/admin/` with `role:admin|operator` middleware
 - `User.id_card`, `.allergies`, `.health_notes` are Eloquent-encrypted at rest
 
-### Languages (Thai source, English for foreign customers)
+### Languages (Thai source, English + Simplified Chinese for foreign customers)
 
-- Thai is the source everywhere; English lives in `resources/js/i18n/en.json` (SPA `$t()`, keyed by Thai) and `lang/en.json` (server `__()`). Never `trans_choice()` a Thai key — `AppLocale::choice()`. SMS templates are sprintf: `AppLocaleTest` checks the `%s/%d` order.
-- Request language: API `X-App-Language` (SetAppLocale, saved to `users.locale`); SPA `/en/…`; Blade link pages (`/t /p /f /r /claim /pay`) `page.locale` middleware (`?lang` → cookie → link owner's locale → th). Default locale is `th` and every queue job starts in Thai.
+- Thai is the source everywhere; translations live in `resources/js/i18n/{en,zh}.json` (SPA `$t()`, keyed by Thai) and `lang/{en,zh}.json` (server `__()`; a key missing in zh falls back to en via `fallback_locale`). Never `trans_choice()` a Thai key — `AppLocale::choice()`. SMS templates are sprintf: `AppLocaleTest` checks the `%s/%d` order and placeholders for both files. Use `AppLocale::isForeign()` for "not Thai" rules (CE years, no "น.", English brand name) and `isEnglish()`/`isChinese()` only for wording that differs.
+- `zh` (Simplified Chinese) is a full server locale: SPA `/zh/…` sends `X-App-Language: zh`, so `users.locale = zh` and push/in-app/LINE (`NotificationTranslator`: zh.json exact, else Haiku), email, SMS, chat-push wording and link pages are Chinese; admin content via `ContentTranslationService` zh. The Flutter apps are still th/en only.
+- Request language: API `X-App-Language` (SetAppLocale, saved to `users.locale`); SPA `/en/…` and `/zh/…`; Blade link pages (`/t /p /f /r /claim /pay`) `page.locale` middleware (`?lang` → cookie → link owner's locale → th). Default locale is `th` and every queue job starts in Thai.
 - Customer email: `MailService` sends with `->locale()` of the booking owner; SMS builders run in `AppLocale::withUser()`. Dates: `AppLocale::fullDate/shortDate/shortDateTime/dateRange`, `TripSchedule::departureLabel()` — not `ThaiDate::` in anything a customer reads.
 - Admin-entered content: `ContentTranslationService` (above). Values that are stored or compared (titles นาย/นาง/นางสาว, "ไม่มี", region keys, Thai address parts for park forms, ledger descriptions) stay Thai and are only translated for display. Blog, partner, host, staff and admin pages are Thai only.
 

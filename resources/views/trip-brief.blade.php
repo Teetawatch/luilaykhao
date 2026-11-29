@@ -2,7 +2,7 @@
     $b = $brief;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() === 'en' ? 'en' : 'th' }}" dir="ltr">
+<html lang="{{ \App\Support\AppLocale::htmlLang() }}" dir="ltr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
