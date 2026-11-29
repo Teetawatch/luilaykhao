@@ -6,7 +6,7 @@
  * แล้ว API ยิงผิดที่ ที่นี่รับได้ทั้งสองรูป ("http://host" หรือ "http://host/api/v1")
  * และว่าง = โดเมนเดียวกับหน้าเว็บ
  */
-import { LOCALE, isEnglish, savedLocale } from '../i18n/index.js';
+import { CHINESE, CONTENT_LOCALE, ENGLISH, isForeign, savedLocale } from '../i18n/index.js';
 
 const raw = String(import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -29,7 +29,9 @@ export const CLIENT_HEADERS = Object.freeze({
 });
 
 function languageHeader() {
-  const lang = isEnglish ? LOCALE : savedLocale();
+  // เซิร์ฟเวอร์ยังไม่มีภาษาจีน (เนื้อหา อีเมล push) — หน้าจีนขอฉบับอังกฤษ
+  const saved = savedLocale();
+  const lang = isForeign ? CONTENT_LOCALE : (saved === CHINESE ? ENGLISH : saved);
 
   return lang ? { 'X-App-Language': lang } : {};
 }

@@ -4,7 +4,7 @@
     <div class="w-full lg:w-1/2 relative bg-sand-dark h-64 sm:h-80 md:h-96 lg:h-auto overflow-hidden">
       <div class="absolute inset-0 bg-black/40 z-10"></div>
       <!-- ภาพของหน้าไทยมีตัวหนังสือไทยฝังอยู่ในภาพ หน้าอังกฤษใช้ภาพที่ไม่มีตัวหนังสือ -->
-      <img :src="$isEnglish ? '/images/hiking.webp' : '/images/register_page.png'" :alt="$t('เริ่มต้นการเดินทาง')" class="absolute inset-0 w-full h-full object-cover" />
+      <img :src="$isForeign ? '/images/hiking.webp' : '/images/register_page.png'" :alt="$t('เริ่มต้นการเดินทาง')" class="absolute inset-0 w-full h-full object-cover" />
       <div class="relative z-20 flex flex-col justify-center px-6 sm:px-10 md:px-16 text-white h-full">
         <h1 class="font-anuphan text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-6 leading-tight">
           {{ $t('เริ่มต้นการเดินทาง') }}<br />{{ $t('ครั้งใหม่ไปกับเรา') }}
@@ -229,7 +229,7 @@
 </template>
 
 <script setup>
-import { $t, LOCALE, isEnglish, rememberLocale } from '@/i18n';
+import { $t, LOCALE, isForeign, rememberLocale } from '@/i18n';
 import { ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -303,12 +303,12 @@ async function handleRegister() {
 
 // ผู้ให้บริการส่งกลับมาที่ URL ไทยเสมอ — จำภาษาไว้ก่อน หน้าที่กลับมาจะพาไป /en เอง
 function loginWithGoogle() {
-  if (isEnglish) rememberLocale(LOCALE);
+  if (isForeign) rememberLocale(LOCALE);
   window.location.href = '/auth/google/redirect';
 }
 
 function loginWithFacebook() {
-  if (isEnglish) rememberLocale(LOCALE);
+  if (isForeign) rememberLocale(LOCALE);
   window.location.href = '/auth/facebook/redirect';
 }
 </script>

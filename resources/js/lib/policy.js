@@ -11,7 +11,7 @@
  */
 
 import { thaiLong } from './thaiDate';
-import { isEnglish } from '../i18n/index.js';
+import { isForeign } from '../i18n/index.js';
 
 export const POLICY = {
   // ลูกค้าขอยกเลิกเอง: เงินที่ชำระแล้วไม่คืน
@@ -90,9 +90,9 @@ export const BOOKING_TERMS_EN = [
   `During the trip our team photographs every traveller and shares the photos with you as a keepsake. Travellers <strong>agree that our team may publish these photos on Luilaykhao's channels</strong>, such as Instagram, Facebook and TikTok, and <strong>use them to promote and advertise trips</strong> without compensation. If you do not want your photos published, tell our team before or during the trip, and you may ask us to remove your photos from posts already published.`,
 ];
 
-/** เงื่อนไขในภาษาของหน้า (HTML มีแค่ <strong>) */
+/** เงื่อนไขในภาษาของหน้า (HTML มีแค่ <strong>) — หน้าจีนยังใช้ฉบับอังกฤษ */
 export function bookingTerms() {
-  return isEnglish ? BOOKING_TERMS_EN : BOOKING_TERMS;
+  return isForeign ? BOOKING_TERMS_EN : BOOKING_TERMS;
 }
 
 /** ข้อความเดียวกันแบบไม่มีแท็ก สำหรับที่ที่เรนเดอร์เป็นข้อความล้วน */

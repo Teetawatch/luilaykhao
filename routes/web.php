@@ -475,10 +475,9 @@ Route::get('/storage/{path}', function (string $path) {
 // (App\Support\TripShell). The trip is resolved here and handed to both halves
 // so the <head> and the body cost one query between them, not two.
 Route::get('/{any?}', function (?string $any = null) {
-    // หน้าอังกฤษอยู่ใต้ /en/… — shell เดียวกัน แต่ <head> เป็นภาษาอังกฤษ และหาหน้า
-    // (ทริป ปฏิทิน) จาก path ที่ตัด /en ออกแล้ว ดู App\Support\SiteLocale
-    $locale = SiteLocale::fromPath($any ?? '/');
-    app()->setLocale($locale);
+    // หน้าอังกฤษอยู่ใต้ /en/… และหน้าจีนใต้ /zh/… — shell เดียวกัน แต่ <head> เป็น
+    // ภาษานั้น และหาหน้า (ทริป ปฏิทิน) จาก path ที่ตัด prefix ออกแล้ว ดู App\Support\SiteLocale
+    SiteLocale::serve(SiteLocale::fromPath($any ?? '/'));
     $path = SiteLocale::strip($any ?? '/');
     $trip = PageTrip::forPath($path);
     // ปฏิทินทริปก็เป็นหน้าที่ body ไม่เหมือนหน้าอื่นเช่นกัน และเนื้อหาของมันเปลี่ยน

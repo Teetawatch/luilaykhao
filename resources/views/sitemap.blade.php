@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 @php
-    // หน้า SPA ทุกหน้ามีฉบับอังกฤษใต้ /en (SiteLocale) — แจ้งทั้งสองภาษา พร้อม
+    // หน้า SPA ทุกหน้ามีฉบับอังกฤษใต้ /en และจีนใต้ /zh (SiteLocale) — แจ้งทุกภาษา พร้อม
     // hreflang ชี้หากัน Google จะได้ส่งคนต่างชาติไปหน้าอังกฤษ ไม่ใช่นับเป็นหน้าซ้ำ
     $spa = [
         ['path' => '/', 'changefreq' => 'daily', 'priority' => '1.0'],
@@ -54,10 +54,10 @@
     }
 @endphp
     @foreach ($spa as $page)
-        @foreach (['th', 'en'] as $locale)
+        @foreach (['th', 'en', 'zh'] as $locale)
             @php
                 $trip = $page['trip'] ?? null;
-                $titleText = $trip && $locale === 'en' ? ($englishTitles[$trip->id] ?? null) : null;
+                $titleText = $trip && $locale !== 'th' ? ($englishTitles[$trip->id] ?? null) : null;
             @endphp
         <url>
             <loc>{{ \App\Support\SiteLocale::url($page['path'], $locale) }}</loc>
@@ -68,7 +68,7 @@
             <lastmod>{{ $page['lastmod']->toAtomString() }}</lastmod>
             @endisset
             <changefreq>{{ $page['changefreq'] }}</changefreq>
-            <priority>{{ $locale === 'en' ? number_format(max(0.1, (float) $page['priority'] - 0.1), 1) : $page['priority'] }}</priority>
+            <priority>{{ $locale !== 'th' ? number_format(max(0.1, (float) $page['priority'] - 0.1), 1) : $page['priority'] }}</priority>
             @if (! empty($page['image']))
             <image:image>
                 <image:loc>{{ $page['image'] }}</image:loc>

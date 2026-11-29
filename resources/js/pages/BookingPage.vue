@@ -1046,7 +1046,7 @@
                       class="w-full border-2 rounded-2xl px-3 py-3.5 text-sm text-gray-900 focus:ring-4 focus:ring-accent/10 focus:border-accent outline-none transition-all bg-gray-50/50 hover:bg-gray-50 focus:bg-white"
                       :class="showErr(i, 'birth_date') ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : 'border-gray-200'">
                       <option value="" disabled>{{ $t('พ.ศ.') }}</option>
-                      <option v-for="y in birthYears" :key="y" :value="String(y)">{{ $isEnglish ? y : y + 543 }}</option>
+                      <option v-for="y in birthYears" :key="y" :value="String(y)">{{ $isForeign ? y : y + 543 }}</option>
                     </select>
                   </div>
                   <p v-if="showErr(i, 'birth_date')" class="field-error text-xs text-red-500 font-bold mt-2 flex items-center gap-1">
@@ -1444,7 +1444,7 @@
                     {{ i + 1 }}
                   </div>
                   <div class="flex-1 min-w-0">
-                    <p class="font-bold text-gray-900 text-sm truncate">{{ $isEnglish ? `${$t(p.title)} ` : p.title }}{{ p.name }} <span v-if="p.nickname" class="text-accent ml-1">({{ p.nickname }})</span></p>
+                    <p class="font-bold text-gray-900 text-sm truncate">{{ $isForeign ? `${$t(p.title)} ` : p.title }}{{ p.name }} <span v-if="p.nickname" class="text-accent ml-1">({{ p.nickname }})</span></p>
                     <div class="flex flex-wrap gap-2 mt-1">
                       <span v-if="hasSeatMap && seatsStore.selectedSeats[i]" class="text-[10px] bg-white border border-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">{{ $t('ที่นั่ง {v}', { v: seatsStore.selectedSeats[i].id }) }}</span>
                       <span class="text-[10px] bg-white border border-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">{{ $t('กรุ๊ปเลือด {v}', { v: p.blood_group || '-' }) }}</span>
@@ -1885,7 +1885,7 @@
 </template>
 
 <script setup>
-import { $t, isEnglish, localePath } from '@/i18n';
+import { $t, isForeign, localePath } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -2008,7 +2008,7 @@ const isDiving = computed(() => ['diving', 'snorkeling'].includes(schedule.value
 const isInternational = computed(() => schedule.value?.trip?.is_international === true);
 // หน้าไทยตั้งสัญชาติไทยไว้ก่อน หน้าอังกฤษให้เลือกเอง — คนที่อ่านหน้าอังกฤษส่วนใหญ่ไม่ใช่คนไทย
 // ตั้งไทยไว้ให้ก็เท่ากับบังคับให้กรอกเลขบัตรประชาชนที่เขาไม่มี
-const DEFAULT_NATIONALITY = isEnglish ? '' : 'TH';
+const DEFAULT_NATIONALITY = isForeign ? '' : 'TH';
 // เอกสารเดินทางที่ทริปนี้ถาม — passport | passport_or_border_pass | on_site
 // (backend เก่าที่ยังไม่ส่งค่านี้ = พาสปอร์ตเหมือนเดิม)
 const travelDocumentMode = computed(() => schedule.value?.trip?.travel_document_mode
@@ -3150,7 +3150,7 @@ async function createBooking() {
           <span>${$t('ข้าพเจ้าได้อ่านและ<strong>ยอมรับเงื่อนไข</strong>ข้างต้นทุกข้อแล้ว')}</span>
         </label>
         <p style="margin:12px 0 0; font-size:12px; color:#6b7280;">
-          ${$t('อ่านฉบับเต็มได้ที่')} <a href="${localePath('/terms')}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:600;">${$t('เงื่อนไขการให้บริการ')}</a>${termsVersion() ? $t(' (ฉบับที่ {termsVersion})', { termsVersion: termsVersion() }) : ''}${isEnglish ? '<br>This English translation is provided for convenience; the Thai version prevails.' : ''}
+          ${$t('อ่านฉบับเต็มได้ที่')} <a href="${localePath('/terms')}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:600;">${$t('เงื่อนไขการให้บริการ')}</a>${termsVersion() ? $t(' (ฉบับที่ {termsVersion})', { termsVersion: termsVersion() }) : ''}${isForeign ? '<br>This English translation is provided for convenience; the Thai version prevails.' : ''}
         </p>
       </div>
     `,

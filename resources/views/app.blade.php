@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ \App\Support\SiteLocale::current() }}" dir="ltr">
+<html lang="{{ \App\Support\SiteLocale::htmlLang() }}" dir="ltr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
@@ -15,7 +15,7 @@
     <meta name="author" content="ลุยเลเขา Luilaykhao">
     <meta name="robots" content="{{ $seo['robots'] }}">
     <meta name="google-site-verification" content="6E_H_ur05qV8VIU5BXFa3-4sCSv-C9nQGDcMceZLVc8" />
-    <meta name="language" content="{{ \App\Support\SiteLocale::isEnglish() ? 'English' : 'Thai' }}">
+    <meta name="language" content="{{ ['th' => 'Thai', 'en' => 'English', 'zh' => 'Chinese'][\App\Support\SiteLocale::current()] }}">
     <meta name="rating" content="general">
     <meta name="geo.region" content="TH">
     <meta name="geo.placename" content="Thailand">
@@ -53,7 +53,7 @@
          ทุกครั้งที่รีเฟรชจะเห็นรูปสำรองชุดเก่าวาบหนึ่งก่อนแล้วค่อยเป็นรูปจริง --}}
     @php($heroImageUrls = \App\Models\HeroSlide::publicImageUrls())
     <meta name="llk:hero-images" content="{{ json_encode($heroImageUrls, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}">
-    @if ((request()->is('/') || request()->is('en')) && ($heroImageUrls[0] ?? null))
+    @if ((request()->is('/') || request()->is('en') || request()->is('zh')) && ($heroImageUrls[0] ?? null))
         <link rel="preload" as="image" href="{{ $heroImageUrls[0] }}" fetchpriority="high">
     @endif
 
@@ -75,7 +75,7 @@
     <!-- Canonical URL -->
     <link rel="canonical" href="{{ $seo['canonical'] }}">
 
-    {{-- หน้านี้ในแต่ละภาษา (ไทย = URL เดิม, อังกฤษ = /en/…) — Google ใช้เลือกหน้าที่ตรง
+    {{-- หน้านี้ในแต่ละภาษา (ไทย = URL เดิม, อังกฤษ = /en/…, จีน = /zh/…) — Google ใช้เลือกหน้าที่ตรง
          ภาษาของคนค้น และไม่นับสองภาษาเป็นหน้าซ้ำกัน ดู App\Support\SiteLocale --}}
     @foreach($alternates ?? ['th' => url('/'), 'x-default' => url('/')] as $hreflang => $href)
     <link rel="alternate" hreflang="{{ $hreflang }}" href="{{ $href }}">
@@ -91,8 +91,10 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="{{ $seo['image_alt'] }}">
-    <meta property="og:locale" content="{{ \App\Support\SiteLocale::isEnglish() ? 'en_US' : 'th_TH' }}">
-    <meta property="og:locale:alternate" content="{{ \App\Support\SiteLocale::isEnglish() ? 'th_TH' : 'en_US' }}">
+    <meta property="og:locale" content="{{ \App\Support\SiteLocale::ogLocale() }}">
+    @foreach(\App\Support\SiteLocale::ogAlternates() as $ogAlternate)
+    <meta property="og:locale:alternate" content="{{ $ogAlternate }}">
+    @endforeach
     @foreach($seo['extra'] as $property => $content)
     <meta property="{{ $property }}" content="{{ $content }}">
     @endforeach

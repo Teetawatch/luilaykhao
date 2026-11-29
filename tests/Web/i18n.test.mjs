@@ -1,4 +1,4 @@
-/* ภาษาของเว็บ (resources/js/i18n) — ตัวแปลข้อความ + คำแปลภาษาอังกฤษครบทุกคีย์
+/* ภาษาของเว็บ (resources/js/i18n) — ตัวแปลข้อความ + คำแปลภาษาอังกฤษครบทุกคีย์ + คำแปลจีน
  *
  * สิ่งที่ต้องถูก: ไม่มีคำแปล = ข้อความไทยเดิม (ไม่มีวันว่าง), ตัวแปร {x} แทนค่าได้,
  * รูปเอกพจน์/พหูพจน์เลือกจากตัวเลข, path ของหน้าอังกฤษอยู่ใต้ /en
@@ -14,6 +14,7 @@ import { localePath, stripLocale } from '../../resources/js/i18n/index.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const en = JSON.parse(readFileSync(join(root, 'resources/js/i18n/en.json'), 'utf8'));
+const zh = JSON.parse(readFileSync(join(root, 'resources/js/i18n/zh.json'), 'utf8'));
 
 let passed = 0;
 function test(name, fn) {
@@ -75,6 +76,19 @@ test('path ของหน้าอังกฤษอยู่ใต้ /en แ�
   assert.equal(localePath('/enjoy', 'en'), '/en/enjoy');
 });
 
+test('path ของหน้าจีนอยู่ใต้ /zh และสลับกับภาษาอื่นได้', () => {
+  assert.equal(localePath('/trips/doi-luang', 'zh'), '/zh/trips/doi-luang');
+  assert.equal(localePath('/', 'zh'), '/zh');
+  assert.equal(localePath('/zh/trips', 'zh'), '/zh/trips');
+  assert.equal(localePath('/zh/trips', 'th'), '/trips');
+  assert.equal(localePath('/zh/trips', 'en'), '/en/trips');
+  assert.equal(localePath('/en/trips', 'zh'), '/zh/trips');
+  assert.equal(stripLocale('/zh'), '/');
+  assert.equal(stripLocale('/zh/booking/5'), '/booking/5');
+  // /zhongshan ไม่ใช่หน้าจีน
+  assert.equal(stripLocale('/zhongshan'), '/zhongshan');
+});
+
 // ── คำแปลครบ ─────────────────────────────────────────────────────────
 // มีตัวอักษรไทยจริง (฿ ไม่นับ — "฿{x}" แปลแล้วก็หน้าตาเดิม)
 const THAI = /[ก-฾เ-๿]/;
@@ -131,4 +145,26 @@ test('คำแปลใช้ตัวแปรชุดเดียวกั�
   assert.deepEqual(broken, []);
 });
 
-console.log(`i18n: ${passed} passed (${used.size} keys, ${Object.keys(en).length} translations)`);
+// ── คำแปลภาษาจีน ─────────────────────────────────────────────────────
+// ข้อความที่ยังไม่มีคำแปลจีน หน้า /zh ใช้คำแปลอังกฤษแทน (loadMessages) จึงไม่บังคับให้ครบ
+// แต่ที่มีต้องใช้ตัวแปรชุดเดิม และไม่มีคีย์ที่ en.json ไม่มี (คีย์เก่าที่โค้ดเลิกใช้)
+test('คำแปลจีนใช้ตัวแปรชุดเดียวกับต้นฉบับ และไม่มีภาษาไทยหลงมา', () => {
+  const broken = [];
+  for (const [key, value] of Object.entries(zh)) {
+    if (!(key in en)) broken.push(`คีย์ที่ en.json ไม่มี: ${key}`);
+    if (typeof value !== 'string') {
+      broken.push(`ไม่ใช่ข้อความ: ${key}`);
+      continue;
+    }
+    for (const form of value.split(' || ')) {
+      if (placeholders(form).join() !== placeholders(key).join()) broken.push(`ตัวแปรไม่ตรง: ${key} → ${form}`);
+    }
+    if (THAI.test(value)) broken.push(`มีภาษาไทยในคำแปล: ${key} → ${value}`);
+    if (key.includes(':licence') && !value.includes(':licence')) broken.push(`ทำ :licence หาย: ${key}`);
+  }
+  assert.deepEqual(broken, []);
+});
+
+const zhMissing = Object.keys(en).filter((key) => !zh[key]).length;
+
+console.log(`i18n: ${passed} passed (${used.size} keys, ${Object.keys(en).length} translations, zh missing ${zhMissing})`);

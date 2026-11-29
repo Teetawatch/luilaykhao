@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { $t, LOCALE, isEnglish, rememberLocale } from '@/i18n';
+import { $t, LOCALE, isForeign, rememberLocale } from '@/i18n';
 import { ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -165,7 +165,7 @@ async function handleLogin() {
 
 function loginWithSocial(provider) {
   // ผู้ให้บริการส่งกลับมาที่ URL ไทยเสมอ — จำภาษาไว้ก่อน หน้าที่กลับมาจะพาไป /en เอง
-  if (isEnglish) rememberLocale(LOCALE);
+  if (isForeign) rememberLocale(LOCALE);
   window.location.href = `${API_BASE_URL}/auth/${provider}/redirect`;
 }
 </script>

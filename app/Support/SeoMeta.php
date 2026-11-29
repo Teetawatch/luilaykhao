@@ -38,6 +38,13 @@ class SeoMeta
         'van' => 'Van tour',
     ];
 
+    /** หัวเรื่องหน้าทริปบน /zh */
+    private const TRIP_TYPE_LABELS_ZH = [
+        'trekking' => '徒步行程',
+        'snorkeling' => '浮潜行程',
+        'van' => '面包车包车游',
+    ];
+
     /**
      * @return array{
      *     title: string, og_title: string, description: string, robots: string,
@@ -93,9 +100,11 @@ class SeoMeta
         }
 
         $typeLabel = self::TRIP_TYPE_LABELS[$trip->type] ?? 'ท่องเที่ยว';
-        $title = SiteLocale::isEnglish()
-            ? $trip->tr('title').' - '.(self::TRIP_TYPE_LABELS_EN[$trip->type] ?? 'Trip')
-            : $trip->tr('title').' - ทริป'.$typeLabel;
+        $title = match (SiteLocale::current()) {
+            SiteLocale::ENGLISH => $trip->tr('title').' - '.(self::TRIP_TYPE_LABELS_EN[$trip->type] ?? 'Trip'),
+            SiteLocale::CHINESE => $trip->tr('title').' - '.(self::TRIP_TYPE_LABELS_ZH[$trip->type] ?? '行程'),
+            default => $trip->tr('title').' - ทริป'.$typeLabel,
+        };
         $image = MediaDisk::url($trip->cover_image) ?: self::fallbackImage();
         $canonical = url($path);
 
@@ -133,7 +142,7 @@ class SeoMeta
             'description' => self::tripDescription($trip),
             'canonical' => $canonical,
             'image' => $image,
-            'image_alt' => $trip->tr('title').(SiteLocale::isEnglish() ? ' - Luilaykhao' : ' - ลุยเลเขา'),
+            'image_alt' => $trip->tr('title').(SiteLocale::isForeign() ? ' - Luilaykhao' : ' - ลุยเลเขา'),
             'type' => 'product',
             'extra' => [
                 'product:price:amount' => (string) (float) $trip->price_per_person,
@@ -388,11 +397,11 @@ class SeoMeta
         // หน้า /en: ข้อความ SEO ใน config เป็นภาษาไทยชุดเดียวกับ router ของ SPA
         // จึงแปลด้วยคำแปลชุดเดียวกับหน้าเว็บ (ชื่อทริปจากฐานข้อมูลไม่มีคำแปล ผ่านไปตามเดิม)
         $title = SiteLocale::text($parts['title'] ?? $default['title']);
-        $english = SiteLocale::isEnglish();
+        $foreign = SiteLocale::isForeign();
 
         return [
-            'title' => $title.($english ? ' | Luilaykhao' : config('seo.title_suffix')),
-            'og_title' => $title.($english ? ' | Luilaykhao' : config('seo.og_title_suffix')),
+            'title' => $title.($foreign ? ' | Luilaykhao' : config('seo.title_suffix')),
+            'og_title' => $title.($foreign ? ' | Luilaykhao' : config('seo.og_title_suffix')),
             // `:licence` ถูกแทนตอน request ไม่ใช่ตอนอ่าน config เพราะ config
             // ถูก cache ไว้ (config:cache) การอ่านฐานข้อมูลตรงนั้นจะแช่ค่าเก่าไว้
             // จนกว่าจะ deploy ใหม่ ซึ่งคือปัญหาเดิมที่หน้าตั้งค่าตั้งใจแก้
@@ -409,6 +418,17 @@ class SeoMeta
 
     private static function tripDescription(Trip $trip): string
     {
+        // หน้าจีน: ประโยคเป็นจีน ส่วนชื่อทริป/สถานที่/คำบรรยายเป็นฉบับอังกฤษ (ยังไม่มีฉบับจีน)
+        if (SiteLocale::isChinese()) {
+            $location = $trip->tr('location') ? ' 地点：'.$trip->tr('location').'。' : '';
+            $price = $trip->price_per_person
+                ? ' ฿'.number_format((float) $trip->price_per_person).' 起。'
+                : '';
+
+            return trim($trip->tr('title').' - Luilaykhao。'.$location.$price.' '
+                .Str::limit(strip_tags((string) $trip->tr('description')), 120));
+        }
+
         if (SiteLocale::isEnglish()) {
             $location = $trip->tr('location') ? ' Location: '.$trip->tr('location').'.' : '';
             $price = $trip->price_per_person

@@ -1,11 +1,11 @@
 /**
- * ปุ่ม "Translate" ใต้รีวิวบนหน้าอังกฤษ — แปลเมื่อกดเท่านั้น (รีวิวคือเสียงของ
+ * ปุ่ม "Translate" ใต้รีวิวบนหน้าอังกฤษ/จีน (เซิร์ฟเวอร์แปลเป็นอังกฤษ) — แปลเมื่อกดเท่านั้น (รีวิวคือเสียงของ
  * ลูกค้า ไม่แปลล่วงหน้า) เซิร์ฟเวอร์เก็บคำแปลไว้ คนถัดไปที่กดได้ทันที
  * กดอีกครั้งกลับไปดูต้นฉบับ หน้าไทยไม่มีปุ่มนี้
  */
 import { reactive } from 'vue';
 import api from '../lib/axios';
-import { isEnglish } from '../i18n/index.js';
+import { isForeign } from '../i18n/index.js';
 
 const THAI = /[฀-๿]/;
 
@@ -13,7 +13,7 @@ export function useReviewTranslation() {
   /** review id → { text, showing, loading, failed } */
   const state = reactive({});
 
-  const canTranslate = (review) => isEnglish && !!review?.id && THAI.test(review?.comment || '');
+  const canTranslate = (review) => isForeign && !!review?.id && THAI.test(review?.comment || '');
 
   const commentOf = (review) => {
     const entry = state[review?.id];

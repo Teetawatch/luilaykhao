@@ -1,16 +1,17 @@
 <template>
-  <!-- แถบชวนเปิดหน้าภาษาอังกฤษ — ขึ้นเฉพาะหน้าไทย สำหรับคนที่เบราว์เซอร์ไม่มีภาษาไทย
-       เลยสักภาษาและยังไม่เคยเลือกภาษาเอง กดอย่างใดอย่างหนึ่งแล้วไม่ขึ้นอีก
-       (คนไทยที่ตั้งเบราว์เซอร์เป็นอังกฤษส่วนใหญ่ยังมี th อยู่ในรายการ จึงไม่เห็นแถบนี้) -->
+  <!-- แถบชวนเปิดหน้าภาษาอังกฤษหรือจีน — ขึ้นเฉพาะหน้าไทย สำหรับคนที่เบราว์เซอร์ไม่มี
+       ภาษาไทยเลยสักภาษาและยังไม่เคยเลือกภาษาเอง กดอย่างใดอย่างหนึ่งแล้วไม่ขึ้นอีก
+       (คนไทยที่ตั้งเบราว์เซอร์เป็นอังกฤษส่วนใหญ่ยังมี th อยู่ในรายการ จึงไม่เห็นแถบนี้)
+       เบราว์เซอร์ที่ภาษาแรกเป็นจีนได้คำชวนเป็นภาษาจีน ไปหน้า /zh -->
   <Transition name="lang-bar">
-    <div v-if="visible" class="lang-bar" role="region" aria-label="Language" lang="en">
+    <div v-if="visible" class="lang-bar" role="region" :aria-label="copy.region" :lang="copy.lang">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3">
         <span class="material-symbols-rounded icon-20 shrink-0 text-accent" aria-hidden="true">language</span>
         <p class="flex-1 min-w-0 text-[14px] font-semibold text-text-dark leading-snug">
-          This site is also available in English.
+          {{ copy.message }}
         </p>
-        <button type="button" class="lang-bar-btn" @click="toEnglish">Switch to English</button>
-        <button type="button" class="lang-bar-close" aria-label="Keep Thai" @click="dismiss">
+        <button type="button" class="lang-bar-btn" @click="accept">{{ copy.button }}</button>
+        <button type="button" class="lang-bar-close" :aria-label="copy.keepThai" @click="dismiss">
           <span class="material-symbols-rounded icon-20" aria-hidden="true">close</span>
         </button>
       </div>
@@ -19,25 +20,47 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
-import { ENGLISH, THAI, isEnglish, rememberLocale, savedLocale, switchLocale } from '@/i18n';
+import { computed, onMounted, ref } from 'vue';
+import { CHINESE, ENGLISH, THAI, isForeign, rememberLocale, savedLocale, switchLocale } from '@/i18n';
+
+const COPY = {
+  [ENGLISH]: {
+    lang: 'en',
+    region: 'Language',
+    message: 'This site is also available in English.',
+    button: 'Switch to English',
+    keepThai: 'Keep Thai',
+  },
+  [CHINESE]: {
+    lang: 'zh-Hans',
+    region: '语言',
+    message: '本网站提供中文版。',
+    button: '切换到中文',
+    keepThai: '保留泰文',
+  },
+};
 
 const visible = ref(false);
+const target = ref(ENGLISH);
+const copy = computed(() => COPY[target.value]);
 
-function browserPrefersThai() {
+function browserLanguages() {
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language || ''];
 
-  return langs.some((lang) => String(lang).toLowerCase().startsWith('th'));
+  return langs.map((lang) => String(lang).toLowerCase());
 }
 
 onMounted(() => {
-  if (isEnglish || savedLocale()) return;
-  if (browserPrefersThai()) return;
+  if (isForeign || savedLocale()) return;
+  const langs = browserLanguages();
+  if (langs.some((lang) => lang.startsWith('th'))) return;
+  // ภาษาแรกที่เบราว์เซอร์ตั้งไว้เป็นจีน → ชวนไปหน้าจีน (zh-TW/zh-HK อ่านตัวย่อได้ดีกว่าอังกฤษ)
+  target.value = langs[0]?.startsWith('zh') ? CHINESE : ENGLISH;
   visible.value = true;
 });
 
-function toEnglish() {
-  switchLocale(ENGLISH);
+function accept() {
+  switchLocale(target.value);
 }
 
 function dismiss() {

@@ -143,7 +143,7 @@
 </template>
 
 <script setup>
-import { $t, isEnglish } from '@/i18n';
+import { $t, isForeign } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { onMounted, reactive, ref } from 'vue';
 import api from '../lib/axios';
@@ -275,7 +275,7 @@ function formatDateTime(iso) {
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString(DATE_LOCALE, {
     timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  }) + (isEnglish ? '' : ' น.');
+  }) + (isForeign ? '' : ' น.');
 }
 
 onMounted(load);

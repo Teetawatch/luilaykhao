@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import { $t, absoluteUrl, isEnglish } from '@/i18n';
+import { $t, LOCALE, absoluteUrl } from '@/i18n';
 import LanguageSuggestBar from './components/LanguageSuggestBar.vue';
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -173,7 +173,7 @@ useHead({
     // Open Graph
     { property: 'og:site_name', content: $t('ลุยเลเขา Luilaykhao') },
     { property: 'og:type', content: computed(() => route.meta.ogType || 'website') },
-    { property: 'og:locale', content: isEnglish ? 'en_US' : 'th_TH' },
+    { property: 'og:locale', content: { en: 'en_US', zh: 'zh_CN' }[LOCALE] || 'th_TH' },
     { property: 'og:url', content: computed(() => absoluteUrl(route.path)) },
     { property: 'og:title', content: computed(() => (route.meta.title ? $t('{title} | ลุยเลเขา', { title: $t(route.meta.title) }) : $t('ลุยเลเขา | จองและจัดทริปเที่ยวในไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้'))) },
     { property: 'og:description', content: computed(() => withLicence(route.meta.description) || $t('ลุยเลเขา แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ บริการเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ตอบโจทย์คนรักธรรมชาติ จองง่าย ปลอดภัย')) },

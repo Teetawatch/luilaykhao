@@ -8,7 +8,7 @@
  * แอดมินแก้ได้ที่ /admin/settings แล้วมีผลทันทีที่โหลดหน้าถัดไป ไม่ต้อง deploy
  */
 
-import { isEnglish } from '../i18n/index.js';
+import { isForeign } from '../i18n/index.js';
 
 /** ค่าสำรองเมื่ออ่าน meta ไม่ได้ (เช่น หน้าที่เรนเดอร์นอก shell ปกติ) */
 const FALLBACK = {
@@ -69,7 +69,7 @@ export function supportEmailHref() {
 export function supportHours() {
   const hours = readMeta('llk:support-hours') || FALLBACK.hours;
 
-  return isEnglish ? englishHours(hours) : hours;
+  return isForeign ? englishHours(hours) : hours;
 }
 
 /**
