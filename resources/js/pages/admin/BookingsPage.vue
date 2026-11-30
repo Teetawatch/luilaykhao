@@ -761,6 +761,70 @@
 
           <section class="detail-section">
             <div class="section-heading">
+              <span class="material-symbols-rounded">receipt_long</span>
+              ใบเสร็จ
+            </div>
+            <p v-if="loadingReceipts" class="receipt-empty">กำลังโหลดใบเสร็จ…</p>
+            <p v-else-if="receiptsError" class="receipt-empty">
+              {{ receiptsError }}
+              <button type="button" class="cp-map-link" @click="loadReceipts(detailBooking)">ลองอีกครั้ง</button>
+            </p>
+            <p v-else-if="!receipts.length" class="receipt-empty">
+              ยังไม่มีใบเสร็จ — ระบบออกให้อัตโนมัติเมื่อยืนยันการชำระเงิน
+            </p>
+            <div v-else class="receipt-list">
+              <div v-for="receipt in receipts" :key="receipt.receipt_no" class="receipt-group">
+                <div class="receipt-row main">
+                  <div class="receipt-info">
+                    <strong>{{ receipt.receipt_no }}</strong>
+                    <span>
+                      ใบรวม · {{ receipt.kind_label }} · {{ formatMoney(receipt.amount) }}
+                      <template v-if="receipt.holder_name"> · {{ receipt.holder_name }}</template>
+                    </span>
+                    <small>ออกเมื่อ {{ formatDateTime(receipt.issued_at) }}</small>
+                  </div>
+                  <div class="receipt-actions">
+                    <a :href="receipt.verify_url" target="_blank" rel="noopener" class="btn-secondary compact">
+                      <span class="material-symbols-rounded">open_in_new</span>
+                      เปิด
+                    </a>
+                    <a :href="receipt.pdf_url" target="_blank" rel="noopener" class="btn-secondary compact">
+                      <span class="material-symbols-rounded">picture_as_pdf</span>
+                      PDF
+                    </a>
+                    <button type="button" class="btn-secondary compact" title="คัดลอกลิงก์" @click="copyReceiptUrl(receipt)">
+                      <span class="material-symbols-rounded">content_copy</span>
+                    </button>
+                  </div>
+                </div>
+                <div v-if="receipt.personal?.length" class="receipt-personal">
+                  <p class="receipt-personal-label">ใบแยกรายคน ({{ receipt.personal.length }})</p>
+                  <div v-for="personal in receipt.personal" :key="personal.receipt_no" class="receipt-row">
+                    <div class="receipt-info">
+                      <strong>{{ personal.holder_name || '-' }}</strong>
+                      <span>{{ personal.receipt_no }} · {{ formatMoney(personal.amount) }}</span>
+                    </div>
+                    <div class="receipt-actions">
+                      <a :href="personal.verify_url" target="_blank" rel="noopener" class="btn-secondary compact">
+                        <span class="material-symbols-rounded">open_in_new</span>
+                        เปิด
+                      </a>
+                      <a :href="personal.pdf_url" target="_blank" rel="noopener" class="btn-secondary compact">
+                        <span class="material-symbols-rounded">picture_as_pdf</span>
+                        PDF
+                      </a>
+                      <button type="button" class="btn-secondary compact" title="คัดลอกลิงก์" @click="copyReceiptUrl(personal)">
+                        <span class="material-symbols-rounded">content_copy</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="detail-section">
+            <div class="section-heading">
               <span class="material-symbols-rounded">location_on</span>
               จุดรับและทีมงาน
             </div>
@@ -2904,12 +2968,49 @@ async function openDetail(booking) {
     loadingDetail.value = false;
   }
   loadPermitSummary(detailBooking.value);
+  loadReceipts(detailBooking.value);
 }
 
 function closeDetail() {
   showDetail.value = false;
   detailBooking.value = null;
   permitSummary.value = null;
+  receipts.value = [];
+  receiptsError.value = '';
+}
+
+// ใบเสร็จ — ใบรวมของแต่ละครั้งที่ชำระ (เต็ม/มัดจำ/ส่วนที่เหลือ/งวด) พร้อมใบแยกรายคนซ้อนใน `personal`
+// (ดู ReceiptController::index — ทีมงานเห็นทุกใบ) ลิงก์เปิดได้โดยไม่ต้องล็อกอิน ส่งต่อให้ลูกค้าได้เลย
+const receipts = ref([]);
+const loadingReceipts = ref(false);
+const receiptsError = ref('');
+
+async function loadReceipts(booking) {
+  receipts.value = [];
+  receiptsError.value = '';
+  if (!booking?.booking_ref) return;
+  const bookingRef = booking.booking_ref;
+  loadingReceipts.value = true;
+  try {
+    const res = await api.get(`/bookings/${bookingRef}/receipts`);
+    if (detailBooking.value?.booking_ref === bookingRef) receipts.value = res.data?.data || [];
+  } catch (e) {
+    if (detailBooking.value?.booking_ref === bookingRef) {
+      receiptsError.value = e.response?.data?.message || 'โหลดใบเสร็จไม่สำเร็จ';
+    }
+  } finally {
+    if (detailBooking.value?.booking_ref === bookingRef) loadingReceipts.value = false;
+  }
+}
+
+async function copyReceiptUrl(receipt) {
+  if (!receipt?.verify_url) return;
+  try {
+    await navigator.clipboard.writeText(receipt.verify_url);
+    toast.success(`ก๊อปลิงก์ใบเสร็จ ${receipt.receipt_no} แล้ว`);
+  } catch {
+    toast.error('ก๊อปลิงก์ไม่สำเร็จ');
+  }
 }
 
 // แบบฟอร์มอุทยาน — สถานะเซ็น + ลิงก์ของแต่ละคน (ดู PermitSignatureService::adminSummary)
@@ -5487,6 +5588,38 @@ async function rejectSlip(bookingRef, slipType, installmentNo = null) {
   display: grid;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* ใบเสร็จ */
+.receipt-empty { margin: 0; font-size: 13px; color: var(--color-text-muted); }
+.receipt-list { display: grid; gap: 10px; }
+.receipt-group {
+  border: 1px solid var(--color-sand-dark);
+  border-radius: 8px;
+  background: var(--color-white);
+  overflow: hidden;
+}
+.receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+}
+.receipt-row + .receipt-row { border-top: 1px dashed var(--color-sand-dark); }
+.receipt-info { display: grid; gap: 2px; min-width: 0; }
+.receipt-info strong { font-size: 13px; color: var(--color-text-dark); }
+.receipt-info span { font-size: 12px; color: var(--color-text-mid); }
+.receipt-info small { font-size: 11px; color: var(--color-text-muted); }
+.receipt-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.receipt-personal { border-top: 1px solid var(--color-sand-dark); background: #fafaf9; }
+.receipt-personal-label {
+  margin: 0;
+  padding: 8px 12px 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-mid);
 }
 
 .installment-row {

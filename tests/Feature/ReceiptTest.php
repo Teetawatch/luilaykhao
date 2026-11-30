@@ -17,6 +17,7 @@ use App\Services\ReceiptService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ReceiptTest extends TestCase
@@ -356,5 +357,29 @@ class ReceiptTest extends TestCase
             ->assertJsonPath('data.0.is_personal', true)
             ->assertJsonPath('data.0.amount', 3000)
             ->assertJsonPath('data.0.parent_receipt_no', $parent->receipt_no);
+    }
+
+    /** หน้าการจองของแอดมินเรียก endpoint เดียวกับแอป — ทีมงานต้องเห็นใบรวมกับใบรายคนครบ */
+    public function test_admin_and_operator_see_every_receipt_including_personal_ones(): void
+    {
+        [$booking] = $this->makeGroupBooking(9000);
+        $service = app(ReceiptService::class);
+        $parent = $service->issueForBooking($booking, 'full', 9000);
+        $service->issuePersonalReceipts($parent);
+
+        foreach (['admin', 'operator'] as $role) {
+            Role::findOrCreate($role, 'web');
+            $staff = User::factory()->create();
+            $staff->assignRole($role);
+
+            $this->actingAs($staff, 'sanctum')
+                ->getJson('/api/v1/bookings/'.$booking->booking_ref.'/receipts')
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.receipt_no', $parent->receipt_no)
+                ->assertJsonCount(3, 'data.0.personal')
+                ->assertJsonPath('data.0.personal.0.receipt_no', $parent->receipt_no.'-1')
+                ->assertJsonPath('data.0.personal.2.holder_name', 'สมศักดิ์ ขึ้นเขา');
+        }
     }
 }
