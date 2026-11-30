@@ -512,7 +512,7 @@ class MailService
 
         try {
             // Customer email
-            $this->sendReceiptEmails($booking, $receipt, fn ($r, $personal, $name) => new PaymentConfirmedMail($booking, $paymentType, $r, $personal, $name));
+            $this->sendReceiptEmails($booking, $receipt, fn ($r, $personal, $name) => new PaymentConfirmedMail($booking, $paymentType, $r, $personal, $name ?? $this->staffBookedPayerName($booking)));
         } catch (\Throwable $e) {
             Log::error('Failed to send payment confirmed email', [
                 'booking_ref' => $booking->booking_ref,
@@ -532,6 +532,47 @@ class MailService
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * แอดมินจองให้ในแอปแล้วข้ามขั้นชำระ — ส่งอีเมลยืนยันพร้อมใบเสร็จให้ลูกค้า
+     *
+     * ส่งเฉพาะโหมด "รับเงินแล้ว / ไม่ต้องเก็บเงิน" (waived_amount = ยอดเต็ม):
+     * ทีมงานรับเงินกันเองนอกระบบ ใบเสร็จจึงออกเต็มยอดที่ยกเว้น ส่วนโหมด "ให้ลูกค้า
+     * ชำระทีหลัง" ยังไม่มีเงินเข้า ใบเสร็จออกตอนลูกค้าจ่ายครบ (ExtraPaymentService)
+     * ไม่แจ้งอีเมล "ได้รับชำระเงิน" ถึงแอดมิน — แอดมินเป็นคนกดเอง
+     */
+    public function sendAdminSkipConfirmedEmail(Booking $booking): void
+    {
+        $booking->load(['user', 'schedule.trip', 'passengers', 'installmentPayments']);
+
+        $waived = (float) $booking->waived_amount;
+        if ($waived <= 0) {
+            return;
+        }
+
+        $receipt = $this->issueReceipt($booking, 'full', $waived);
+
+        try {
+            $this->sendReceiptEmails($booking, $receipt, fn ($r, $personal, $name) => new PaymentConfirmedMail($booking, 'full', $r, $personal, $name ?? $this->staffBookedPayerName($booking)));
+        } catch (\Throwable $e) {
+            Log::error('Failed to send admin-skip confirmed email', [
+                'booking_ref' => $booking->booking_ref,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** ใบจองที่แอดมินจองให้ในบัญชีตัวเอง — ทักผู้เดินทางคนแรก ไม่ใช่ชื่อแอดมิน */
+    private function staffBookedPayerName(Booking $booking): ?string
+    {
+        if (! $booking->isStaffBookedForCustomer()) {
+            return null;
+        }
+
+        $name = trim((string) $booking->passengers->sortBy('id')->first()?->name);
+
+        return $name !== '' ? $name : null;
     }
 
     /**

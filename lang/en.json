@@ -529,6 +529,7 @@
     "ยอดที่ชำระ": "Amount paid",
     ":payment_method  · :shorttime น.": ":payment_method · :shorttime",
     "โอนผ่านธนาคาร": "Bank transfer",
+    "ชำระกับทีมงานโดยตรง": "Paid directly to our team",
     "ชำระด้วยบัตรของขวัญ": "Paid with gift voucher",
     "ยืนยันแล้ว": "Confirmed",
     "เก็บอีเมลฉบับนี้ไว้เป็นหลักฐาน": "Keep this email as proof",

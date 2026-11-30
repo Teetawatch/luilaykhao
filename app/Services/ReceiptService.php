@@ -197,6 +197,17 @@ class ReceiptService
         return self::KIND_LABELS[$receipt->kind] ?? $receipt->kind;
     }
 
+    /**
+     * ช่องทางชำระบนใบเสร็จ — เก็บเป็นค่าดิบตามเดิม ยกเว้นใบที่แอดมินข้ามขั้นชำระ
+     * ซึ่งเงินถึงทีมงานโดยตรง (admin_skip ไม่มีความหมายกับลูกค้า)
+     */
+    private function paymentMethodText(Booking $booking): ?string
+    {
+        $method = $booking->settledPaymentMethod();
+
+        return $method === Booking::PAYMENT_METHOD_ADMIN_SKIP ? 'ชำระกับทีมงานโดยตรง' : $method;
+    }
+
     private function passengerName(BookingPassenger $passenger): string
     {
         $name = trim((string) $passenger->name);
@@ -276,12 +287,18 @@ class ReceiptService
             $items[] = ['label' => 'ค่าส่วนต่างเพื่อการันตีออกเดินทาง', 'detail' => null, 'qty' => 1, 'unit' => '', 'amount' => $flexi];
         }
 
-        $firstPassenger = $booking->passengers->first();
+        $firstPassenger = $booking->passengers->sortBy('id')->first();
         $terms = TermsAcceptanceSummary::forBooking($booking);
+        // แอดมินจองให้ในบัญชีตัวเอง — ผู้ซื้อคือผู้เดินทางคนแรก ไม่ใช่แอดมิน
+        $staffBooked = $booking->isStaffBookedForCustomer();
 
         return [
             'company' => config('company'),
-            'customer' => [
+            'customer' => $staffBooked ? [
+                'name' => $firstPassenger?->name ?: '-',
+                'email' => $firstPassenger?->email,
+                'phone' => $firstPassenger?->phone,
+            ] : [
                 'name' => $booking->user?->name ?: ($firstPassenger?->name ?? '-'),
                 'email' => $booking->user?->email,
                 'phone' => $firstPassenger?->phone ?: $booking->user?->phone,
@@ -300,12 +317,13 @@ class ReceiptService
                 'total' => round($total + $voucher, 2),
                 'gift_voucher' => $voucher,
                 'paid' => $amount,
-                'balance' => round(max(0, $total - (float) $booking->paid_amount), 2),
+                // ยอดที่ทีมงานยกเว้น (waived) ไม่ใช่หนี้ค้าง — นับแบบเดียวกับ extraDueAmount()
+                'balance' => round(max(0, $total - (float) $booking->paid_amount - (float) $booking->waived_amount), 2),
                 'balance_due_at' => $booking->balance_due_at ? ThaiDate::full($booking->balance_due_at) : null,
             ],
             'payment' => [
                 'kind' => $kind,
-                'method' => $booking->payment_method,
+                'method' => $this->paymentMethodText($booking),
                 'ref' => $booking->payment_ref,
                 'paid_at' => $booking->paid_at ? ThaiDate::full($booking->paid_at).' '.$booking->paid_at->format('H:i') : null,
                 'transfer_datetime' => $booking->transfer_datetime

@@ -711,6 +711,8 @@ class BookingService
 
             if ($waivePayment) {
                 $booking->update(['waived_amount' => (float) $booking->total_amount]);
+                // ทีมงานรับเงินแล้ว — ลูกค้าต้องได้ใบเสร็จเหมือนจ่ายผ่านระบบ
+                $this->mailService->sendAdminSkipConfirmedEmail($booking);
             }
 
             $due = $booking->extraDueAmount();

@@ -479,6 +479,30 @@ class Booking extends Model
         return $this->hasMany(InstallmentPayment::class)->orderBy('installment_no');
     }
 
+    /**
+     * แอดมินจองผ่านแอปแล้วข้ามขั้นชำระ (payment_method = admin_skip) — ใบจอง
+     * อยู่ในบัญชีของแอดมินเอง ชื่อบนใบเสร็จ/คำทักในอีเมลจึงต้องเป็นผู้เดินทาง
+     * ไม่ใช่ชื่อแอดมิน (ถ้าโอนใบจองให้บัญชีลูกค้าแล้ว ก็ใช้ชื่อบัญชีตามปกติ)
+     */
+    public function isStaffBookedForCustomer(): bool
+    {
+        return $this->payment_method === self::PAYMENT_METHOD_ADMIN_SKIP
+            && (bool) $this->user?->hasAnyRole(['admin', 'operator']);
+    }
+
+    /**
+     * ช่องทางที่เงินเข้ามาจริง ไว้แสดงบนใบเสร็จ/อีเมล — ใบที่แอดมินข้ามขั้นชำระ
+     * แล้วลูกค้ามาจ่ายยอดค้างทีหลัง เงินเข้าทางยอดเพิ่มเติม (ล่าสุด) ไม่ใช่ admin_skip
+     */
+    public function settledPaymentMethod(): ?string
+    {
+        if ($this->payment_method === self::PAYMENT_METHOD_ADMIN_SKIP && (float) $this->paid_amount > 0) {
+            return $this->extraPayments()->value('payment_method') ?? $this->payment_method;
+        }
+
+        return $this->payment_method;
+    }
+
     /** การจ่ายยอดเพิ่มเติมหลังยืนยันแล้ว — ดู [extraDueAmount]. */
     public function extraPayments(): HasMany
     {

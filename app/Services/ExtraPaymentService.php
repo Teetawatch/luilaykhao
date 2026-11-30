@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\NotifySlipReviewJob;
 use App\Models\Booking;
 use App\Models\BookingExtraPayment;
+use App\Models\Receipt;
 use App\Models\SmartNotification;
 use App\Support\SlipStatus;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,8 @@ class ExtraPaymentService
         // อุปกรณ์ที่ลูกค้าสั่งเช่าเองจ่ายผ่านยอดเพิ่มเติม — ปิดก้อนที่รอจ่ายเมื่อไม่ค้างแล้ว
         app(RentalOrderService::class)->settle($booking);
 
+        $this->sendReceiptWhenStaffBookingSettled($booking);
+
         if ($booking->user_id) {
             SmartNotification::send(
                 $booking->user_id,
@@ -74,5 +77,30 @@ class ExtraPaymentService
         }
 
         return $payment;
+    }
+
+    /**
+     * ใบที่แอดมินจองให้แบบ "ให้ลูกค้าชำระทีหลัง" — ตอนจองยังไม่มีเงินเข้า จึงยัง
+     * ไม่มีใบเสร็จ พอลูกค้าจ่ายยอดค้างครบ ออกใบเสร็จเต็มจำนวน (พร้อมใบรายคน)
+     * แล้วส่งอีเมลยืนยันการชำระ ใบที่มีใบเสร็จอยู่แล้ว (เช่นโหมดรับเงินแล้ว
+     * ที่มาจ่ายค่าเช่าอุปกรณ์เพิ่มทีหลัง) ไม่ส่งซ้ำ
+     */
+    private function sendReceiptWhenStaffBookingSettled(Booking $booking): void
+    {
+        if ($booking->payment_method !== Booking::PAYMENT_METHOD_ADMIN_SKIP) {
+            return;
+        }
+
+        $fresh = $booking->fresh(['installmentPayments']);
+        if ($fresh === null || $fresh->extraDueAmount() > 0) {
+            return;
+        }
+
+        $hasReceipt = Receipt::where('booking_id', $fresh->id)->whereNull('parent_id')->exists();
+        if ($hasReceipt) {
+            return;
+        }
+
+        app(MailService::class)->sendPaymentConfirmedEmail($fresh, 'full');
     }
 }

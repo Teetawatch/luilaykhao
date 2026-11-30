@@ -1,4 +1,15 @@
 <x-emails.partials.base :subject="__('ยืนยันการชำระเงินและการจอง :booking_ref', ['booking_ref' => $booking->booking_ref])">
+@php
+  // ใบที่แอดมินข้ามขั้นชำระแบบ "รับเงินแล้ว" — paid_amount เป็น 0 ตั้งใจ (รายงานรายรับ)
+  // แต่ลูกค้าจ่ายทีมงานไปแล้ว ยอดที่ยกเว้นจึงนับเป็นยอดที่ได้รับ; ยอดยกเว้นไม่ใช่ยอดค้าง
+  $isAdminSkip = $booking->payment_method === \App\Models\Booking::PAYMENT_METHOD_ADMIN_SKIP;
+  $shownPaid = (float) $booking->paid_amount
+      + ($booking->payment_method === 'gift_voucher' ? (float) $booking->voucher_amount : 0)
+      + ($isAdminSkip ? (float) $booking->waived_amount : 0);
+  $shownPaidToDate = (float) $booking->paid_amount + ($isAdminSkip ? (float) $booking->waived_amount : 0);
+  $shownOutstanding = max(0, (float) $booking->total_amount - (float) $booking->paid_amount - (float) $booking->waived_amount);
+  $shownMethod = $booking->settledPaymentMethod();
+@endphp
 
   {{-- Header --}}
   <div class="email-header hdr-green">
@@ -24,9 +35,9 @@
 
     <div class="highlight-box hl-green">
       <div class="amount-label">{{ __('ยอดที่ชำระ') }}</div>
-      <div class="amount">฿{{ number_format((float) $booking->paid_amount + ($booking->payment_method === 'gift_voucher' ? (float) $booking->voucher_amount : 0), 0) }}</div>
+      <div class="amount">฿{{ number_format($shownPaid, 0) }}</div>
       <div class="amount-note">
-        {{ __(':payment_method  · :shorttime น.', ['payment_method' => $booking->payment_method === 'promptpay' ? 'PromptPay' : ($booking->payment_method === 'mobile_banking' ? __('โอนผ่านธนาคาร') : ($booking->payment_method === 'gift_voucher' ? __('บัตรของขวัญ') : ($booking->payment_method ?? '-'))), 'shorttime' => \App\Support\AppLocale::shortDateTime(now())]) }}
+        {{ __(':payment_method  · :shorttime น.', ['payment_method' => $shownMethod === 'promptpay' ? 'PromptPay' : ($shownMethod === 'mobile_banking' ? __('โอนผ่านธนาคาร') : ($shownMethod === 'gift_voucher' ? __('บัตรของขวัญ') : ($shownMethod === \App\Models\Booking::PAYMENT_METHOD_ADMIN_SKIP ? __('ชำระกับทีมงานโดยตรง') : ($shownMethod ?? '-')))), 'shorttime' => \App\Support\AppLocale::shortDateTime(now())]) }}
       </div>
     </div>
 
@@ -89,12 +100,12 @@
       @endif
       <div class="info-row">
         <span class="info-label">{{ __('ยอดชำระแล้ว') }}</span>
-        <span class="info-value accent-green">฿{{ number_format($booking->paid_amount, 0) }}</span>
+        <span class="info-value accent-green">฿{{ number_format($shownPaidToDate, 0) }}</span>
       </div>
-      @if($booking->total_amount - $booking->paid_amount > 0)
+      @if($shownOutstanding > 0)
       <div class="info-row">
         <span class="info-label">{{ __('คงเหลือ') }}</span>
-        <span class="info-value accent-amber">฿{{ number_format($booking->total_amount - $booking->paid_amount, 0) }}</span>
+        <span class="info-value accent-amber">฿{{ number_format($shownOutstanding, 0) }}</span>
       </div>
       @endif
       <div class="info-row">
