@@ -13,9 +13,11 @@ use App\Services\SosParticipantService;
 use App\Support\Countries;
 use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 class SosController extends Controller
 {
@@ -114,7 +116,7 @@ class SosController extends Controller
 
         $delayedSeconds = $occurredAt ? $occurredAt->diffInSeconds(now(), absolute: true) : 0;
 
-        $alert = SosAlert::create([
+        $attributes = [
             'user_id' => $user->id,
             'schedule_id' => $schedule->id,
             'latitude' => $validated['latitude'] ?? null,
@@ -129,7 +131,26 @@ class SosController extends Controller
                 ? SosAlert::SOURCE_OFFLINE_QUEUE
                 : SosAlert::SOURCE_APP,
             'status' => 'active',
-        ]);
+        ];
+
+        try {
+            $alert = SosAlert::create($attributes);
+        } catch (UniqueConstraintViolationException $e) {
+            // คำขอเดียวกันมาถึงพร้อมกันสองทาง (คิวในแอป + งานที่ฝากระบบปฏิบัติการ
+            // ส่งเบื้องหลัง) — อีกทางสร้างเคสไปแล้วเสี้ยววินาทีก่อน ตอบเคสนั้น
+            $existing = $clientToken ? SosAlert::where('client_token', $clientToken)->first() : null;
+            if (! $existing) {
+                throw $e;
+            }
+            if ($photoPath) {
+                Storage::disk(MediaDisk::name())->delete($photoPath);
+            }
+
+            return $this->success(
+                $this->presentAlert($existing->fresh(['user', 'schedule.trip']), (int) $user->id),
+                'ส่งสัญญาณ SOS แล้ว',
+            );
+        }
 
         // Notify recipients after the response is sent so a slow FCM round-trip
         // never holds up the sender — critical on weak (3G) connections.

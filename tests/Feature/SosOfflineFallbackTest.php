@@ -203,6 +203,44 @@ class SosOfflineFallbackTest extends TestCase
         );
     }
 
+    /**
+     * คิวในแอปกับงานที่ฝากระบบปฏิบัติการส่งเบื้องหลัง ยิงโทเคนเดียวกันมาถึงพร้อมกัน
+     * — ทั้งคู่ผ่านด่าน "มีเคสนี้แล้วหรือยัง" ก่อนที่อีกฝั่งจะบันทึก แล้วฝั่งที่ช้ากว่า
+     * ชน unique index ต้องได้เคสเดิมกลับไป ไม่ใช่ 500 (ซึ่งแอปจะลองซ้ำไม่รู้จบ)
+     */
+    public function test_two_copies_arriving_at_the_same_instant_share_one_case(): void
+    {
+        Bus::fake();
+
+        $winner = null;
+        SosAlert::creating(function (SosAlert $alert) use (&$winner) {
+            if ($winner !== null) {
+                return;
+            }
+            // อีกคำขอหนึ่งบันทึกเสร็จก่อนเสี้ยววินาที
+            $winner = SosAlert::withoutEvents(fn () => SosAlert::create([
+                'user_id' => $alert->user_id,
+                'schedule_id' => $alert->schedule_id,
+                'occurred_at' => now(),
+                'client_token' => $alert->client_token,
+                'source' => SosAlert::SOURCE_APP,
+                'status' => 'active',
+            ]));
+        });
+
+        $response = $this->actingAs($this->owner, 'sanctum')
+            ->postJson('/api/v1/sos', [
+                'schedule_id' => $this->schedule->id,
+                'occurred_at' => now()->subMinutes(30)->toISOString(),
+                'client_token' => 'tok-race',
+            ])->assertOk();
+
+        $this->assertDatabaseCount('sos_alerts', 1);
+        $this->assertSame($winner->id, $response->json('data.id'));
+        // เคสของอีกคำขอส่งไซเรนไปแล้ว — ฝั่งที่แพ้ต้องไม่ส่งซ้ำ
+        Bus::assertNotDispatched(BroadcastSosAlert::class);
+    }
+
     // ── SMS ถึงคนที่ไม่มี data ─────────────────────────────────────────────────
 
     public function test_the_alert_is_also_sent_by_sms_to_staff_driver_and_ops(): void
