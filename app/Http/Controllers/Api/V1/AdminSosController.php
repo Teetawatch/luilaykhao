@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\BroadcastSosResolved;
+use App\Jobs\NotifySosAcknowledged;
 use App\Models\Booking;
 use App\Models\SosAlert;
 use App\Services\VehicleLocationService;
@@ -28,7 +29,7 @@ class AdminSosController extends Controller
     {
         $status = $request->query('status');
 
-        $query = SosAlert::with(['user', 'schedule.trip', 'schedule.vehicle', 'resolver'])
+        $query = SosAlert::with(['user', 'schedule.trip', 'schedule.vehicle', 'resolver', 'acknowledger'])
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at');
 
@@ -91,6 +92,23 @@ class AdminSosController extends Controller
         );
     }
 
+    /**
+     * ออฟฟิศรับเรื่อง — บอกลูกค้าว่ามีคนกำลังประสานความช่วยเหลือ (คนแรกเท่านั้น)
+     */
+    public function acknowledge(Request $request, int $id): JsonResponse
+    {
+        $alert = SosAlert::findOrFail($id);
+
+        if ($alert->acknowledge((int) $request->user()->id, SosAlert::ACK_OFFICE)) {
+            NotifySosAcknowledged::dispatchAfterResponse($alert->id);
+        }
+
+        return $this->success(
+            $this->present($alert->fresh(['user', 'schedule.trip', 'schedule.vehicle', 'resolver', 'acknowledger'])),
+            $alert->status === 'active' ? 'รับเรื่องแล้ว' : 'เคสนี้ปิดไปแล้ว',
+        );
+    }
+
     private function present(SosAlert $alert): array
     {
         $schedule = $alert->schedule;
@@ -107,8 +125,8 @@ class AdminSosController extends Controller
             'message' => $alert->message,
             'admin_note' => $alert->admin_note,
             'photo_url' => MediaDisk::url($alert->photo_path),
-            'latitude' => $alert->latitude,
-            'longitude' => $alert->longitude,
+            // ตำแหน่งล่าสุดที่รู้ + จุดที่กด (first_*) + accuracy + located_at
+            ...$alert->locationPayload(),
             'created_at' => $alert->created_at?->toISOString(),
             // เวลาที่ลูกค้ากด กับช่องว่างจนถึงเวลาที่ระบบได้รับ — เคสที่ค้างอยู่ใน
             // เครื่องเพราะไม่มีสัญญาณจะมีสองค่านี้ต่างกันเป็นสิบนาทีถึงชั่วโมง
@@ -118,6 +136,7 @@ class AdminSosController extends Controller
             'source' => $alert->source ?? SosAlert::SOURCE_APP,
             'resolved_at' => $alert->resolved_at?->toISOString(),
             'resolved_by_name' => $alert->resolver?->name,
+            ...$alert->acknowledgementPayload(),
 
             'user_name' => $alert->user?->name,
             'contact_phone' => $alert->contact_phone ?: $alert->user?->phone,

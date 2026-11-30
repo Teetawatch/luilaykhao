@@ -119,6 +119,12 @@ return Application::configure(basePath: dirname(__DIR__))
             return Limit::perMinute(12)->by($request->user()?->id ?? $request->ip());
         });
 
+        // ตำแหน่งสดของเคส SOS — แอปส่งไม่ถี่กว่า ~30 วิ เผื่อไว้สำหรับคิวที่ค้าง
+        // แล้วไหลออกพร้อมกันตอนสัญญาณกลับ แต่ไม่ปล่อยให้เครื่องที่วนลูปยิงรัว
+        RateLimiter::for('sos-location', function (Request $request) {
+            return Limit::perMinute(12)->by($request->user()?->id ?: $request->ip());
+        });
+
         RateLimiter::for('contact', function (Request $request) {
             return Limit::perMinute(3)->by($request->ip());
         });

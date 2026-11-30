@@ -73,7 +73,9 @@
             <span class="material-symbols-rounded">cloud_off</span>
             <span>
               <strong>ส่งถึงระบบช้า {{ delayLabel(a.delay_minutes) }}</strong>
-              — ลูกค้ากดตอนไม่มีสัญญาณ พิกัดด้านล่างคือตำแหน่งตอนกด
+              — ลูกค้ากดตอนไม่มีสัญญาณ
+              <template v-if="a.location_live">แอปส่งตำแหน่งสดตามมาแล้ว ดูเวลาที่พิกัดด้านล่าง</template>
+              <template v-else>พิกัดด้านล่างคือตำแหน่งตอนกด</template>
               (ระบบได้รับ {{ formatDateTime(a.created_at) }})
             </span>
           </p>
@@ -120,8 +122,13 @@
                 {{ a.driver_name || 'คนขับ' }} · {{ a.driver_phone }}
               </a>
             </div>
+            <!--
+              ตำแหน่งสด: แอปของลูกค้าส่งตามมาเรื่อย ๆ ตลอดที่เคสเปิด (คนหลงทางมัก
+              เดินต่อ) — บอกเวลาของพิกัดกับรัศมีคลาดเคลื่อนเสมอ ทีมที่ออกไปหาต้องรู้
+              ว่าพิกัดเก่าแค่ไหนและต้องค้นกว้างเท่าไร
+            -->
             <div class="info-cell">
-              <span class="cell-label">พิกัดที่กดขอความช่วยเหลือ</span>
+              <span class="cell-label">{{ a.location_live ? 'ตำแหน่งล่าสุด (ส่งตามมาสด)' : 'พิกัดที่กดขอความช่วยเหลือ' }}</span>
               <a
                 v-if="a.latitude != null"
                 class="cell-link"
@@ -129,6 +136,16 @@
                 target="_blank"
               >เปิดแผนที่ ({{ a.latitude.toFixed(4) }}, {{ a.longitude.toFixed(4) }})</a>
               <span v-else class="cell-value muted">ไม่ได้ส่งพิกัดมา</span>
+              <span v-if="a.latitude != null && (a.located_at || a.accuracy != null)" class="cell-sub">
+                <template v-if="a.located_at">{{ formatDateTime(a.located_at) }} ({{ ago(a.located_at) }})</template>
+                <template v-if="a.accuracy != null"> · คลาดเคลื่อน ±{{ a.accuracy.toLocaleString() }} ม.</template>
+              </span>
+              <a
+                v-if="a.location_live && a.first_latitude != null"
+                class="cell-link"
+                :href="mapLink(a.first_latitude, a.first_longitude)"
+                target="_blank"
+              >จุดที่กด SOS</a>
             </div>
           </div>
 
@@ -150,10 +167,23 @@
           </a>
 
           <div class="sos-foot">
+            <!-- ใครจากทีมรับเรื่องแล้ว — ลูกค้าเห็นข้อความเดียวกันในแอป ("สตาฟ พี่เอ รับเรื่องแล้ว") -->
+            <span v-if="a.acknowledged_at" class="acker">
+              <span class="material-symbols-rounded">front_hand</span>
+              {{ ackRoleLabel(a.acknowledged_role) }} {{ a.acknowledged_by_name || '' }} รับเรื่องแล้ว · {{ formatDateTime(a.acknowledged_at) }}
+            </span>
             <span v-if="a.status === 'resolved' && a.resolved_by_name" class="resolver">
               <span class="material-symbols-rounded">task_alt</span>
               ปิดโดย {{ a.resolved_by_name }} · {{ formatDateTime(a.resolved_at) }}
             </span>
+            <button
+              v-if="a.status !== 'resolved' && !a.acknowledged_at"
+              class="ack-btn"
+              :disabled="ackingId === a.id"
+              @click="acknowledge(a)"
+            >
+              <span class="material-symbols-rounded">front_hand</span> รับเรื่อง (แจ้งลูกค้าว่ามีคนดูแลแล้ว)
+            </button>
             <button
               v-if="a.status !== 'resolved'"
               class="btn-primary resolve-btn"
@@ -190,6 +220,7 @@ const activeCount = ref(0);
 const loading = ref(false);
 const status = ref('active');
 const resolvingId = ref(null);
+const ackingId = ref(null);
 const soundOn = ref(true);
 
 // จำ id ล่าสุดที่เคยเห็น เพื่อรู้ว่ามีเคสใหม่เข้ามาระหว่างเปิดหน้าค้างไว้
@@ -223,6 +254,17 @@ function elapsed(d) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `ผ่านมาแล้ว ${hours} ชม.`;
   return `ผ่านมาแล้ว ${Math.floor(hours / 24)} วัน`;
+}
+
+/** อายุของพิกัด — "เมื่อครู่" / "12 นาทีที่แล้ว" (elapsed() ใช้คำว่า "กด" ซึ่งไม่ตรงกับพิกัด) */
+function ago(d) {
+  if (!d) return '';
+  const mins = Math.floor((Date.now() - new Date(d).getTime()) / 60000);
+  if (mins < 1) return 'เมื่อครู่';
+  if (mins < 60) return `${mins} นาทีที่แล้ว`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} ชม.ที่แล้ว`;
+  return `${Math.floor(hours / 24)} วันที่แล้ว`;
 }
 
 function mapLink(lat, lng) {
@@ -295,6 +337,24 @@ function setStatus(value) {
   if (status.value === value) return;
   status.value = value;
   load();
+}
+
+function ackRoleLabel(role) {
+  return { staff: 'สตาฟ', driver: 'คนขับ', office: 'ออฟฟิศ' }[role] || 'ทีมงาน';
+}
+
+/** รับเรื่อง — ลูกค้าได้ push ว่าออฟฟิศกำลังประสานความช่วยเหลือ (คนแรกที่รับเท่านั้น) */
+async function acknowledge(alert) {
+  ackingId.value = alert.id;
+  try {
+    await api.post(`/admin/sos/${alert.id}/acknowledge`);
+    toast.success('รับเรื่องแล้ว — แจ้งลูกค้าแล้ว');
+    await load(true);
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'รับเรื่องไม่สำเร็จ');
+  } finally {
+    ackingId.value = null;
+  }
 }
 
 async function resolve(alert) {
@@ -453,6 +513,17 @@ onBeforeUnmount(() => {
 .sos-foot { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
 .resolver { font-size: 12.5px; font-weight: 600; color: #15803d; display: inline-flex; align-items: center; gap: 5px; }
 .resolver .material-symbols-rounded { font-size: 17px !important; color: #16a34a; }
+.acker { font-size: 12.5px; font-weight: 600; color: #b45309; display: inline-flex; align-items: center; gap: 5px; }
+.acker .material-symbols-rounded { font-size: 17px !important; color: #d97706; }
+.ack-btn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 10px; border: 1px solid #fcd34d;
+  background: #fffbeb; color: #92400e; font-weight: 700; font-size: 13px; cursor: pointer;
+}
+.ack-btn:hover { background: #fef3c7; }
+.ack-btn:disabled { opacity: .6; cursor: default; }
+.ack-btn .material-symbols-rounded { font-size: 18px !important; }
+.ack-btn + .resolve-btn { margin-left: 0; }
 .resolve-btn { margin-left: auto; background: #dc2626; }
 .resolve-btn:hover { background: #b91c1c; }
 </style>

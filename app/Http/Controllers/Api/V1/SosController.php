@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Jobs\BroadcastSosAlert;
 use App\Jobs\BroadcastSosResolved;
+use App\Jobs\NotifySosAcknowledged;
 use App\Models\SosAlert;
 use App\Models\TripSchedule;
 use App\Services\SosContactService;
@@ -45,6 +46,8 @@ class SosController extends Controller
             'schedule_id' => ['required', 'integer'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            // รัศมีความคลาดเคลื่อนของ GPS (เมตร) — บอกทีมค้นหาว่าต้องค้นกว้างแค่ไหน
+            'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'message' => ['nullable', 'string', 'max:255'],
             'photo' => ['nullable', 'image', 'max:5120'],
             // เวลาที่ "กดจริง" บนเครื่อง ต่างจากเวลาที่คำขอมาถึงเมื่อสัญญาณเพิ่งกลับมา
@@ -116,6 +119,7 @@ class SosController extends Controller
             'schedule_id' => $schedule->id,
             'latitude' => $validated['latitude'] ?? null,
             'longitude' => $validated['longitude'] ?? null,
+            'accuracy' => $validated['accuracy'] ?? null,
             'message' => $validated['message'] ?? null,
             'photo_path' => $photoPath,
             'contact_phone' => $user->phone,
@@ -187,6 +191,126 @@ class SosController extends Controller
     }
 
     /**
+     * "รับเรื่อง — ฉันกำลังไปช่วย" จากสตาฟหรือคนขับของรอบ
+     *
+     * คนแรกที่กดเท่านั้นถูกบันทึกและแจ้งคนกด (กดซ้ำ/คนถัดไปได้คำตอบปกติ ไม่แจ้งซ้ำ)
+     * ผู้เดินทางด้วยกันกดไม่ได้ — "ทีมงานรับเรื่องแล้ว" ต้องหมายถึงคนที่รับผิดชอบจริง
+     */
+    public function acknowledge(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $alert = SosAlert::with('schedule.vehicle')->find($id);
+
+        if (! $alert || ! $alert->schedule || ! $this->participants->includes($alert->schedule, (int) $user->id)) {
+            return $this->error('ไม่พบเคส SOS นี้', 404);
+        }
+
+        $role = $this->participants->teamRole($alert->schedule, (int) $user->id);
+
+        if (! $role) {
+            return $this->error('เฉพาะสตาฟและคนขับของรอบนี้ที่รับเรื่องได้', 403);
+        }
+
+        if ($alert->status !== 'active') {
+            return $this->error('เคส SOS นี้ปิดแล้ว', 409);
+        }
+
+        if ($alert->acknowledge((int) $user->id, $role)) {
+            NotifySosAcknowledged::dispatchAfterResponse($alert->id);
+        }
+
+        return $this->success(
+            $this->presentAlert($alert->fresh(['user', 'schedule.trip', 'acknowledger']), (int) $user->id),
+            'รับเรื่องแล้ว',
+        );
+    }
+
+    /**
+     * ตำแหน่งสดของคนกด ตลอดที่เคสยังเปิด
+     *
+     * คนหลงทางมักเดินต่อ ทีมค้นหาจึงต้องเห็นที่ที่เขาอยู่ "ตอนนี้" ไม่ใช่จุดที่กด
+     * แอปส่งมาเองเมื่อขยับ (ไม่ถี่กว่า ~30 วิ) — ส่งได้เฉพาะเจ้าของเคส
+     *
+     * ตอบ 409 เมื่อเคสปิดแล้ว: แอปใช้คำตอบนี้หยุดอ่าน GPS ทันที ไม่ต้องรอ push
+     * จุดที่เก่ากว่าจุดล่าสุด (มาช้าเพราะเน็ตกระตุก) ถูกรับไว้เฉย ๆ แต่ไม่เขียนทับ
+     */
+    public function location(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'recorded_at' => ['nullable', 'date'],
+        ]);
+
+        $alert = $this->ownAlert($request, $id);
+
+        if (! $alert) {
+            return $this->error('ไม่พบเคส SOS นี้', 404);
+        }
+
+        if ($alert->status !== 'active') {
+            return $this->error('เคส SOS นี้ปิดแล้ว', 409);
+        }
+
+        $recordedAt = $this->resolveOccurredAt($validated['recorded_at'] ?? null) ?? now();
+
+        if (! $alert->last_located_at || $recordedAt->gt($alert->last_located_at)) {
+            $alert->update([
+                'last_latitude' => $validated['latitude'],
+                'last_longitude' => $validated['longitude'],
+                'last_accuracy' => $validated['accuracy'] ?? null,
+                'last_located_at' => $recordedAt,
+            ]);
+        }
+
+        return $this->success($alert->fresh()->locationPayload());
+    }
+
+    /**
+     * รูปที่แนบตามมาหลังส่ง SOS ไปแล้ว
+     *
+     * แอปส่ง SOS แบบไม่มีรูปก่อนเพราะคำขอเล็กไปถึงเร็วกว่าบนเน็ต EDGE แล้วค่อย
+     * อัปโหลดรูปตามมา — ไม่ส่งไซเรนซ้ำหาทุกคน หน้าจอ SOS ที่เปิดอยู่ดึงรูปเอง
+     * เคสที่มีรูปแล้วไม่ถูกเขียนทับ (การลองซ้ำของแอปจึงปลอดภัย)
+     */
+    public function photo(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'photo' => ['required', 'image', 'max:5120'],
+        ]);
+
+        $alert = $this->ownAlert($request, $id);
+
+        if (! $alert) {
+            return $this->error('ไม่พบเคส SOS นี้', 404);
+        }
+
+        if ($alert->status !== 'active') {
+            return $this->error('เคส SOS นี้ปิดแล้ว', 409);
+        }
+
+        if (! $alert->photo_path) {
+            $alert->update([
+                'photo_path' => $request->file('photo')->store('sos/'.date('Y/m'), MediaDisk::name()),
+            ]);
+        }
+
+        return $this->success(
+            $this->presentAlert($alert->fresh(['user', 'schedule.trip']), (int) $request->user()->id),
+            'แนบรูปแล้ว',
+        );
+    }
+
+    /** เคสของผู้ใช้คนนี้เอง — คนอื่นในรอบเห็นเคสได้ แต่ส่งตำแหน่ง/รูปแทนไม่ได้ */
+    private function ownAlert(Request $request, int $id): ?SosAlert
+    {
+        return SosAlert::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+    }
+
+    /**
      * เวลาที่กดจริงตามนาฬิกาของเครื่อง — คืน null เมื่อไม่ได้ส่งมาหรือไม่น่าเชื่อถือ
      *
      * นาฬิกาเครื่องเป็นค่าที่ผู้ใช้ตั้งเองได้ จึงรับเฉพาะค่าที่อยู่ในอดีตไม่เกิน
@@ -244,6 +368,18 @@ class SosController extends Controller
 
     private function presentAlert(SosAlert $alert, ?int $viewerId = null): array
     {
+        $alert->loadMissing('acknowledger');
+
+        $isMine = $viewerId !== null && (int) $alert->user_id === $viewerId;
+
+        // ปุ่ม "รับเรื่อง" — เฉพาะทีมของรอบ เคสที่ยังเปิดและยังไม่มีใครรับ
+        $canAcknowledge = $viewerId !== null
+            && ! $isMine
+            && $alert->status === 'active'
+            && ! $alert->acknowledged_at
+            && $alert->schedule
+            && $this->participants->teamRole($alert->schedule, $viewerId) !== null;
+
         return [
             'id' => $alert->id,
             'schedule_id' => $alert->schedule_id,
@@ -251,10 +387,14 @@ class SosController extends Controller
             'message' => $alert->message,
             'photo_url' => MediaDisk::url($alert->photo_path),
             'contact_phone' => $alert->contact_phone,
-            'latitude' => $alert->latitude,
-            'longitude' => $alert->longitude,
+            // latitude/longitude = ตำแหน่งล่าสุดที่รู้ (สดถ้ามี) — แอปคนขับรุ่นเก่าที่
+            // อ่านแค่สองค่านี้ก็พาไปถูกที่ จุดที่กดอยู่ที่ first_*
+            ...$alert->locationPayload(),
             'status' => $alert->status,
-            'is_mine' => $viewerId !== null && (int) $alert->user_id === $viewerId,
+            'is_mine' => $isMine,
+            // ใครจากทีมรับเรื่องแล้ว — คนกดเห็นบรรทัดนี้แทน "ส่งแล้ว รอ..."
+            ...$alert->acknowledgementPayload(),
+            'can_acknowledge' => $canAcknowledge,
             // เบอร์ฉุกเฉินของประเทศที่รอบนี้ไปอยู่ — SOS เรียกทีมงานของเราได้
             // แต่เรียกรถพยาบาลของประเทศนั้นแทนลูกค้าไม่ได้ หน้าจอที่เปิดอยู่ตอน
             // เกิดเหตุจึงต้องมีเบอร์นั้นติดมาด้วย ไม่ใช่ให้ไปหาในเบราว์เซอร์เอง

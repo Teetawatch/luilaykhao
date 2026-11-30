@@ -80,6 +80,21 @@ class SosParticipantService
             ->values();
     }
 
+    /**
+     * บทบาทในทีมของผู้ใช้คนนี้สำหรับรอบนี้ — 'staff' | 'driver' | null (ไม่ใช่ทีม)
+     *
+     * ใช้ตัดสินว่าใครกด "รับเรื่อง" เคส SOS ได้: ผู้เดินทางด้วยกันเห็นเคสและช่วย
+     * ได้ แต่คำว่า "ทีมงานรับเรื่องแล้ว" ต้องหมายถึงคนที่รับผิดชอบรอบนี้จริง
+     */
+    public function teamRole(TripSchedule $schedule, int $userId): ?string
+    {
+        if ($this->staffIds($schedule)->contains($userId)) {
+            return 'staff';
+        }
+
+        return $this->driverId($schedule) === $userId ? 'driver' : null;
+    }
+
     /** คนขับของรอบ — ผูกผ่านรถ ไม่ใช่ตาราง schedule_staff_assignments */
     public function driverId(TripSchedule $schedule): ?int
     {

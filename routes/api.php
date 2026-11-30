@@ -773,6 +773,12 @@ Route::prefix('v1')->group(function () {
         Route::post('sos', [SosController::class, 'trigger']);
         Route::get('sos/active', [SosController::class, 'active']);
         Route::post('sos/{id}/resolve', [SosController::class, 'resolve']);
+        // ตำแหน่งสดของคนกดตลอดที่เคสเปิด + รูปที่แนบตามมาทีหลัง (เจ้าของเคสเท่านั้น)
+        Route::post('sos/{id}/location', [SosController::class, 'location'])
+            ->whereNumber('id')->middleware('throttle:sos-location');
+        Route::post('sos/{id}/photo', [SosController::class, 'photo'])->whereNumber('id');
+        // สตาฟ/คนขับของรอบกด "รับเรื่อง — ฉันกำลังไปช่วย" (คนกดได้รับแจ้ง)
+        Route::post('sos/{id}/acknowledge', [SosController::class, 'acknowledge'])->whereNumber('id');
         // เบอร์สำรองที่โทร/ส่ง SMS ได้เมื่อ SOS ในแอปส่งไม่ออก — แอปดึงเก็บไว้ล่วงหน้า
         Route::get('schedules/{id}/emergency-contacts', [SosController::class, 'emergencyContacts'])
             ->whereNumber('id');
@@ -1127,6 +1133,7 @@ Route::prefix('v1')->group(function () {
         // ศูนย์เฝ้าระวัง SOS — ทีมงานออฟฟิศเห็นทุกเคสจากส่วนกลาง
         Route::get('sos', [AdminSosController::class, 'index']);
         Route::get('sos/active-count', [AdminSosController::class, 'activeCount']);
+        Route::post('sos/{id}/acknowledge', [AdminSosController::class, 'acknowledge'])->whereNumber('id');
         Route::post('sos/{id}/resolve', [AdminSosController::class, 'resolve'])->whereNumber('id');
 
         // "สิ่งที่รอคุณ" — รวมงานค้างจากทุกหน้าไว้ที่เดียว
