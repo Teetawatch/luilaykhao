@@ -30,6 +30,7 @@ class CreateBookingRequest extends FormRequest
     {
         $this->normalisePassengerNationality();
         $this->composePassengerNames();
+        $this->applyPassportLater();
 
         $addons = $this->input('selected_addons');
         if (! is_array($addons)) {
@@ -106,6 +107,48 @@ class CreateBookingRequest extends FormRequest
                 fn ($passenger) => is_array($passenger) ? PersonName::composeParts($passenger) : $passenger,
                 $passengers,
             ),
+        ]);
+    }
+
+    /**
+     * "กรอกทีหลัง" — คนที่จำเลขพาสปอร์ตไม่ได้หรือไม่ได้พกเล่มมา จองไปก่อนได้
+     *
+     * เลขพาสปอร์ตกับวันหมดอายุถูกล้างทิ้ง (ค่าที่พิมพ์ค้างไว้ครึ่ง ๆ จะได้ไม่หลุด
+     * ลงใบจอง — controller ส่ง input ดิบให้ BookingService) แล้วผู้เดินทางคนนี้นับเป็น
+     * "ยังกรอกไม่ครบ" ตามระบบตามเก็บเดิม: อีเมลตอนจอง, เตือน 45/21/10 วันก่อน
+     * เดินทาง, หน้า /booking-passport/, หน้าเอกสารเดินทางในแอป และ
+     * /admin/passport-followup ชื่ออังกฤษยังถามตอนจองเหมือนเดิม และแก้ได้ที่หน้าตามเก็บ
+     *
+     * มีผลเฉพาะทริปที่เก็บพาสปอร์ตล่วงหน้า และเฉพาะคนที่ต้องใช้พาสปอร์ต — ชาวต่างชาติ
+     * ในทริปในประเทศยังต้องให้เลขพาสปอร์ตทำประกันตอนจอง
+     */
+    private function applyPassportLater(): void
+    {
+        $passengers = $this->input('passengers');
+        if (! is_array($passengers)) {
+            return;
+        }
+
+        $trip = $this->trip();
+
+        $this->merge([
+            'passengers' => array_map(function ($passenger) use ($trip) {
+                if (! is_array($passenger) || ! array_key_exists('passport_later', $passenger)) {
+                    return $passenger;
+                }
+
+                $later = filter_var($passenger['passport_later'], FILTER_VALIDATE_BOOLEAN)
+                    && $trip?->collectsPassport()
+                    && $trip->needsPassportFor($passenger['travel_document'] ?? null, $passenger['nationality'] ?? null);
+
+                $passenger['passport_later'] = $later;
+                if ($later) {
+                    $passenger['passport_no'] = null;
+                    $passenger['passport_expires_at'] = null;
+                }
+
+                return $passenger;
+            }, $passengers),
         ]);
     }
 
@@ -209,8 +252,10 @@ class CreateBookingRequest extends FormRequest
             'passengers.*.nationality' => ['required', 'string', 'size:2'],
             // ต้องสะกดตรงหน้าพาสปอร์ต จึงรับเฉพาะอักษรละติน
             'passengers.*.name_en' => [$passportRequired, 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z\s.\'-]+$/'],
-            'passengers.*.passport_no' => [$passportRequired, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
-            'passengers.*.passport_expires_at' => [$passportRequired, 'nullable', 'date', 'after:today'],
+            // "กรอกทีหลัง" (applyPassportLater) — สองช่องนี้ไม่ต้องมีตอนจอง
+            'passengers.*.passport_later' => ['nullable', 'boolean'],
+            'passengers.*.passport_no' => ['exclude_if:passengers.*.passport_later,true', $passportRequired, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
+            'passengers.*.passport_expires_at' => ['exclude_if:passengers.*.passport_later,true', $passportRequired, 'nullable', 'date', 'after:today'],
             // คำตอบ "มีพาสปอร์ตไหม" ของทริปที่ให้เลือก Border Pass — ทริปอื่นไม่สนค่านี้
             'passengers.*.travel_document' => ['nullable', 'in:'.Trip::DOC_PASSPORT.','.Trip::DOC_BORDER_PASS],
             // Temporarily optional: the production mobile app does not send

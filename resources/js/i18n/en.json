@@ -2848,5 +2848,11 @@
   "แปลอัตโนมัติ · ดูต้นฉบับ": "Auto-translated · See original",
   "แนบสลิปแล้ว": "Slip attached",
   "กดปุ่มยืนยันด้านล่าง ทีมงานจะตรวจยอดโอนให้": "Tap confirm below — our team will check the transfer",
-  "ภาษา": "Language"
+  "ภาษา": "Language",
+  "ยังไม่มีพาสปอร์ตอยู่กับตัว ขอกรอกเลขทีหลัง": "I don't have my passport with me — I'll add the number later",
+  "จองไปก่อนได้ เราจะส่งลิงก์ให้กรอกเลขและวันหมดอายุพาสปอร์ต และกรอกได้ในหน้าการจองของคุณ": "You can book now. We'll send you a link to add your passport number and expiry date, and you can also add them from your booking page.",
+  "อย่าลืมกรอกก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร และพาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง": "Please add it before departure — our team needs it for tickets and paperwork. Your passport must be valid for at least 6 months from the departure date.",
+  "ยังขาดข้อมูลพาสปอร์ต {count} คน": "Passport details missing for {count} traveller(s)",
+  "กรอกเลขและวันหมดอายุพาสปอร์ตให้ครบก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร": "Add the passport number and expiry date before departure — our team needs them for tickets and paperwork.",
+  "กรอกข้อมูลพาสปอร์ต": "Add passport details"
 }

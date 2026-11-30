@@ -350,6 +350,19 @@ class BookingResource extends JsonResource
                 $this->relationLoaded('passengers') && $this->relationLoaded('schedule'),
                 fn () => $this->needsPassportInfo(),
             ),
+            // ลิงก์หน้ากรอกพาสปอร์ตทีหลัง (/booking-passport/) — ให้เว็บมีปุ่มพาไปกรอก
+            // ไม่ต้องรอเปิดอีเมล ส่งเฉพาะคนที่เปิดใบจองนี้ได้อยู่แล้ว (เจ้าของ/เพื่อนร่วม
+            // ทริป) ซึ่งเท่ากับสิทธิ์ของลิงก์ในอีเมลที่ส่งต่อกันในกลุ่มอยู่แล้ว
+            'passport_url' => $this->when(
+                // เช็คสิทธิ์ (มี query) ไว้ท้ายสุด — ใบจองส่วนใหญ่ไม่ขาดพาสปอร์ต
+                // จึงไม่เพิ่ม query ต่อใบในหน้ารายการ (TripListPerformanceTest)
+                $this->relationLoaded('passengers') && $this->relationLoaded('schedule')
+                    && $this->status !== 'cancelled'
+                    && $request->user()
+                    && $this->needsPassportInfo()
+                    && $this->isAccessibleByUser($request->user()->id),
+                fn () => $this->passportUrl(),
+            ),
             // สถานะเอกสารเดินทางแบบละเอียด — ให้หน้าจอเตือนได้ทั้งกรณี "ยังไม่กรอก"
             // และ "กรอกแล้วแต่เล่มจะหมดอายุก่อนเกณฑ์" ซึ่งเป็นคนละเรื่องกัน และ
             // เรื่องหลังโผล่ขึ้นมาเองเมื่อเวลาผ่านไป ไม่ได้ผิดตั้งแต่วันจอง

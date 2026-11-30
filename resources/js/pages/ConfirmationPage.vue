@@ -379,6 +379,26 @@
               </div>
             </section>
 
+            <!-- พาสปอร์ตที่ยังไม่ได้กรอก (เลือก "กรอกทีหลัง" ตอนจอง) — ปุ่มพาไปหน้ากรอก
+                 /booking-passport/ เดียวกับลิงก์ในอีเมล ไม่ต้องไปค้นอีเมล -->
+            <section v-if="booking.passport_url && booking.passport?.missing_count"
+              class="bg-amber-50/60 rounded-[2rem] border-2 border-amber-200 p-6 sm:p-8">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-rounded text-amber-600 text-[26px]">badge</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h5 class="text-gray-900 font-black text-lg">{{ $t('ยังขาดข้อมูลพาสปอร์ต {count} คน', { count: booking.passport.missing_count }) }}</h5>
+                  <p class="text-sm text-gray-600 mt-1">{{ $t('กรอกเลขและวันหมดอายุพาสปอร์ตให้ครบก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร') }}</p>
+                </div>
+                <a :href="booking.passport_url"
+                  class="inline-flex items-center justify-center gap-2 bg-accent text-white font-black text-sm px-5 py-3 rounded-xl hover:bg-accent-mid transition-colors shrink-0">
+                  {{ $t('กรอกข้อมูลพาสปอร์ต') }}
+                  <span class="material-symbols-rounded text-sm">arrow_forward</span>
+                </a>
+              </div>
+            </section>
+
             <!-- เอกสารแนบที่ทริปขอ — ที่ที่ลูกค้าตามมาแนบทีหลัง
                  (component ซ่อนตัวเองเมื่อทริปไม่ได้ขอเอกสาร) -->
             <BookingDocuments

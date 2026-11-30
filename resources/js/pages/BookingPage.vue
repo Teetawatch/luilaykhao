@@ -1003,6 +1003,22 @@
                     </div>
                   </div>
 
+                  <!-- จำเลขไม่ได้ / ไม่ได้พกเล่มมา — จองไปก่อน แล้วกรอกทีหลังผ่านลิงก์
+                       ในอีเมลหรือหน้าใบจอง (ระบบตามเก็บเตือนซ้ำก่อนเดินทาง) -->
+                  <label v-if="collectsPassport" class="flex items-start gap-3 rounded-2xl border-2 px-4 py-3 cursor-pointer transition-all bg-white"
+                    :class="p.passport_later ? 'border-accent bg-accent-tint' : 'border-gray-200 hover:border-gray-300'">
+                    <span class="relative flex items-center justify-center shrink-0 mt-0.5">
+                      <input v-model="p.passport_later" type="checkbox"
+                        class="peer appearance-none w-5 h-5 rounded-md border-2 border-gray-300 checked:bg-accent checked:border-accent focus:ring-4 focus:ring-accent/20 transition-all cursor-pointer" />
+                      <span class="material-symbols-rounded absolute text-white opacity-0 peer-checked:opacity-100 pointer-events-none text-[16px] transition-opacity" style="font-variation-settings:'FILL' 1,'wght' 600">check</span>
+                    </span>
+                    <span>
+                      <span class="block text-sm font-bold text-gray-900">{{ $t('ยังไม่มีพาสปอร์ตอยู่กับตัว ขอกรอกเลขทีหลัง') }}</span>
+                      <span class="block text-xs text-gray-500 mt-0.5">{{ $t('จองไปก่อนได้ เราจะส่งลิงก์ให้กรอกเลขและวันหมดอายุพาสปอร์ต และกรอกได้ในหน้าการจองของคุณ') }}</span>
+                    </span>
+                  </label>
+
+                  <template v-if="!(collectsPassport && p.passport_later)">
                   <div>
                     <label class="block text-sm font-bold text-gray-700 mb-2">{{ $t('เลขที่พาสปอร์ต') }} <span class="text-red-500">*</span></label>
                     <input v-model="p.passport_no" type="text" required placeholder="AA1234567"
@@ -1025,6 +1041,11 @@
                     </p>
                     <p v-else class="text-xs text-gray-500 mt-2">{{ $t('ต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง') }}</p>
                   </div>
+                  </template>
+                  <p v-else class="text-xs text-amber-700 font-bold flex items-start gap-1.5">
+                    <span class="material-symbols-rounded text-[16px]">schedule</span>
+                    <span>{{ $t('อย่าลืมกรอกก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร และพาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง') }}</span>
+                  </p>
                   </template>
                 </div>
                 <div>
@@ -2235,7 +2256,7 @@ const rentalOptions = computed(() => {
 });
 
 const passengers = ref([{
-  title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
+  title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', passport_later: false, travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
   health_notes: '', emergency_contact: '', emergency_relation: '', emergency_phone: '',
   dive_cert_level: '', cert_number: '', weight: null, halal_food: null, pickup_point_id: null
 }]);
@@ -2429,7 +2450,7 @@ watch(passengerCount, (n) => {
   seatsStore.updateBookingDuration(n);
   while (passengers.value.length < n) {
     passengers.value.push({
-      title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
+      title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', passport_later: false, travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
       health_notes: '', emergency_contact: '', emergency_relation: '', emergency_phone: '',
       dive_cert_level: '', cert_number: '', weight: null, halal_food: null,
       pickup_point_id: selectedPickup.value?.id ?? null
@@ -2465,6 +2486,8 @@ function autoFillFromProfile(index) {
     nationality: user.nationality || DEFAULT_NATIONALITY,
     passport_no: user.passport_no || '',
     passport_expires_at: user.passport_expires_at || '',
+    // ดึงเล่มที่บันทึกไว้มาให้แล้ว — ไม่ต้องติ๊ก "กรอกทีหลัง" ค้างไว้
+    passport_later: user.passport_no ? false : !!passengers.value[index].passport_later,
     birth_date: user.birth_date || '',
     phone: user.phone || '',
     email: user.email || '',
@@ -2544,6 +2567,8 @@ function applySavedTraveller(traveller) {
     nationality: traveller.nationality || DEFAULT_NATIONALITY,
     passport_no: traveller.passport_no || '',
     passport_expires_at: traveller.passport_expires_at || '',
+    // ดึงเล่มที่บันทึกไว้มาให้แล้ว — ไม่ต้องติ๊ก "กรอกทีหลัง" ค้างไว้
+    passport_later: traveller.passport_no ? false : !!passengers.value[index].passport_later,
     birth_date: traveller.birth_date || '',
     phone: traveller.phone || '',
     email: traveller.email || passengers.value[index].email || '',
@@ -2683,6 +2708,12 @@ function isThaiTraveller(p) {
 // Border Pass ออกให้คนสัญชาติไทยเท่านั้น — ตรงกับ Trip::resolveTravelDocument
 function canChooseBorderPass(p) {
   return travelDocumentMode.value === 'passport_or_border_pass' && p.nationality === 'TH';
+}
+
+// "กรอกทีหลัง" มีผลเฉพาะทริปที่เก็บพาสปอร์ตล่วงหน้า — ตรงกับ applyPassportLater ฝั่ง backend
+// (ชาวต่างชาติในทริปในประเทศยังต้องให้เลขพาสปอร์ตทำประกันตอนจอง)
+function passportLater(p) {
+  return collectsPassport.value && needsPassport(p) && p.passport_later === true;
 }
 
 // คนนี้ต้องกรอกพาสปอร์ตไหม — ยังไม่ได้เลือกก็นับว่าต้อง (ฝั่ง backend ทำแบบเดียวกัน)
@@ -2829,9 +2860,11 @@ function computePassengerErrors(p, i) {
       if (!hasText(p[field])) errors[field] = empty;
       else if (!/^[A-Za-z\s.'-]+$/.test(p[field])) errors[field] = $t('กรอกได้เฉพาะตัวอักษรภาษาอังกฤษ');
     }
-    if (!hasText(p.passport_no)) errors.passport_no = $t('กรุณากรอกเลขที่พาสปอร์ต');
+    if (passportLater(p)) {
+      // กรอกทีหลัง — เลขกับวันหมดอายุไปตามเก็บหลังจอง
+    } else if (!hasText(p.passport_no)) errors.passport_no = $t('กรุณากรอกเลขที่พาสปอร์ต');
     else if (!/^[A-Za-z0-9]{5,20}$/.test(p.passport_no)) errors.passport_no = $t('เลขที่พาสปอร์ตไม่ถูกต้อง');
-    if (!collectsPassport.value) {
+    if (!collectsPassport.value || passportLater(p)) {
       // ทริปในประเทศไม่ถามวันหมดอายุ
     } else if (!hasText(p.passport_expires_at)) errors.passport_expires_at = $t('กรุณาระบุวันหมดอายุพาสปอร์ต');
     else if (minPassportExpiry.value && p.passport_expires_at < minPassportExpiry.value) {
@@ -3215,8 +3248,9 @@ async function createBooking() {
         first_name_en: needsPassport(p) ? normalizeName(p.first_name_en).toUpperCase() || null : null,
         last_name_en: needsPassport(p) ? normalizeName(p.last_name_en).toUpperCase() || null : null,
         nationality: p.nationality || 'TH',
-        passport_no: needsPassport(p) ? String(p.passport_no || '').trim().toUpperCase() : null,
-        passport_expires_at: collectsPassport.value && needsPassport(p) ? (p.passport_expires_at || null) : null,
+        passport_no: needsPassport(p) && !passportLater(p) ? String(p.passport_no || '').trim().toUpperCase() : null,
+        passport_expires_at: collectsPassport.value && needsPassport(p) && !passportLater(p) ? (p.passport_expires_at || null) : null,
+        passport_later: passportLater(p),
         travel_document: canChooseBorderPass(p) ? (p.travel_document || null) : null,
         birth_date: p.birth_date || null,
         phone: isThaiTraveller(p) ? digitsOnly(p.phone) : String(p.phone || '').trim(),
