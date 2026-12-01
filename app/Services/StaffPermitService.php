@@ -46,11 +46,11 @@ class StaffPermitService
 
     public function deadline(TripSchedule $schedule, PermitForm $form): ?CarbonInterface
     {
-        if (! $schedule->departure_date || ! $form->sign_due_days) {
+        if (! $schedule->departure_date) {
             return null;
         }
 
-        return Carbon::parse($schedule->departure_date->toDateString(), 'Asia/Bangkok')->subDays($form->sign_due_days);
+        return Carbon::parse($schedule->departure_date->toDateString(), 'Asia/Bangkok')->subDays($form->signDueDays());
     }
 
     /** เซ็นได้จนถึงวันเดินทาง (เลยกำหนดก็ยังเซ็นได้ ทีมงานอาจยังลงทะเบียนให้ทัน) */

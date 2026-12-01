@@ -67,10 +67,10 @@ class TripSchedule extends Model
     public const STATUS_GUARANTEED = 'guaranteed';
 
     /**
-     * เอกสารแนบ/พาสปอร์ตต้องมาถึงกี่วันก่อนวันเดินทาง — ทีมงานต้องมีเวลาตรวจและส่งต่อ
-     * (แบบฟอร์มอุทยานมีกำหนดของตัวเองที่ `permit_forms.sign_due_days`)
+     * เอกสารแนบ · พาสปอร์ต · เซ็นแบบฟอร์มอุทยาน ต้องเสร็จกี่วันก่อนวันเดินทาง (เจ้าของกำหนด
+     * 2026-12-01) — แบบฟอร์มที่อุทยานปิดรับเร็วกว่านี้ใช้ของอุทยาน ดู PermitForm::signDueDays()
      */
-    public const PAPERWORK_DUE_DAYS_BEFORE = 1;
+    public const PAPERWORK_DUE_DAYS_BEFORE = 7;
 
     protected $table = 'trip_schedules';
 
@@ -168,8 +168,9 @@ class TripSchedule extends Model
     }
 
     /**
-     * วันสุดท้ายที่ควรส่งเอกสารแนบ/พาสปอร์ต (วันไทย) — ใช้นับถอยหลัง "เหลืออีก N วัน"
-     * ในแอป ไม่ได้ปิดรับ: เลยกำหนดแล้วก็ยังแนบได้จนถึงวันเดินทาง
+     * วันสุดท้ายของรอบที่ควรส่งเอกสารแนบ/พาสปอร์ต (วันไทย) — ลูกค้าแต่ละใบใช้
+     * Booking::paperworkDueDate() (คนที่จองหลังพ้นวันนี้ได้เวลาเพิ่ม) ไม่ได้ปิดรับ:
+     * เลยกำหนดแล้วก็ยังแนบได้จนถึงวันเดินทาง
      */
     public function paperworkDueDate(): ?CarbonImmutable
     {

@@ -609,13 +609,16 @@ class PermitSignatureTest extends TestCase
         $this->assertNull($p->fresh()->permit_extra);
     }
 
-    public function test_forms_without_a_due_date_never_remind(): void
+    public function test_every_form_is_due_at_least_seven_days_before_departure(): void
     {
-        $this->booking($this->form(dueDays: null), daysAhead: 1);
+        // ไม่ได้ตั้งจำนวนวัน = 7 วัน → รอบที่ออกอีก 8 วันอยู่ในช่วงเตือน
+        $this->booking($this->form(dueDays: null), daysAhead: 8);
+        // อุทยานตั้งไว้ 3 วัน = ยังเป็น 7 วัน → รอบที่ออกอีก 4 วันพ้นช่วงเตือนไปแล้ว
+        $this->booking($this->form(dueDays: 3), daysAhead: 4);
 
         app()->call([new RemindPermitSignaturesJob, 'handle']);
 
-        $this->assertSame(0, SmartNotification::where('type', 'permit_sign_reminder')->count());
+        $this->assertSame(1, SmartNotification::where('type', 'permit_sign_reminder')->count());
     }
 
     public function test_signatures_are_purged_after_the_trip(): void

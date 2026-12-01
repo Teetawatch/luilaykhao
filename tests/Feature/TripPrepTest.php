@@ -118,8 +118,8 @@ class TripPrepTest extends TestCase
         $this->assertSame('todo', $item['status']);
         $this->assertSame(2, $item['missing']);
         $this->assertSame(2, $item['count']);
-        // แอปนับถอยหลัง "เหลืออีก N วัน" — ต้องส่งก่อนวันเดินทาง 1 วัน (รอบออกอีก 10 วัน)
-        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
+        // แอปนับถอยหลัง "เหลืออีก N วัน" — ต้องส่ง 7 วันก่อนเดินทาง (รอบออกอีก 10 วัน)
+        $this->assertSame(now('Asia/Bangkok')->addDays(3)->toDateString(), $item['due_at']);
 
         foreach ($booking->passengers as $passenger) {
             BookingDocument::create([
@@ -137,6 +137,28 @@ class TripPrepTest extends TestCase
         $item = $this->item($booking, 'documents');
         $this->assertSame('done', $item['status']);
         $this->assertSame(0, $item['missing']);
+    }
+
+    public function test_a_booking_made_after_the_due_date_gets_until_tomorrow(): void
+    {
+        // จองตอนเหลือ 4 วันก่อนเดินทาง — กำหนดของรอบ (7 วัน) ผ่านไปแล้ว ไม่ขึ้น "เลยกำหนด"
+        // ทันทีที่จองเสร็จ ได้เวลาถึงพรุ่งนี้
+        $late = $this->booking(daysAhead: 4, tripAttributes: ['document_requirements' => [
+            ['key' => 'cert', 'label' => 'ใบรับรองแพทย์', 'required' => true],
+        ]]);
+        $this->assertSame(
+            now('Asia/Bangkok')->addDay()->toDateString(),
+            $this->item($late, 'documents')['due_at'],
+        );
+
+        // จองวันก่อนเดินทาง — ไม่ให้เลยวันก่อนเดินทาง จึงเป็นวันนี้
+        $lastMinute = $this->booking(daysAhead: 1, tripAttributes: ['document_requirements' => [
+            ['key' => 'cert', 'label' => 'ใบรับรองแพทย์', 'required' => true],
+        ]]);
+        $this->assertSame(
+            now('Asia/Bangkok')->toDateString(),
+            $this->item($lastMinute, 'documents')['due_at'],
+        );
     }
 
     public function test_optional_documents_alone_are_not_a_to_do(): void
@@ -158,7 +180,7 @@ class TripPrepTest extends TestCase
         $item = $this->item($booking, 'passport');
         $this->assertSame('todo', $item['status']);
         $this->assertSame(1, $item['missing']);
-        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
+        $this->assertSame(now('Asia/Bangkok')->addDays(3)->toDateString(), $item['due_at']);
 
         $booking->passengers->first()->forceFill([
             'passport_no' => 'AA1234567',
@@ -214,13 +236,13 @@ class TripPrepTest extends TestCase
         $this->assertSame('todo', $item['status']);
         $this->assertSame(0, $item['signed']);
         $this->assertSame(2, $item['count']);
-        // แบบฟอร์มไม่ได้ตั้งกำหนดเซ็น → ใช้กำหนดเดียวกับเอกสารอื่น
-        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
+        // แบบฟอร์มไม่ได้ตั้งกำหนดเซ็น → 7 วันก่อนเดินทาง เหมือนเอกสารอื่น
+        $this->assertSame(now('Asia/Bangkok')->addDays(3)->toDateString(), $item['due_at']);
 
-        // อุทยานปิดรับ 5 วันก่อนเดินทาง → นับถอยหลังถึงวันนั้น
+        // อุทยานตั้งไว้น้อยกว่า 7 วัน → ยังเป็น 7 วัน (ขั้นต่ำของบริษัท)
         $form->update(['sign_due_days' => 5]);
         $this->assertSame(
-            now('Asia/Bangkok')->addDays(5)->toDateString(),
+            now('Asia/Bangkok')->addDays(3)->toDateString(),
             $this->item($booking->fresh(), 'permit')['due_at'],
         );
     }

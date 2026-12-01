@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -1037,5 +1039,36 @@ class Booking extends Model
     public function forceMajeureHolds(): HasMany
     {
         return $this->hasMany(ForceMajeureSeatHold::class);
+    }
+
+    /**
+     * วันสุดท้ายที่ใบนี้ควรส่งเอกสาร/เซ็นแบบฟอร์ม (วันไทย) — [$roundDue] คือกำหนดของรอบ
+     * (ไม่ส่ง = 7 วันก่อนเดินทาง) ใบที่จองเข้ามาตอนพ้นกำหนดของรอบไปแล้ว ได้เวลาถึง
+     * พรุ่งนี้ (ไม่เลยวันก่อนเดินทาง) — ไม่งั้นลูกค้าเห็น "เลยกำหนด" สีแดงทันทีที่จองเสร็จ
+     */
+    public function paperworkDueDate(?CarbonInterface $roundDue = null): ?CarbonImmutable
+    {
+        $tz = TripSchedule::BOOKING_TIMEZONE;
+        $due = $roundDue
+            ? CarbonImmutable::parse($roundDue->toDateString(), $tz)
+            : $this->schedule?->paperworkDueDate();
+
+        if (! $due || ! $this->created_at) {
+            return $due;
+        }
+
+        $booked = CarbonImmutable::parse($this->created_at->copy()->timezone($tz)->toDateString(), $tz);
+        if ($booked->lt($due)) {
+            return $due;
+        }
+
+        $grace = $booked->addDay();
+        $departure = $this->schedule?->departure_date;
+        if ($departure) {
+            $lastDay = CarbonImmutable::parse($departure->toDateString(), $tz)->subDay();
+            $grace = $grace->gt($lastDay) ? ($lastDay->lt($booked) ? $booked : $lastDay) : $grace;
+        }
+
+        return $grace;
     }
 }

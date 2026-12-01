@@ -36,7 +36,7 @@
           <div class="pf-card-head">
             <h3>{{ f.name }}</h3>
             <span class="pf-meta">
-              {{ f.pages.length }} หน้า · {{ f.fields.length }} ช่อง<template v-if="f.requires_signature"> · ลูกค้าเซ็นออนไลน์<template v-if="f.sign_due_days != null"> (ก่อน {{ f.sign_due_days }} วัน)</template></template>
+              {{ f.pages.length }} หน้า · {{ f.fields.length }} ช่อง<template v-if="f.requires_signature"> · ลูกค้าเซ็นออนไลน์ (ก่อน {{ Math.max(f.sign_due_days || 0, 7) }} วัน)</template>
             </span>
           </div>
           <p v-if="f.note" class="pf-note">{{ f.note }}</p>
@@ -258,10 +258,10 @@
               <label class="pf-label">ต้องเซ็นก่อนวันเดินทางกี่วัน (วันที่ต้องลงทะเบียนกับอุทยาน)</label>
               <input
                 v-model.number="editing.sign_due_days"
-                type="number" min="0" max="90" placeholder="เช่น 7 — เว้นว่าง = ไม่ส่งเตือน"
+                type="number" min="0" max="90" placeholder="เว้นว่าง = 7 วัน (ค่ามาตรฐาน)"
                 @input="dirty = true"
               />
-              <p class="pf-muted pf-help">ลูกค้าที่ยังไม่เซ็นจะได้แจ้งเตือนวันละครั้ง 2 วันก่อนถึงกำหนดจนถึงวันกำหนด</p>
+              <p class="pf-muted pf-help">ขั้นต่ำ 7 วันก่อนเดินทางเสมอ — ใส่มากกว่า 7 เฉพาะอุทยานที่ปิดรับเร็วกว่านั้น ลูกค้าที่ยังไม่เซ็นจะได้แจ้งเตือนวันละครั้ง 2 วันก่อนถึงกำหนดจนถึงวันกำหนด</p>
             </template>
             <p v-else-if="askedWithoutSignature" class="pf-warn">
               <i class="fas fa-triangle-exclamation"></i>

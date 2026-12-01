@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\Log;
  * ทำไมต้องมี: ลูกค้าจองก่อนแล้วแนบทีหลังได้ (หลายคนยังไม่มีเอกสารในมือตอนจอง)
  * ถ้าไม่มีใครทวง เอกสารที่ขาดจะโผล่ให้เห็นอีกทีก็วันที่ทีมงานต้องใช้จริง
  *
- * ยิงเฉพาะรอบที่ออกเดินทางอีก DAYS_BEFORE วันพอดี — เตือนไม่เกิน 3 ครั้งต่อใบจอง
+ * ยิงเฉพาะรอบที่ออกเดินทางอีก DAYS_BEFORE วันพอดี — เตือนไม่เกิน 3 ครั้งต่อใบจอง:
+ * ก่อนถึงกำหนด (10) · วันกำหนด 7 วันก่อนเดินทาง (TripSchedule::PAPERWORK_DUE_DAYS_BEFORE)
+ * · และทวงครั้งสุดท้ายวันก่อนเดินทาง (1)
  * (แนวเดียวกับ SendTravelDocumentRemindersJob) ส่งถึงเจ้าของใบจอง และเพื่อนที่ผูก
  * ชื่อในแอปที่ยังขาดเอกสารของตัวเอง ซึ่งแนบเองได้ในหน้าเอกสารแนบ
  */
@@ -30,7 +32,7 @@ class SendBookingDocumentRemindersJob implements ShouldQueue
     public const TYPE = 'booking_documents_needed';
 
     /** จำนวนวันก่อนเดินทางที่จะเตือน */
-    public const DAYS_BEFORE = [7, 3, 1];
+    public const DAYS_BEFORE = [10, 7, 1];
 
     public int $tries = 3;
 

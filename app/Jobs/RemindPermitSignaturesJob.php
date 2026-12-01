@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * เตือนเซ็นแบบฟอร์มอุทยานก่อนถึงวันที่ทีมงานต้องลงทะเบียน
  *
- * แต่ละอุทยานปิดรับไม่เท่ากัน (`permit_forms.sign_due_days` วันก่อนเดินทาง) เตือน
- * วันละครั้งในช่วง {@see WINDOW_DAYS} วันก่อนถึงกำหนดจนถึงวันกำหนด ไม่เกิน
- * {@see MAX_REMINDERS} ครั้งต่อใบจอง — แบบฟอร์มที่ไม่ได้ตั้งจำนวนวันไว้ไม่เตือน
+ * กำหนดเซ็น = 7 วันก่อนเดินทาง หรือเร็วกว่านั้นถ้าอุทยานปิดรับเร็วกว่า
+ * (PermitForm::signDueDays()) เตือนวันละครั้งในช่วง {@see WINDOW_DAYS} วันก่อนถึงกำหนด
+ * จนถึงวันกำหนด ไม่เกิน {@see MAX_REMINDERS} ครั้งต่อใบจอง
  *
  * - คนจอง: "ยังเซ็นไม่ครบ x/y คน" — คนที่ได้ทาง LINE (ไม่มีแอป) ลิงก์ไปใบเดินทาง
  *   #permit ซึ่งมีลิงก์เซ็นของแต่ละคน
@@ -53,13 +53,13 @@ class RemindPermitSignaturesJob implements ShouldQueue
         $requested = $this->sendPendingFirstRequests($signatures, $today->toDateString());
         $staffReminded = $this->remindStaff($staffPermits, $today);
 
-        PermitForm::query()->whereNotNull('sign_due_days')->get()
+        PermitForm::query()->get()
             ->filter(fn (PermitForm $form) => $form->requiresSignature())
             ->each(function (PermitForm $form) use ($signatures, $today, &$reminded, &$rooms) {
-                // กำหนดเซ็น = วันเดินทาง − sign_due_days → เตือนเมื่อวันนี้อยู่ใน
+                // กำหนดเซ็น = วันเดินทาง − signDueDays() (อย่างน้อย 7 วัน) → เตือนเมื่อวันนี้อยู่ใน
                 // [กำหนด − WINDOW_DAYS, กำหนด] คือวันเดินทางอยู่ในช่วงข้างล่าง
-                $from = $today->copy()->addDays($form->sign_due_days)->toDateString();
-                $to = $today->copy()->addDays($form->sign_due_days + self::WINDOW_DAYS)->toDateString();
+                $from = $today->copy()->addDays($form->signDueDays())->toDateString();
+                $to = $today->copy()->addDays($form->signDueDays() + self::WINDOW_DAYS)->toDateString();
 
                 TripSchedule::query()
                     ->whereDate('departure_date', '>=', $from)
@@ -105,12 +105,12 @@ class RemindPermitSignaturesJob implements ShouldQueue
     {
         $sent = 0;
 
-        PermitForm::query()->whereNotNull('sign_due_days')->get()
+        PermitForm::query()->get()
             ->filter(fn (PermitForm $form) => $form->requiresSignature())
             ->each(function (PermitForm $form) use ($staffPermits, $today, &$sent) {
                 TripSchedule::query()
                     ->whereDate('departure_date', '>=', $today->toDateString())
-                    ->whereDate('departure_date', '<=', $today->copy()->addDays($form->sign_due_days + self::WINDOW_DAYS)->toDateString())
+                    ->whereDate('departure_date', '<=', $today->copy()->addDays($form->signDueDays() + self::WINDOW_DAYS)->toDateString())
                     ->where('status', '!=', 'cancelled')
                     ->travelMessagesAllowed()
                     ->whereHas('trip', fn ($t) => $t->where('permit_form_id', $form->id))

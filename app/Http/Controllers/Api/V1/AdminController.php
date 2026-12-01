@@ -3375,7 +3375,8 @@ class AdminController extends Controller
             'permit_links' => $this->permitLinks($schedule, $passengers),
             'permit_form' => $schedule->trip?->permitForm
                 ? [
-                    ...$schedule->trip->permitForm->only(['id', 'name', 'sign_due_days']),
+                    ...$schedule->trip->permitForm->only(['id', 'name']),
+                    'sign_due_days' => $schedule->trip->permitForm->signDueDays(),
                     'requires_signature' => $schedule->trip->permitForm->requiresSignature(),
                 ]
                 : null,

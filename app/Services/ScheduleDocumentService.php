@@ -66,8 +66,8 @@ class ScheduleDocumentService
 
         $staff = $form ? $this->staffPermits->adminRows($schedule, $form) : [];
 
-        $deadline = $form?->sign_due_days && $schedule->departure_date
-            ? $schedule->departure_date->copy()->subDays($form->sign_due_days)
+        $deadline = $form && $schedule->departure_date
+            ? $schedule->departure_date->copy()->subDays($form->signDueDays())
             : null;
 
         return [
@@ -78,7 +78,7 @@ class ScheduleDocumentService
                 'id' => $form->id,
                 'name' => $form->name,
                 'requires_signature' => $needsSignature,
-                'sign_due_days' => $form->sign_due_days,
+                'sign_due_days' => $form->signDueDays(),
                 'deadline_label' => $deadline ? ThaiDate::full($deadline) : null,
             ] : null,
             'passengers' => $rows,

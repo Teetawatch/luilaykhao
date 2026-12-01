@@ -232,8 +232,7 @@ class TripPrepService
             'status' => $signed >= $total ? self::STATUS_DONE : self::STATUS_TODO,
             'signed' => $signed,
             'count' => $total,
-            // แบบฟอร์มที่ไม่ได้ตั้งกำหนดเซ็น ใช้กำหนดเดียวกับเอกสารอื่น (ก่อนวันเดินทาง)
-            'due_at' => $summary['deadline'] ?? $booking->schedule?->paperworkDueDate()?->toDateString(),
+            'due_at' => $summary['deadline'] ?? $booking->paperworkDueDate()?->toDateString(),
         ];
     }
 

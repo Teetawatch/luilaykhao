@@ -411,7 +411,7 @@ class BookingDocumentService
             // has_missing จะขึ้น "เอกสารครบแล้ว" ทั้งที่ว่างเปล่า
             'has_any_file' => $booking->documents->isNotEmpty(),
             // ควรแนบให้ครบภายในวันไหน (วันไทย) — แอปนับถอยหลังให้ลูกค้าเห็น
-            'due_date' => $booking->schedule?->paperworkDueDate()?->toDateString(),
+            'due_date' => $booking->paperworkDueDate()?->toDateString(),
         ];
     }
 

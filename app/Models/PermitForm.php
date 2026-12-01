@@ -32,6 +32,15 @@ class PermitForm extends Model
         return $this->hasMany(Trip::class);
     }
 
+    /**
+     * ต้องเซ็นก่อนวันเดินทางกี่วัน — อย่างน้อย TripSchedule::PAPERWORK_DUE_DAYS_BEFORE (7) วัน
+     * เสมอ อุทยานที่ปิดรับเร็วกว่านั้น (`sign_due_days` มากกว่า) ใช้ของอุทยาน
+     */
+    public function signDueDays(): int
+    {
+        return max((int) $this->sign_due_days, TripSchedule::PAPERWORK_DUE_DAYS_BEFORE);
+    }
+
     /** มีช่องลายเซ็นวางไว้ = ผู้เดินทางต้องเซ็นก่อนลงทะเบียนกับอุทยาน */
     public function requiresSignature(): bool
     {

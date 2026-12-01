@@ -68,10 +68,15 @@ class PermitSignatureService
         return $form?->requiresSignature() ? $form : null;
     }
 
-    /** วันสุดท้ายที่ควรเซ็น (ก่อนทีมงานลงทะเบียนกับอุทยาน) — null = แบบฟอร์มไม่ได้กำหนด */
+    /**
+     * วันสุดท้ายที่ใบนี้ควรเซ็น — กำหนดของรอบ แต่ใบที่จองเข้ามาหลังพ้นกำหนดได้เวลาถึง
+     * พรุ่งนี้ (Booking::paperworkDueDate) null = รอบยังไม่มีวันเดินทาง
+     */
     public function deadline(Booking $booking, PermitForm $form): ?CarbonInterface
     {
-        return $this->roundDeadline($booking->schedule, $form);
+        $round = $this->roundDeadline($booking->schedule, $form);
+
+        return $round ? $booking->paperworkDueDate($round) : null;
     }
 
     /**
@@ -85,11 +90,11 @@ class PermitSignatureService
     {
         $departure = $schedule?->departure_date;
 
-        if (! $departure || ! $form->sign_due_days) {
+        if (! $departure) {
             return null;
         }
 
-        return Carbon::parse($departure->toDateString(), 'Asia/Bangkok')->subDays($form->sign_due_days);
+        return Carbon::parse($departure->toDateString(), 'Asia/Bangkok')->subDays($form->signDueDays());
     }
 
     /**
@@ -539,7 +544,8 @@ class PermitSignatureService
         }
 
         $passengers = $booking->passengers()->whereNull('not_going_at')->orderBy('id')->get();
-        $deadline = $this->deadline($booking, $form);
+        // ทีมงานเห็นกำหนดจริงของรอบ (วันที่ต้องลงทะเบียนกับอุทยาน) ไม่ใช่เวลาที่ผ่อนให้ใบจองช้า
+        $deadline = $this->roundDeadline($booking->schedule, $form);
 
         return [
             'form' => ['id' => $form->id, 'name' => $form->name],
