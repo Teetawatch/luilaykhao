@@ -18,7 +18,7 @@
         <p class="text-xs text-text-muted">{{ $t('กดอนุญาตในแอปเพื่อเข้าสู่ระบบ') }}</p>
       </div>
 
-      <!-- หมดอายุบ่อยแล้วไม่มีใครสแกน / ถูกปฏิเสธ / ติดต่อเซิร์ฟเวอร์ไม่ได้ — กดขอใหม่ -->
+      <!-- หมดอายุ / ถูกปฏิเสธ / ติดต่อเซิร์ฟเวอร์ไม่ได้ — ลูกค้ากดขอ QR ใหม่เอง -->
       <button v-else-if="stopped" type="button" @click="restart"
         class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 rounded-2xl">
         <span class="w-12 h-12 rounded-full bg-accent text-white flex items-center justify-center">
@@ -29,13 +29,13 @@
       </button>
     </div>
 
-    <!-- นับถอยหลัง 30 วินาที แล้วเปลี่ยน QR ให้เอง -->
-    <div v-if="status === 'pending' && !stopped" class="mt-3 flex items-center justify-center gap-2 text-xs text-text-muted">
-      <span class="relative w-24 h-1 rounded-full bg-sand-dark overflow-hidden">
+    <!-- นับถอยหลัง 30 วินาที หมดแล้วรอให้กดรับ QR ใหม่ (ไม่เปลี่ยนเอง) -->
+    <div v-if="status === 'pending' && !stopped" class="mt-3 flex items-center justify-center gap-2 text-xs text-text-muted whitespace-nowrap">
+      <span class="relative w-14 h-1 rounded-full bg-sand-dark overflow-hidden shrink-0">
         <span class="absolute inset-y-0 left-0 bg-accent transition-[width] duration-1000 ease-linear"
           :style="{ width: `${(secondsLeft / ttl) * 100}%` }"></span>
       </span>
-      {{ $t('QR ใหม่ใน {seconds} วินาที', { seconds: secondsLeft }) }}
+      {{ $t('หมดอายุใน {seconds} วินาที', { seconds: secondsLeft }) }}
     </div>
 
     <p class="mt-4 text-[11px] text-text-muted leading-relaxed">
@@ -56,8 +56,6 @@ const emit = defineEmits(['success']);
 const auth = useAuthStore();
 
 const POLL_MS = 1500;
-// ไม่มีใครสแกนครบ 6 ใบ (3 นาที) = คนน่าจะเดินออกไปแล้ว หยุดถามเซิร์ฟเวอร์ รอให้กดเอง
-const MAX_ROTATIONS = 6;
 
 const ttl = ref(30);
 const session = ref(null); // { id, secret, url, expires_in }
@@ -65,8 +63,7 @@ const qrImage = ref('');
 const status = ref('pending');
 const secondsLeft = ref(30);
 const stopped = ref(false);
-const stopReason = ref('idle');
-let rotations = 0;
+const stopReason = ref('expired');
 let pollTimer = null;
 let tickTimer = null;
 let expiresAt = 0;
@@ -92,8 +89,7 @@ function stop(reason) {
 async function fresh() {
   clearTimers();
   if (!alive) return;
-  if (rotations >= MAX_ROTATIONS) return stop('idle');
-  rotations += 1;
+  stopped.value = false;
 
   try {
     const res = await api.post('/auth/qr-login');
@@ -114,8 +110,8 @@ async function fresh() {
 
 function tick() {
   secondsLeft.value = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-  // หมดเวลาแต่ยังไม่มีใครสแกน — ขอใบใหม่เลย ไม่ต้องรอคำตอบของรอบถามถัดไป
-  if (secondsLeft.value === 0 && status.value === 'pending') fresh();
+  // หมดเวลาแต่ยังไม่มีใครสแกน — หยุดแล้วให้ลูกค้ากดรับใบใหม่เอง (เจ้าของสั่ง)
+  if (secondsLeft.value === 0 && status.value === 'pending') stop('expired');
 }
 
 function schedulePoll() {
@@ -143,9 +139,8 @@ async function poll() {
     }
     if (data.status === 'denied') return stop('denied');
     if (data.status === 'expired') {
-      // หมดระหว่างรอกดอนุญาต — ใบใหม่ให้สแกนอีกรอบ
-      if (status.value === 'scanned') rotations = 0;
-      return fresh();
+      status.value = 'pending';
+      return stop('expired');
     }
     if (data.status === 'scanned' && status.value !== 'scanned') {
       status.value = 'scanned';
@@ -158,8 +153,6 @@ async function poll() {
 }
 
 function restart() {
-  rotations = 0;
-  stopped.value = false;
   fresh();
 }
 

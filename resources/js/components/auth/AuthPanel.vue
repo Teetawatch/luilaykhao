@@ -15,7 +15,7 @@
       </div>
     </div>
 
-    <!-- คอมพิวเตอร์: ฝั่งขวามี QR ให้สแกนด้วยแอป (ขั้นแรกเท่านั้น) -->
+    <!-- คอมพิวเตอร์: ฝั่งซ้ายมี QR ให้สแกนด้วยแอป ฝั่งขวาเป็นฟอร์มแบบกระชับ (ขั้นแรกเท่านั้น) -->
     <div v-else :class="{ 'auth-split': showQr }">
       <div class="min-w-0">
       <!-- หัวข้อ -->
@@ -25,29 +25,32 @@
           class="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text-dark">
           <i class="fa-solid fa-arrow-left text-xs"></i>{{ $t('ย้อนกลับ') }}
         </button>
-        <h2 class="font-anuphan text-2xl sm:text-3xl font-bold text-text-dark mb-1">{{ heading }}</h2>
+        <h2 class="font-anuphan text-2xl font-bold text-text-dark mb-1" :class="{ 'sm:text-3xl': !showQr }">{{ heading }}</h2>
         <p class="text-sm text-text-muted">{{ subheading }}</p>
       </div>
 
       <!-- ① อีเมล + ปุ่มโซเชียล -->
-      <template v-if="step === 'email'">
-        <div class="flex flex-col gap-2.5">
+      <!-- คอมพิวเตอร์ (มี QR): อีเมลก่อน แล้วปุ่มโซเชียลเป็นไอคอนแถวเดียว ไม่ยืดยาว -->
+      <div v-if="step === 'email'" class="auth-email-step" :class="{ 'auth-compact': showQr }">
+        <div class="auth-socials flex flex-col gap-2.5">
           <button v-for="p in providers" :key="p" type="button" @click="social(p)"
+            :title="showQr ? providerName(p) : undefined"
+            :aria-label="$t('ดำเนินการต่อด้วย {provider}', { provider: providerName(p) })"
             class="auth-social" :class="`auth-social--${p}`">
             <img v-if="p === 'google'" src="https://www.svgrepo.com/show/355037/google.svg" class="w-5 h-5" alt="" />
             <img v-else-if="p === 'line'" src="https://upload.wikimedia.org/wikipedia/commons/4/41/LINE_logo.svg" class="w-5 h-5" alt="" />
             <i v-else-if="p === 'apple'" class="fa-brands fa-apple text-xl"></i>
             <i v-else class="fa-brands fa-facebook text-xl"></i>
-            <span>{{ $t('ดำเนินการต่อด้วย {provider}', { provider: providerName(p) }) }}</span>
+            <span v-if="!showQr">{{ $t('ดำเนินการต่อด้วย {provider}', { provider: providerName(p) }) }}</span>
           </button>
         </div>
 
-        <div class="relative my-5 text-center">
+        <div class="auth-or relative my-5 text-center">
           <div class="absolute inset-0 flex items-center" aria-hidden="true"><div class="w-full border-t border-sand-dark/40"></div></div>
-          <span class="relative px-3 bg-white text-xs font-bold text-text-muted">{{ $t('หรือใช้อีเมล') }}</span>
+          <span class="relative px-3 bg-white text-xs font-bold text-text-muted">{{ showQr ? $t('หรือเข้าสู่ระบบด้วย') : $t('หรือใช้อีเมล') }}</span>
         </div>
 
-        <form @submit.prevent="submitEmail" class="space-y-3">
+        <form @submit.prevent="submitEmail" class="auth-email-form space-y-3">
           <div class="relative">
             <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
               <i class="fa-regular fa-envelope text-text-muted/60"></i>
@@ -64,7 +67,7 @@
             {{ $t('ดำเนินการต่อ') }}
           </button>
         </form>
-      </template>
+      </div>
 
       <!-- ② มีบัญชีแล้ว: ถามรหัสผ่าน -->
       <form v-else-if="step === 'password'" @submit.prevent="submitPassword" class="space-y-4"
@@ -453,13 +456,30 @@ const PasswordInput = {
 
 .auth-panel .auth-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-columns: 230px minmax(0, 1fr);
   gap: 2rem;
   align-items: center;
 }
+/* QR อยู่ซ้าย (ใน DOM อยู่ท้าย ให้ฟอร์มได้โฟกัส/อ่านก่อน) */
 .auth-panel .auth-qr-col {
-  border-left: 1px solid #E2E6E4;
-  padding-left: 2rem;
+  order: -1;
+  border-right: 1px solid #E2E6E4;
+  padding-right: 2rem;
+}
+.auth-panel .auth-email-step { display: flex; flex-direction: column; }
+.auth-panel .auth-compact .auth-email-form { order: 0; }
+.auth-panel .auth-compact .auth-or { order: 1; }
+.auth-panel .auth-compact .auth-socials {
+  order: 2;
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.auth-panel .auth-compact .auth-social {
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border-radius: 9999px;
 }
 
 .auth-panel .auth-btn-primary {
