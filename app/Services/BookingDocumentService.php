@@ -410,6 +410,8 @@ class BookingDocumentService
             // ไม่บังคับ has_missing เป็น false ตั้งแต่ยังไม่แนบสักไฟล์ หน้าจอที่อ่านแค่
             // has_missing จะขึ้น "เอกสารครบแล้ว" ทั้งที่ว่างเปล่า
             'has_any_file' => $booking->documents->isNotEmpty(),
+            // ควรแนบให้ครบภายในวันไหน (วันไทย) — แอปนับถอยหลังให้ลูกค้าเห็น
+            'due_date' => $booking->schedule?->paperworkDueDate()?->toDateString(),
         ];
     }
 

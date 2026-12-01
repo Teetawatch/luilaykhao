@@ -14,6 +14,8 @@ use App\Models\User;
  * บริการนี้ตอบคำถามเดียวนั้นโดยอ่านจากบริการเจ้าของเรื่องแต่ละตัว — ห้ามคิดเงื่อนไขซ้ำ
  * ที่นี่ ไม่งั้นรายการกับการ์ดในใบจองจะบอกไม่ตรงกัน
  *
+ * เอกสาร/พาสปอร์ต/แบบฟอร์มมี `due_at` (วันไทย Y-m-d) ให้แอปนับถอยหลัง "เหลืออีก N วัน"
+ *
  * ส่งแค่คีย์กับตัวเลข ข้อความอยู่ในแอป (ARB ไทย/อังกฤษ) — แต่ละรายการมีสถานะ
  * `todo` (ต้องทำ) `waiting` (ทำแล้ว รอทีมงาน) หรือ `done` รายการที่ไม่เกี่ยวกับใบนี้
  * (ทริปไม่ขอเอกสาร ไปคนเดียว …) ไม่อยู่ในรายการเลย
@@ -173,6 +175,7 @@ class TripPrepService
             'status' => $missing > 0 ? self::STATUS_TODO : self::STATUS_DONE,
             'missing' => $missing,
             'count' => $slots->count(),
+            'due_at' => $payload['due_date'] ?? null,
         ];
     }
 
@@ -205,6 +208,7 @@ class TripPrepService
             'status' => $missing + $expiring > 0 ? self::STATUS_TODO : self::STATUS_DONE,
             'missing' => $missing,
             'expiring' => $expiring,
+            'due_at' => $summary['due_date'] ?? null,
         ];
     }
 
@@ -228,7 +232,8 @@ class TripPrepService
             'status' => $signed >= $total ? self::STATUS_DONE : self::STATUS_TODO,
             'signed' => $signed,
             'count' => $total,
-            'due_at' => $summary['deadline'],
+            // แบบฟอร์มที่ไม่ได้ตั้งกำหนดเซ็น ใช้กำหนดเดียวกับเอกสารอื่น (ก่อนวันเดินทาง)
+            'due_at' => $summary['deadline'] ?? $booking->schedule?->paperworkDueDate()?->toDateString(),
         ];
     }
 

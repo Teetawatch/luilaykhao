@@ -101,7 +101,8 @@ class BookingSmsTest extends TestCase
         $this->assertStringNotContainsString('/confirmation/', $confirmed);
         // และต้องบอกได้เองว่าไปทริปไหน วันไหน
         $this->assertStringContainsString('Test Trip', $confirmed);
-        $this->assertStringContainsString('2569', $confirmed);
+        // ปี พ.ศ. ของวันเดินทาง (รอบออกอีกหนึ่งเดือน — ธันวาคมข้ามไปปีหน้า)
+        $this->assertStringContainsString((string) (now()->addMonth()->year + 543), $confirmed);
 
         $booking->forceFill([
             'deposit_amount' => 1500,

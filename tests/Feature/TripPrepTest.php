@@ -118,6 +118,8 @@ class TripPrepTest extends TestCase
         $this->assertSame('todo', $item['status']);
         $this->assertSame(2, $item['missing']);
         $this->assertSame(2, $item['count']);
+        // แอปนับถอยหลัง "เหลืออีก N วัน" — ต้องส่งก่อนวันเดินทาง 1 วัน (รอบออกอีก 10 วัน)
+        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
 
         foreach ($booking->passengers as $passenger) {
             BookingDocument::create([
@@ -156,6 +158,7 @@ class TripPrepTest extends TestCase
         $item = $this->item($booking, 'passport');
         $this->assertSame('todo', $item['status']);
         $this->assertSame(1, $item['missing']);
+        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
 
         $booking->passengers->first()->forceFill([
             'passport_no' => 'AA1234567',
@@ -211,6 +214,15 @@ class TripPrepTest extends TestCase
         $this->assertSame('todo', $item['status']);
         $this->assertSame(0, $item['signed']);
         $this->assertSame(2, $item['count']);
+        // แบบฟอร์มไม่ได้ตั้งกำหนดเซ็น → ใช้กำหนดเดียวกับเอกสารอื่น
+        $this->assertSame(now('Asia/Bangkok')->addDays(9)->toDateString(), $item['due_at']);
+
+        // อุทยานปิดรับ 5 วันก่อนเดินทาง → นับถอยหลังถึงวันนั้น
+        $form->update(['sign_due_days' => 5]);
+        $this->assertSame(
+            now('Asia/Bangkok')->addDays(5)->toDateString(),
+            $this->item($booking->fresh(), 'permit')['due_at'],
+        );
     }
 
     public function test_a_member_sees_only_their_own_documents_and_no_money(): void

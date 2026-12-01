@@ -84,6 +84,7 @@ class TravelDocumentService
             'validity_months' => self::VALIDITY_MONTHS,
             'missing_count' => $required ? $this->missing($booking)->count() : 0,
             'expiring_count' => $required ? $this->expiringTooSoon($booking)->count() : 0,
+            'due_date' => $required ? $booking->schedule?->paperworkDueDate()?->toDateString() : null,
         ];
     }
 
