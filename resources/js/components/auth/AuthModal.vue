@@ -7,7 +7,7 @@
 
         <!-- มือถือ: เต็มจอ (ช่องสมัคร + คีย์บอร์ดไม่อึดอัด) · คอมพิวเตอร์: หน้าต่างกลางจอ -->
         <div class="auth-modal-sheet relative bg-white w-full h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-[24px] flex flex-col overflow-hidden"
-          :class="panel?.wide ? 'sm:max-w-[780px]' : 'sm:max-w-[440px]'">
+          :class="panel?.wide ? 'sm:max-w-[720px]' : 'sm:max-w-[440px]'">
           <!-- แถบบนของมือถือ: ← ย้อนกลับ (ขั้นรหัสผ่าน/สมัคร) · ✕ ปิด -->
           <div class="sm:hidden shrink-0 flex items-center justify-between h-14 px-2 border-b border-sand-dark/60 pt-[env(safe-area-inset-top)] box-content">
             <button v-if="canGoBack" type="button" @click="panel.back()" :aria-label="$t('ย้อนกลับ')"

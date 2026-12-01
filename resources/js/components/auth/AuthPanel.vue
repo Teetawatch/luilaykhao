@@ -467,6 +467,8 @@ const PasswordInput = {
   padding-right: 2rem;
 }
 .auth-panel .auth-email-step { display: flex; flex-direction: column; }
+/* ฟอร์มไม่ยืดเต็มคอลัมน์ — ช่องอีเมลกับปุ่มกว้างพอดีมือแบบ Klook */
+.auth-panel .auth-compact { width: 100%; max-width: 340px; margin-inline: auto; }
 .auth-panel .auth-compact .auth-email-form { order: 0; }
 .auth-panel .auth-compact .auth-or { order: 1; }
 .auth-panel .auth-compact .auth-socials {
