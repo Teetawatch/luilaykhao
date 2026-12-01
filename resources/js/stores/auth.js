@@ -107,6 +107,12 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('auth_user', JSON.stringify(user));
     },
 
+    // อีกหน้าต่างเพิ่งเข้าสู่ระบบให้ (หน้าต่างเล็กของ LINE/Google/Apple) — อ่านค่าที่มันเขียนไว้
+    syncFromStorage() {
+      this.token = localStorage.getItem('auth_token') || null;
+      this.user = JSON.parse(localStorage.getItem('auth_user') || 'null');
+    },
+
     clearAuth() {
       this.user = null;
       this.token = null;

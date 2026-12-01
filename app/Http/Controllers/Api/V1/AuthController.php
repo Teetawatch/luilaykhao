@@ -88,6 +88,42 @@ class AuthController extends Controller
         ], 'เข้าสู่ระบบสำเร็จ');
     }
 
+    /**
+     * ขั้นแรกของหน้าต่างเข้าสู่ระบบบนเว็บ: กรอกอีเมลก่อน แล้วค่อยถามรหัสผ่าน
+     * (มีบัญชีแล้ว) หรือพาไปสมัคร (ยังไม่มี) ลูกค้าจะได้ไม่ต้องรู้ก่อนว่าเคยสมัครไว้ไหม
+     * ตอบว่าอีเมลนี้มีบัญชีหรือเปล่า ซึ่งก็คือสิ่งที่ register ตอบอยู่แล้วเวลาอีเมลซ้ำ
+     * จึงไม่ได้เปิดข้อมูลเพิ่ม และอยู่ใต้ throttle:auth เหมือนกัน
+     */
+    public function checkEmail(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $email = User::normalizeEmail($validated['email']);
+        $user = User::findByEmail($email);
+        $domain = mb_strtolower((string) substr((string) strrchr($email, '@'), 1));
+
+        return $this->success([
+            'exists' => (bool) $user,
+            'has_password' => (bool) $user?->password,
+            // บัญชีที่สมัครด้วย LINE/Google/Apple ไม่มีรหัสผ่าน — บอกให้กดปุ่มของเจ้านั้นแทน
+            'provider' => $user && ! $user->password ? $user->social_provider : null,
+            'domain_allowed' => in_array($domain, config('email_domains.allowed', []), true),
+        ]);
+    }
+
+    /** ปุ่มเข้าสู่ระบบที่เปิดใช้ได้จริงบนเว็บ — Apple ต้องตั้ง Services ID ก่อนถึงจะแสดง */
+    public function socialProviders(): JsonResponse
+    {
+        return $this->success([
+            'google' => true,
+            'facebook' => true,
+            'line' => true,
+            'apple' => $this->appleWebEnabled(),
+        ]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
@@ -229,8 +265,14 @@ class AuthController extends Controller
     {
         $this->validateProvider($provider);
 
+        $popup = $request->boolean('popup');
+
+        if ($provider === 'apple') {
+            return $this->appleWebRedirect($popup);
+        }
+
         $driver = Socialite::driver($provider)->stateless();
-        $state = $this->makeSocialState($request->query('return_to'));
+        $state = $this->makeSocialState($request->query('return_to'), $popup);
 
         if ($state) {
             $driver = $driver->with([
@@ -252,9 +294,14 @@ class AuthController extends Controller
     {
         $this->validateProvider($provider);
 
+        if ($provider === 'apple') {
+            return $this->appleWebCallback($request);
+        }
+
         // อ่านผ่าน config — env() คืน null เมื่อ deploy แคช config ไว้ (php artisan optimize)
         $frontendUrl = config('app.frontend_url') ?: config('app.url');
         $mobileReturnTo = $this->mobileReturnToFromState($request->get('state'));
+        $popup = ! $mobileReturnTo && $this->popupFromState($request->get('state'));
 
         \Log::info('Social Callback params', [
             'provider' => $provider,
@@ -269,12 +316,12 @@ class AuthController extends Controller
             $isCancelled = in_array($errorCode, ['access_denied', 'user_cancelled_login'], true);
             $errorType = $isCancelled ? 'social_auth_cancelled' : 'social_auth_failed';
 
-            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, $errorType, $errorMessage);
+            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, $popup, $errorType, $errorMessage);
         }
 
         // Check if code is present
         if (! $request->has('code')) {
-            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, 'social_auth_failed', 'ไม่พบรหัสยืนยันตัวตน กรุณาลองใหม่อีกครั้ง');
+            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, $popup, 'social_auth_failed', 'ไม่พบรหัสยืนยันตัวตน กรุณาลองใหม่อีกครั้ง');
         }
 
         try {
@@ -291,7 +338,7 @@ class AuthController extends Controller
                 $message = 'เกิดข้อผิดพลาดในการเชื่อมต่อกับผู้ให้บริการภายนอก';
             }
 
-            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, 'social_auth_failed', $message);
+            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, $popup, 'social_auth_failed', $message);
         }
 
         try {
@@ -306,7 +353,7 @@ class AuthController extends Controller
             $user->load('roles');
             $token = ClientChannel::issueToken($user, $mobileReturnTo ? ClientChannel::APP : ClientChannel::WEB);
 
-            return $this->redirectSocialSuccess($frontendUrl, $mobileReturnTo, $token, $this->formatUser($user));
+            return $this->redirectSocialSuccess($frontendUrl, $mobileReturnTo, $popup, $token, $this->formatUser($user));
         } catch (\Throwable $e) {
             \Log::error('Social user processing error: '.$e->getMessage(), [
                 'provider' => $provider,
@@ -315,7 +362,7 @@ class AuthController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, 'social_auth_failed', 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง');
+            return $this->redirectSocialError($frontendUrl, $mobileReturnTo, $popup, 'social_auth_failed', 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง');
         }
     }
 
@@ -450,7 +497,7 @@ class AuthController extends Controller
         return $user;
     }
 
-    private function makeSocialState(?string $returnTo): string
+    private function makeSocialState(?string $returnTo, bool $popup = false): string
     {
         $payload = [
             'nonce' => Str::random(24),
@@ -458,15 +505,19 @@ class AuthController extends Controller
 
         if ($returnTo && $this->isAllowedMobileReturnTo($returnTo)) {
             $payload['return_to'] = $returnTo;
+        } elseif ($popup) {
+            // เว็บเปิดหน้าล็อกอินของผู้ให้บริการในหน้าต่างเล็ก — ตอนกลับมาต้องรู้
+            // เพื่อส่งผลให้หน้าเดิมแล้วปิดตัวเอง แทนที่จะพาไปหน้าแรก
+            $payload['popup'] = true;
         }
 
         return rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
     }
 
-    private function mobileReturnToFromState(mixed $state): ?string
+    private function socialStatePayload(mixed $state): array
     {
         if (! is_string($state) || $state === '') {
-            return null;
+            return [];
         }
 
         $encoded = strtr($state, '-_', '+/');
@@ -477,11 +528,22 @@ class AuthController extends Controller
 
         $json = base64_decode($encoded, true);
         if ($json === false) {
-            return null;
+            return [];
         }
 
         $payload = json_decode($json, true);
-        $returnTo = is_array($payload) ? ($payload['return_to'] ?? null) : null;
+
+        return is_array($payload) ? $payload : [];
+    }
+
+    private function popupFromState(mixed $state): bool
+    {
+        return ($this->socialStatePayload($state)['popup'] ?? false) === true;
+    }
+
+    private function mobileReturnToFromState(mixed $state): ?string
+    {
+        $returnTo = $this->socialStatePayload($state)['return_to'] ?? null;
 
         return is_string($returnTo) && $this->isAllowedMobileReturnTo($returnTo)
             ? $returnTo
@@ -500,29 +562,34 @@ class AuthController extends Controller
     private function redirectSocialSuccess(
         string $frontendUrl,
         ?string $mobileReturnTo,
+        bool $popup,
         string $token,
         array $user,
     ): RedirectResponse {
         $baseUrl = $mobileReturnTo ?: rtrim($frontendUrl, '/').'/auth/social/callback';
 
-        return $this->redirectWithQuery($baseUrl, [
+        return $this->redirectWithQuery($baseUrl, array_filter([
             'token' => $token,
             'user' => json_encode($user),
-        ]);
+            'popup' => $popup ? '1' : null,
+        ]));
     }
 
     private function redirectSocialError(
         string $frontendUrl,
         ?string $mobileReturnTo,
+        bool $popup,
         string $error,
         mixed $message,
     ): RedirectResponse {
-        $baseUrl = $mobileReturnTo ?: rtrim($frontendUrl, '/').'/login';
+        // หน้าต่างเล็กกลับไปที่หน้า callback เพื่อบอกผลให้หน้าเดิมแล้วปิดตัวเอง
+        $baseUrl = $mobileReturnTo ?: rtrim($frontendUrl, '/').($popup ? '/auth/social/callback' : '/login');
 
-        return $this->redirectWithQuery($baseUrl, [
+        return $this->redirectWithQuery($baseUrl, array_filter([
             'error' => $error,
             'message' => (string) $message,
-        ]);
+            'popup' => $popup ? '1' : null,
+        ]));
     }
 
     private function redirectWithQuery(string $baseUrl, array $params): RedirectResponse
@@ -540,60 +607,26 @@ class AuthController extends Controller
             'family_name' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $payload = $this->verifyAppleIdentityToken($validated['identity_token']);
+        $payload = $this->verifyAppleIdentityToken(
+            $validated['identity_token'],
+            array_filter([config('services.apple.bundle_id')]),
+        );
 
         if (! $payload) {
             return $this->error('ไม่สามารถยืนยันตัวตนกับ Apple ได้', 401);
         }
 
         $appleUserId = (string) ($payload['sub'] ?? '');
-        $email = $payload['email'] ?? null;
 
         if (! $appleUserId) {
             return $this->error('ไม่พบข้อมูลผู้ใช้จาก Apple', 401);
         }
 
-        // Apple only puts the address in the token on the very first sign-in, so
-        // a repeat login legitimately arrives without one. The placeholder we
-        // synthesise then merely looks like a relay address — nothing delivers
-        // to it — which is why it must never count as a verified address.
-        $isRealAppleEmail = (bool) $email;
-
-        if (! $email) {
-            $sanitized = preg_replace('/[^a-zA-Z0-9]/', '', $appleUserId) ?: Str::random(12);
-            $email = 'apple_'.$sanitized.'@privaterelay.appleid.com';
-        }
-
-        $user = User::where('social_provider', 'apple')
-            ->where('social_id', $appleUserId)
-            ->first();
-
-        if (! $user) {
-            $user = User::findByEmail($email);
-
-            if ($user) {
-                $user->update(['social_provider' => 'apple', 'social_id' => $appleUserId]);
-            } else {
-                $givenName = $validated['given_name'] ?? '';
-                $familyName = $validated['family_name'] ?? '';
-                $name = trim($givenName.' '.$familyName) ?: 'Apple User';
-
-                $user = User::create([
-                    'name' => $name,
-                    'email' => $email,
-                    'social_provider' => 'apple',
-                    'social_id' => $appleUserId,
-                    'password' => null,
-                ]);
-                $user->assignRole('customer');
-
-                if ($isRealAppleEmail) {
-                    $user->markEmailAsVerified();
-                }
-
-                $this->mailService->sendWelcomeEmail($user);
-            }
-        }
+        $user = $this->findOrCreateAppleUser(
+            $appleUserId,
+            $payload['email'] ?? null,
+            trim(($validated['given_name'] ?? '').' '.($validated['family_name'] ?? '')),
+        );
 
         $user->load('roles');
         $token = ClientChannel::issueToken($user, ClientChannel::APP);
@@ -604,7 +637,165 @@ class AuthController extends Controller
         ], 'เข้าสู่ระบบสำเร็จ');
     }
 
-    private function verifyAppleIdentityToken(string $identityToken): ?array
+    /**
+     * Sign in with Apple บนเว็บ — ใช้ Services ID (ไม่ใช่ bundle id ของแอป) แต่ทีมเดียวกัน
+     * Apple จึงให้ `sub` เดียวกับในแอป คนที่สมัครด้วย Apple บน iPhone เข้าเว็บได้บัญชีเดิม
+     *
+     * ขอ `id_token` มาพร้อม `code` แบบ form_post แล้วตรวจลายเซ็น id_token เอง
+     * (เหมือนในแอป) ไม่ต้องแลก code จึงไม่ต้องเก็บกุญแจ .p8 ไว้ทำ client secret
+     * nonce ผูกกับ state ที่เก็บในแคชและใช้ได้ครั้งเดียว กัน id_token ที่ถูกขโมยมาใช้ซ้ำ
+     */
+    private function appleWebRedirect(bool $popup): RedirectResponse
+    {
+        $frontendUrl = config('app.frontend_url') ?: config('app.url');
+
+        if (! $this->appleWebEnabled()) {
+            return $this->redirectSocialError($frontendUrl, null, $popup, 'social_auth_failed', 'ยังไม่เปิดให้เข้าสู่ระบบด้วย Apple');
+        }
+
+        $state = Str::random(40);
+        $nonce = Str::random(32);
+
+        Cache::put('apple_web_state:'.$state, [
+            'nonce' => $nonce,
+            'popup' => $popup,
+        ], now()->addMinutes(15));
+
+        $query = http_build_query([
+            'response_type' => 'code id_token',
+            'response_mode' => 'form_post',
+            'client_id' => config('services.apple.services_id'),
+            'redirect_uri' => $this->appleWebRedirectUri(),
+            'scope' => 'name email',
+            'state' => $state,
+            'nonce' => $nonce,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('https://appleid.apple.com/auth/authorize?'.$query);
+    }
+
+    /** Apple ส่งผลกลับมาเป็น POST (form_post) ไม่ใช่ GET แบบเจ้าอื่น */
+    public function appleWebCallback(Request $request): RedirectResponse
+    {
+        $frontendUrl = config('app.frontend_url') ?: config('app.url');
+        $state = (string) $request->input('state', '');
+        $stored = $state !== '' ? Cache::pull('apple_web_state:'.$state) : null;
+        $popup = (bool) ($stored['popup'] ?? false);
+
+        if ($request->filled('error')) {
+            $cancelled = $request->input('error') === 'user_cancelled_authorize';
+
+            return $this->redirectSocialError(
+                $frontendUrl,
+                null,
+                $popup,
+                $cancelled ? 'social_auth_cancelled' : 'social_auth_failed',
+                $cancelled ? 'ยกเลิกการเข้าสู่ระบบแล้ว' : 'เข้าสู่ระบบด้วย Apple ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            );
+        }
+
+        if (! is_array($stored) || ! $this->appleWebEnabled()) {
+            return $this->redirectSocialError($frontendUrl, null, $popup, 'social_auth_failed', 'หมดเวลาเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง');
+        }
+
+        $payload = $this->verifyAppleIdentityToken(
+            (string) $request->input('id_token', ''),
+            [config('services.apple.services_id')],
+        );
+
+        if (! $payload || ! hash_equals((string) $stored['nonce'], (string) ($payload['nonce'] ?? ''))) {
+            return $this->redirectSocialError($frontendUrl, null, $popup, 'social_auth_failed', 'ไม่สามารถยืนยันตัวตนกับ Apple ได้');
+        }
+
+        $appleUserId = (string) ($payload['sub'] ?? '');
+        if ($appleUserId === '') {
+            return $this->redirectSocialError($frontendUrl, null, $popup, 'social_auth_failed', 'ไม่พบข้อมูลผู้ใช้จาก Apple');
+        }
+
+        // ชื่อมาเฉพาะครั้งแรกที่อนุญาต ในช่อง `user` (JSON) ไม่ได้อยู่ใน id_token
+        $appleProfile = json_decode((string) $request->input('user', ''), true);
+        $name = is_array($appleProfile)
+            ? trim(($appleProfile['name']['firstName'] ?? '').' '.($appleProfile['name']['lastName'] ?? ''))
+            : '';
+
+        try {
+            $user = $this->findOrCreateAppleUser($appleUserId, $payload['email'] ?? null, $name);
+            $user->load('roles');
+            $token = ClientChannel::issueToken($user, ClientChannel::WEB);
+
+            return $this->redirectSocialSuccess($frontendUrl, null, $popup, $token, $this->formatUser($user));
+        } catch (\Throwable $e) {
+            \Log::error('Apple web login error: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return $this->redirectSocialError($frontendUrl, null, $popup, 'social_auth_failed', 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง');
+        }
+    }
+
+    private function appleWebEnabled(): bool
+    {
+        return (bool) config('services.apple.services_id');
+    }
+
+    private function appleWebRedirectUri(): string
+    {
+        return config('services.apple.web_redirect')
+            ?: rtrim((string) config('app.url'), '/').'/api/v1/auth/apple/callback';
+    }
+
+    /**
+     * บัญชีของ Apple ID หนึ่งคน — ใช้ร่วมกันทั้งแอปและเว็บ
+     * Apple ใส่อีเมลใน token เฉพาะครั้งแรกที่อนุญาต การเข้าครั้งต่อไปจึงอาจไม่มีอีเมล
+     * อีเมลแทนที่เราสร้างขึ้นแค่หน้าตาเหมือน relay ของ Apple แต่ส่งไม่ถึงใคร
+     * จึงต้องไม่นับว่ายืนยันแล้ว
+     */
+    private function findOrCreateAppleUser(string $appleUserId, ?string $email, string $name): User
+    {
+        $user = User::where('social_provider', 'apple')
+            ->where('social_id', $appleUserId)
+            ->first();
+
+        if ($user) {
+            return $user;
+        }
+
+        $isRealAppleEmail = (bool) $email;
+
+        if (! $email) {
+            $sanitized = preg_replace('/[^a-zA-Z0-9]/', '', $appleUserId) ?: Str::random(12);
+            $email = 'apple_'.$sanitized.'@privaterelay.appleid.com';
+        }
+
+        $user = User::findByEmail($email);
+
+        if ($user) {
+            $user->update(['social_provider' => 'apple', 'social_id' => $appleUserId]);
+
+            return $user;
+        }
+
+        $user = User::create([
+            'name' => $name ?: 'Apple User',
+            'email' => $email,
+            'social_provider' => 'apple',
+            'social_id' => $appleUserId,
+            'password' => null,
+        ]);
+        $user->assignRole('customer');
+
+        if ($isRealAppleEmail) {
+            $user->markEmailAsVerified();
+        }
+
+        $this->mailService->sendWelcomeEmail($user);
+
+        return $user;
+    }
+
+    /**
+     * @param  array<int, string>  $audiences  bundle id ของแอป หรือ Services ID ของเว็บ
+     *                                         (ว่าง = ไม่ตรวจ aud — แอปรุ่นเดิมที่ยังไม่ได้ตั้ง APPLE_BUNDLE_ID)
+     */
+    private function verifyAppleIdentityToken(string $identityToken, array $audiences = []): ?array
     {
         $parts = explode('.', $identityToken);
         if (count($parts) !== 3) {
@@ -622,8 +813,7 @@ class AuthController extends Controller
             return null;
         }
 
-        $bundleId = config('services.apple.bundle_id');
-        if ($bundleId && ($payload['aud'] ?? '') !== $bundleId) {
+        if ($audiences && ! in_array($payload['aud'] ?? '', $audiences, true)) {
             return null;
         }
 
@@ -725,7 +915,7 @@ class AuthController extends Controller
 
     private function validateProvider(string $provider): void
     {
-        if (! in_array($provider, ['google', 'facebook', 'line'])) {
+        if (! in_array($provider, ['google', 'facebook', 'line', 'apple'], true)) {
             abort(422, 'ผู้ให้บริการ OAuth ไม่รองรับ');
         }
     }

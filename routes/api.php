@@ -151,6 +151,11 @@ Route::prefix('v1')->group(function () {
         Route::post('forgot-password', [PasswordResetController::class, 'forgot']);
         Route::post('reset-password', [PasswordResetController::class, 'reset']);
 
+        Route::post('check-email', [AuthController::class, 'checkEmail']);
+        Route::get('providers', [AuthController::class, 'socialProviders']);
+
+        // Apple ส่งผลกลับแบบ form_post — ต้องมาก่อน {provider}/callback ที่เป็น GET
+        Route::post('apple/callback', [AuthController::class, 'appleWebCallback']);
         Route::get('{provider}/redirect', [AuthController::class, 'socialRedirect']);
         Route::get('{provider}/callback', [AuthController::class, 'socialCallback']);
         Route::post('apple/native', [AuthController::class, 'appleNativeLogin']);

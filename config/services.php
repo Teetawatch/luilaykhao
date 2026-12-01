@@ -116,6 +116,11 @@ return [
 
     'apple' => [
         'bundle_id' => env('APPLE_BUNDLE_ID'),
+        // Sign in with Apple บนเว็บ: Services ID ที่สร้างใน Apple Developer
+        // (Identifiers → Services IDs) ว่าง = ซ่อนปุ่ม Apple บนเว็บ
+        'services_id' => env('APPLE_SERVICES_ID'),
+        // ต้องตรงกับ Return URL ที่ลงทะเบียนไว้กับ Services ID ทุกตัวอักษร
+        'web_redirect' => env('APPLE_WEB_REDIRECT_URI', env('APP_URL').'/api/v1/auth/apple/callback'),
     ],
 
     'anthropic' => [

@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useAuthModal } from '../stores/authModal';
 import { pageView } from '../lib/analytics';
 import { rememberPartnerCode } from '../lib/partnerRef';
 import { ROUTER_BASE, localePath } from '../i18n';
@@ -401,11 +402,39 @@ const router = createRouter({
   },
 });
 
+// หน้าที่เปิดหน้าต่างเข้าสู่ระบบทับได้ — ต้องเป็นการกดจากในเว็บ (ไม่ใช่โหลดหน้าแรก)
+// และหน้าเดิมต้องดูได้โดยไม่ล็อกอิน: ออกจากระบบในหน้าโปรไฟล์/หลังบ้านแล้วพาไป /login
+// ต้องได้หน้าเต็ม ไม่ใช่หน้าต่างลอยทับหน้าที่ไม่มีสิทธิ์ดูแล้ว
+const AUTH_FLOW_PAGES = ['login', 'register', 'social-callback', 'forgot-password', 'reset-password'];
+
+function opensAuthModal(from) {
+  if (!from.matched.length) return false;
+  if (AUTH_FLOW_PAGES.includes(from.name)) return false;
+  if (from.meta.requiresAuth || from.meta.requiresAdmin || from.path.startsWith('/admin')) return false;
+
+  return true;
+}
+
 router.beforeEach((to, from, next) => {
   const auth = useAuthStore();
 
   // ลิงก์ของพาร์ทเนอร์ช่วยขาย — จำไว้ก่อนเรื่องอื่น (เด้งไปล็อกอินแล้วก็ยังไม่หาย)
   if (to.query.partner) rememberPartnerCode(String(to.query.partner));
+
+  // กดเข้าสู่ระบบ/สมัคร หรือไปหน้าที่ต้องล็อกอินจากในเว็บ = เด้งหน้าต่างทับหน้าเดิม
+  // ไม่เปลี่ยนหน้า เปิดลิงก์ตรง (อีเมล, LINE, รีเฟรช) ยังได้หน้า /login เต็มแบบเดิม
+  if (!auth.isLoggedIn && opensAuthModal(from)) {
+    if (to.name === 'login' || to.name === 'register') {
+      useAuthModal().show({ mode: to.name, redirect: to.query.redirect || null });
+      next(false);
+      return;
+    }
+    if (to.meta.requiresAuth) {
+      useAuthModal().show({ redirect: to.fullPath });
+      next(false);
+      return;
+    }
+  }
 
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     next({ name: 'login', query: { redirect: to.fullPath } });

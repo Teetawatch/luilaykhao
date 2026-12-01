@@ -84,6 +84,7 @@
   </div>
   <router-view v-else />
   <ToastNotification />
+  <AuthModal v-if="!isAdminRoute" />
   <UrgentTripsPopup v-if="!isAdminRoute" />
   <CookieConsentBanner v-if="!isAdminRoute" />
 
@@ -133,6 +134,7 @@ import { useRoute, useRouter } from 'vue-router';
 import Navbar from './components/Navbar.vue';
 import Footer from './components/Footer.vue';
 import ToastNotification from './components/ToastNotification.vue';
+import AuthModal from './components/auth/AuthModal.vue';
 import UrgentTripsPopup from './components/UrgentTripsPopup.vue';
 import CookieConsentBanner from './components/CookieConsentBanner.vue';
 import SaleCampaignBar from './components/SaleCampaignBar.vue';
