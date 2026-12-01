@@ -49,10 +49,17 @@ function inAppBrowser() {
   return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|; wv\)/i.test(ua);
 }
 
+/** คอมพิวเตอร์ (เมาส์ + จอกว้าง) — ใช้หน้าต่างเล็กได้ และแสดง QR ให้มือถือสแกนได้ */
+export function isDesktopPointer() {
+  if (typeof window === 'undefined') return false;
+
+  return !!window.matchMedia?.('(pointer: fine)').matches && window.innerWidth >= 768;
+}
+
 function canUsePopup() {
   if (typeof window === 'undefined' || inAppBrowser()) return false;
 
-  return window.matchMedia?.('(pointer: fine)').matches && window.innerWidth >= 768;
+  return isDesktopPointer();
 }
 
 /** จำหน้าที่ลูกค้าอยู่ ก่อนออกไปหน้าผู้ให้บริการทั้งหน้า (path ไม่มี /en, /zh นำหน้า) */

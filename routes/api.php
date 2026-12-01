@@ -141,6 +141,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
+    // หน้าเว็บถามผลการสแกน QR ทุก ~1.5 วินาที — นอกกลุ่ม throttle:auth (10/นาที) ที่จะตัดกลางทาง
+    Route::get('auth/qr-login/{id}', [AuthController::class, 'qrLoginPoll'])->middleware('throttle:90,1');
+
     // Auth
     Route::prefix('auth')->middleware('throttle:auth')->group(function () {
         Route::post('register', [AuthController::class, 'register']);
@@ -152,6 +155,8 @@ Route::prefix('v1')->group(function () {
         Route::post('reset-password', [PasswordResetController::class, 'reset']);
 
         Route::post('check-email', [AuthController::class, 'checkEmail']);
+        // สแกน QR เข้าสู่ระบบ: หน้าเว็บสร้าง QR (หมดอายุ 30 วิ แล้วขอใหม่เอง)
+        Route::post('qr-login', [AuthController::class, 'qrLoginCreate']);
         Route::get('providers', [AuthController::class, 'socialProviders']);
 
         // Apple ส่งผลกลับแบบ form_post — ต้องมาก่อน {provider}/callback ที่เป็น GET
@@ -162,6 +167,10 @@ Route::prefix('v1')->group(function () {
         Route::post('line/liff', [AuthController::class, 'lineLiffLogin']);
 
         Route::middleware('auth:sanctum')->group(function () {
+            // แอปที่ล็อกอินอยู่สแกน QR แล้วอนุญาต/ปฏิเสธ
+            Route::post('qr-login/{id}/scan', [AuthController::class, 'qrLoginScan']);
+            Route::post('qr-login/{id}/approve', [AuthController::class, 'qrLoginApprove']);
+            Route::post('qr-login/{id}/deny', [AuthController::class, 'qrLoginDeny']);
             Route::post('logout', [AuthController::class, 'logout']);
             Route::get('me', [AuthController::class, 'me']);
             Route::post('profile', [AuthController::class, 'updateProfile']);

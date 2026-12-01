@@ -6,7 +6,8 @@
         <div class="auth-modal-backdrop absolute inset-0 bg-black/50" @click="close"></div>
 
         <!-- มือถือ: เต็มจอ (ช่องสมัคร + คีย์บอร์ดไม่อึดอัด) · คอมพิวเตอร์: หน้าต่างกลางจอ -->
-        <div class="auth-modal-sheet relative bg-white w-full h-[100dvh] sm:h-auto sm:max-w-[440px] sm:max-h-[92vh] sm:rounded-[24px] flex flex-col overflow-hidden">
+        <div class="auth-modal-sheet relative bg-white w-full h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-[24px] flex flex-col overflow-hidden"
+          :class="panel?.wide ? 'sm:max-w-[780px]' : 'sm:max-w-[440px]'">
           <!-- แถบบนของมือถือ: ← ย้อนกลับ (ขั้นรหัสผ่าน/สมัคร) · ✕ ปิด -->
           <div class="sm:hidden shrink-0 flex items-center justify-between h-14 px-2 border-b border-sand-dark/60 pt-[env(safe-area-inset-top)] box-content">
             <button v-if="canGoBack" type="button" @click="panel.back()" :aria-label="$t('ย้อนกลับ')"
@@ -27,10 +28,10 @@
           </button>
 
           <div class="flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 sm:pb-8">
-            <div class="hidden sm:flex justify-center mb-3">
+            <div v-if="!panel?.wide" class="hidden sm:flex justify-center mb-3">
               <img src="/images/logo.png?v=2" alt="Luilaykhao" class="w-12 h-12 object-contain" />
             </div>
-            <AuthPanel ref="panel" :key="openCount" :mode="modal.mode" :return-to="returnTo" mobile-header-back
+            <AuthPanel ref="panel" :key="openCount" :mode="modal.mode" :return-to="returnTo" mobile-header-back with-qr
               @success="onSuccess" />
           </div>
         </div>

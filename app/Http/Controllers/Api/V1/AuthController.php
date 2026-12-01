@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Jobs\MirrorSocialAvatarJob;
 use App\Models\PassportPin;
 use App\Models\User;
+use App\Services\Auth\QrLoginService;
 use App\Services\MailService;
 use App\Services\ReferralService;
 use App\Support\AccountLinks;
@@ -122,6 +123,59 @@ class AuthController extends Controller
             'line' => true,
             'apple' => $this->appleWebEnabled(),
         ]);
+    }
+
+    // ── สแกน QR เพื่อเข้าสู่ระบบบนคอมพิวเตอร์ (ดู QrLoginService) ──────────────
+
+    /** หน้าเว็บขอ QR ใบใหม่ — secret อยู่กับหน้าเว็บนี้เท่านั้น ไม่อยู่ใน QR */
+    public function qrLoginCreate(Request $request, QrLoginService $qr): JsonResponse
+    {
+        return $this->success($qr->create($request));
+    }
+
+    /** หน้าเว็บถามทุก ~1.5 วินาที — อนุญาตแล้วได้ token + user ครั้งเดียว */
+    public function qrLoginPoll(Request $request, QrLoginService $qr, string $id): JsonResponse
+    {
+        $result = $qr->poll($id, (string) $request->query('secret', ''));
+
+        if (! $result) {
+            return $this->success(['status' => 'expired', 'expires_in' => 0]);
+        }
+
+        if ($result['status'] === QrLoginService::STATUS_APPROVED) {
+            $user = User::with('roles')->findOrFail($result['user_id']);
+
+            return $this->success([
+                'status' => QrLoginService::STATUS_APPROVED,
+                'token' => $result['token'],
+                'user' => $this->formatUser($user),
+            ]);
+        }
+
+        return $this->success($result);
+    }
+
+    public function qrLoginScan(Request $request, QrLoginService $qr, string $id): JsonResponse
+    {
+        $details = $qr->scan($id, $request->user());
+
+        return $details
+            ? $this->success($details)
+            : $this->error('QR นี้หมดอายุหรือถูกใช้ไปแล้ว ให้กดสร้าง QR ใหม่บนคอมพิวเตอร์แล้วสแกนอีกครั้ง', 410);
+    }
+
+    public function qrLoginApprove(Request $request, QrLoginService $qr, string $id): JsonResponse
+    {
+        return $qr->approve($id, $request->user())
+            ? $this->success(null, 'เข้าสู่ระบบบนคอมพิวเตอร์แล้ว')
+            : $this->error('หมดเวลายืนยันแล้ว ให้สแกน QR ใหม่อีกครั้ง', 410);
+    }
+
+    public function qrLoginDeny(Request $request, QrLoginService $qr, string $id): JsonResponse
+    {
+        $qr->deny($id, $request->user());
+
+        return $this->success(null, 'ปฏิเสธการเข้าสู่ระบบแล้ว');
     }
 
     public function logout(Request $request): JsonResponse

@@ -207,6 +207,8 @@ Route::get('/.well-known/apple-app-site-association', function () {
                 // CLAIM_OPENS_APP หลังแอปที่รู้จักลิงก์นี้ขึ้นสโตร์แล้ว
                 'paths' => array_values(array_filter([
                     '/gift/*', '/reset-password*', '/handover/*', '/voucher/*', '/join/*',
+                    // /qr-login/*: QR เข้าสู่ระบบบนคอมพิวเตอร์ — สแกนด้วยกล้องแล้วเปิดหน้ายืนยันในแอป
+                    '/qr-login/*',
                     config('app.claim_opens_app') ? '/claim/*' : null,
                 ])),
             ]],

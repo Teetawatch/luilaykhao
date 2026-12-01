@@ -2881,5 +2881,19 @@
   "ยังไม่มีบัญชี: เราจะพาไปสมัครต่อ": "New here? We'll help you sign up.",
   "จองทริปเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ทั่วไทยและต่างประเทศ": "Book hiking, snorkelling and van tours in Thailand and abroad",
   "ลุยเลเขา Luilaykhao | %s": "Luilaykhao | %s",
-  "ลุยเลเขา | {title}": "Luilaykhao | {title}"
+  "ลุยเลเขา | {title}": "Luilaykhao | {title}",
+  "สแกนเพื่อเข้าสู่ระบบ": "Scan to sign in",
+  "ใช้แอปลุยเลเขาในมือถือ หรือกล้องมือถือสแกน": "Use the Luilaykhao app or your phone camera",
+  "สแกนแล้ว": "Scanned",
+  "กดอนุญาตในแอปเพื่อเข้าสู่ระบบ": "Tap Allow in the app to sign in",
+  "กดเพื่อรับ QR ใหม่": "Tap for a new QR code",
+  "QR ใหม่ใน {seconds} วินาที": "New QR in {seconds}s",
+  "ในแอป: บัญชี → สแกนเข้าสู่ระบบบนคอมพิวเตอร์": "In the app: Account → Scan to sign in on a computer",
+  "ปฏิเสธการเข้าสู่ระบบแล้ว": "Sign-in declined",
+  "ติดต่อเซิร์ฟเวอร์ไม่ได้": "Can't reach the server",
+  "เข้าสู่ระบบบนคอมพิวเตอร์": "Sign in on a computer",
+  "QR นี้ใช้กับแอปลุยเลเขาเท่านั้น เปิดแอปที่เข้าสู่ระบบไว้ แล้วกดอนุญาตในแอป": "This QR code works only with the Luilaykhao app. Open the app you're signed in to and tap Allow there.",
+  "เปิดในแอปลุยเลเขา": "Open in the Luilaykhao app",
+  "ยังไม่มีแอป? ดาวน์โหลดฟรี": "No app yet? Download free",
+  "ไม่ได้เป็นคนเปิดหน้าเข้าสู่ระบบบนคอมพิวเตอร์เอง? ปิดหน้านี้ได้เลย อย่ากดอนุญาต": "Didn't open the sign-in page on a computer yourself? Close this page and don't allow it."
 }

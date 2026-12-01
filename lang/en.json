@@ -1592,5 +1592,9 @@
     "✋ ทีมงานรับเรื่อง SOS ของคุณแล้ว": "✋ Our team has your SOS",
     "ทีมงานออฟฟิศ (:name) รับเรื่องแล้ว กำลังประสานความช่วยเหลือ — อยู่ในที่ปลอดภัยและเปิดแอปค้างไว้": "Our office (:name) has your SOS and is arranging help. Stay somewhere safe and keep the app open.",
     "คนขับ (:name) รับเรื่องแล้ว กำลังช่วยคุณ — อยู่ในที่ปลอดภัยและเปิดแอปค้างไว้": "Your driver (:name) has your SOS and is on the way to help. Stay somewhere safe and keep the app open.",
-    "สตาฟ (:name) รับเรื่องแล้ว กำลังช่วยคุณ — อยู่ในที่ปลอดภัยและเปิดแอปค้างไว้": "Staff member :name has your SOS and is on the way to help. Stay somewhere safe and keep the app open."
+    "สตาฟ (:name) รับเรื่องแล้ว กำลังช่วยคุณ — อยู่ในที่ปลอดภัยและเปิดแอปค้างไว้": "Staff member :name has your SOS and is on the way to help. Stay somewhere safe and keep the app open.",
+    "QR นี้หมดอายุหรือถูกใช้ไปแล้ว ให้กดสร้าง QR ใหม่บนคอมพิวเตอร์แล้วสแกนอีกครั้ง": "This QR code has expired or was already used. Show a new one on the computer and scan again.",
+    "หมดเวลายืนยันแล้ว ให้สแกน QR ใหม่อีกครั้ง": "Time to confirm ran out. Please scan a new QR code.",
+    "เข้าสู่ระบบบนคอมพิวเตอร์แล้ว": "Signed in on your computer",
+    "ปฏิเสธการเข้าสู่ระบบแล้ว": "Sign-in request declined"
 }

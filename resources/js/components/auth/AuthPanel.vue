@@ -15,7 +15,9 @@
       </div>
     </div>
 
-    <template v-else>
+    <!-- คอมพิวเตอร์: ฝั่งขวามี QR ให้สแกนด้วยแอป (ขั้นแรกเท่านั้น) -->
+    <div v-else :class="{ 'auth-split': showQr }">
+      <div class="min-w-0">
       <!-- หัวข้อ -->
       <div class="mb-5 sm:mb-6" :class="step === 'email' ? 'text-center' : ''">
         <button v-if="step !== 'email'" type="button" @click="backToEmail"
@@ -166,7 +168,12 @@
         {{ $t('มีบัญชีแล้ว: ใส่อีเมลแล้วเราจะถามรหัสผ่าน') }}<br />
         {{ $t('ยังไม่มีบัญชี: เราจะพาไปสมัครต่อ') }}
       </p>
-    </template>
+      </div>
+
+      <aside v-if="showQr" class="auth-qr-col">
+        <QrLoginPanel @success="emit('success')" />
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -176,7 +183,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, h } from 'vue';
 import api from '../../lib/axios';
 import { useAuthStore } from '../../stores/auth';
 import { useSeatsStore } from '../../stores/seats';
-import { loadSocialProviders, orderedProviders, startSocialLogin } from '../../lib/socialAuth';
+import { isDesktopPointer, loadSocialProviders, orderedProviders, startSocialLogin } from '../../lib/socialAuth';
+import QrLoginPanel from './QrLoginPanel.vue';
 
 const props = defineProps({
   /** 'login' | 'register' — เปลี่ยนแค่หัวข้อ ขั้นตอนเหมือนกัน (กรอกอีเมลก่อน) */
@@ -187,6 +195,8 @@ const props = defineProps({
   initialError: { type: String, default: '' },
   /** หน้าต่างบนมือถือมีปุ่มย้อนกลับที่แถบบนแล้ว — ซ่อนปุ่มในเนื้อหาบนจอแคบ */
   mobileHeaderBack: { type: Boolean, default: false },
+  /** แสดง QR สแกนด้วยแอปข้างฟอร์ม (คอมพิวเตอร์เท่านั้น — มือถือสแกนจอตัวเองไม่ได้) */
+  withQr: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['success']);
@@ -210,6 +220,8 @@ const passwordInput = ref(null);
 const nameInput = ref(null);
 
 const providers = computed(() => orderedProviders(enabledProviders.value));
+const desktop = isDesktopPointer();
+const showQr = computed(() => props.withQr && desktop && step.value === 'email' && !waiting.value);
 
 const PROVIDER_NAMES = { line: 'LINE', google: 'Google', apple: 'Apple', facebook: 'Facebook' };
 const providerName = (p) => PROVIDER_NAMES[p] || p;
@@ -344,7 +356,7 @@ async function social(provider) {
   }
 }
 
-defineExpose({ step, waiting, back: backToEmail });
+defineExpose({ step, waiting, back: backToEmail, wide: showQr });
 
 onMounted(async () => {
   focus(emailInput);
@@ -438,6 +450,17 @@ const PasswordInput = {
   clip-path: inset(50%);
 }
 .auth-panel form { position: relative; }
+
+.auth-panel .auth-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 2rem;
+  align-items: center;
+}
+.auth-panel .auth-qr-col {
+  border-left: 1px solid #E2E6E4;
+  padding-left: 2rem;
+}
 
 .auth-panel .auth-btn-primary {
   width: 100%;
