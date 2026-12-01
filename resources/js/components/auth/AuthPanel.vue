@@ -19,6 +19,7 @@
       <!-- หัวข้อ -->
       <div class="mb-5 sm:mb-6" :class="step === 'email' ? 'text-center' : ''">
         <button v-if="step !== 'email'" type="button" @click="backToEmail"
+          :class="{ 'max-sm:hidden': mobileHeaderBack }"
           class="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text-dark">
           <i class="fa-solid fa-arrow-left text-xs"></i>{{ $t('ย้อนกลับ') }}
         </button>
@@ -49,9 +50,13 @@
             <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
               <i class="fa-regular fa-envelope text-text-muted/60"></i>
             </div>
-            <input ref="emailInput" v-model="email" type="email" required autocomplete="email" inputmode="email"
+            <input ref="emailInput" v-model="email" type="email" name="email" required autocomplete="username" inputmode="email"
               class="auth-input pl-11" :aria-label="$t('อีเมล')" placeholder="example@gmail.com" />
           </div>
+          <!-- ให้ Chrome / iCloud Keychain เติมรหัสผ่านที่บันทึกไว้มาพร้อมอีเมลได้ในจังหวะเดียว
+               มองไม่เห็นแต่ยังโฟกัสได้ (display:none เบราว์เซอร์ไม่เติมให้) — มีค่า = ข้ามขั้นรหัสผ่าน -->
+          <input v-model="autofillPassword" type="password" name="password" autocomplete="current-password"
+            tabindex="-1" aria-hidden="true" class="auth-autofill-trap" />
           <button type="submit" :disabled="busy" class="auth-btn-primary">
             <i v-if="busy" class="fa-solid fa-circle-notch fa-spin"></i>
             {{ $t('ดำเนินการต่อ') }}
@@ -63,6 +68,8 @@
       <form v-else-if="step === 'password'" @submit.prevent="submitPassword" class="space-y-4"
         :class="{ 'animate-shake-x': shake }">
         <EmailChip :email="email" @change="backToEmail" />
+        <!-- บอกตัวจัดการรหัสผ่านว่ารหัสนี้เป็นของอีเมลไหน (ตอนบันทึก/เติมให้) -->
+        <input type="email" name="email" autocomplete="username" :value="email" readonly tabindex="-1" aria-hidden="true" class="sr-only" />
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <label for="auth-password" class="text-sm font-medium text-text-dark">{{ $t('รหัสผ่าน') }}</label>
@@ -100,6 +107,7 @@
       <!-- ④ ยังไม่มีบัญชี: สมัคร -->
       <form v-else-if="step === 'register'" @submit.prevent="submitRegister" class="space-y-4">
         <EmailChip :email="email" @change="backToEmail" />
+        <input type="email" name="email" autocomplete="username" :value="email" readonly tabindex="-1" aria-hidden="true" class="sr-only" />
 
         <div class="grid grid-cols-12 gap-3">
           <div class="col-span-4 space-y-1.5">
@@ -155,7 +163,8 @@
       </div>
 
       <p v-if="step === 'email'" class="mt-5 text-[12px] text-text-muted text-center leading-relaxed">
-        {{ $t('ยังไม่มีบัญชีก็กรอกอีเมลได้เลย เราจะพาไปสมัครต่อ') }}
+        {{ $t('มีบัญชีแล้ว: ใส่อีเมลแล้วเราจะถามรหัสผ่าน') }}<br />
+        {{ $t('ยังไม่มีบัญชี: เราจะพาไปสมัครต่อ') }}
       </p>
     </template>
   </div>
@@ -176,6 +185,8 @@ const props = defineProps({
   returnTo: { type: String, default: null },
   /** ข้อผิดพลาดที่ส่งมาจากภายนอก เช่น ?error= ของหน้า /login */
   initialError: { type: String, default: '' },
+  /** หน้าต่างบนมือถือมีปุ่มย้อนกลับที่แถบบนแล้ว — ซ่อนปุ่มในเนื้อหาบนจอแคบ */
+  mobileHeaderBack: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['success']);
@@ -185,6 +196,7 @@ const auth = useAuthStore();
 const step = ref('email'); // email | password | social-only | register
 const email = ref('');
 const password = ref('');
+const autofillPassword = ref('');
 const knownProvider = ref(null);
 const reg = ref({ title: '', name: '', phone: '', password: '', accepted: false });
 const busy = ref(false);
@@ -229,6 +241,7 @@ function backToEmail() {
   step.value = 'email';
   error.value = '';
   password.value = '';
+  autofillPassword.value = '';
   focus(emailInput);
 }
 
@@ -251,6 +264,15 @@ async function submitEmail() {
 
     if (info.exists && info.has_password) {
       step.value = 'password';
+      if (autofillPassword.value) {
+        // เบราว์เซอร์เติมรหัสผ่านที่บันทึกไว้มาแล้ว — เข้าสู่ระบบเลย ผิดก็อยู่ขั้นรหัสผ่านพร้อมข้อความ
+        password.value = autofillPassword.value;
+        autofillPassword.value = '';
+        busy.value = false;
+        await submitPassword();
+        if (!auth.isLoggedIn) focus(passwordInput);
+        return;
+      }
       focus(passwordInput);
     } else if (info.exists) {
       knownProvider.value = PROVIDER_NAMES[info.provider] ? info.provider : null;
@@ -321,6 +343,8 @@ async function social(provider) {
     error.value = result.message || $t('การเข้าสู่ระบบล้มเหลว กรุณาลองใหม่อีกครั้ง');
   }
 }
+
+defineExpose({ step, waiting, back: backToEmail });
 
 onMounted(async () => {
   focus(emailInput);
@@ -402,6 +426,18 @@ const PasswordInput = {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 .auth-panel .auth-input::placeholder { color: color-mix(in srgb, var(--color-text-muted, #6b7280) 50%, transparent); }
+
+.auth-panel .auth-autofill-trap {
+  position: absolute;
+  width: 100%;
+  height: 2.75rem;
+  left: 0;
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  clip-path: inset(50%);
+}
+.auth-panel form { position: relative; }
 
 .auth-panel .auth-btn-primary {
   width: 100%;
