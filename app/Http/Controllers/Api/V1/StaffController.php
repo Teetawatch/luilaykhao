@@ -9,6 +9,7 @@ use App\Models\StaffReview;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VehicleShareStop;
+use App\Services\ConvoyService;
 use App\Services\OutstandingPaymentService;
 use App\Services\PickupArrivalService;
 use App\Services\RentalHandoutService;
@@ -39,7 +40,20 @@ class StaffController extends Controller
         private SchedulePhotoService $schedulePhotos,
         private StaffPermitService $staffPermits,
         private StaffFeeService $staffFees,
+        private ConvoyService $convoys,
     ) {}
+
+    /** @return array{position: int, total: int, role: ?string}|null */
+    private function convoyBadge(TripSchedule $schedule): ?array
+    {
+        $card = $this->convoys->customerCard($schedule);
+
+        return $card ? [
+            'position' => $card['position'],
+            'total' => $card['total'],
+            'role' => $card['role'],
+        ] : null;
+    }
 
     public function mySchedules(Request $request): JsonResponse
     {
@@ -188,6 +202,9 @@ class StaffController extends Controller
                     ] : null,
                     'departure_date' => $s->departure_date?->toDateString(),
                     'departs_at' => $s->departs_at?->format('Y-m-d H:i:s'),
+                    // คันที่เท่าไรในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) — null = ออกคันเดียว
+                    // แอปใช้โชว์ปุ่ม "การ์ดขบวน" เฉพาะรอบที่เป็นขบวน
+                    'convoy' => $this->convoyBadge($s),
                     // ถึงเวลาที่มือถือของสตาฟควรเป็น GPS ของรถคันนี้แล้วหรือยัง และ
                     // ควรส่งถี่แค่ไหน — เซิร์ฟเวอร์ตัดสินให้ที่เดียว แอปจะได้ไม่ต้อง
                     // คิดเรื่องเวลาไทยหรือ "รับครบหรือยัง" เอง

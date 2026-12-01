@@ -13,6 +13,7 @@ use App\Models\SmartNotification;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VehicleInspection;
+use App\Services\ConvoyService;
 use App\Services\DriverLoginCodeService;
 use App\Services\PassengerCheckInService;
 use App\Services\PickupArrivalService;
@@ -782,6 +783,18 @@ class DriverController extends Controller
         ];
     }
 
+    /** @return array{position: int, total: int, role: ?string}|null */
+    private function convoyBadge(TripSchedule $schedule): ?array
+    {
+        $card = app(ConvoyService::class)->customerCard($schedule);
+
+        return $card ? [
+            'position' => $card['position'],
+            'total' => $card['total'],
+            'role' => $card['role'],
+        ] : null;
+    }
+
     private function formatSchedule(TripSchedule $schedule): array
     {
         return [
@@ -799,6 +812,8 @@ class DriverController extends Controller
             'confirmed_bookings_count' => (int) ($schedule->confirmed_bookings_count ?? 0),
             'checked_in_bookings_count' => (int) ($schedule->checked_in_bookings_count ?? 0),
             'status' => $schedule->status,
+            // คันที่เท่าไรในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) — null = ออกคันเดียว
+            'convoy' => $this->convoyBadge($schedule),
             'vehicle' => $schedule->vehicle ? [
                 'id' => $schedule->vehicle->id,
                 'name' => $schedule->vehicle->name,

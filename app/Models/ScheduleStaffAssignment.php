@@ -12,10 +12,13 @@ class ScheduleStaffAssignment extends Model
         'user_id',
         'assigned_by',
         'released_at',
+        // หัวหน้าทริปของทั้งขบวน — ตั้งผ่าน ConvoyService::setLead เท่านั้น
+        'is_lead',
     ];
 
     protected $casts = [
         'released_at' => 'datetime',
+        'is_lead' => 'boolean',
     ];
 
     public function schedule(): BelongsTo

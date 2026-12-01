@@ -222,6 +222,11 @@ class TripScheduleResource extends JsonResource
                 isset($this->weather_forecast),
                 fn () => $this->weather_forecast
             ),
+            // ตำแหน่งคันในขบวน — แนบเฉพาะหน้ารายละเอียดใบจอง (BookingController::show)
+            'convoy' => $this->when(
+                isset($this->convoy_card),
+                fn () => $this->convoy_card
+            ),
             // ผู้ร่วมเดินทางทั้งหมดในรอบนี้ (ทุกการจองที่ยัง active) — ใช้แสดง
             // อวาตาร์ผู้ร่วมทริปบนการ์ดการจอง เปิดเผยเฉพาะชื่อเล่น/ชื่อต้นเพื่อความเป็นส่วนตัว
             'travelers' => $this->when(

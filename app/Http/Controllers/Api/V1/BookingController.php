@@ -16,6 +16,7 @@ use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
 use App\Services\BookingService;
+use App\Services\ConvoyService;
 use App\Services\ForceMajeureService;
 use App\Services\ModerationService;
 use App\Services\PartnerService;
@@ -148,8 +149,33 @@ class BookingController extends Controller
         }
 
         $this->attachWeather($booking);
+        $this->attachConvoy($booking);
 
         return $this->success(new BookingResource($booking));
+    }
+
+    /**
+     * "คุณอยู่รถคัน 2 จาก 4" — เฉพาะรอบที่ออกเป็นขบวน (ทริปเดียวกันวันเดียวกันหลายคัน)
+     * การ์ดฝั่งลูกค้าไม่มีเบอร์ทีมงานและข้อมูลคันอื่น ดู ConvoyService::customerCard
+     */
+    private function attachConvoy(Booking $booking): void
+    {
+        $schedule = $booking->schedule;
+        if (! $schedule) {
+            return;
+        }
+
+        try {
+            $card = app(ConvoyService::class)->customerCard($schedule);
+            if ($card) {
+                $schedule->convoy_card = $card;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Unable to attach convoy to booking', [
+                'booking_ref' => $booking->booking_ref,
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

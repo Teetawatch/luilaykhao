@@ -94,6 +94,8 @@ class TripSchedule extends Model
         'meeting_point', 'meeting_map_url', 'meeting_time', 'baggage_allowance', 'flights',
         // งบค่าใช้จ่ายที่ตั้งไว้ต่อรอบ (การปิดงบไม่ mass-assign — ผ่าน ScheduleFinanceService)
         'finance_budget',
+        // ลำดับคันในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) ดู ConvoyService
+        'convoy_order',
     ];
 
     protected function casts(): array
@@ -128,6 +130,7 @@ class TripSchedule extends Model
             'finance_closed_at' => 'datetime',
             'finance_budget' => 'decimal:2',
             'photo_views_count' => 'integer',
+            'convoy_order' => 'integer',
             'shopping_seeded_at' => 'datetime',
             'force_majeure_at' => 'datetime',
             'departure_confirmed_at' => 'datetime',
@@ -711,7 +714,7 @@ class TripSchedule extends Model
     public function staff(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'schedule_staff_assignments', 'schedule_id', 'user_id')
-            ->withPivot(['assigned_by', 'created_at', 'released_at'])
+            ->withPivot(['assigned_by', 'created_at', 'released_at', 'is_lead'])
             ->withTimestamps();
     }
 

@@ -208,6 +208,13 @@
               </p>
             </div>
 
+            <!-- ขบวนรถ — โชว์เฉพาะวันที่ทริปนี้ออกหลายคัน -->
+            <AdminConvoyPanel
+              :schedule-id="selectedScheduleId"
+              :refresh-key="convoyRefreshKey"
+              @select="selectSchedule"
+            />
+
             <!-- Round detail -->
             <div class="table-card round-detail-card" v-if="roundDetails">
               <div class="section-head">
@@ -611,6 +618,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import AdminConvoyPanel from '../../components/AdminConvoyPanel.vue';
 
 const admin = useAdminStore();
 
@@ -626,6 +634,8 @@ const detailsOpen = ref(true);
 const detailPanel = ref(null);
 
 const releasing = ref(false);
+// เพิ่มทีละหนึ่งหลังบันทึก/ปลดสตาฟ ให้การ์ดขบวนโหลดคำเตือนใหม่
+const convoyRefreshKey = ref(0);
 
 const schedules = ref([]);
 const staffUsers = ref([]);
@@ -1079,6 +1089,7 @@ const releaseAllStaff = async () => {
 };
 
 const refreshAfterStaffChange = async () => {
+  convoyRefreshKey.value += 1;
   await loadStaffUsers();
   mergeAssignedStaffStats(assignedStaffDetails.value);
   await admin.fetchSchedules({ per_page: 500, ...(scheduleScope.value === 'upcoming' ? { upcoming: 1 } : {}) });

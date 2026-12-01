@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\V1\ChatWellnessController;
 use App\Http\Controllers\Api\V1\CoinController;
 use App\Http\Controllers\Api\V1\ConciergeController;
 use App\Http\Controllers\Api\V1\ContactController;
+use App\Http\Controllers\Api\V1\ConvoyController;
 use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\DistanceController;
 use App\Http\Controllers\Api\V1\DriverController;
@@ -666,6 +667,15 @@ Route::prefix('v1')->group(function () {
         Route::get('schedules/{id}/itinerary', [ScheduleItineraryController::class, 'index']);
         // เช็คอินจุดกำหนดการ — สตาฟกดยืนยันว่ามาถึงจุดนี้แล้ว (กันลืม/ผิดแผน)
         Route::post('schedules/{id}/itinerary/{itemId}/reach', [ScheduleItineraryController::class, 'reach']);
+
+        // ขบวนรถ (ทริปเดียวกันวันเดียวกันหลายคัน) — การ์ดของทีมงานทุกคัน ใช้ทั้ง SPA แอปสตาฟ
+        // และแอปคนขับ สิทธิ์ตัดสินใน ConvoyService (ตั้งหัวหน้าทริป = แอดมินเท่านั้น)
+        Route::get('schedules/{id}/convoy', [ConvoyController::class, 'show'])->whereNumber('id');
+        Route::put('schedules/{id}/convoy/order', [ConvoyController::class, 'order'])->whereNumber('id');
+        Route::put('schedules/{id}/convoy/lead', [ConvoyController::class, 'lead'])->whereNumber('id');
+        Route::post('schedules/{id}/convoy/stops', [ConvoyController::class, 'storeStop'])->whereNumber('id');
+        Route::put('schedules/{id}/convoy/stops/{stopId}', [ConvoyController::class, 'updateStop'])->whereNumber(['id', 'stopId']);
+        Route::delete('schedules/{id}/convoy/stops/{stopId}', [ConvoyController::class, 'destroyStop'])->whereNumber(['id', 'stopId']);
 
         // Promotions validation
         Route::post('promotions/validate', [PromotionController::class, 'validateCode'])->middleware('throttle:promotion');
