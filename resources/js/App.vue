@@ -161,9 +161,18 @@ const bookingStore = useBookingStore();
 const wishlistStore = useWishlistStore();
 const swal = useSwal();
 
+// og:title / twitter:title — same shape as SeoMeta::assemble() so the card
+// doesn't change once Vue boots.
+const ogTitle = computed(() => {
+  if (!route.meta.title) return '';
+  const title = $t(route.meta.title);
+  return route.meta.brandFirst ? $t('ลุยเลเขา | {title}', { title }) : $t('{title} | ลุยเลเขา', { title });
+});
+
 useHead({
   title: computed(() => $t(route.meta.title) || $t('แพลตฟอร์มจองและจัดทริปเที่ยว ทั้งในไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว')),
-  titleTemplate: $t('%s | ลุยเลเขา Luilaykhao'),
+  // หน้าที่ตั้ง meta.brandFirst (หน้าแรก) ขึ้นต้นด้วยชื่อแบรนด์ — ตรงกับ SeoMeta::assemble()
+  titleTemplate: (title) => (route.meta.brandFirst ? $t('ลุยเลเขา Luilaykhao | %s') : $t('%s | ลุยเลเขา Luilaykhao')).replace('%s', title),
   link: [
     { rel: 'canonical', href: computed(() => absoluteUrl(route.path)) }
   ],
@@ -177,18 +186,18 @@ useHead({
     { property: 'og:type', content: computed(() => route.meta.ogType || 'website') },
     { property: 'og:locale', content: { en: 'en_US', zh: 'zh_CN' }[LOCALE] || 'th_TH' },
     { property: 'og:url', content: computed(() => absoluteUrl(route.path)) },
-    { property: 'og:title', content: computed(() => (route.meta.title ? $t('{title} | ลุยเลเขา', { title: $t(route.meta.title) }) : $t('ลุยเลเขา | จองและจัดทริปเที่ยวในไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้'))) },
+    { property: 'og:title', content: computed(() => ogTitle.value || $t('ลุยเลเขา | จองและจัดทริปเที่ยวในไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้')) },
     { property: 'og:description', content: computed(() => withLicence(route.meta.description) || $t('ลุยเลเขา แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ บริการเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ตอบโจทย์คนรักธรรมชาติ จองง่าย ปลอดภัย')) },
-    { property: 'og:image', content: computed(() => `${window.location.origin}/images/logo.png?v=2`) },
-    { property: 'og:image:width', content: '512' },
-    { property: 'og:image:height', content: '512' },
+    { property: 'og:image', content: computed(() => `${window.location.origin}/images/og-share.jpg?v=1`) },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
     { property: 'og:image:alt', content: $t('ลุยเลเขา Luilaykhao - แพลตฟอร์มจองทริปท่องเที่ยวในไทยและต่างประเทศ') },
 
     // Twitter Card
     { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: computed(() => (route.meta.title ? $t('{title} | ลุยเลเขา', { title: $t(route.meta.title) }) : $t('ลุยเลเขา | แพลตฟอร์มจองทริปเที่ยวในไทยและต่างประเทศ'))) },
+    { name: 'twitter:title', content: computed(() => ogTitle.value || $t('ลุยเลเขา | แพลตฟอร์มจองทริปเที่ยวในไทยและต่างประเทศ')) },
     { name: 'twitter:description', content: computed(() => withLicence(route.meta.description) || $t('ลุยเลเขา แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ')) },
-    { name: 'twitter:image', content: computed(() => `${window.location.origin}/images/logo.png?v=2`) },
+    { name: 'twitter:image', content: computed(() => `${window.location.origin}/images/og-share.jpg?v=1`) },
     { name: 'twitter:image:alt', content: $t('ลุยเลเขา Luilaykhao') }
   ]
 });

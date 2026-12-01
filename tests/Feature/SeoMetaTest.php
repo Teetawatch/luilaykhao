@@ -336,7 +336,20 @@ class SeoMetaTest extends TestCase
 
         $this->assertStringContainsString(config('seo.default.title'), $html);
         $this->assertSame('website', $this->meta($html, 'property', 'og:type'));
-        $this->assertStringContainsString('logo.png', $this->meta($html, 'property', 'og:image'));
+        $this->assertStringContainsString('og-share.jpg', $this->meta($html, 'property', 'og:image'));
+    }
+
+    /**
+     * The share card is drawn 1200×630 (1.91:1). The square logo used to be
+     * the fallback, and LINE/Facebook centre-cropped its wordmark away.
+     */
+    public function test_the_fallback_share_image_is_the_size_the_card_draws(): void
+    {
+        $file = public_path(strtok(config('seo.fallback_image'), '?'));
+
+        $this->assertFileExists($file);
+        [$width, $height] = getimagesize($file);
+        $this->assertSame([1200, 630], [$width, $height]);
     }
 
     public function test_a_place_page_carries_the_places_own_meta(): void
@@ -379,6 +392,33 @@ class SeoMetaTest extends TestCase
 
         $this->assertSame($this->expectedDescription('/'), $this->meta($html, 'name', 'description'));
         $this->assertSame(url('/'), $this->meta($html, 'property', 'og:url'));
+    }
+
+    /**
+     * Share cards cut long titles to 2–3 lines, so a brand name at the end
+     * never showed — the homepage puts it first.
+     */
+    public function test_the_homepage_title_starts_with_the_brand(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('<title>ลุยเลเขา Luilaykhao | จองทริปเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ทั่วไทยและต่างประเทศ</title>', $html);
+        $this->assertSame('ลุยเลเขา | จองทริปเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ทั่วไทยและต่างประเทศ', $this->meta($html, 'property', 'og:title'));
+        $this->assertSame($this->meta($html, 'property', 'og:title'), $this->meta($html, 'name', 'twitter:title'));
+    }
+
+    public function test_the_english_homepage_title_also_starts_with_the_brand(): void
+    {
+        $html = $this->get('/en')->assertOk()->getContent();
+
+        $this->assertSame('Luilaykhao | Book hiking, snorkelling and van tours in Thailand and abroad', $this->meta($html, 'property', 'og:title'));
+    }
+
+    public function test_other_pages_keep_the_brand_at_the_end(): void
+    {
+        $html = $this->get('/faq')->assertOk()->getContent();
+
+        $this->assertStringEndsWith(' | ลุยเลเขา', $this->meta($html, 'property', 'og:title'));
     }
 
     /**

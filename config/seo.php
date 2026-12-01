@@ -37,8 +37,9 @@ return [
 
     'site_name' => 'ลุยเลเขา Luilaykhao',
 
-    // Shown when a page has no image of its own.
-    'fallback_image' => 'images/logo.png?v=2',
+    // Shown when a page has no image of its own. 1200×630 (the size the share
+    // card draws) — a square logo gets centre-cropped and loses its wordmark.
+    'fallback_image' => 'images/og-share.jpg?v=1',
     'fallback_image_alt' => 'ลุยเลเขา Luilaykhao - แพลตฟอร์มจองทริปท่องเที่ยวในไทยและต่างประเทศ',
 
     /*
@@ -60,7 +61,10 @@ return [
 
     'pages' => [
         '/' => [
-            'title' => 'แพลตฟอร์มจองและจัดทริปเที่ยว ทั้งในไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว',
+            // หน้าแรกขึ้นต้นด้วยชื่อแบรนด์ — การ์ดลิงก์ใน LINE/Facebook ตัดชื่อยาว ๆ
+            // เหลือ 2–3 บรรทัด ชื่อที่ต่อท้ายไว้จึงหายไปก่อนเสมอ
+            'title' => 'จองทริปเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ทั่วไทยและต่างประเทศ',
+            'brand_first' => true,
             'description' => 'ลุยเลเขา แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ บริการเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ตอบโจทย์คนรักธรรมชาติ จองง่าย ปลอดภัย ใบอนุญาตนำเที่ยว :licence',
         ],
         '/trips' => [

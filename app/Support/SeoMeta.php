@@ -324,6 +324,7 @@ class SeoMeta
             'image_alt' => config('seo.fallback_image_alt'),
             'type' => $page['type'] ?? $default['type'],
             'robots' => $robots,
+            'brand_first' => $page['brand_first'] ?? false,
             'json_ld' => self::staticBreadcrumb($path, $page['title'] ?? null, $robots),
         ]);
     }
@@ -399,9 +400,20 @@ class SeoMeta
         $title = SiteLocale::text($parts['title'] ?? $default['title']);
         $foreign = SiteLocale::isForeign();
 
+        // brand_first (หน้าแรก): "ลุยเลเขา | …" แทน "… | ลุยเลเขา" — การ์ดลิงก์ใน
+        // LINE/Facebook ตัดชื่อเหลือ 2–3 บรรทัด ชื่อแบรนด์ที่ต่อท้ายจึงหายก่อนเสมอ
+        // ตรงกับ titleTemplate ของ App.vue เมื่อ route.meta.brandFirst
+        if ($parts['brand_first'] ?? false) {
+            $fullTitle = ($foreign ? 'Luilaykhao' : trim(config('seo.title_suffix'), ' |')).' | '.$title;
+            $ogTitle = ($foreign ? 'Luilaykhao' : trim(config('seo.og_title_suffix'), ' |')).' | '.$title;
+        } else {
+            $fullTitle = $title.($foreign ? ' | Luilaykhao' : config('seo.title_suffix'));
+            $ogTitle = $title.($foreign ? ' | Luilaykhao' : config('seo.og_title_suffix'));
+        }
+
         return [
-            'title' => $title.($foreign ? ' | Luilaykhao' : config('seo.title_suffix')),
-            'og_title' => $title.($foreign ? ' | Luilaykhao' : config('seo.og_title_suffix')),
+            'title' => $fullTitle,
+            'og_title' => $ogTitle,
             // `:licence` ถูกแทนตอน request ไม่ใช่ตอนอ่าน config เพราะ config
             // ถูก cache ไว้ (config:cache) การอ่านฐานข้อมูลตรงนั้นจะแช่ค่าเก่าไว้
             // จนกว่าจะ deploy ใหม่ ซึ่งคือปัญหาเดิมที่หน้าตั้งค่าตั้งใจแก้
