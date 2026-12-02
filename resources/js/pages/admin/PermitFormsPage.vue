@@ -315,6 +315,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { loadPdfjs } from '../../lib/pdfjs';
 
 // แบบฟอร์มอุทยาน — ดู PermitFormService/PermitFormFields ฝั่งเซิร์ฟเวอร์
 // ตำแหน่งช่องเก็บเป็นสัดส่วน 0–1 ของหน้า ขนาดตัวอักษรเป็น pt (เทียบกระดาษจริง)
@@ -842,20 +843,6 @@ function openUpload() {
 function closeUpload() {
   upload.pages.forEach((p) => URL.revokeObjectURL(p.preview));
   showUpload.value = false;
-}
-
-/**
- * pdf.js รุ่น legacy (มี polyfill — รุ่นปกติต้องใช้ Safari 17.4+/Chrome 119+) และให้ Vite
- * รวม worker เป็นไฟล์ .js เอง: ถ้าชี้ workerSrc ไปที่ไฟล์ .mjs nginx ค่าเริ่มต้นส่ง
- * MIME เป็น octet-stream เบราว์เซอร์ไม่ยอมรัน แล้วเปิด PDF ไม่ได้สักไฟล์
- */
-async function loadPdfjs() {
-  const [pdfjs, { default: PdfWorker }] = await Promise.all([
-    import('pdfjs-dist/legacy/build/pdf.min.mjs'),
-    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'),
-  ]);
-  pdfjs.GlobalWorkerOptions.workerPort ??= new PdfWorker();
-  return pdfjs;
 }
 
 function canvasToJpeg(canvas) {

@@ -6,7 +6,8 @@ import vue from '@vitejs/plugin-vue';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            // doc-shrink-page = ย่อไฟล์บัตรในหน้าลิงก์ Blade (/p/, ลิงก์รับข้อมูล, พาสปอร์ต)
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/doc-shrink-page.js'],
             refresh: true,
         }),
         vue({

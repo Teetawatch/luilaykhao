@@ -311,4 +311,25 @@ class BorderPassIdDocumentsTest extends TestCase
         $intake->people()->get()->each->delete();
         $disk->assertExists('booking-documents/intake/front.jpg');
     }
+
+    public function test_the_id_card_upload_still_renders_without_the_shrink_script_built(): void
+    {
+        [$booking] = $this->makeBooking($this->makeSchedule());
+        $token = $booking->ensurePassportToken();
+
+        // ยังไม่ได้ build asset ของสคริปต์ย่อไฟล์ — หน้าต้องเปิดได้ แค่ไม่ย่อไฟล์
+        $this->app->instance(\Illuminate\Foundation\Vite::class, new class extends \Illuminate\Foundation\Vite
+        {
+            public function __invoke($entrypoints, $buildDirectory = null)
+            {
+                throw new \Illuminate\Foundation\ViteException('Unable to locate file in Vite manifest');
+            }
+        });
+
+        $this->get("/booking-passport/{$token}")
+            ->assertOk()
+            ->assertSee('บัตรประชาชน (ด้านหน้า)')
+            // ช่องแนบยังติดป้ายให้สคริปต์ย่อไฟล์ (เมื่อ build แล้ว) หาเจอ
+            ->assertSee('data-shrink-doc', false);
+    }
 }

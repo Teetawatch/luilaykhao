@@ -1235,13 +1235,9 @@
                       </div>
                     </div>
 
-                    <label v-if="docFiles(i, doc.key).length < maxDocFiles(doc)"
-                      class="mt-2 flex items-center justify-center gap-2 w-full py-3 rounded-2xl border-2 border-dashed cursor-pointer transition-all font-bold text-sm border-violet-200 text-violet-600 bg-white hover:border-violet-400">
-                      <span class="material-symbols-rounded text-[18px]">upload_file</span>
-                      {{ docFiles(i, doc.key).length ? $t('แนบไฟล์เพิ่ม') : $t('เลือกไฟล์') }}
-                      <input type="file" class="hidden" :accept="ACCEPTED_DOC_TYPES" :multiple="maxDocFiles(doc) > 1"
-                        @change="addDocFiles(i, doc.key, $event)" />
-                    </label>
+                    <DocumentFilePicker v-if="docFiles(i, doc.key).length < maxDocFiles(doc)"
+                      :has-files="docFiles(i, doc.key).length > 0" :multiple="maxDocFiles(doc) > 1"
+                      :max-size-mb="MAX_DOC_MB" @picked="(files) => addDocFiles(i, doc.key, files)" />
 
                   </div>
                 </div>
@@ -1915,6 +1911,7 @@ import api from '../lib/axios';
 import { useSeatsStore } from '../stores/seats';
 import { useBookingStore } from '../stores/booking';
 import DocumentGuideButton from '../components/DocumentGuideButton.vue';
+import DocumentFilePicker from '../components/DocumentFilePicker.vue';
 import SeatMap from '../components/SeatMap.vue';
 import CountdownTimer from '../components/CountdownTimer.vue';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
@@ -2730,7 +2727,6 @@ function needsPassport(p) {
 // ยังไม่มี booking_ref ให้ผูกไฟล์ด้วย
 const MAX_DOC_FILES = 5;
 const MAX_DOC_MB = 10;
-const ACCEPTED_DOC_TYPES = 'image/*,.pdf,application/pdf';
 
 const documentRequirements = computed(() => schedule.value?.trip?.document_requirements || []);
 // บัตรประชาชนหน้า/หลัง — ด่านบังคับใช้เป็นหลักฐาน ขอเฉพาะคนที่เลือก Border Pass
@@ -2760,11 +2756,9 @@ function fileSizeLabel(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function addDocFiles(i, key, event) {
-  const picked = Array.from(event.target.files || []);
-  // ล้าง input ทันที ไม่งั้นเลือกไฟล์ชื่อเดิมซ้ำจะไม่ยิง change อีก
-  event.target.value = '';
-  if (!picked.length) return;
+// ไฟล์มาถึงที่นี่ถูกย่อและตรวจชนิด/ขนาดแล้ว (DocumentFilePicker)
+function addDocFiles(i, key, picked) {
+  if (!picked?.length) return;
 
   const isIdCard = borderPassDocuments.value.some((doc) => doc.key === key);
   const current = isIdCard ? [] : [...docFiles(i, key)];
@@ -2772,15 +2766,6 @@ function addDocFiles(i, key, event) {
     if (current.length >= MAX_DOC_FILES) {
       toast.error($t('แนบได้สูงสุด {MAX_DOC_FILES} ไฟล์ต่อเอกสารหนึ่งรายการ', { MAX_DOC_FILES }));
       break;
-    }
-    if (file.size > MAX_DOC_MB * 1024 * 1024) {
-      toast.error($t('"{name}" ใหญ่เกิน {MAX_DOC_MB} MB', { name: file.name, MAX_DOC_MB }));
-      continue;
-    }
-    const isAllowed = file.type.startsWith('image/') || file.type === 'application/pdf';
-    if (!isAllowed) {
-      toast.error($t('"{name}" ไม่ใช่ไฟล์รูปภาพหรือ PDF', { name: file.name }));
-      continue;
     }
     current.push(file);
   }

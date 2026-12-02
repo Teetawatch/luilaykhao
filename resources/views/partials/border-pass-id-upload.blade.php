@@ -22,10 +22,29 @@
         <label style="display:block;font-size:13.5px;font-weight:700;color:#334155;">
             {{ $label }} @if ($has)<span style="color:#15803d;font-weight:700;">{{ __('· แนบแล้ว ✓ (เลือกใหม่ = แทนที่)') }}</span>@else<span style="color:#dc2626;">*</span>@endif
             <input type="file" name="{{ $inputName }}" accept="image/*,.pdf,application/pdf"
+                   data-shrink-doc data-shrinking-text="{{ __('กำลังย่อไฟล์...') }}" data-ready-text="{{ __('พร้อมส่ง ·') }}"
                    style="display:block;margin-top:6px;font-size:13px;width:100%;">
+            <span data-shrink-status style="display:block;margin-top:4px;font-size:12px;font-weight:600;color:#0f766e;"></span>
         </label>
     @endforeach
+    <p style="font-size:12px;color:#475569;line-height:1.55;margin:0;">
+        📷 {{ __('แนะนำให้ถ่ายรูปบัตรด้วยมือถือได้เลย ไม่ต้องสแกนเป็น PDF — ถ้าแนบ PDF ไฟล์ใหญ่ ระบบจะย่อให้อัตโนมัติ') }}
+    </p>
     <p style="font-size:12px;color:#64748b;line-height:1.55;margin:0;">
         🔒 {{ \App\Support\TripDocumentRequirements::BORDER_PASS_NOTE }}
     </p>
 </div>
+{{--
+    สคริปต์ย่อไฟล์ (resources/js/doc-shrink-page.js) โหลดครั้งเดียวต่อหน้า แม้มีหลายคน
+    ถ้ายังไม่ได้ build asset (เช่นในเทสต์) ก็แค่ไม่ย่อ — ฟอร์มยังส่งไฟล์เดิมได้ตามปกติ
+--}}
+@once
+    @php
+        try {
+            $docShrinkScript = app(\Illuminate\Foundation\Vite::class)('resources/js/doc-shrink-page.js')->toHtml();
+        } catch (\Throwable) {
+            $docShrinkScript = '';
+        }
+    @endphp
+    {!! $docShrinkScript !!}
+@endonce

@@ -1596,5 +1596,8 @@
     "QR นี้หมดอายุหรือถูกใช้ไปแล้ว ให้กดสร้าง QR ใหม่บนคอมพิวเตอร์แล้วสแกนอีกครั้ง": "This QR code has expired or was already used. Show a new one on the computer and scan again.",
     "หมดเวลายืนยันแล้ว ให้สแกน QR ใหม่อีกครั้ง": "Time to confirm ran out. Please scan a new QR code.",
     "เข้าสู่ระบบบนคอมพิวเตอร์แล้ว": "Signed in on your computer",
-    "ปฏิเสธการเข้าสู่ระบบแล้ว": "Sign-in request declined"
+    "ปฏิเสธการเข้าสู่ระบบแล้ว": "Sign-in request declined",
+    "กำลังย่อไฟล์...": "Shrinking file...",
+    "พร้อมส่ง ·": "Ready to send ·",
+    "แนะนำให้ถ่ายรูปบัตรด้วยมือถือได้เลย ไม่ต้องสแกนเป็น PDF — ถ้าแนบ PDF ไฟล์ใหญ่ ระบบจะย่อให้อัตโนมัติ": "Just take a photo of the card with your phone — no need to scan it to PDF. Large PDFs are shrunk automatically."
 }

@@ -49,18 +49,12 @@
             </div>
           </div>
 
-          <label v-if="req.files.length < maxFiles"
-            class="mt-2 flex items-center justify-center gap-2 w-full py-3 rounded-2xl border-2 border-dashed border-violet-200 bg-white text-violet-600 font-bold text-sm cursor-pointer hover:border-violet-400 transition-all"
-            :class="uploadingSlot === `${person.passenger_id}:${req.key}` ? 'opacity-60 pointer-events-none' : ''">
-            <span class="material-symbols-rounded text-[18px]">
-              {{ uploadingSlot === `${person.passenger_id}:${req.key}` ? 'hourglass_top' : 'upload_file' }}
-            </span>
-            {{ uploadingSlot === `${person.passenger_id}:${req.key}`
-              ? $t('กำลังอัปโหลด...')
-              : (req.files.length ? $t('แนบไฟล์เพิ่ม') : $t('เลือกไฟล์')) }}
-            <input type="file" class="hidden" accept="image/*,.pdf,application/pdf"
-              @change="uploadFile(person.passenger_id, req.key, $event)" />
-          </label>
+          <!-- ส่งทีละไฟล์ — ระหว่างนั้นช่องอื่นรอ ไม่ทิ้งไฟล์ที่เลือกไปเงียบ ๆ -->
+          <DocumentFilePicker v-if="req.files.length < maxFiles"
+            :busy="!!uploadingSlot"
+            :busy-text="uploadingSlot === `${person.passenger_id}:${req.key}` ? $t('กำลังอัปโหลด...') : $t('รอไฟล์ก่อนหน้า...')"
+            :has-files="req.files.length > 0" :max-size-mb="maxSizeMb"
+            @picked="(files) => uploadFile(person.passenger_id, req.key, files[0])" />
         </div>
       </div>
 
@@ -83,6 +77,7 @@ import { $t } from '@/i18n';
 import { computed, ref } from 'vue';
 import api from '../lib/axios';
 import DocumentGuideButton from './DocumentGuideButton.vue';
+import DocumentFilePicker from './DocumentFilePicker.vue';
 import { useToast } from '../lib/toast';
 
 const props = defineProps({
@@ -109,20 +104,9 @@ const isEmpty = computed(() => !hasMissing.value && payload.value.has_any_file =
 const uploadingSlot = ref('');
 const deletingId = ref(null);
 
-async function uploadFile(passengerId, requirementKey, event) {
-  const file = event.target.files?.[0];
-  // ล้าง input ทันที ไม่งั้นเลือกไฟล์ชื่อเดิมซ้ำจะไม่ยิง change อีก
-  event.target.value = '';
+// ไฟล์มาถึงที่นี่ถูกย่อและตรวจชนิด/ขนาดแล้ว (DocumentFilePicker)
+async function uploadFile(passengerId, requirementKey, file) {
   if (!file || uploadingSlot.value) return;
-
-  if (file.size > maxSizeMb * 1024 * 1024) {
-    toast.error($t('ไฟล์ใหญ่เกิน {maxSizeMb} MB', { maxSizeMb }));
-    return;
-  }
-  if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
-    toast.error($t('รองรับไฟล์รูปภาพและ PDF เท่านั้น'));
-    return;
-  }
 
   uploadingSlot.value = `${passengerId}:${requirementKey}`;
   try {

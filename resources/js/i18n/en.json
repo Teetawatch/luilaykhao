@@ -2895,5 +2895,10 @@
   "เปิดในแอปลุยเลเขา": "Open in the Luilaykhao app",
   "ยังไม่มีแอป? ดาวน์โหลดฟรี": "No app yet? Download free",
   "ไม่ได้เป็นคนเปิดหน้าเข้าสู่ระบบบนคอมพิวเตอร์เอง? ปิดหน้านี้ได้เลย อย่ากดอนุญาต": "Didn't open the sign-in page on a computer yourself? Close this page and don't allow it.",
-  "หมดอายุใน {seconds} วินาที": "Expires in {seconds}s"
+  "หมดอายุใน {seconds} วินาที": "Expires in {seconds}s",
+  "กำลังย่อไฟล์...": "Shrinking file...",
+  "ถ่ายรูปหรือเลือกรูปเพิ่ม": "Take or choose another photo",
+  "ถ่ายรูป / เลือกรูปเอกสาร": "Take a photo / choose a photo",
+  "มีเป็นไฟล์ PDF? แนบ PDF ได้ (ไฟล์ใหญ่ระบบย่อให้อัตโนมัติ)": "Have a PDF? Attach it here (large files are shrunk automatically)",
+  "รอไฟล์ก่อนหน้า...": "Waiting for the previous file..."
 }
