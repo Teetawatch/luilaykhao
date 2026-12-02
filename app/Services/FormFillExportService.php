@@ -253,6 +253,10 @@ class FormFillExportService
                 }
             }
 
+            // ฟอร์มอุทยานหลายหน้ามักให้ติ๊กเลือกวันเข้า — สคริปต์เลือกตัวเลือกที่ตรงกับวันเหล่านี้ แล้วกด "ถัดไป" ให้
+            $row['tripDate'] = $schedule->departure_date?->toDateString();
+            $row['returnDate'] = $schedule->return_date?->toDateString();
+
             $people[] = [
                 'folder' => $folder,
                 'own' => $row,

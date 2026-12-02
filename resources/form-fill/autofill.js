@@ -160,10 +160,15 @@ function scanForm() {
       );
       const upload = !answerable && /เพิ่มไฟล์|add file|อัปโหลด|upload/i.test(item.innerText);
       if (!answerable && !upload) continue;
+      const label = (e) => clean(e.getAttribute('aria-label') || e.getAttribute('data-value') || e.innerText);
+      // ช่องติ๊ก "บันทึก xxx@gmail.com เป็นอีเมลที่จะรวมไว้กับคำตอบ" ของ Google เอง ไม่ใช่คำถามของฟอร์ม
+      // (ติ๊กให้แยกใน tickEmailConsent) — ไม่งั้นข้อ "อีเมล" ของลูกทริปจะไปลงที่ช่องนี้
+      const boxes = item.querySelectorAll('[role="checkbox"]');
+      const typed = item.querySelector('input:not([type="hidden"]):not([type="checkbox"]), textarea, [role="radio"], [role="listbox"]');
+      if (!typed && boxes.length === 1 && /(บันทึก|record)\s+\S+@\S+/i.test(item.innerText)) continue;
       const id = String(seq++);
       item.setAttribute(Q, id);
       // ตัวเลือกของข้อ (วงกลม/ติ๊ก หรือรายการใน dropdown) — ใช้หาข้อคำนำหน้า/เพศที่หัวข้อไม่ได้เขียนตรง ๆ
-      const label = (e) => clean(e.getAttribute('aria-label') || e.getAttribute('data-value') || e.innerText);
       let options = [...item.querySelectorAll('[role="radio"], [role="checkbox"]')].map(label);
       if (!options.length) options = [...item.querySelectorAll('[role="option"]')].map(label).filter(Boolean);
       out.push({ id, title: clean(heading.innerText), kind: 'gform', upload, done: item.hasAttribute(DONE), options: options.slice(0, 80) });
@@ -171,7 +176,9 @@ function scanForm() {
     return out;
   }
 
-  const SEL = 'input, textarea, select, [role="radio"], [role="checkbox"], [role="combobox"], [role="listbox"]';
+  // ปุ่ม dropdown ของ Bootstrap / MUI (ปุ่ม + รายการ ไม่มีป้าย role) นับเป็นช่องเลือกด้วย
+  const DROP = '.dropdown-toggle, [data-toggle="dropdown"], [data-bs-toggle="dropdown"], [role="button"][aria-haspopup="listbox"], button[aria-haspopup="listbox"]';
+  const SEL = `input, textarea, select, [role="radio"], [role="checkbox"], [role="combobox"], [role="listbox"], ${DROP}`;
   const SKIP_TYPES = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'password', 'search', 'color', 'range']);
   const SKIP_TEXT = 'select, option, textarea, script, style, noscript, button';
   const typeOf = (el) => (el.tagName === 'INPUT' ? (el.getAttribute('type') || 'text').toLowerCase() : '');
@@ -195,13 +202,16 @@ function scanForm() {
     // ช่องเลือกที่ทำด้วย select2/choices ซ่อน select ตัวจริงไว้ข้างกล่องที่เห็น
     if (el.tagName === 'SELECT') return shown(el) || shown(el.parentElement);
     if (el.getAttribute('role') === 'listbox' && el.closest('[role="combobox"]')) return false;
+    // ปุ่ม dropdown ในแถบเมนู/หัวเว็บ (เมนูผู้ใช้ เปลี่ยนภาษา) ไม่ใช่ช่องของฟอร์ม
+    if (el.matches(DROP) && el.closest('nav, header, footer, [role="navigation"], [role="menubar"], .navbar')) return false;
     return shown(el);
   });
   // กล่องหน้าตาของ select2 — ใช้ select ตัวจริงข้างกันแทน ไม่นับซ้ำเป็นอีกข้อ
   const selects = controls.filter((el) => el.tagName === 'SELECT');
   controls = controls.filter((el) => {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) return true;
-    if (!['combobox', 'listbox'].includes(el.getAttribute('role'))) return true;
+    // (bootstrap-select ก็เหมือนกัน: select ตัวจริงซ่อนอยู่ข้างปุ่ม dropdown)
+    if (!['combobox', 'listbox'].includes(el.getAttribute('role')) && !el.matches(DROP)) return true;
     let p = el.parentElement;
     for (let i = 0; i < 4 && p; i++, p = p.parentElement) {
       if (selects.some((s) => p.contains(s))) return false;
@@ -360,6 +370,34 @@ function scanForm() {
     return '';
   };
 
+  // รายการของช่องเลือกที่ทำเอง (ซ่อนอยู่จนกว่าจะกดเปิด) — aria-controls/aria-owns หรือ .dropdown-menu ข้าง ๆ
+  const listOptions = (el) => {
+    let list = null;
+    for (const id of String(el.getAttribute('aria-controls') || el.getAttribute('aria-owns') || '').split(/\s+/).filter(Boolean)) {
+      list = list || document.getElementById(id);
+    }
+    if (!list && el.parentElement) list = el.parentElement.querySelector('.dropdown-menu');
+    if (!list) return [];
+    return [...list.querySelectorAll('[role="option"], .dropdown-item, li')]
+      .map((o) => clean(o.textContent))
+      .filter(Boolean);
+  };
+  // ช่องพิมพ์ที่จริง ๆ เป็นช่องเลือก/ปฏิทิน — เว็บ Vue/React มักวาดเป็น input ห้ามพิมพ์ แล้วเด้งรายการ/ปฏิทินตอนกด
+  // ใส่ข้อความลงไปตรง ๆ หน้าจอเปลี่ยนแต่เว็บไม่รับค่า (ส่งแล้วข้อมูลไม่มา) ต้องกดเลือกเหมือนคน
+  const textTraits = (el) => {
+    const around = [el, el.parentElement, el.parentElement?.parentElement, el.parentElement?.parentElement?.parentElement].filter(Boolean);
+    const cls = around.map((e) => (typeof e.className === 'string' ? e.className : '')).join(' ');
+    const hints = `${cls} ${el.getAttribute('placeholder') || ''} ${el.name || ''} ${el.id || ''}`;
+    const pop = String(el.getAttribute('aria-haspopup') || '').toLowerCase();
+    const date =
+      pop === 'dialog' || pop === 'grid' ||
+      /date|picker|calendar|flatpickr|dp__|mx-input|vdp|birth|วัน|dd\s*[/-]\s*mm|วว\s*[/-]\s*ดด/i.test(hints);
+    const selectish = /(^|[\s_-])(el-select|ant-select|v-select|vs__|multiselect|ng-select|p-dropdown|choices|mat-select|q-select|v-autocomplete|react-select|select__|select2|dropdown)/i.test(cls);
+    const readOnly = !!el.readOnly;
+    const popup = !date && (el.getAttribute('role') === 'combobox' || ['listbox', 'true', 'menu', 'tree'].includes(pop) || selectish || readOnly);
+    return { readOnly, popup, date };
+  };
+
   const titleOf = (g, w) => {
     const el = g.els[0];
     const grouped = g.kind === 'radio' || g.kind === 'checkbox';
@@ -386,6 +424,7 @@ function scanForm() {
     const id = String(seq++);
     if (g.kind === 'radio' || g.kind === 'checkbox') g.options = g.els.map(optionLabel);
     else if (g.kind === 'select') g.options = [...g.els[0].options].map((o) => clean(o.text));
+    else if (g.kind === 'combobox') g.options = listOptions(g.els[0]);
     else g.options = [];
     g.els.forEach((el, i) => {
       el.setAttribute(C, id);
@@ -398,6 +437,7 @@ function scanForm() {
       upload: g.kind === 'file',
       done: g.els.some((el) => el.hasAttribute(DONE)),
       options: g.options.slice(0, 80),
+      ...(g.kind === 'text' ? textTraits(g.els[0]) : {}),
     });
   }
   return out;
@@ -588,6 +628,117 @@ function monthIndex(text) {
   return -1;
 }
 
+// ====== วันเดินทาง (ตัวเลือกวันที่ในฟอร์ม) ======
+
+// ชื่อเดือนทุกแบบ ยาวก่อนสั้น (มีนาคม ก่อน มี.ค. · december ก่อน dec) — ตัวย่อไทยจุดหาย/มีวรรคก็ได้ (ธ.ค. ธค ธ. ค.)
+const MONTH_NAMES = (() => {
+  const out = [];
+  for (let i = 0; i < 12; i++) {
+    const thShort = TH_MON[i].replace(/\./g, '').split('').map(escapeRegex).join('\\.?\\s?') + '\\.?';
+    out.push([escapeRegex(TH_MONTHS[i]), i], [thShort, i], [EN_MONTHS[i], i], [`${EN_MONTHS[i].slice(0, 3)}\\.?`, i]);
+  }
+  out.push(['sept\\.?', 8]);
+  return out.sort((a, b) => b[0].length - a[0].length);
+})();
+const MONTH_RE = MONTH_NAMES.map(([re]) => `(?:${re})`).join('|');
+// เดือนขึ้นก่อนวัน (December 13) มีแต่ภาษาอังกฤษ — ตัวย่อไทยสั้น ๆ ไปโดนคำธรรมดาที่มีเลขต่อท้ายได้
+const MONTH_RE_EN = MONTH_NAMES.filter(([re]) => /^[a-z]/.test(re)).map(([re]) => `(?:${re})`).join('|');
+
+function monthOf(word) {
+  const w = String(word).toLowerCase();
+  const hit = MONTH_NAMES.find(([re]) => new RegExp(`^(?:${re})$`, 'i').test(w));
+  return hit ? hit[1] + 1 : 0;
+}
+
+/**
+ * วันที่ทุกตัวในข้อความ ตามลำดับที่เขียน → [{ d, m, y }] (y = ตัวเลขปีตามที่เขียน 2/4 หลัก หรือ null)
+ * รองรับ: 13 ธันวาคม 2569 · 13 ธ.ค. 69 · ส. 13 ธ.ค. · 13-14 ธ.ค. 69 · 31 ธ.ค. 69 - 1 ม.ค. 70
+ *         13/12/2569 · 13/12/69 · 13-14/12/69 · 2026-12-13 · 13 Dec 2026 · December 13, 2026 · Dec 13-14
+ * เลขไทย (๑๓) ก็ได้ · เวลา (08:00 / 8.00 น.) ไม่นับเป็นปี
+ */
+function datesIn(text) {
+  const t = norm(String(text || '')).replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50));
+  const year = '(?:\\s*,?\\s*(?:พ\\.?\\s?ศ\\.?|ค\\.?\\s?ศ\\.?)?\\s*(\\d{4}|\\d{2})(?![\\d:.]))?';
+  const dash = '\\s*(?:-|–|—|~|ถึง|to)\\s*';
+  const num = (v) => (v === undefined ? null : Number(v));
+  const patterns = [
+    // 2026-12-13
+    [new RegExp('(?<!\\d)(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})(?!\\d)', 'g'), (m) => [{ d: num(m[3]), m: num(m[2]), y: m[1] }]],
+    // 13/12/69 · 13-14/12/2569
+    [
+      new RegExp(`(?<![\\d/.])(\\d{1,2})(?:${dash}(\\d{1,2}))?\\s*[/.](\\d{1,2})[/.](\\d{4}|\\d{2})(?![\\d:])`, 'g'),
+      (m) => [m[1], m[2]].filter(Boolean).map((d) => ({ d: num(d), m: num(m[3]), y: m[4] })),
+    ],
+    // 13 ธ.ค. 69 · 13-14 ธันวาคม 2569 · 13 Dec 2026
+    [
+      new RegExp(`(?<!\\d)(\\d{1,2})(?:${dash}(\\d{1,2}))?\\s*(${MONTH_RE})(?![a-z])${year}`, 'gi'),
+      (m) => [m[1], m[2]].filter(Boolean).map((d) => ({ d: num(d), m: monthOf(m[3]), y: m[4] || null })),
+    ],
+    // December 13, 2026 · Dec 13-14
+    [
+      new RegExp(`(?<![a-z])(${MONTH_RE_EN})\\s*(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:${dash}(\\d{1,2})(?!\\d))?${year}`, 'gi'),
+      (m) => [m[2], m[3]].filter(Boolean).map((d) => ({ d: num(d), m: monthOf(m[1]), y: m[4] || null })),
+    ],
+  ];
+  const found = [];
+  for (const [re, build] of patterns) {
+    for (const m of t.matchAll(re)) found.push({ at: m.index, end: m.index + m[0].length, dates: build(m) });
+  }
+  // ตำแหน่งเดียวกันหลายแบบ → เอาแบบที่มาก่อนในรายการ (sort คงลำดับเดิม) · ทับกันข้ามตัวหลัง
+  found.sort((a, b) => a.at - b.at);
+  const out = [];
+  let until = -1;
+  for (const f of found) {
+    if (f.at < until) continue;
+    until = f.end;
+    out.push(...f.dates.filter((x) => x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31));
+  }
+  return out;
+}
+
+/** ปีที่เขียนไว้ตรงกับปีนี้ไหม — ค.ศ./พ.ศ. 4 หลัก หรือ 2 หลักท้าย · ไม่ได้เขียนปี = ตรง */
+function yearMatches(written, ceYear) {
+  if (written === null || written === undefined) return true;
+  const w = Number(written);
+  if (String(written).length === 2) return w === ceYear % 100 || w === (ceYear + 543) % 100;
+  return w === ceYear || w === ceYear + 543;
+}
+
+const sameDay = (x, [y, m, d]) => x.d === d && x.m === m && yearMatches(x.y, y);
+
+/**
+ * ตัวเลือกวันที่ของวันเดินทาง — ตัวเลือกที่ขึ้นต้นด้วยวันออกเดินทาง (ช่วง 13-14 ธ.ค. ก็นับที่วันแรก)
+ * หลายตัวตรง → เอาตัวที่วันกลับตรงด้วย · ยังเหลือหลายตัว = ไม่เดา
+ * @returns {{ index: number, reason?: string }} index -1 = เลือกให้ไม่ได้ (reason บอกเหตุ)
+ */
+function tripDateOption(options, tripDate, returnDate = null) {
+  const start = tripDate.split('-').map(Number);
+  const end = returnDate ? returnDate.split('-').map(Number) : null;
+  const hits = [];
+  options.forEach((label, i) => {
+    const dates = datesIn(label);
+    if (dates.length && sameDay(dates[0], start)) hits.push({ i, dates, label });
+  });
+  let pickList = hits;
+  if (hits.length > 1 && end) {
+    const both = hits.filter((h) => h.dates.slice(1).some((x) => sameDay(x, end)));
+    if (both.length) pickList = both;
+  }
+  if (pickList.length === 0) return { index: -1, reason: 'none' };
+  if (pickList.length > 1) return { index: -1, reason: 'many' };
+  if (/เต็ม|ปิดรับ|\bfull\b|closed|sold out/i.test(pickList[0].label)) return { index: -1, reason: 'full' };
+  return { index: pickList[0].i };
+}
+
+/** ข้อนี้เป็นข้อเลือกวันที่ไหม — ตัวเลือกส่วนใหญ่เป็นวันที่ (ไม่นับ "อื่น ๆ") และไม่ใช่ข้อวันเกิด */
+function isDateChoice(q) {
+  if (q.upload || !q.options || q.options.length === 0) return false;
+  if (/เกิด|birth|dob/i.test(q.title || '')) return false;
+  const real = q.options.filter((o) => o && !/^(อื่น|other)/i.test(o.trim()));
+  const dated = real.filter((o) => datesIn(o).length > 0).length;
+  return dated > 0 && dated * 2 >= real.length;
+}
+
 // ====== ใส่ค่าลงช่อง (เว็บทั่วไป) ======
 
 const ctl = (q) => q.frame.locator(`[data-llk-c="${q.id}"]`).first();
@@ -639,12 +790,22 @@ async function selectIndex(loc, index) {
     }
   }
   try {
-    await loc.evaluate((el, i) => {
+    return await loc.evaluate((el, i) => {
       el.selectedIndex = i;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
+      // select ตัวจริงที่ซ่อนอยู่หลังกล่องสวย ๆ — สั่งให้กล่องที่เห็นวาดค่าใหม่
+      const $ = window.jQuery;
+      if ($ && $.fn) {
+        try {
+          if ($.fn.selectpicker && $(el).data('selectpicker')) $(el).selectpicker('refresh');
+          if ($.fn.chosen && $(el).data('chosen')) $(el).trigger('chosen:updated');
+        } catch {
+          // ปลั๊กอินรุ่นที่ API ไม่ตรง — ค่าของ select ตัวจริงเปลี่ยนแล้วก็พอ
+        }
+      }
+      return el.selectedIndex === i;
     }, index);
-    return true;
   } catch {
     return false;
   }
@@ -694,44 +855,115 @@ async function chooseOption(q, value) {
   }
 }
 
-/** ช่องเลือกที่ทำเอง (ไม่ใช่ <select>) — เปิดแล้วคลิกตัวเลือก */
-async function chooseCombo(q, value) {
-  await ctl(q).click({ timeout: 3000 });
-  const options = q.frame.locator('[role="option"]:visible');
-  await options.first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
-  const texts = await options.allInnerTexts().catch(() => []);
+// รายการที่เด้งขึ้นมาของชุดเครื่องมือยอดนิยม — role=option ก่อน แล้วค่อย class ของแต่ละชุด
+// (Element / Ant Design / vue-select / vue-multiselect / Vuetify / MUI / Bootstrap / select2 / Choices / PrimeVue / ng-select / Material / Quasar)
+const POPUP_OPTIONS = [
+  '[role="option"]', '.el-select-dropdown__item', '.ant-select-item-option', '.vs__dropdown-option', '.multiselect__option',
+  '.v-list-item', '.MuiMenuItem-root', '.dropdown-menu.show .dropdown-item', '.dropdown-menu.show li > a', '.open > .dropdown-menu li > a',
+  '.select2-results__option', '.choices__item--choice', '.p-dropdown-item', '.ng-option', '.mat-option', '.mat-mdc-option', '.q-item',
+].join(', ');
+
+/** ข้อความที่ช่องเลือกแสดงอยู่ตอนนี้ (ค่าในช่อง + ข้อความในกรอบเล็ก ๆ รอบช่อง) — ไว้ตรวจว่าเลือกติดจริง */
+async function shownChoice(q) {
+  return within(
+    ctl(q).evaluate((el) => {
+      // ไม่นับรายการตัวเลือกที่วางอยู่ข้างช่อง (เมนูของ Bootstrap) — มีทุกตัวเลือกอยู่แล้ว ตรวจไม่ได้
+      const LISTS = '.dropdown-menu, [role="listbox"], [role="menu"], ul, ol, select, option';
+      const textOf = (node) => {
+        const copy = node.cloneNode(true);
+        copy.querySelectorAll(LISTS).forEach((l) => l.remove());
+        return copy.textContent || '';
+      };
+      const parts = [el.value || '', el.matches(LISTS) ? '' : textOf(el)];
+      let p = el.parentElement;
+      for (let i = 0; i < 3 && p; i++, p = p.parentElement) {
+        const t = textOf(p);
+        if (t.length <= 300) parts.push(t);
+      }
+      return parts.join(' ');
+    }),
+    FRAME_MS,
+    ''
+  );
+}
+
+/** เลือกแล้ว ช่องแสดงตัวที่เลือกจริงไหม (เว็บที่ไม่รับคลิก = ช่องยังว่าง/ยังเป็นค่าเดิม) */
+async function choiceStuck(q, label, value) {
+  await sleep(150);
+  const shown = squash(await shownChoice(q));
+  return [label, value].some((t) => t && shown.includes(squash(t)));
+}
+
+/**
+ * ช่องเลือกที่ทำเอง (ไม่ใช่ <select>): input ห้ามพิมพ์ของ Element/Ant/vue-select, ปุ่ม dropdown ของ Bootstrap,
+ * div role=combobox — กดเปิด แล้วคลิกตัวเลือกที่ตรง · ช่องค้นหาที่พิมพ์ได้: พิมพ์คำก่อนให้รายการเหลือตัวที่ตรง
+ */
+async function choosePopup(q, value) {
+  const el = ctl(q);
+  await el.click({ timeout: 3000 }).catch(() => el.evaluate((e) => (e.focus(), e.click())).catch(() => {}));
+  const options = q.frame.locator(POPUP_OPTIONS).locator('visible=true');
+  await options.first().waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
+  let texts = await options.allInnerTexts().catch(() => []);
+  const typable = q.kind === 'text' && !q.readOnly;
+  if (optionIndex(texts, value) === -1 && typable) {
+    await el.fill(value, { timeout: 3000 }).catch(() => {});
+    await options.first().waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
+    texts = await options.allInnerTexts().catch(() => []);
+  }
   const i = optionIndex(texts, value);
   if (i !== -1) {
-    await options.nth(i).click({ timeout: 3000 });
-    return true;
+    const option = options.nth(i);
+    await option.click({ timeout: 3000 }).catch(() => option.evaluate((o) => o.click()).catch(() => {}));
+    return choiceStuck(q, texts[i], value);
   }
-  // บางชุดเครื่องมือ (เช่น Ant Design) วาดตัวเลือกเป็น div ธรรมดา — คลิกข้อความที่ตรงกันที่เพิ่งโผล่
-  // (ตัวท้ายสุด: รายการที่เด้งขึ้นมามักต่อท้ายหน้า)
+  // บางชุดวาดตัวเลือกเป็น div ธรรมดา — คลิกข้อความที่ตรงกันที่เพิ่งโผล่ (ตัวท้ายสุด: รายการเด้งมักต่อท้ายหน้า)
   const spellings = [value, ...(ALIASES.find((g) => g.includes(value)) || []).filter((t) => t !== value)];
   for (const text of spellings) {
     const match = q.frame.getByText(new RegExp(`^\\s*${escapeRegex(text)}\\s*$`, 'i')).locator('visible=true');
     if ((await match.count().catch(() => 0)) > 0) {
-      await match.last().click({ timeout: 3000 });
-      return true;
+      await match.last().click({ timeout: 3000 }).catch(() => {});
+      if (await choiceStuck(q, text, value)) return true;
     }
   }
-  await q.page.keyboard.press('Escape').catch(() => {});
+  // ปิดรายการด้วยการคลิกที่ว่าง — ไม่กด Esc (ฟอร์มในหน้าต่างเด้งจะปิดไปทั้งหน้าต่าง)
+  await closePopups(q.frame);
   return false;
+}
+
+/** คลิกที่ว่างของหน้า ให้รายการ/ปฏิทินที่เด้งอยู่ปิดไป */
+async function closePopups(frame) {
+  await within(
+    frame.evaluate(() => {
+      for (const type of ['mousedown', 'mouseup', 'click']) document.body.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    }),
+    FRAME_MS
+  );
+}
+
+/** ใส่ข้อความแล้วอ่านกลับ — เว็บที่ล้างค่าทิ้ง (ช่องปฏิทิน/ช่องเลือกหน้าตาเหมือนช่องพิมพ์) ถือว่าไม่ติด */
+async function typeText(q, value) {
+  const el = ctl(q);
+  if (!(await setValue(el, value))) return false;
+  await pickSuggestion(q, value);
+  await sleep(50);
+  return (await el.inputValue().catch(() => value)) !== '';
 }
 
 async function answerGeneric(q, value) {
   switch (q.kind) {
     case 'text':
-      if (!(await setValue(ctl(q), value))) return false;
-      await pickSuggestion(q, value);
-      return true;
+      // ช่องห้ามพิมพ์ที่เด้งรายการ: ต้องกดเลือก — ใส่ข้อความตรง ๆ หน้าจอเปลี่ยนแต่เว็บไม่รับ
+      if (q.popup && (await choosePopup(q, value))) return true;
+      if (q.readOnly) return false;
+      return typeText(q, value);
     case 'select':
       return chooseSelect(ctl(q), value);
     case 'radio':
     case 'checkbox':
       return chooseOption(q, value);
     case 'combobox':
-      return chooseCombo(q, value);
+      return choosePopup(q, value);
     case 'date':
       return /^\d{4}-\d{2}-\d{2}$/.test(value) && setValue(ctl(q), value);
     default:
@@ -998,8 +1230,368 @@ async function dateHint(loc) {
         .concat(e.value || '')
         .join(' '),
       maxLength: e.maxLength > 0 ? e.maxLength : 0,
+      readOnly: !!e.readOnly,
     }))
-    .catch(() => ({ hint: '', maxLength: 0 }));
+    .catch(() => ({ hint: '', maxLength: 0, readOnly: false }));
+}
+
+// ====== ปฏิทินที่เด้งขึ้นมา (DatePicker) — กดเลือกเหมือนคน ======
+
+/**
+ * รันในหน้าเว็บ (ห้ามอ้างตัวแปรข้างนอก) — หา/ขับปฏิทินที่เด้งขึ้นมา
+ *   mode 'mark'   ติดป้ายปฏิทินที่เห็นอยู่ก่อนกดช่อง (ปฏิทินวันว่างบนหน้า ไม่ใช่ตัวที่เพิ่งเด้ง)
+ *   mode 'probe'  มีปฏิทินใหม่เด้งอยู่ไหม
+ *   mode 'drive'  เลื่อนไปเดือน/ปีของวันที่ y-m-d (dropdown ปี/เดือน → ปุ่มลูกศรทีละปี/ทีละเดือน
+ *                 → กดหัวปฏิทินเลือกปี) แล้วคลิกวัน (+ ปุ่ม "ตกลง" ถ้ามี) · ปฏิทิน พ.ศ./ค.ศ. ดูจากหัวปฏิทิน
+ * คืน 'ok' หรือเหตุที่ทำไม่ได้
+ */
+async function calendarTool({ mode, y, m, d }) {
+  const TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  const THS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const NAMES = [];
+  for (let i = 0; i < 12; i++) {
+    NAMES.push([TH[i], i + 1], [THS[i], i + 1], [THS[i].replace(/\./g, ''), i + 1], [EN[i], i + 1], [EN[i].slice(0, 3), i + 1]);
+  }
+  NAMES.sort((a, b) => b[0].length - a[0].length);
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const digits = (s) => String(s).replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50));
+  const cls = (e) => (e && typeof e.className === 'string' ? e.className : '');
+  const shown = (el) => {
+    if (!el || !el.getBoundingClientRect) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const tick = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 25)));
+  const press = (el) => {
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+    }
+    el.click();
+  };
+  const dayOf = (e) => {
+    const t = digits(clean(e.textContent));
+    return /^\d{1,2}$/.test(t) && +t >= 1 && +t <= 31 ? +t : 0;
+  };
+  // ช่องวันที่ = element ล่างสุดที่ข้อความเป็นเลข 1-31
+  const dayCells = (root) =>
+    [...root.querySelectorAll('td, button, a, span, div, li, [role="gridcell"]')].filter(
+      (e) => dayOf(e) && ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent)) && shown(e)
+    );
+  // กริดเดือน = กรอบเล็กสุดที่มีวันที่ครบ 1-28 · กรอบปฏิทิน = ขึ้นไปจนเจอชื่อเดือน/ปีที่หัว
+  const calendars = (scope = document.body) => {
+    const days = new Map();
+    for (const c of dayCells(scope)) {
+      let a = c.parentElement;
+      for (let up = 0; up < 8 && a && a !== document.body && (scope === document.body || scope.contains(a)); up++, a = a.parentElement) {
+        if (!days.has(a)) days.set(a, new Set());
+        days.get(a).add(dayOf(c));
+      }
+    }
+    const full = [...days.keys()].filter((a) => days.get(a).size >= 28);
+    const grids = full.filter((a) => !full.some((b) => b !== a && a.contains(b)));
+    return grids.map((grid) => {
+      let root = grid;
+      for (let up = 0; up < 6 && !header({ root, grid }) && root.parentElement && root.parentElement !== document.body; up++) {
+        root = root.parentElement;
+      }
+      return { root, grid };
+    });
+  };
+  // ข้อความหัวปฏิทิน = ข้อความในกรอบ ยกเว้นเลขวันที่ในกริด (หัวอยู่ใน <thead> ของตารางเดียวกันก็อ่านได้)
+  const headText = ({ root, grid }) => {
+    const parts = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const t = clean(n.textContent);
+      // dropdown เดือน/ปีในหัวปฏิทิน: นับเฉพาะตัวที่เลือกอยู่ (ข้างล่าง) ไม่ใช่ทุกตัวเลือก
+      if (n.parentElement && n.parentElement.closest('select')) continue;
+      if (t && !(grid.contains(n) && /^[\d๐-๙]{1,2}$/.test(t))) parts.push(t);
+    }
+    for (const sel of root.querySelectorAll('select')) {
+      if (sel.selectedIndex >= 0) parts.unshift(clean(sel.options[sel.selectedIndex].text));
+    }
+    return clean(digits(parts.join(' '))).toLowerCase();
+  };
+  function header(cal) {
+    const t = headText(cal);
+    const year = t.match(/(?<!\d)(1[89]\d\d|2[0-6]\d\d)(?!\d)/);
+    let month = 0;
+    let at = Infinity;
+    for (const [name, i] of NAMES) {
+      const k = t.indexOf(name.toLowerCase());
+      if (k !== -1 && k < at) {
+        at = k;
+        month = i;
+      }
+    }
+    return year && month ? { y: +year[1], m: month } : null;
+  }
+  const fresh = () => calendars().filter((c) => !c.root.closest('[data-llk-cal-old]') && !c.grid.closest('[data-llk-cal-old]'));
+  // ระหว่างเลื่อนเดือน หาเฉพาะในกรอบปฏิทินเดิม (ทั้งหน้าช้า) — หลุดค่อยหาใหม่ทั้งหน้า
+  let scope = null;
+  const current = () => {
+    if (scope && scope.isConnected) {
+      const inside = calendars(scope)[0];
+      if (inside && header(inside)) return inside;
+    }
+    const c = fresh()[0];
+    scope = c ? c.root : null;
+    return c;
+  };
+
+  if (mode === 'mark') {
+    document.querySelectorAll('[data-llk-cal-old]').forEach((e) => e.removeAttribute('data-llk-cal-old'));
+    calendars().forEach((c) => c.root.setAttribute('data-llk-cal-old', '1'));
+    return 'ok';
+  }
+  if (mode === 'probe') return fresh().length > 0 ? 'ok' : 'none';
+
+  // ---- drive ----
+  const outsideGrid = (cal, e) => !cal.grid.contains(e);
+  const label = (e) => clean(`${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''} ${cls(e)} ${e.textContent || ''}`).toLowerCase();
+  const navButtons = (cal) => {
+    const els = [...cal.root.querySelectorAll('button, a, [role="button"], th, span, i, div')].filter(
+      (e) => shown(e) && outsideGrid(cal, e) && clean(e.textContent).length <= 12
+    );
+    // ปุ่มจริงก่อน (button/a/role=button) แล้วค่อย span/i ที่ทำหน้าที่ปุ่ม
+    const rank = (e) => (e.matches('button, a, [role="button"]') ? 0 : 1);
+    els.sort((a, b) => rank(a) - rank(b));
+    const find = (re, texts, not = null) => els.find((e) => e !== not && (re.test(label(e)) || texts.includes(clean(e.textContent))));
+    const prevYear = find(/(prev|previous|ก่อน|ย้อน)[^a-z]{0,3}(year|ปี)|super-prev|d-arrow-left|double-left|years-previous|prev-year|year-prev|chevron-double-left|angles-left|angle-double-left/i, ['«', '<<', '⟪', '⏪']);
+    const nextYear = find(/(next|ถัดไป)[^a-z]{0,3}(year|ปี)|super-next|d-arrow-right|double-right|years-next|next-year|year-next|chevron-double-right|angles-right|angle-double-right/i, ['»', '>>', '⟫', '⏩']);
+    const prevMonth = find(/(^|[^a-z])(prev|previous)([^a-z]|$)|ก่อนหน้า|ย้อน|เดือนก่อน|arrow-left|chevron-left|angle-left|navigation--previous|caret-left|icon-prev/i, ['‹', '<', '←', '◀', '❮', '〈', '⟨'], prevYear);
+    const nextMonth = find(/(^|[^a-z])next([^a-z]|$)|ถัดไป|เดือนหน้า|arrow-right|chevron-right|angle-right|navigation--next|caret-right|icon-next/i, ['›', '>', '→', '▶', '❯', '〉', '⟩'], nextYear);
+    return {
+      prevYear,
+      nextYear,
+      prevMonth,
+      nextMonth,
+    };
+  };
+  // dropdown ปี/เดือนในปฏิทิน (jQuery UI changeYear, react-datepicker showYearDropdown ฯลฯ)
+  const setSelects = (cal, ty) => {
+    const sels = [...cal.root.querySelectorAll('select')];
+    const yearSel = sels.find((s) => [...s.options].filter((o) => /^\d{4}$/.test(digits(clean(o.text)))).length >= s.options.length / 2);
+    const monthSel = sels.find((s) => s !== yearSel && s.options.length >= 12 && s.options.length <= 13);
+    if (!yearSel && !monthSel) return false;
+    const fire = (s) => ['input', 'change'].forEach((t) => s.dispatchEvent(new Event(t, { bubbles: true })));
+    if (yearSel) {
+      const years = [...yearSel.options].map((o) => +digits(clean(o.text)) || +o.value);
+      const want = years.some((v) => v > 2400) ? ty : ty > 2400 ? ty - 543 : ty;
+      // ไม่มีปีนั้นในรายการ (บางเว็บให้เลือกแค่ ±10 ปี) — ไปปีที่ใกล้ที่สุด แล้วค่อยกดลูกศรต่อ
+      let best = 0;
+      years.forEach((v, i) => {
+        if (Math.abs(v - want) < Math.abs(years[best] - want)) best = i;
+      });
+      if (yearSel.selectedIndex !== best) {
+        yearSel.selectedIndex = best;
+        fire(yearSel);
+      }
+    }
+    if (monthSel) {
+      const opts = [...monthSel.options];
+      let i = opts.findIndex((o) => NAMES.some(([name, k]) => k === m && clean(o.text).toLowerCase().startsWith(name.toLowerCase())));
+      if (i === -1) i = opts.length === 12 ? m - 1 : m; // 13 ตัว = มี "เลือกเดือน" นำหน้า
+      if (monthSel.selectedIndex !== i) {
+        monthSel.selectedIndex = i;
+        fire(monthSel);
+      }
+    }
+    return true;
+  };
+  // กดหัวปฏิทิน (ปี) → มุมมองเลือกปี → คลิกปี → คลิกเดือน (Element / Ant / MUI / vuepic)
+  const headerJump = async (cal, cur, ty) => {
+    // ตัวในสุดที่มีเลขปี (หัวที่แยก เดือน | ปี — กดที่ปีถึงจะได้มุมมองเลือกปี)
+    const yearEl = [...cal.root.querySelectorAll('button, span, div, a, th')]
+      .filter((e) => shown(e) && outsideGrid(cal, e) && digits(clean(e.textContent)).includes(String(cur.y)) && clean(e.textContent).length <= 20)
+      .sort((a, b) => clean(a.textContent).length - clean(b.textContent).length)[0];
+    if (!yearEl) return false;
+    const box = cal.root;
+    press(yearEl);
+    await tick();
+    const area = () => (box.isConnected ? box : document.body);
+    for (let hop = 0; hop < 15; hop++) {
+      const pick = [...area().querySelectorAll('td, button, span, div, a, li')].find(
+        (e) => shown(e) && digits(clean(e.textContent)) === String(ty) && ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent))
+      );
+      if (pick) {
+        press(pick);
+        await tick();
+        const monthEl = [...area().querySelectorAll('td, button, span, div, a, li')].find(
+          (e) =>
+            shown(e) &&
+            clean(e.textContent).length <= 12 &&
+            NAMES.some(([name, k]) => k === m && clean(e.textContent).toLowerCase() === name.toLowerCase()) &&
+            ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent))
+        );
+        if (monthEl) {
+          press(monthEl);
+          await tick();
+        }
+        return true;
+      }
+      // มุมมองทีละสิบปี — กดย้อน/ถัดไปจนเห็นปีนั้น
+      const now = { root: area(), grid: document.createElement('div') };
+      const range = [...area().querySelectorAll('button, span, div, th')].map((e) => digits(clean(e.textContent)).match(/^(\d{4})\s*[-–]\s*(\d{4})$/)).find(Boolean);
+      const btn = now && navButtons(now);
+      const goBack = range ? ty < +range[1] : ty < cur.y;
+      const step = btn && (goBack ? btn.prevYear || btn.prevMonth : btn.nextYear || btn.nextMonth);
+      if (!step) return false;
+      press(step);
+      await tick();
+    }
+    return false;
+  };
+
+  const deadline = Date.now() + 25000;
+  let selectsUseful = true;
+  let selectGap = Infinity;
+  let triedJump = false;
+  let yearBroken = false;
+  let lastGap = Infinity;
+  let lastKey = '';
+  let same = 0;
+  for (let step = 0; step < 1500; step++) {
+    if (Date.now() > deadline) return 'timeout';
+    const cal = current();
+    if (!cal) return 'lost';
+    const cur = header(cal);
+    if (!cur) return 'no-header';
+    const ty = cur.y > 2400 ? y + 543 : y;
+    const gap = ty * 12 + m - (cur.y * 12 + cur.m);
+    if (gap === 0) break;
+    const key = `${cur.y}-${cur.m}`;
+    same = key === lastKey ? same + 1 : 0;
+    lastKey = key;
+    if (same >= 4) return 'stuck';
+    // dropdown ปี/เดือน — ใช้ต่อตราบที่ยังเข้าใกล้ขึ้น (รายการปีที่มีแค่ ±10 ปีจะขยับตามทุกครั้งที่เลือก)
+    if (selectsUseful && Math.abs(gap) < selectGap && setSelects(cal, ty)) {
+      selectGap = Math.abs(gap);
+      await tick();
+      continue;
+    }
+    selectsUseful = false;
+    const b = navButtons(cal);
+    if (Math.abs(gap) >= lastGap && lastGap >= 12) yearBroken = true; // ปุ่มปีกระโดดทีละสิบปี — เลิกใช้
+    let btn = null;
+    if (Math.abs(gap) >= 12 && !yearBroken) btn = gap < 0 ? b.prevYear : b.nextYear;
+    if (!btn && Math.abs(gap) >= 24 && !triedJump) {
+      triedJump = true;
+      if (await headerJump(cal, cur, ty)) continue;
+    }
+    btn = btn || (gap < 0 ? b.prevMonth : b.nextMonth);
+    if (!btn) return 'no-buttons';
+    lastGap = Math.abs(gap) >= 12 && btn === (gap < 0 ? b.prevYear : b.nextYear) ? Math.abs(gap) : Infinity;
+    press(btn);
+    // รอแค่จนหัวปฏิทินเปลี่ยน (ปกติเฟรมเดียว) ไม่ต้องรอนานทุกครั้ง — ย้อนไป 30 ปีทีละเดือนก็ไม่กี่วินาที
+    for (let f = 0; f < 20; f++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = current();
+      const h = now && header(now);
+      if (!h || `${h.y}-${h.m}` !== key) break;
+    }
+  }
+
+  const cal = current();
+  if (!cal) return 'lost';
+  const OUT = /(^|[\s_-])(off|old|new|other|outside|prev|next|disabled|not-current|adjacent|notinmonth|muted|overflow|grayed|gray|is-other|offset)([\s_-]|$)/i;
+  const IN = /in-view|current-month|this-month|curmonth|in-month/i;
+  const near = (c) => {
+    const list = [];
+    for (let e = c, i = 0; e && i < 3 && e !== cal.grid; e = e.parentElement, i++) list.push(e);
+    return list;
+  };
+  let pool = dayCells(cal.grid).filter((c) => dayOf(c) === d);
+  pool = pool.filter((c) => !near(c).some((e) => OUT.test(cls(e)) || e.getAttribute('aria-disabled') === 'true' || e.hasAttribute('disabled')));
+  const inView = pool.filter((c) => near(c).some((e) => IN.test(cls(e))));
+  if (inView.length) pool = inView;
+  if (!pool.length) return 'no-day';
+  // วันเดียวกันสองช่องที่ไม่ได้ติดป้าย (ท้ายเดือนก่อน/ต้นเดือนหน้า): วันต้นเดือนเอาตัวแรก ปลายเดือนเอาตัวสุดท้าย
+  press(d <= 15 ? pool[0] : pool[pool.length - 1]);
+  await tick();
+  const after = current();
+  if (after) {
+    const ok = [...after.root.querySelectorAll('button, a, [role="button"]')].find(
+      (e) => shown(e) && /^(ตกลง|ok|done|เลือก|ยืนยัน|apply|set|เสร็จ|เสร็จสิ้น|ใช้)$/i.test(clean(e.textContent))
+    );
+    if (ok) {
+      press(ok);
+      await tick();
+    }
+  }
+  return 'ok';
+}
+
+/**
+ * กดช่องให้ปฏิทินเด้ง แล้วเลือกวันที่ในปฏิทิน
+ * @returns {Promise<'ok'|'no-calendar'|'failed'>} no-calendar = กดแล้วไม่มีปฏิทินโผล่
+ */
+async function pickFromCalendar(q, iso) {
+  const el = ctl(q);
+  const frame = q.frame;
+  const [y, m, d] = iso.split('-').map(Number);
+  await within(frame.evaluate(calendarTool, { mode: 'mark' }), FRAME_MS);
+  const opened = async () => {
+    for (let t = 0; t < 8; t++) {
+      await sleep(150);
+      if ((await within(frame.evaluate(calendarTool, { mode: 'probe' }), FRAME_MS, 'none')) === 'ok') return true;
+    }
+    return false;
+  };
+  await el.click({ timeout: 3000 }).catch(() => el.evaluate((e) => (e.focus(), e.click())).catch(() => {}));
+  if (!(await opened())) {
+    // บางเว็บเปิดปฏิทินจากไอคอนข้างช่อง ไม่ใช่ตัวช่อง
+    const icon = await within(
+      el.evaluate((e) => {
+        document.querySelectorAll('[data-llk-cal-btn]').forEach((x) => x.removeAttribute('data-llk-cal-btn'));
+        for (let p = e.parentElement, i = 0; p && i < 3; p = p.parentElement, i++) {
+          const b = [...p.querySelectorAll('button, [role="button"], .input-group-text, .input-group-addon, .input-group-append, [class*="icon"], i, svg')].find(
+            (x) => x !== e && !x.contains(e)
+          );
+          if (b) {
+            b.setAttribute('data-llk-cal-btn', '1');
+            return true;
+          }
+        }
+        return false;
+      }),
+      FRAME_MS,
+      false
+    );
+    if (!icon) return 'no-calendar';
+    await frame.locator('[data-llk-cal-btn]').first().click({ timeout: 3000 }).catch(() => {});
+    if (!(await opened())) return 'no-calendar';
+  }
+  const res = await within(frame.evaluate(calendarTool, { mode: 'drive', y, m, d }), 30000, 'timeout');
+  if ((await within(frame.evaluate(calendarTool, { mode: 'probe' }), FRAME_MS, 'none')) === 'ok') await closePopups(frame);
+  return res === 'ok' ? 'ok' : 'failed';
+}
+
+/**
+ * วันที่ในช่องตอนนี้ตรงกับที่ต้องการไหม (อ่านกลับหลังกรอก — เว็บที่ไม่รับค่าจะล้างทิ้ง/ยังเป็นค่าเดิม)
+ * @returns {Promise<'ok'|'unsure'|'wrong'|'empty'>} unsure = มีค่าแต่อ่านรูปแบบไม่ออก
+ */
+async function dateStuck(loc, iso) {
+  await sleep(200);
+  const value = await loc.inputValue().catch(() => '');
+  if (!value.trim()) return 'empty';
+  const [y, m, d] = iso.split('-').map(Number);
+  const found = datesIn(value);
+  if (!found.length) return 'unsure';
+  return found.some((x) => sameDay(x, [y, m, d]) || (x.d === m && x.m === d && yearMatches(x.y, y))) ? 'ok' : 'wrong';
+}
+
+/** พิมพ์วันที่ทีละตัวเหมือนคน แล้วออกจากช่องด้วย Tab — ไม่กด Enter (Enter ในฟอร์ม = ส่งฟอร์ม) */
+async function typeDate(loc, text) {
+  await loc.click({ timeout: 3000 }).catch(() => loc.focus().catch(() => {}));
+  await loc.fill('', { timeout: 3000 }).catch(() => {});
+  if (loc.pressSequentially) await loc.pressSequentially(text, { delay: 10, timeout: 5000 }).catch(() => {});
+  else await loc.type(text, { delay: 10 }).catch(() => {});
+  await loc.press('Tab').catch(() => {});
 }
 
 /** Google Form: ช่องวันที่ของ Chrome · ช่อง วัน/เดือน(/ปี) แยก (ค.ศ. เสมอ) · ข้อพิมพ์ข้อความ (ดูรูปแบบจากหัวข้อ) */
@@ -1081,20 +1673,42 @@ async function fillBirthDate(page, birthDate, warnings) {
 
   if (q.kind !== 'text') return 'วันเกิดเป็นช่องเลือกแบบที่สคริปต์ไม่รู้จัก — เลือกเอง';
 
-  // ช่องที่มีปฏิทินเด้ง — ให้ปฏิทินตั้งเอง (รู้ พ.ศ./ค.ศ. ของมันเอง) ไม่ได้ค่อยพิมพ์
-  if (await setByPicker(el, birthDate)) {
+  const finish = async (note) => {
+    if (note) warnings.push(note);
     await markDone(q);
     return null;
+  };
+
+  // 1. ปฏิทินที่รู้จัก — ให้ปฏิทินตั้งเอง (รู้ พ.ศ./ค.ศ. ของมันเอง)
+  if ((await setByPicker(el, birthDate)) && (await dateStuck(el, birthDate)) !== 'wrong') return finish();
+
+  const { hint, maxLength, readOnly } = await dateHint(el);
+  const r = birthText(birthDate, `${q.title} ${hint}`, q.title, maxLength);
+  const unsure = r.sure ? null : `วันเกิดกรอกเป็น ${r.text} (${eraLabel(r.be)}) — ตรวจว่าตรงกับรูปแบบที่เว็บต้องการ`;
+
+  // 2. ช่องที่พิมพ์ได้: พิมพ์ทีละตัวแบบคน แล้วอ่านกลับว่าติดไหม (ปฏิทินบางตัวล้างค่าที่พิมพ์ทิ้ง)
+  if (!readOnly) {
+    await typeDate(el, r.text);
+    const typed = await dateStuck(el, birthDate);
+    if (typed === 'ok' || (typed === 'unsure' && !q.date)) return finish(unsure);
   }
 
-  const { hint, maxLength } = await dateHint(el);
-  const r = birthText(birthDate, `${q.title} ${hint}`, q.title, maxLength);
-  if (!(await setValue(el, r.text))) return 'ใส่วันเกิดไม่ได้ — กรอกเอง';
-  // ปฏิทินที่ไม่รู้จักบางตัวล้างค่าที่พิมพ์ตอนออกจากช่อง
-  if ((await el.inputValue().catch(() => r.text)) === '') return 'ช่องวันเกิดเป็นปฏิทินที่ไม่ยอมให้พิมพ์ — เลือกเอง';
-  if (!r.sure) warnings.push(`วันเกิดกรอกเป็น ${r.text} (${eraLabel(r.be)}) — ตรวจว่าตรงกับรูปแบบที่เว็บต้องการ`);
-  await markDone(q);
-  return null;
+  // 3. กดเลือกในปฏิทินที่เด้งขึ้นมา (ช่องห้ามพิมพ์ของ Vue/React ที่ใส่ค่าตรง ๆ แล้วเว็บไม่รับ)
+  const ui = await pickFromCalendar(q, birthDate);
+  if (ui === 'ok') {
+    const picked = await dateStuck(el, birthDate);
+    if (picked === 'ok') return finish();
+    if (picked === 'unsure') return finish(`วันเกิดเลือกจากปฏิทินแล้ว (${await el.inputValue().catch(() => '')}) — ตรวจว่าถูกวัน`);
+  }
+
+  // 4. กดแล้วไม่มีปฏิทินโผล่ = ช่องห้ามพิมพ์ธรรมดา — ใส่ค่าตรง ๆ แต่บอกให้ตรวจ (เว็บ Vue/React อาจไม่รับ)
+  if (ui === 'no-calendar') {
+    if (readOnly && (await setValue(el, r.text)) && (await dateStuck(el, birthDate)) !== 'empty') {
+      return finish(`ช่องวันเกิดห้ามพิมพ์ — ใส่ ${r.text} ให้ตรง ๆ ตรวจว่าเว็บรับค่า (ส่งแล้ววันเกิดหาย = เลือกเอง)`);
+    }
+    if (!readOnly && (await dateStuck(el, birthDate)) !== 'empty') return finish(unsure);
+  }
+  return 'ช่องวันเกิดเป็นปฏิทินที่สคริปต์เลือกให้ไม่ได้ — เลือกวันเกิดเอง';
 }
 
 // ====== อัปโหลดไฟล์ ======
@@ -1146,8 +1760,95 @@ const SKIPPED = Symbol('skipped');
 const TYPING_KINDS = ['text', 'gform'];
 const CHOICE_KINDS = ['select', 'radio', 'checkbox', 'combobox', 'gform'];
 
-async function fillPerson(page, data) {
-  const warnings = [];
+/** วันที่แบบสั้นให้คนอ่าน: 2026-12-13 → 13 ธ.ค. 69 */
+function shortThaiDate(ymd) {
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  return `${d} ${TH_MON[m - 1]} ${String(y + 543).slice(-2)}`;
+}
+
+/** ข้อนี้มีคำตอบอยู่แล้วไหม (เลือกไว้เองก่อนรันสคริปต์ / รันซ้ำหน้าเดิม) */
+async function hasAnswer(q) {
+  return within(
+    q.frame.evaluate((id) => {
+      const els = document.querySelectorAll(`[data-llk-q="${id}"], [data-llk-c="${id}"]`);
+      return [...els].some(
+        (el) =>
+          el.getAttribute('aria-checked') === 'true' ||
+          el.matches('input:checked') ||
+          (el.tagName === 'SELECT' && el.selectedIndex > 0) ||
+          !!el.querySelector('[aria-checked="true"], input:checked')
+      );
+    }, q.id),
+    FRAME_MS,
+    false
+  );
+}
+
+// ข้อวันกลับ/วันออกจากพื้นที่ — ใช้วันกลับแทนวันไป
+const RETURN_TITLE = /กลับ|ออกจาก|วันออก|ขาออก|return|exit|check.?out|departure from/i;
+
+/** ข้อเลือกวันเดินทาง (วงกลม/ติ๊ก/dropdown ที่ตัวเลือกเป็นวันที่) — เลือกวันที่ตรงกับรอบนี้ */
+async function fillTripDate(page, data, out) {
+  const questions = (await scanAll(page)).filter((q) => !q.done && isDateChoice(q));
+  if (questions.length === 0) return false;
+
+  const jobs = [];
+  for (const q of questions) {
+    if (await hasAnswer(q)) continue; // เลือกไว้แล้ว ไม่เปลี่ยนให้
+    const isReturn = RETURN_TITLE.test(q.title || '');
+    const date = isReturn ? data.returnDate : data.tripDate;
+    jobs.push({ q, date, isReturn });
+  }
+  if (jobs.length === 0) return true;
+  if (!data.tripDate) {
+    out.block('เลือกวันเดินทางเอง — data.json ชุดนี้ไม่มีวันเดินทาง (ดาวน์โหลด ZIP ใหม่จากหลังบ้านจะเลือกให้)');
+    return true;
+  }
+  for (const { q, date, isReturn } of jobs) {
+    const name = q.title ? `ข้อ "${q.title}"` : 'ข้อเลือกวันที่';
+    if (!date) {
+      out.block(`${name}: ไม่มีวัน${isReturn ? 'กลับ' : 'เดินทาง'}ในระบบ — เลือกเอง`);
+      continue;
+    }
+    const pick = tripDateOption(q.options, date, isReturn ? null : data.returnDate);
+    const when = shortThaiDate(date);
+    if (pick.index === -1) {
+      out.block(
+        pick.reason === 'full'
+          ? `${name}: วันที่ ${when} ในฟอร์มเขียนว่าเต็ม/ปิดรับ — ตรวจแล้วเลือกเอง`
+          : pick.reason === 'many'
+            ? `${name}: มีวันที่ ${when} หลายตัวเลือก — เลือกเอง`
+            : `${name}: ไม่มีวันที่ ${when} ให้เลือก — เลือกเอง`
+      );
+      continue;
+    }
+    const option = q.options[pick.index];
+    if (await answer(q, option, 'choice')) out.done(`วัน${isReturn ? 'กลับ' : 'เดินทาง'} "${option}"`);
+    else out.block(`${name}: เลือก "${option}" ไม่ได้ — เลือกเอง`);
+  }
+  return true;
+}
+
+/**
+ * กรอกหนึ่งคนลงหน้าที่เปิดอยู่
+ *   opts.seen    ข้อที่เจอแล้วในหน้าก่อน ๆ ของฟอร์มหลายหน้า — ไม่หาซ้ำ (ไม่ไปลงข้อหน้าตาคล้ายกันในหน้าหลัง)
+ *   opts.report  true = คืนผลแยกประเภท (ฟอร์มหลายหน้า) · ไม่ใส่ = รายการคำเตือนเรียงตามลำดับ (แบบเดิม)
+ * ผลแยกประเภท:
+ *   warnings  แจ้งไว้ ไม่ต้องหยุด · blockers  ต้องแก้ในหน้านี้ก่อนไปหน้าถัดไป
+ *   missing   ข้อที่ไม่เจอในหน้านี้ label → { msg, quiet } (quiet = ไม่เจอทั้งฟอร์มก็ไม่ต้องเตือน)
+ *   found     ข้อที่เจอในหน้านี้ · filled  สิ่งที่กรอกให้แล้ว (บอกในหน้าต่างดำ)
+ */
+async function fillPerson(page, data, opts = {}) {
+  const seen = opts.seen || new Set();
+  const r = { warnings: [], blockers: [], missing: new Map(), found: new Set(), filled: [] };
+  const ordered = [];
+  const out = {
+    note: (msg) => (r.warnings.push(msg), ordered.push(msg)),
+    block: (msg) => (r.blockers.push(msg), ordered.push(msg)),
+    miss: (label, msg, quiet = false) => (r.missing.set(label, { msg, quiet }), msg && ordered.push(msg)),
+    hit: (label) => r.found.add(label),
+    done: (what) => r.filled.push(what),
+  };
   const has = (key) => Object.prototype.hasOwnProperty.call(data, key);
   // ข้อที่เจอแต่มีค่าของคนก่อนอยู่แล้ว — ข้ามไว้ ไม่กรอกทับ (เว็บที่มีหลายคนในหน้าเดียว)
   const skipped = [];
@@ -1167,16 +1868,23 @@ async function fillPerson(page, data) {
     return q;
   };
 
+  // 0. วันเดินทาง — ก่อนข้ออื่น ข้อเลือกวันที่จะได้ไม่ถูกข้ออื่นหยิบไป
+  if (!seen.has('วันเดินทาง') && (await fillTripDate(page, data, out))) out.hit('วันเดินทาง');
+
   // A. ช่องข้อความ
   for (const item of data.textFields || []) {
-    if (!item.value) {
-      warnings.push(`ไม่มี "${item.keyword}" ในระบบ — กรอกเอง`);
+    const label = item.keyword;
+    if (seen.has(label)) continue;
+    const q = await find(item.keywords || item.keyword, { require: item.require, exclude: item.exclude }, label, TYPING_KINDS);
+    if (q === SKIPPED) continue;
+    if (!q) {
+      out.miss(label, item.value ? `ไม่พบคำถาม "${label}"` : `ไม่มี "${label}" ในระบบ — กรอกเอง`, !item.value);
       continue;
     }
-    const q = await find(item.keywords || item.keyword, { require: item.require, exclude: item.exclude }, item.keyword, TYPING_KINDS);
-    if (q === SKIPPED) continue;
-    if (!q) warnings.push(`ไม่พบคำถาม "${item.keyword}"`);
-    else if (!(await answer(q, item.value, 'text'))) warnings.push(`คำถาม "${item.keyword}" ใส่ค่าไม่ได้ — กรอกเอง`);
+    out.hit(label);
+    if (!item.value) out.block(`ไม่มี "${label}" ในระบบ — กรอกเอง`);
+    else if (await answer(q, item.value, 'text')) out.done(label);
+    else out.block(`คำถาม "${label}" ใส่ค่าไม่ได้ — กรอกเอง`);
   }
 
   // B. เบอร์โทร — ของผู้สมัครห้ามมีคำว่าฉุกเฉิน, ของฉุกเฉินต้องมีทั้งคำว่าเบอร์และฉุกเฉิน
@@ -1186,83 +1894,114 @@ async function fillPerson(page, data) {
     ['emergencyPhone', 'เบอร์ผู้ติดต่อฉุกเฉิน', { require: ['ฉุกเฉิน'] }],
   ];
   for (const [key, label, rule] of phoneSlots) {
-    if (!(key in phones)) continue; // ไม่ได้เลือกตอนดาวน์โหลด
-    if (!phones[key]) {
-      warnings.push(`ไม่มี${label}ในระบบ — กรอกเอง`);
-      continue;
-    }
+    if (!(key in phones) || seen.has(label)) continue; // ไม่ได้เลือกตอนดาวน์โหลด / กรอกไปแล้วหน้าก่อน
     const q = await find(PHONE_KEYWORDS, rule, label, TYPING_KINDS);
     if (q === SKIPPED) continue;
-    if (!q || !(await answer(q, phones[key], 'text'))) warnings.push(`ไม่พบช่อง${label}`);
+    if (!q) {
+      out.miss(label, phones[key] ? `ไม่พบช่อง${label}` : `ไม่มี${label}ในระบบ — กรอกเอง`, !phones[key]);
+      continue;
+    }
+    out.hit(label);
+    if (!phones[key]) out.block(`ไม่มี${label}ในระบบ — กรอกเอง`);
+    else if (await answer(q, phones[key], 'text')) out.done(label);
+    else out.block(`ช่อง${label} ใส่ค่าไม่ได้ — กรอกเอง`);
   }
 
   // C. วันเกิด — ไม่มี key = ไม่ได้เลือก, null = ไม่มีในระบบ
-  if (has('birthDate')) {
+  if (has('birthDate') && !seen.has('วันเกิด')) {
     if (data.birthDate) {
-      const w = await fillBirthDate(page, data.birthDate, warnings);
+      const notes = [];
+      const w = await fillBirthDate(page, data.birthDate, notes);
       if (w === SKIPPED) skipped.push('วันเกิด');
-      else if (w) warnings.push(w);
+      else if (w === 'ไม่พบคำถามวันเกิด') out.miss('วันเกิด', w);
+      else {
+        out.hit('วันเกิด');
+        if (w) out.block(w);
+        else out.done('วันเกิด');
+      }
+      notes.forEach(out.note);
     } else {
-      warnings.push('ไม่มีวันเกิดในระบบ — กรอกเอง');
+      const q = pick(await scanAll(page), BIRTH_KEYWORDS, { exclude: BIRTH_EXCLUDE });
+      if (q) {
+        out.hit('วันเกิด');
+        out.block('ไม่มีวันเกิดในระบบ — กรอกเอง');
+      } else {
+        out.miss('วันเกิด', 'ไม่มีวันเกิดในระบบ — กรอกเอง', true);
+      }
     }
   }
 
   // D. ตัวเลือก (คำนำหน้า เพศ ...)
   for (const choice of data.choiceFields || []) {
-    if (!choice.value) {
-      warnings.push(`ไม่มี "${choice.keyword}" ในระบบ — เลือกเอง`);
-      continue;
-    }
+    const label = choice.keyword;
+    if (seen.has(label)) continue;
     const q = await find(
       choice.keywords || choice.keyword,
       { require: choice.require, exclude: choice.exclude },
-      choice.keyword,
+      label,
       CHOICE_KINDS,
-      choice.value
+      choice.value || null
     );
     if (q === SKIPPED) continue;
-    if (!q) warnings.push(`ไม่พบคำถาม "${choice.keyword}"`);
-    else if (!(await answer(q, choice.value, 'choice'))) warnings.push(`"${choice.keyword}" ไม่มีตัวเลือก "${choice.value}"`);
+    if (!q) {
+      out.miss(label, choice.value ? `ไม่พบคำถาม "${label}"` : `ไม่มี "${label}" ในระบบ — เลือกเอง`, !choice.value);
+      continue;
+    }
+    out.hit(label);
+    if (!choice.value) out.block(`ไม่มี "${label}" ในระบบ — เลือกเอง`);
+    else if (await answer(q, choice.value, 'choice')) out.done(label);
+    else out.block(`"${label}" ไม่มีตัวเลือก "${choice.value}"`);
   }
 
   // E. ไฟล์แนบ
-  if (data.permitSigned === false) warnings.push('⚠️ ยังไม่ได้เซ็นแบบฟอร์มอุทยาน — อย่าเพิ่งส่ง');
+  if (data.permitSigned === false) out.note('⚠️ ยังไม่ได้เซ็นแบบฟอร์มอุทยาน — อย่าเพิ่งส่ง');
 
   const uploads = [
     ['idCard', 'idCardFilePath', 'รูปบัตรประชาชน'],
     ['permit', 'permitFilePath', 'แบบฟอร์มอุทยาน'],
   ];
   for (const [kind, key, label] of uploads) {
-    if (!has(key)) continue; // ไม่ได้เลือกตอนดาวน์โหลด
-    if (!data[key]) {
-      if (kind === 'idCard') warnings.push('ไม่มีรูปบัตรประชาชนในระบบ');
-      continue; // แบบฟอร์มอุทยาน null = ทริปไม่ได้ผูกแบบฟอร์ม
-    }
-    if (kind === 'permit' && data.permitSigned === false) continue;
-
-    const file = path.resolve(data._dir, data[key]);
-    if (!fs.existsSync(file)) {
-      warnings.push(`ไม่พบไฟล์ ${data[key]} (แตก ZIP ครบหรือยัง?)`);
+    if (!has(key) || seen.has(label)) continue; // ไม่ได้เลือกตอนดาวน์โหลด / แนบไปแล้วหน้าก่อน
+    // แบบฟอร์มอุทยาน null = ทริปไม่ได้ผูกแบบฟอร์ม — ไม่มีอะไรให้แนบ ไม่ต้องเตือน
+    if (kind === 'permit' && !data[key]) continue;
+    const q = await find(UPLOAD_KEYWORDS[kind], { upload: true }, label);
+    if (q === SKIPPED) continue; // แนบของคนก่อนไว้แล้ว
+    if (!q) {
+      // ฟอร์มนี้ไม่ได้ขอไฟล์นี้ (หรืออยู่หน้าอื่น)
+      out.miss(label, kind === 'idCard' && !data[key] ? 'ไม่มีรูปบัตรประชาชนในระบบ' : null, true);
       continue;
     }
-    const q = await find(UPLOAD_KEYWORDS[kind], { upload: true }, label);
-    if (!q || q === SKIPPED) continue; // ฟอร์มนี้ไม่ได้ขอไฟล์นี้ / แนบของคนก่อนไว้แล้ว
+    out.hit(label);
+    if (!data[key]) {
+      out.block('ไม่มีรูปบัตรประชาชนในระบบ — แนบเอง');
+      continue;
+    }
+    if (kind === 'permit' && data.permitSigned === false) {
+      out.block('ยังไม่ได้เซ็นแบบฟอร์มอุทยาน — ยังแนบแบบฟอร์มไม่ได้');
+      continue;
+    }
+    const file = path.resolve(data._dir, data[key]);
+    if (!fs.existsSync(file)) {
+      out.block(`ไม่พบไฟล์ ${data[key]} (แตก ZIP ครบหรือยัง?) — แนบ${label}เอง`);
+      continue;
+    }
     if (!AUTO_UPLOAD) {
-      warnings.push(`ลาก ${file} (${label}) วางเอง`);
+      out.block(`ลาก ${file} (${label}) วางเอง`);
       continue;
     }
     const w = await uploadFile(q, file);
-    if (w) warnings.push(`${label}: ${w} — ไฟล์อยู่ที่ ${file}`);
-    else await markDone(q);
+    if (w) out.block(`${label}: ${w} — ไฟล์อยู่ที่ ${file}`);
+    else {
+      await markDone(q);
+      out.done(label);
+    }
   }
 
   if (skipped.length) {
-    warnings.push(
-      `ข้าม ${skipped.join(', ')} — ช่องเหล่านี้มีข้อมูลของคนก่อนอยู่แล้ว ถ้าจะกรอกทับให้พิมพ์เลขตามด้วย ! (เช่น 3!)`
-    );
+    out.note(`ข้าม ${skipped.join(', ')} — ช่องเหล่านี้มีข้อมูลของคนก่อนอยู่แล้ว ถ้าจะกรอกทับให้พิมพ์เลขตามด้วย ! (เช่น 3!)`);
   }
 
-  return warnings;
+  return opts.report ? r : ordered;
 }
 
 // ====== หน้าต่างดำ ======
@@ -1331,6 +2070,7 @@ function printHelp() {
   console.log('\n👉 เปิดหน้าลงทะเบียนในหน้าต่าง Chrome ที่สคริปต์เปิดไว้ (เว็บไหนก็ได้ ไม่ต้องเป็น Google Form)');
   console.log('   แล้วพิมพ์ที่หน้าต่างดำนี้:');
   console.log('     เลขคน เช่น 3      = กรอกคนนั้นลงหน้าที่เปิดอยู่ (Enter เฉย ๆ = คนถัดไป)');
+  console.log('                         Google Form หลายหน้า: เปิดหน้าแรกไว้ สคริปต์กด "ถัดไป" ให้จนถึงหน้าสุดท้าย');
   console.log('     หลายคน เช่น 1-4   = กรอกต่อกันในหน้าเดียว (เว็บที่มีช่องของหลายคนในหน้าเดียว)');
   console.log('     เลขตามด้วย ! เช่น 3! = กรอกทับช่องที่มีข้อมูลอยู่แล้ว (ปกติสคริปต์ข้ามช่องที่กรอกไว้)');
   console.log('     ลิงก์ https://...  = เปิดลิงก์นั้นในแท็บที่เปิดอยู่');
@@ -1497,30 +2237,223 @@ async function isBlank(page) {
   );
 }
 
-/** รอจนหน้าเว็บมีช่องให้กรอก (หน้าเพิ่งโหลด / เว็บที่วาดฟอร์มทีหลัง) */
+/** รอจนหน้าเว็บมีช่องให้กรอก (หน้าเพิ่งโหลด / เว็บที่วาดฟอร์มทีหลัง) · Google Form: มีปุ่ม ถัดไป/ส่ง ก็พอ */
 async function waitForQuestions(page, timeout = 30000) {
   await page.waitForLoadState('domcontentloaded', { timeout }).catch(() => {});
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     if ((await scanAll(page)).length > 0) return true;
+    if (isGoogleForm(page)) {
+      const nav = await formNav(page);
+      if (nav.next || nav.submit || nav.consent) return true;
+    }
     await sleep(500);
   }
   return false;
 }
 
-async function fillOne(page, data, i) {
+// ====== Google Form หลายหน้า ======
+// ยืนยันอีเมล → ถัดไป → เลือกวันที่ → ถัดไป → ข้อมูลส่วนตัว → ... → หน้าสุดท้าย (แนบไฟล์) แล้วหยุด
+// สคริปต์กดแค่ "ถัดไป" — ไม่กด "ส่ง" และไม่ติ๊ก "ฉันไม่ใช่โปรแกรมอัตโนมัติ" ให้ (คนกดเอง)
+
+const isGoogleForm = (page) => /docs\.google\.com\/forms\//.test(page.url());
+
+// ความคืบหน้าของคนที่กรอกค้างกลางฟอร์ม (หยุดรอให้แก้ในหน้าเว็บ) — กด Enter แล้วทำต่อจากหน้าเดิม
+const formProgress = new WeakMap();
+
+const NO_NAV = { next: false, back: false, submit: false, again: null, consent: false, pageNo: 0, sig: '' };
+
+/** ปุ่มของ Google Form ในหน้านี้ + ลายเซ็นของหน้า (เปลี่ยน = ไปหน้าใหม่แล้ว) · ปุ่ม "ถัดไป" ติดป้าย data-llk-next */
+async function formNav(page) {
+  const nav = await within(
+    page.evaluate(() => {
+      const shown = (el) => {
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && (r.width > 0 || r.height > 0);
+      };
+      const text = (el) => String(el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+      document.querySelectorAll('[data-llk-next]').forEach((el) => el.removeAttribute('data-llk-next'));
+      const buttons = [...document.querySelectorAll('[role="button"], button, input[type="submit"], input[type="button"]')].filter(shown);
+      const find = (re) => buttons.find((b) => re.test(text(b)));
+      const next = find(/^(ถัดไป|next)$/i);
+      if (next) next.setAttribute('data-llk-next', '1');
+      const again = [...document.querySelectorAll('a')].find((a) => /ส่งคำตอบอื่น|submit another response/i.test(a.innerText));
+      const history = (document.querySelector('input[name="pageHistory"]') || {}).value || '';
+      const headings = [...document.querySelectorAll('[role="listitem"] [role="heading"]')].map((h) => h.innerText).join('|');
+      return {
+        next: !!next,
+        back: !!find(/^(กลับ|ย้อนกลับ|back)$/i),
+        submit: !!find(/^(ส่ง|submit)$/i),
+        again: again ? again.href : null,
+        consent: [...document.querySelectorAll('[role="checkbox"]')].some((el) =>
+          /(บันทึก|record)\s+\S+@\S+/i.test(`${el.getAttribute('aria-label') || ''} ${el.parentElement?.innerText || ''}`)
+        ),
+        pageNo: history ? history.split(',').length : 1,
+        sig: `${location.pathname}|${history}|${headings.slice(0, 1000)}`,
+      };
+    }),
+    FRAME_MS,
+    NO_NAV
+  );
+  return nav || NO_NAV;
+}
+
+/** ติ๊ก "บันทึก xxx@gmail.com เป็นอีเมลที่จะรวมไว้กับคำตอบของฉัน" — ช่องของ Google เอง ไม่ใช่คำถามของฟอร์ม */
+async function tickEmailConsent(page) {
+  const state = await within(
+    page.evaluate(() => {
+      document.querySelectorAll('[data-llk-email]').forEach((el) => el.removeAttribute('data-llk-email'));
+      for (const el of document.querySelectorAll('[role="checkbox"]')) {
+        const t = `${el.getAttribute('aria-label') || ''} ${el.parentElement?.innerText || ''}`;
+        if (!/(บันทึก|record)\s+\S+@\S+/i.test(t)) continue;
+        if (el.getAttribute('aria-checked') === 'true') return 'checked';
+        el.setAttribute('data-llk-email', '1');
+        return 'todo';
+      }
+      return 'none';
+    }),
+    FRAME_MS,
+    'none'
+  );
+  if (state !== 'todo') return false;
+  const box = page.locator('[data-llk-email]').first();
+  await box.click({ timeout: 3000 }).catch(() => box.evaluate((el) => el.click()).catch(() => {}));
+  return true;
+}
+
+/** ข้อที่ Google ขึ้นว่า "นี่เป็นคำถามที่จำเป็น" หลังกดถัดไป */
+async function requiredErrors(page) {
+  return within(
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role="listitem"]')]
+        .filter((it) => [...it.querySelectorAll('[role="alert"]')].some((a) => a.innerText.trim()))
+        .map((it) => String(it.querySelector('[role="heading"]')?.innerText || '').replace(/[*＊]/g, '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .slice(0, 6)
+    ),
+    FRAME_MS,
+    []
+  );
+}
+
+/** กด "ถัดไป" แล้วรอหน้าใหม่ · ไปไม่ได้ (ยังมีข้อบังคับที่ว่าง) คืนเหตุผล */
+async function clickNext(page, sig) {
+  try {
+    await page.locator('[data-llk-next]').first().click({ timeout: 5000 });
+  } catch {
+    return 'กดปุ่ม "ถัดไป" ไม่ได้ — กดเองในหน้าเว็บ แล้วกด Enter เพื่อทำต่อ';
+  }
+  const until = Date.now() + 20000;
+  let errorSince = 0;
+  while (Date.now() < until) {
+    await sleep(300);
+    const now = await formNav(page);
+    if (now.sig && now.sig !== sig) {
+      await waitForQuestions(page, 10000);
+      return null;
+    }
+    const errors = await requiredErrors(page);
+    if (!errors.length) continue;
+    if (!errorSince) errorSince = Date.now();
+    else if (Date.now() - errorSince > 1000) return `ยังมีข้อที่ต้องตอบเอง: ${errors.join(', ')}`;
+  }
+  return 'กด "ถัดไป" แล้วหน้าไม่เปลี่ยน — ตรวจหน้าเว็บ';
+}
+
+/**
+ * กรอกหนึ่งคนทั้งฟอร์มหลายหน้า — กรอกหน้านี้ กด "ถัดไป" ไปเรื่อย ๆ จนถึงหน้าที่มีปุ่ม "ส่ง"
+ * หยุดกลางทางเมื่อมีข้อที่ต้องทำเอง (ไม่มีข้อมูล/เลือกวันที่ไม่ได้/แนบไฟล์ไม่ได้/ข้อบังคับที่สคริปต์ไม่รู้จัก)
+ * @returns {{ status: 'last'|'stopped', blockers: string[], notes: string[], missing: string[] }}
+ */
+async function fillGoogleForm(page, data) {
+  const first = await formNav(page);
+  let st = formProgress.get(data);
+  // ไม่มีปุ่ม "กลับ" = หน้าแรกของฟอร์ม → เริ่มคนนี้ใหม่
+  if (!st || !first.back) {
+    st = { seen: new Set(), missing: new Map(), notes: [] };
+    formProgress.set(data, st);
+  }
+  const finish = (status, blockers = []) => ({
+    status,
+    blockers,
+    notes: st.notes,
+    missing: [...st.missing.entries()].filter(([l, v]) => !st.seen.has(l) && !v.quiet && v.msg).map(([, v]) => v.msg),
+  });
+
+  for (let hop = 0; hop < 25; hop++) {
+    const nav = await formNav(page);
+    const ticked = await tickEmailConsent(page);
+    const r = await fillPerson(page, data, { seen: st.seen, report: true });
+    r.found.forEach((l) => st.seen.add(l));
+    for (const [l, v] of r.missing) if (!st.seen.has(l)) st.missing.set(l, v);
+    for (const w of r.warnings) if (!st.notes.includes(w)) st.notes.push(w);
+    const did = [...(ticked ? ['ยืนยันอีเมล'] : []), ...r.filled];
+    const line = `      หน้า ${nav.pageNo || hop + 1}: ${did.length ? did.join(', ') : 'ไม่มีข้อที่ต้องกรอก'}`;
+
+    if (r.blockers.length) {
+      console.log(`${line} — ⏸ หยุดรอ`);
+      return finish('stopped', r.blockers);
+    }
+    const after = await formNav(page);
+    if (!after.next) {
+      console.log(`${line} — หน้าสุดท้าย`);
+      return finish('last');
+    }
+    console.log(`${line} → ถัดไป`);
+    const stuck = await clickNext(page, after.sig);
+    if (stuck) return finish('stopped', [stuck]);
+  }
+  return finish('stopped', ['ฟอร์มยาวเกิน 25 หน้า — ตรวจหน้าเว็บ']);
+}
+
+/** @returns {Promise<'done'|'stopped'|'failed'>} */
+async function fillOne(page, data, i, { pages = false } = {}) {
   try {
     page.setDefaultTimeout(15000);
+    if (pages && isGoogleForm(page)) {
+      console.log(`   ▶ ${who(data, i)}`);
+      const res = await fillGoogleForm(page, data);
+      const notes = [...res.notes, ...res.missing];
+      if (res.status === 'last') {
+        formProgress.delete(data);
+        console.log(`   ${notes.length ? '🟡' : '✅'} ถึงหน้าสุดท้ายแล้ว`);
+        notes.forEach((w) => console.log(`        - ${w}`));
+        return 'done';
+      }
+      // ข้อที่ยังไม่เจอไม่บอกตอนหยุดกลางทาง — อาจอยู่หน้าหลัง ๆ ที่ยังไปไม่ถึง
+      console.log('   ⏸ ต้องทำเองในหน้านี้ก่อน:');
+      res.blockers.forEach((w) => console.log(`        ⛔ ${w}`));
+      res.notes.forEach((w) => console.log(`        - ${w}`));
+      return 'stopped';
+    }
     const warnings = await fillPerson(page, data);
     console.log(`   ${warnings.length ? '🟡' : '✅'} ${who(data, i)}`);
     warnings.forEach((w) => console.log(`        - ${w}`));
-    return true;
+    return 'done';
   } catch (e) {
     const msg = String(e?.message || e).split('\n')[0];
     console.log(`   ❌ ${who(data, i)}: ${msg}`);
-    return false;
+    return 'failed';
   }
 }
+
+/** หน้า "บันทึกคำตอบแล้ว" ของ Google Form → เปิดฟอร์มใหม่ให้คนถัดไป (ลิงก์ "ส่งคำตอบอื่น" หรือฟอร์มที่จำไว้) */
+async function restartGoogleForm(page) {
+  if (!isGoogleForm(page) || (await scanAll(page)).length > 0) return;
+  const nav = await formNav(page);
+  if (nav.next || nav.submit || nav.consent) return;
+  const url = nav.again || (/\/formResponse/.test(page.url()) ? lastFormUrl() : '');
+  if (!url) return;
+  console.log('   ↻ เปิดฟอร์มใหม่สำหรับคนถัดไป');
+  await page.goto(url, { timeout: 30000 }).catch(() => {});
+}
+
+const PAGE_TIPS = [
+  '💡 ถึงหน้าสุดท้ายแล้ว — ตรวจ ติ๊ก "ฉันไม่ใช่โปรแกรมอัตโนมัติ" แล้วกด "ส่ง" เอง (สคริปต์ไม่กดส่งให้)',
+  '   ส่งแล้วกด Enter = คนถัดไป (สคริปต์เปิดฟอร์มใหม่ให้เอง) · ย้อนดูหน้าก่อน ๆ ได้ด้วยปุ่ม "กลับ"',
+];
+const STOP_TIPS = ['💡 ทำข้อที่ขึ้น ⛔ ในหน้าเว็บ แล้วกด Enter = ทำคนเดิมต่อจากหน้านี้'];
 
 /** กรอกลงหน้าที่เปิดอยู่ — หลายคนลงหน้าเดียวกันต่อกัน (ช่องที่กรอกแล้วถูกข้ามไปชุดถัดไป) */
 async function fillHere(context, people, indices, done, overwrite = false) {
@@ -1530,30 +2463,39 @@ async function fillHere(context, people, indices, done, overwrite = false) {
     return;
   }
   await page.bringToFront().catch(() => {});
+  await restartGoogleForm(page);
   if (!(await waitForQuestions(page, 10000))) {
     console.log(`❌ หน้านี้ไม่มีช่องให้กรอก (${page.url()})`);
     console.log('   ยังไม่ถึงหน้ากรอกข้อมูล? บางเว็บต้องกด "เพิ่มผู้เดินทาง" / "ถัดไป" ก่อน');
     return;
   }
-  rememberFormUrl(page.url());
+  if (!/\/formResponse/.test(page.url())) rememberFormUrl(page.url());
   await clearDone(page, overwrite);
 
+  // Google Form คนเดียว = ไล่ทุกหน้าให้ · หลายคนในหน้าเดียว = กรอกหน้านี้หน้าเดียวแบบเดิม
+  const pages = indices.length === 1 && isGoogleForm(page);
   console.log(`🚀 กรอกลงหน้า: ${(await within(page.title(), FRAME_MS, '')) || page.url()}`);
+  let stopped = false;
   for (const i of indices) {
-    if (await fillOne(page, people[i], i)) done.add(i);
+    const res = await fillOne(page, people[i], i, { pages });
+    if (res === 'done') done.add(i);
+    if (res === 'stopped') stopped = true;
   }
-  console.log('💡 ตรวจในหน้าเว็บ แล้วกด "ส่ง"/"บันทึก" เอง (สคริปต์ไม่กดส่งให้)');
+  if (pages) (stopped ? STOP_TIPS : PAGE_TIPS).forEach((l) => console.log(l));
+  else {
+    console.log('💡 ตรวจในหน้าเว็บ แล้วกด "ส่ง"/"บันทึก" เอง (สคริปต์ไม่กดส่งให้)');
+  }
   console.log('   คนที่ขึ้น "ยังไม่ได้เซ็นแบบฟอร์มอุทยาน" อย่าเพิ่งส่ง');
 }
 
-/** แบบเดิมของ Google Form — แท็บละคน ฟอร์มเดียวกับแท็บที่เปิดอยู่ */
+/** แบบเดิมของ Google Form — แท็บละคน ฟอร์มเดียวกับแท็บที่เปิดอยู่ (ไล่ทุกหน้าในแต่ละแท็บ) */
 async function fillInTabs(context, people, indices, done) {
   const base = await activePage(context);
   if (!base) {
     console.log('❌ เปิดหน้าฟอร์มไว้หนึ่งแท็บก่อน แล้วพิมพ์ a อีกครั้ง');
     return;
   }
-  const url = base.url();
+  const url = /\/formResponse/.test(base.url()) ? lastFormUrl() || base.url() : base.url();
   rememberFormUrl(url);
 
   const pages = [];
@@ -1569,6 +2511,7 @@ async function fillInTabs(context, people, indices, done) {
   console.log(`🚀 กำลังกรอก ${indices.length} แท็บ...`);
   // ทีละแท็บ โดยดึงแท็บนั้นขึ้นหน้าสุด — Chrome พักแท็บที่ไม่ได้เปิดดูอยู่
   // คลิกตัวเลือกในแท็บเบื้องหลังจึงค้างได้ ทีละแท็บช้ากว่านิดเดียวแต่ไม่พลาด
+  const stopped = [];
   for (const [t, page] of pages.entries()) {
     const i = indices[t];
     await page.bringToFront().catch(() => {});
@@ -1577,9 +2520,14 @@ async function fillInTabs(context, people, indices, done) {
       continue;
     }
     await clearDone(page);
-    if (await fillOne(page, people[i], i)) done.add(i);
+    const res = await fillOne(page, people[i], i, { pages: true });
+    if (res === 'done') done.add(i);
+    if (res === 'stopped') stopped.push(i + 1);
   }
-  console.log('💡 ตรวจแต่ละแท็บ แล้วกด "ส่ง" เอง (สคริปต์ไม่กดส่งให้)');
+  console.log('💡 ตรวจแต่ละแท็บ ติ๊ก "ฉันไม่ใช่โปรแกรมอัตโนมัติ" แล้วกด "ส่ง" เอง (สคริปต์ไม่กดส่งให้)');
+  if (stopped.length) {
+    console.log(`   คนที่ ${stopped.join(', ')} หยุดรอกลางฟอร์ม — ไปที่แท็บนั้น ทำข้อที่ขึ้น ⛔ แล้วพิมพ์เลขคนนั้นเพื่อทำต่อ`);
+  }
 }
 
 async function openUrl(context, url) {
@@ -1686,7 +2634,7 @@ async function main() {
 
 // AUTOFILL_TEST=1 = โหลดเป็นไลบรารีให้เทสต์เรียก fillPerson กับหน้าตัวอย่าง ไม่เปิด Chrome/ไม่ถามอะไร
 if (process.env.AUTOFILL_TEST) {
-  module.exports = { fillPerson, birthText, yearStyle, optionIndex, pickByOptions, clearDone };
+  module.exports = { fillPerson, fillOne, fillGoogleForm, restartGoogleForm, birthText, yearStyle, optionIndex, pickByOptions, clearDone, datesIn, tripDateOption, isDateChoice };
 } else {
   // พิมพ์ q ออกเอง = ปิดเลย · จบเพราะมีปัญหา = ค้างหน้าต่างไว้ให้อ่านข้อความก่อน
   main()

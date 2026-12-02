@@ -157,6 +157,8 @@ class FormFillExportTest extends TestCase
             'idCardFilePath' => null,
             'permitFilePath' => null,
             'permitSigned' => null,
+            'tripDate' => '2027-01-10',
+            'returnDate' => '2027-01-12',
         ], $rows[0]);
 
         // ติ๊กไว้แต่ไม่มีในระบบ = null / "" (สคริปต์เตือนให้กรอกเอง)
@@ -242,7 +244,7 @@ class FormFillExportTest extends TestCase
             ->assertOk()
             ->json();
 
-        $this->assertSame(['id', 'name', 'bookingRef', 'textFields', 'phoneFields', 'choiceFields'], array_keys($rows[0]));
+        $this->assertSame(['id', 'name', 'bookingRef', 'textFields', 'phoneFields', 'choiceFields', 'tripDate', 'returnDate'], array_keys($rows[0]));
         $this->assertSame(['ชื่อจริง', 'ชื่อเล่น'], array_column($rows[0]['textFields'], 'keyword'));
         $this->assertSame(['คำนำหน้า'], array_column($rows[0]['choiceFields'], 'keyword'));
         // ไม่มีเบอร์ที่เลือก = object ว่าง ไม่ใช่ array (สคริปต์อ่านแบบ object)
