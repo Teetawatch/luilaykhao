@@ -462,7 +462,7 @@ watch(() => route.path, (to, from) => {
 
 const handleLogout = async () => {
   await auth.logout();
-  router.push('/login');
+  router.replace('/');
 };
 </script>
 

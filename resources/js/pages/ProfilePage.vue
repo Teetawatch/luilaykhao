@@ -1006,7 +1006,7 @@ function formatJoinDate(iso) {
 async function handleLogout() {
   if (!confirm($t('ต้องการออกจากระบบใช่ไหม?'))) return;
   await auth.logout();
-  router.push('/login');
+  router.replace('/');
 }
 
 // ออกจากแท็บข้อมูลโดยยังไม่ได้แก้อะไร = ปิดโหมดแก้ไม่ให้ค้าง ถ้าพิมพ์ค้างไว้จะคงไว้ให้กลับมาบันทึกต่อได้
