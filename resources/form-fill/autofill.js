@@ -195,13 +195,23 @@ function scanForm() {
   let controls = [...document.querySelectorAll(SEL)].filter((el) => {
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     const t = typeOf(el);
-    if (el.tagName === 'INPUT' && SKIP_TYPES.has(t)) return false;
+    if (el.tagName === 'INPUT' && SKIP_TYPES.has(t)) {
+      // ช่องค้นหาในกล่องเลือกของ Ant Design / vue-select (type=search role=combobox) คือตัวช่องเลือก ไม่ใช่ช่องค้นหาของเว็บ
+      const comboSearch =
+        t === 'search' && (el.getAttribute('role') === 'combobox' || el.hasAttribute('aria-autocomplete') || el.hasAttribute('aria-controls'));
+      if (!comboSearch) return false;
+      return shown(el) || shown(el.parentElement);
+    }
     // ปุ่มอัปโหลดมักซ่อน input ตัวจริงไว้หลังปุ่มสวย ๆ
     if (t === 'file') return true;
     // radio/checkbox ที่แต่งหน้าตาเองซ่อน input ไว้ แต่ป้ายยังเห็น
     if (t === 'radio' || t === 'checkbox') return shown(el) || shown(labelOf(el));
     // ช่องเลือกที่ทำด้วย select2/choices ซ่อน select ตัวจริงไว้ข้างกล่องที่เห็น
-    if (el.tagName === 'SELECT') return shown(el) || shown(el.parentElement);
+    // (select hidden ที่ไม่มีข้อความตัวเลือกเลย = ของภายในของ Vuetify ไม่ใช่ช่องที่คนเลือก — เลือกตรงนั้นเว็บไม่รู้เรื่อง)
+    if (el.tagName === 'SELECT') {
+      if (el.hidden && ![...el.options].some((o) => clean(o.text))) return false;
+      return shown(el) || shown(el.parentElement);
+    }
     if (el.getAttribute('role') === 'listbox' && el.closest('[role="combobox"]')) return false;
     // ปุ่ม dropdown ในแถบเมนู/หัวเว็บ (เมนูผู้ใช้ เปลี่ยนภาษา) ไม่ใช่ช่องของฟอร์ม
     if (el.matches(DROP) && el.closest('nav, header, footer, [role="navigation"], [role="menubar"], .navbar')) return false;
@@ -219,6 +229,14 @@ function scanForm() {
     }
     return true;
   });
+  // กรอบ role=combobox ที่มีช่องพิมพ์อยู่ข้างใน (Vuetify / vue-select) — ใช้ช่องข้างในข้อเดียว ไม่นับกรอบซ้ำ
+  const kept = new Set(controls);
+  controls = controls.filter(
+    (el) =>
+      el.tagName === 'INPUT' ||
+      !['combobox', 'listbox'].includes(el.getAttribute('role')) ||
+      ![...el.querySelectorAll(SEL)].some((c) => c !== el && kept.has(c))
+  );
   // ฟอร์มในหน้าต่างเด้ง (modal) ที่เปิดอยู่ — กรอกเฉพาะในนั้น ไม่ไปโดนช่องค้นหา/ช่องของหน้าข้างหลัง
   // (นับเฉพาะหน้าต่างที่มีช่องพิมพ์/ช่องเลือก — แถบยอมรับคุกกี้มีแต่ checkbox ไม่นับ)
   const dialogs = [...document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"], .modal.show, .modal.in')].filter(shown);
@@ -399,12 +417,36 @@ function scanForm() {
     return { readOnly, popup, date };
   };
 
+  // ชื่อที่ชุดเครื่องมือตั้งให้ช่องเอง ("Search for option", "Datepicker input", "เลือก") ไม่ใช่หัวข้อคำถาม
+  // — ใช้เป็นตัวสุดท้ายเมื่อหาป้ายจริงไม่เจอ
+  const weakName = (s) =>
+    !s ||
+    /^[\s\-–—:]*(กรุณา|โปรด)?\s*เลือก\s*(ข้อมูล|รายการ)?[\s\-–—:.…]*$/.test(s) ||
+    (!/[\u0E00-\u0E7F]/.test(s) && s.length <= 40 && /\b(search|select|choose|options?|datepicker|picker|calendar|input|dropdown|combobox|toggle|open|loading)\b/i.test(s));
+  const labelFor = (el) => {
+    if (el.labels && el.labels.length) return ownText(el.labels[0]);
+    if (!el.id || el.tagName === 'INPUT') return '';
+    const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    return l ? ownText(l) : '';
+  };
   const titleOf = (g, w) => {
     const el = g.els[0];
     const grouped = g.kind === 'radio' || g.kind === 'checkbox';
     const holder = grouped ? el.closest('[role="radiogroup"], [role="group"]') : el;
-    let t = holder ? byIds(holder.getAttribute('aria-labelledby')) || clean(holder.getAttribute('aria-label')) : '';
-    if (!t && !grouped && el.labels && el.labels.length) t = ownText(el.labels[0]);
+    let t = holder ? byIds(holder.getAttribute('aria-labelledby')) : '';
+    let weak = '';
+    // aria-labelledby ที่ชี้ไปกล่องของชุดเครื่องมือเอง (vue-select ชี้ไปกล่องที่มีแค่ "Loading...")
+    if (weakName(t)) {
+      weak = t;
+      t = '';
+    }
+    // ป้าย <label> ของช่องก่อน aria-label — ชุดเครื่องมือมักใส่ aria-label เป็นคำกว้าง ๆ ของมันเอง
+    if (!t && !grouped) t = labelFor(el);
+    const aria = holder ? clean(holder.getAttribute('aria-label')) : '';
+    if (!t && aria) {
+      if (weakName(aria)) weak = aria;
+      else t = aria;
+    }
     if (!t && grouped) {
       const fs = el.closest('fieldset');
       const legend = fs && fs.querySelector('legend');
@@ -414,9 +456,19 @@ function scanForm() {
       let text = ownText(w);
       for (const o of g.options) if (o) text = text.split(o).join(' ');
       t = clean(text);
+      // ในกรอบมีแค่คำของช่องเอง ("เลือก") — ป้ายจริงอยู่ไกลออกไป (Ant Design ห่างหลายชั้น) ไปหาข้างหน้าต่อ
+      if (weakName(t)) {
+        weak = weak || t;
+        t = '';
+      }
     }
     if (!t) t = precedingText(w);
-    if (!t && !grouped) t = clean(el.getAttribute('placeholder') || el.getAttribute('title'));
+    if (!t && !grouped) {
+      const ph = clean(el.getAttribute('placeholder') || el.getAttribute('title'));
+      if (weakName(ph)) weak = weak || ph;
+      else t = ph;
+    }
+    if (!t) t = weak;
     if (!t) t = clean(String(el.getAttribute('name') || el.id || '').replace(/[_\-[\]]+/g, ' '));
     return t;
   };
@@ -901,15 +953,27 @@ async function choiceStuck(q, label, value) {
  */
 async function choosePopup(q, value) {
   const el = ctl(q);
-  await el.click({ timeout: 3000 }).catch(() => el.evaluate((e) => (e.focus(), e.click())).catch(() => {}));
+  // ป้ายลอย (Vuetify/MUI) บังช่องอยู่ — คลิกปกติไม่ได้ก็คลิกทับที่ตำแหน่งช่องเลย (ยังเป็นเมาส์จริง ไม่ใช่ click() ลอย ๆ
+  // ที่ไม่มี mousedown — หลายชุดเปิดรายการตอน mousedown)
+  await el
+    .click({ timeout: 1500 })
+    .catch(() => el.click({ force: true, timeout: 1500 }))
+    .catch(() => el.evaluate((e) => (e.focus(), e.click())).catch(() => {}));
   const options = q.frame.locator(POPUP_OPTIONS).locator('visible=true');
-  await options.first().waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
-  let texts = await options.allInnerTexts().catch(() => []);
+  // รายการค่อย ๆ กางออก/โหลดทีหลัง — รอจนเจอตัวที่ตรง ไม่ใช่แค่ตัวแรกที่โผล่ (ไม่งั้นอ่านได้แค่ "เลือก")
+  const waitMatch = async (ms) => {
+    const until = Date.now() + ms;
+    for (;;) {
+      const list = await options.allInnerTexts().catch(() => []);
+      if (optionIndex(list, value) !== -1 || Date.now() > until) return list;
+      await sleep(100);
+    }
+  };
+  let texts = await waitMatch(2000);
   const typable = q.kind === 'text' && !q.readOnly;
   if (optionIndex(texts, value) === -1 && typable) {
     await el.fill(value, { timeout: 3000 }).catch(() => {});
-    await options.first().waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
-    texts = await options.allInnerTexts().catch(() => []);
+    texts = await waitMatch(1500);
   }
   const i = optionIndex(texts, value);
   if (i !== -1) {
@@ -951,12 +1015,19 @@ async function typeText(q, value) {
   return (await el.inputValue().catch(() => value)) !== '';
 }
 
-async function answerGeneric(q, value) {
+async function answerGeneric(q, value, prefer) {
   switch (q.kind) {
     case 'text':
       // ช่องห้ามพิมพ์ที่เด้งรายการ: ต้องกดเลือก — ใส่ข้อความตรง ๆ หน้าจอเปลี่ยนแต่เว็บไม่รับ
       if (q.popup && (await choosePopup(q, value))) return true;
       if (q.readOnly) return false;
+      // ข้อตัวเลือก (คำนำหน้า/เพศ) ที่เป็นกล่องเลือกมีช่องค้นหา (vue-select): ไม่มีตัวที่ตรง = เลือกไม่ได้
+      // พิมพ์ทิ้งไว้ในช่องค้นหาไม่ใช่คำตอบ (เว็บไม่ได้ค่าอะไรเลย แต่จะดูเหมือนกรอกแล้ว)
+      if (q.popup && prefer === 'choice') {
+        await setValue(ctl(q), '').catch(() => {});
+        await closePopups(q.frame);
+        return false;
+      }
       return typeText(q, value);
     case 'select':
       return chooseSelect(ctl(q), value);
@@ -1075,7 +1146,7 @@ async function answer(q, value, prefer) {
           ? (await fillText(box, value)) || (await pickChoice(q.page, box, value))
           : (await pickChoice(q.page, box, value)) || (await fillText(box, value));
     } else {
-      ok = await answerGeneric(q, value);
+      ok = await answerGeneric(q, value, prefer);
     }
   } catch {
     ok = false;
@@ -1306,10 +1377,46 @@ async function calendarTool({ mode, y, m, d }) {
     return r.width > 0 && r.height > 0;
   };
   const tick = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 25)));
+  // รอจนปฏิทินหยุดขยับ (ไม่มีอะไรเปลี่ยนใน DOM นาน quiet ms) — ระหว่างแอนิเมชันเลื่อนเดือน (Vuetify/Quasar/
+  // Element) เดือนเก่ากับเดือนใหม่ซ้อนกันอยู่ อ่านหัวปฏิทินผิด/กดวันโดนเดือนที่กำลังเลื่อนออก
+  // ดูแค่กรอบรอบ ๆ ปฏิทิน ไม่ใช่ทั้งหน้า (หน้าเว็บที่มีนาฬิกา/สไลด์ขยับตลอดจะไม่มีวันนิ่ง)
+  const settle = (node, quiet = 120, max = 1500) =>
+    new Promise((resolve) => {
+      let target = node && node.isConnected ? node : null;
+      for (let i = 0; i < 2 && target && target.parentElement && target.parentElement !== document.body; i++) target = target.parentElement;
+      if (!target) return resolve();
+      let timer = null;
+      const obs = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(done, quiet);
+      });
+      const cap = setTimeout(() => done(), max);
+      function done() {
+        obs.disconnect();
+        clearTimeout(timer);
+        clearTimeout(cap);
+        resolve();
+      }
+      obs.observe(target, { subtree: true, childList: true, attributes: true, characterData: true });
+      timer = setTimeout(done, quiet);
+    });
+  // กดแบบคน: เลื่อนเมาส์เข้า → กด → ปล่อย → click ที่กลางช่อง (บางชุดจำช่องที่เมาส์ชี้ตอน mouseover แล้วเลือกช่องนั้น
+  // ตอนปล่อย — Air Datepicker กดโดยไม่ชี้ก่อนได้ปีผิด)
   const press = (el) => {
-    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
-      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-    }
+    const r = el.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+    const P = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+    const fire = (Type, type, extra = {}) => el.dispatchEvent(new Type(type, { ...at, ...extra }));
+    fire(P, 'pointerover', { pointerType: 'mouse' });
+    fire(MouseEvent, 'mouseover');
+    fire(P, 'pointerenter', { pointerType: 'mouse', bubbles: false });
+    fire(MouseEvent, 'mouseenter', { bubbles: false });
+    fire(P, 'pointermove', { pointerType: 'mouse' });
+    fire(MouseEvent, 'mousemove');
+    fire(P, 'pointerdown', { pointerType: 'mouse', buttons: 1, isPrimary: true });
+    fire(MouseEvent, 'mousedown', { buttons: 1 });
+    fire(P, 'pointerup', { pointerType: 'mouse', isPrimary: true });
+    fire(MouseEvent, 'mouseup');
     el.click();
   };
   const dayOf = (e) => {
@@ -1350,6 +1457,8 @@ async function calendarTool({ mode, y, m, d }) {
       const t = clean(n.textContent);
       // dropdown เดือน/ปีในหัวปฏิทิน: นับเฉพาะตัวที่เลือกอยู่ (ข้างล่าง) ไม่ใช่ทุกตัวเลือก
       if (n.parentElement && n.parentElement.closest('select')) continue;
+      // มุมมองที่ซ่อนอยู่ (หน้าเลือกปี/เดือนที่ Air Datepicker เก็บไว้ใน DOM) ไม่ใช่หัวปฏิทิน
+      if (n.parentElement && n.parentElement.checkVisibility && !n.parentElement.checkVisibility()) continue;
       if (t && !(grid.contains(n) && /^[\d๐-๙]{1,2}$/.test(t))) parts.push(t);
     }
     for (const sel of root.querySelectorAll('select')) {
@@ -1390,10 +1499,15 @@ async function calendarTool({ mode, y, m, d }) {
     return 'ok';
   }
   if (mode === 'probe') return fresh().length > 0 ? 'ok' : 'none';
+  if (mode === 'count') return String(calendars().length);
 
   // ---- drive ----
   const outsideGrid = (cal, e) => !cal.grid.contains(e);
-  const label = (e) => clean(`${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''} ${cls(e)} ${e.textContent || ''}`).toLowerCase();
+  // ปุ่มที่ไม่มีตัวหนังสือ (ลูกศรเป็นรูป) บอกทางไว้ใน data-action / data-handler (Air Datepicker, jQuery UI)
+  const label = (e) =>
+    clean(
+      `${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''} ${e.getAttribute('data-action') || ''} ${e.getAttribute('data-handler') || ''} ${e.getAttribute('data-direction') || ''} ${cls(e)} ${e.textContent || ''}`
+    ).toLowerCase();
   const navButtons = (cal) => {
     const els = [...cal.root.querySelectorAll('button, a, [role="button"], th, span, i, div')].filter(
       (e) => shown(e) && outsideGrid(cal, e) && clean(e.textContent).length <= 12
@@ -1444,49 +1558,90 @@ async function calendarTool({ mode, y, m, d }) {
     }
     return true;
   };
-  // กดหัวปฏิทิน (ปี) → มุมมองเลือกปี → คลิกปี → คลิกเดือน (Element / Ant / MUI / vuepic)
+  // กดหัวปฏิทิน (ปี) → มุมมองเลือกปี → คลิกปี → คลิกเดือน (Element / Ant / MUI / vuepic / Vuetify / Quasar / Air)
+  // รอให้นิ่งทุกครั้งหลังกด — รายการปีมักเลื่อนเข้ามาเป็นแอนิเมชัน กดต่อทันทีจะไม่เจอปี/กดโดนของเก่า
+  const innermost = (e) => ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent));
   const headerJump = async (cal, cur, ty) => {
-    // ตัวในสุดที่มีเลขปี (หัวที่แยก เดือน | ปี — กดที่ปีถึงจะได้มุมมองเลือกปี)
-    const yearEl = [...cal.root.querySelectorAll('button, span, div, a, th')]
-      .filter((e) => shown(e) && outsideGrid(cal, e) && digits(clean(e.textContent)).includes(String(cur.y)) && clean(e.textContent).length <= 20)
-      .sort((a, b) => clean(a.textContent).length - clean(b.textContent).length)[0];
-    if (!yearEl) return false;
     const box = cal.root;
-    press(yearEl);
-    await tick();
     const area = () => (box.isConnected ? box : document.body);
-    for (let hop = 0; hop < 15; hop++) {
+    // ตัวในสุดที่มีเลขปี (หัวที่แยก เดือน | ปี — กดที่ปีถึงจะได้มุมมองเลือกปี)
+    const yearTitle = (root) =>
+      [...root.querySelectorAll('button, span, div, a, th, i, b, strong')]
+        .filter((e) => {
+          // ตัวในสุดเท่านั้น — กล่องนำทางทั้งก้อนก็มีข้อความ "2026" เท่ากัน (ลูกศรเป็นรูป ไม่มีตัวหนังสือ) กดกล่องไม่มีผล
+          if (!shown(e) || !innermost(e) || (cal.grid.isConnected && cal.grid.contains(e))) return false;
+          const t = digits(clean(e.textContent));
+          return /(?<!\d)(1[89]\d\d|2[0-6]\d\d)(?!\d)/.test(t) && t.length <= 20;
+        })
+        .sort((a, b) => clean(a.textContent).length - clean(b.textContent).length || a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    const yearEl = yearTitle(cal.root);
+    if (!yearEl) return false;
+    press(yearEl);
+    await settle(area());
+    let repressed = false;
+    for (let hop = 0; hop < 20; hop++) {
       const pick = [...area().querySelectorAll('td, button, span, div, a, li')].find(
-        (e) => shown(e) && digits(clean(e.textContent)) === String(ty) && ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent))
+        (e) => shown(e) && digits(clean(e.textContent)) === String(ty) && innermost(e)
       );
       if (pick) {
+        // รายการปีที่เลื่อนได้ (Vuetify) — เลื่อนให้ปีนั้นอยู่ในจอก่อนกด
+        pick.scrollIntoView({ block: 'nearest' });
         press(pick);
-        await tick();
+        await settle(area());
         const monthEl = [...area().querySelectorAll('td, button, span, div, a, li')].find(
           (e) =>
             shown(e) &&
             clean(e.textContent).length <= 12 &&
             NAMES.some(([name, k]) => k === m && clean(e.textContent).toLowerCase() === name.toLowerCase()) &&
-            ![...e.children].some((c) => clean(c.textContent) === clean(e.textContent))
+            innermost(e) &&
+            !(cal.grid.isConnected && cal.grid.contains(e))
         );
         if (monthEl) {
           press(monthEl);
-          await tick();
+          await settle(area());
         }
         return true;
       }
-      // มุมมองทีละสิบปี — กดย้อน/ถัดไปจนเห็นปีนั้น
+      const texts = [...area().querySelectorAll('button, span, div, th')].map((e) => digits(clean(e.textContent)));
+      const range = texts.map((t) => t.match(/^(\d{4})\s*[-–]\s*(\d{4})$/)).find(Boolean);
+      // ยังเป็นมุมมองเดือนของปีเดียว (Air / Element: กดหัวครั้งแรกได้รายการเดือน) — กดหัวอีกครั้งให้ได้รายการปี
+      const yearsShown = new Set(texts.filter((t) => /^(1[89]\d\d|2[0-6]\d\d)$/.test(t))).size;
+      if (!range && yearsShown <= 1 && !repressed) {
+        repressed = true;
+        const again = yearTitle(area());
+        if (again) {
+          press(again);
+          await settle(area());
+          continue;
+        }
+      }
+      // มุมมองทีละสิบ/ยี่สิบปี — กดย้อน/ถัดไปจนเห็นปีนั้น
+      const shownYears = texts.filter((t) => /^(1[89]\d\d|2[0-6]\d\d)$/.test(t)).map(Number);
+      const low = range ? +range[1] : shownYears.length ? Math.min(...shownYears) : cur.y;
       const now = { root: area(), grid: document.createElement('div') };
-      const range = [...area().querySelectorAll('button, span, div, th')].map((e) => digits(clean(e.textContent)).match(/^(\d{4})\s*[-–]\s*(\d{4})$/)).find(Boolean);
-      const btn = now && navButtons(now);
-      const goBack = range ? ty < +range[1] : ty < cur.y;
+      const btn = navButtons(now);
+      const goBack = ty < low;
       const step = btn && (goBack ? btn.prevYear || btn.prevMonth : btn.nextYear || btn.nextMonth);
       if (!step) return false;
       press(step);
-      await tick();
+      await settle(area());
     }
     return false;
   };
+
+  // ยังเลื่อนอยู่ = มีกริดเดือนมากกว่าหนึ่ง หรือหัวปฏิทินมีชื่อเดือน/ปีปนกันหลายตัว
+  const busy = () => {
+    const cal = current();
+    if (!cal || calendars(scope || document.body).length > 1) return true;
+    const t = headText(cal);
+    const months = new Set(NAMES.filter(([name]) => t.includes(name.toLowerCase())).map(([, i]) => i));
+    const years = new Set(t.match(/(?<!\d)(1[89]\d\d|2[0-6]\d\d)(?!\d)/g) || []);
+    return months.size > 1 || years.size > 1;
+  };
+  {
+    const first = current();
+    await settle(first && first.root);
+  }
 
   const deadline = Date.now() + 25000;
   let selectsUseful = true;
@@ -1519,11 +1674,15 @@ async function calendarTool({ mode, y, m, d }) {
     const b = navButtons(cal);
     if (Math.abs(gap) >= lastGap && lastGap >= 12) yearBroken = true; // ปุ่มปีกระโดดทีละสิบปี — เลิกใช้
     let btn = null;
-    if (Math.abs(gap) >= 12 && !yearBroken) btn = gap < 0 ? b.prevYear : b.nextYear;
-    if (!btn && Math.abs(gap) >= 24 && !triedJump) {
+    // ห่างหลายปี: กดหัวปฏิทินไปเลือกปีตรง ๆ ก่อน — เร็วกว่ากดลูกศรทีละปี (ทีละแอนิเมชัน) หลายสิบครั้ง
+    if (Math.abs(gap) >= 24 && !triedJump) {
       triedJump = true;
-      if (await headerJump(cal, cur, ty)) continue;
+      if (await headerJump(cal, cur, ty)) {
+        await settle(scope);
+        continue;
+      }
     }
+    if (Math.abs(gap) >= 12 && !yearBroken) btn = gap < 0 ? b.prevYear : b.nextYear;
     btn = btn || (gap < 0 ? b.prevMonth : b.nextMonth);
     if (!btn) return 'no-buttons';
     lastGap = Math.abs(gap) >= 12 && btn === (gap < 0 ? b.prevYear : b.nextYear) ? Math.abs(gap) : Infinity;
@@ -1535,8 +1694,10 @@ async function calendarTool({ mode, y, m, d }) {
       const h = now && header(now);
       if (!h || `${h.y}-${h.m}` !== key) break;
     }
+    if (busy()) await settle(scope);
   }
 
+  await settle(scope, 150);
   const cal = current();
   if (!cal) return 'lost';
   const OUT = /(^|[\s_-])(off|old|new|other|outside|prev|next|disabled|not-current|adjacent|notinmonth|muted|overflow|grayed|gray|is-other|offset)([\s_-]|$)/i;
@@ -1556,9 +1717,15 @@ async function calendarTool({ mode, y, m, d }) {
   await tick();
   const after = current();
   if (after) {
-    const ok = [...after.root.querySelectorAll('button, a, [role="button"]')].find(
-      (e) => shown(e) && /^(ตกลง|ok|done|เลือก|ยืนยัน|apply|set|เสร็จ|เสร็จสิ้น|ใช้)$/i.test(clean(e.textContent))
-    );
+    // ปุ่มยืนยันมักอยู่แถวล่างนอกกรอบปฏิทิน (vue-datepicker "Select") — หาในกล่องที่ครอบออกไปอีกนิด
+    // ไล่ออกทีละชั้นจนเจอ แต่ไม่เกินกล่องเล็ก ๆ รอบปฏิทิน (ไม่ไปโดนปุ่ม "เลือก"/"ยืนยัน" ของฟอร์ม)
+    const CONFIRM = /^(ตกลง|ok|done|เลือก|ยืนยัน|apply|set|select|choose|confirm|เสร็จ|เสร็จสิ้น|ใช้)$/i;
+    let ok = null;
+    for (let box = after.root, i = 0; box && box !== document.body && i < 8; box = box.parentElement, i++) {
+      if (i > 0 && (box.textContent || '').length > 1500) break;
+      ok = [...box.querySelectorAll('button, a, [role="button"]')].find((e) => shown(e) && CONFIRM.test(clean(e.textContent)));
+      if (ok) break;
+    }
     if (ok) {
       press(ok);
       await tick();
@@ -1575,6 +1742,12 @@ async function pickFromCalendar(q, iso) {
   const el = ctl(q);
   const frame = q.frame;
   const [y, m, d] = iso.split('-').map(Number);
+  // ปฏิทินที่ยังค้าง/กำลังปิดจากรอบก่อน (พิมพ์วันที่แล้วออกจากช่อง) — ปิดก่อน ไม่งั้นถูกจำเป็นปฏิทินเก่าของหน้า
+  // แล้วพอกดช่อง ปฏิทินตัวเดิมเปิดกลับมาก็ไม่ถูกนับว่าเด้งขึ้นใหม่
+  if (Number(await within(frame.evaluate(calendarTool, { mode: 'count' }), FRAME_MS, '0')) > 0) {
+    await closePopups(frame);
+    await sleep(450);
+  }
   await within(frame.evaluate(calendarTool, { mode: 'mark' }), FRAME_MS);
   const opened = async () => {
     for (let t = 0; t < 8; t++) {
@@ -1622,7 +1795,12 @@ async function dateStuck(loc, iso) {
   if (!value.trim()) return 'empty';
   const [y, m, d] = iso.split('-').map(Number);
   const found = datesIn(value);
-  if (!found.length) return 'unsure';
+  if (!found.length) {
+    // เดือน/วัน/ปี แบบอเมริกัน (03/14/1995) — datesIn อ่านเป็นวัน/เดือนไม่ได้เพราะไม่มีเดือน 14
+    const us = value.match(/(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})(?!\d)/);
+    if (us && +us[1] === m && +us[2] === d && yearMatches(us[3], y)) return 'ok';
+    return 'unsure';
+  }
   return found.some((x) => sameDay(x, [y, m, d]) || (x.d === m && x.m === d && yearMatches(x.y, y))) ? 'ok' : 'wrong';
 }
 
@@ -1728,18 +1906,32 @@ async function fillBirthDate(page, birthDate, warnings) {
   const unsure = r.sure ? null : `วันเกิดกรอกเป็น ${r.text} (${eraLabel(r.be)}) — ตรวจว่าตรงกับรูปแบบที่เว็บต้องการ`;
 
   // 2. ช่องที่พิมพ์ได้: พิมพ์ทีละตัวแบบคน แล้วอ่านกลับว่าติดไหม (ปฏิทินบางตัวล้างค่าที่พิมพ์ทิ้ง)
-  if (!readOnly) {
+  const typeIt = async () => {
     await typeDate(el, r.text);
     const typed = await dateStuck(el, birthDate);
-    if (typed === 'ok' || (typed === 'unsure' && !q.date)) return finish(unsure);
-  }
-
+    return typed === 'ok' || (typed === 'unsure' && !q.date);
+  };
   // 3. กดเลือกในปฏิทินที่เด้งขึ้นมา (ช่องห้ามพิมพ์ของ Vue/React ที่ใส่ค่าตรง ๆ แล้วเว็บไม่รับ)
-  const ui = await pickFromCalendar(q, birthDate);
-  if (ui === 'ok') {
+  let ui = null;
+  const pickIt = async () => {
+    ui = await pickFromCalendar(q, birthDate);
+    if (ui !== 'ok') return null;
     const picked = await dateStuck(el, birthDate);
-    if (picked === 'ok') return finish();
-    if (picked === 'unsure') return finish(`วันเกิดเลือกจากปฏิทินแล้ว (${await el.inputValue().catch(() => '')}) — ตรวจว่าถูกวัน`);
+    if (picked === 'ok') return 'ok';
+    if (picked === 'unsure') return `วันเกิดเลือกจากปฏิทินแล้ว (${await el.inputValue().catch(() => '')}) — ตรวจว่าถูกวัน`;
+    return null;
+  };
+  // ช่องปฏิทินที่ไม่รู้ว่าใช้ พ.ศ. หรือ ค.ศ. — กดเลือกในปฏิทินก่อน (หัวปฏิทินบอกปีของมันเอง)
+  // พิมพ์ปีแบบเดาผิดแล้วปฏิทินบางตัวรับไปเลย (พิมพ์ 2538 ได้ ค.ศ. 2538) อ่านกลับก็ยังดูเหมือนถูก
+  const calendarFirst = q.date && !r.sure;
+  if (calendarFirst) {
+    const res = await pickIt();
+    if (res) return finish(res === 'ok' ? null : res);
+  }
+  if (!readOnly && (await typeIt())) return finish(unsure);
+  if (!calendarFirst) {
+    const res = await pickIt();
+    if (res) return finish(res === 'ok' ? null : res);
   }
 
   // 4. กดแล้วไม่มีปฏิทินโผล่ = ช่องห้ามพิมพ์ธรรมดา — ใส่ค่าตรง ๆ แต่บอกให้ตรวจ (เว็บ Vue/React อาจไม่รับ)
