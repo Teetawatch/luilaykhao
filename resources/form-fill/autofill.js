@@ -170,7 +170,8 @@ function scanForm() {
       item.setAttribute(Q, id);
       // ตัวเลือกของข้อ (วงกลม/ติ๊ก หรือรายการใน dropdown) — ใช้หาข้อคำนำหน้า/เพศที่หัวข้อไม่ได้เขียนตรง ๆ
       let options = [...item.querySelectorAll('[role="radio"], [role="checkbox"]')].map(label);
-      if (!options.length) options = [...item.querySelectorAll('[role="option"]')].map(label).filter(Boolean);
+      // dropdown: ตัวแรก "เลือก" (data-value ว่าง) ไม่ใช่ตัวเลือก
+      if (!options.length) options = [...item.querySelectorAll('[role="option"]:not([data-value=""])')].map(label).filter(Boolean);
       out.push({ id, title: clean(heading.innerText), kind: 'gform', upload, done: item.hasAttribute(DONE), options: options.slice(0, 80) });
     }
     return out;
@@ -553,7 +554,7 @@ async function clearDone(page, all = true) {
       if (el.getAttribute('aria-checked') === 'true') return true;
       // กล่องคำถามของ Google Form / ช่องเลือกที่ทำเอง — ดูว่าข้างในมีอะไรกรอกไว้ไหม
       return [...el.querySelectorAll('input, textarea')].some((i) => i.type !== 'hidden' && i.value !== '') ||
-        !!el.querySelector('[aria-checked="true"]');
+        !!el.querySelector('[aria-checked="true"], [role="listbox"] [role="option"][aria-selected="true"]:not([data-value=""])');
     };
     document.querySelectorAll('[data-llk-done]').forEach((el) => {
       if (all || !hasValue(el)) el.removeAttribute('data-llk-done');
@@ -1005,20 +1006,60 @@ async function pickChoice(page, box, value) {
   }
 
   const dropdown = box.locator('[role="listbox"]').first();
-  if ((await dropdown.count()) > 0) {
-    await dropdown.click();
-    const options = page.locator('[role="option"]:visible');
-    await options.first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
-    // ตัวแรก "เลือก" มี data-value ว่าง — ไม่มีวันตรง
-    const i = optionIndex(await options.evaluateAll(labelOf).catch(() => []), value);
-    if (i !== -1) {
-      await options.nth(i).click();
-      return true;
-    }
-    await page.keyboard.press('Escape');
-  }
+  if ((await dropdown.count()) > 0) return pickGoogleDropdown(page, dropdown, value);
 
   return false;
+}
+
+/**
+ * Dropdown ของ Google Form — ตัวเลือกทุกตัวอยู่ใน DOM ตลอด (ซ่อนสูง 0) กดแล้วค่อย ๆ กางออก:
+ * ช่วงแรกเห็นแค่ "เลือก" ตัวเดียว ต้องรอให้ตัวที่ต้องการกางเสร็จก่อนค่อยกด แล้วอ่านกลับว่า Google รับจริง
+ */
+async function pickGoogleDropdown(page, dropdown, value) {
+  const options = dropdown.locator('[role="option"]');
+  const read = () =>
+    options.evaluateAll((els) =>
+      els.map((e) => ({
+        // ตัวแรก "เลือก" มี data-value ว่าง — ไม่ใช่คำตอบ
+        label: e.getAttribute('data-value') === '' ? '' : e.getAttribute('data-value') || e.getAttribute('aria-label') || e.innerText || '',
+        selected: e.getAttribute('aria-selected') === 'true',
+        open: e.getBoundingClientRect().height > 0,
+      }))
+    );
+  const chosen = async () => {
+    const list = await read().catch(() => []);
+    const now = list.find((o) => o.selected);
+    return now && now.label ? optionIndex([now.label], value) === 0 : false;
+  };
+
+  const list = await read().catch(() => []);
+  const i = optionIndex(
+    list.map((o) => o.label),
+    value
+  );
+  if (i === -1) return false;
+  if (list[i].selected) return true; // เลือกไว้แล้ว ไม่กดซ้ำ
+
+  const option = options.nth(i);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await dropdown.click({ timeout: 3000 }).catch(() => dropdown.evaluate((el) => el.click()).catch(() => {}));
+    // รอจนตัวเลือกนั้นกางออก (สูงกว่า 0) — ไม่งั้นกดโดนช่องว่าง
+    const until = Date.now() + 3000;
+    while (Date.now() < until) {
+      const box = await option.boundingBox().catch(() => null);
+      if (box && box.height > 0) break;
+      await sleep(80);
+    }
+    await option.click({ timeout: 3000 }).catch(() => {});
+    for (let k = 0; k < 15; k++) {
+      if (await chosen()) return true;
+      await sleep(100);
+    }
+    // ยังกางค้าง/ไม่ติด — ปิดแล้วลองอีกรอบ
+    if ((await dropdown.getAttribute('aria-expanded').catch(() => null)) === 'true') await page.keyboard.press('Escape').catch(() => {});
+    await sleep(200);
+  }
+  return chosen();
 }
 
 const gbox = (q) => q.frame.locator(`[data-llk-q="${q.id}"]`);
@@ -1776,7 +1817,7 @@ async function hasAnswer(q) {
           el.getAttribute('aria-checked') === 'true' ||
           el.matches('input:checked') ||
           (el.tagName === 'SELECT' && el.selectedIndex > 0) ||
-          !!el.querySelector('[aria-checked="true"], input:checked')
+          !!el.querySelector('[aria-checked="true"], input:checked, [role="listbox"] [role="option"][aria-selected="true"]:not([data-value=""])')
       );
     }, q.id),
     FRAME_MS,
