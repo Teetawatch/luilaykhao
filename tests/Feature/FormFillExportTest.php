@@ -380,15 +380,18 @@ class FormFillExportTest extends TestCase
             '01-สมชาย ใจดีมาก/id_card.png',
             '01-สมชาย ใจดีมาก/permit.pdf',
             '01-สมชาย ใจดีมาก/เริ่มกรอกฟอร์ม.bat',
+            '01-สมชาย ใจดีมาก/เริ่มกรอกฟอร์ม.command',
             '02-สมหญิง ใจดี/README.txt',
             '02-สมหญิง ใจดี/autofill.js',
             '02-สมหญิง ใจดี/data.json',
             '02-สมหญิง ใจดี/permit.pdf',
             '02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.bat',
+            '02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.command',
             'README.txt',
             'autofill.js',
             'data.json',
             'เริ่มกรอกฟอร์ม.bat',
+            'เริ่มกรอกฟอร์ม.command',
         ], array_keys($files));
 
         // ทั้งรอบชี้ไฟล์เข้าไปในโฟลเดอร์ · ในโฟลเดอร์ชี้ไฟล์ข้างตัว
@@ -411,9 +414,34 @@ class FormFillExportTest extends TestCase
         $this->assertSame($files['autofill.js'], $files['02-สมหญิง ใจดี/autofill.js']);
         // ตัวเปิดแบบดับเบิลคลิก — cmd ต้องการ CRLF และ ASCII ล้วน (ข้อความไทยอยู่ใน autofill.js)
         $bat = $files['02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.bat'];
-        $this->assertStringContainsString("\r\n:have_bun\r\n", $bat);
+        $this->assertStringContainsString("\r\n:have_runtime\r\n", $bat);
         $this->assertSame(0, preg_match('/(?<!\r)\n/', $bat), 'ทุกบรรทัดลงท้าย CRLF');
         $this->assertTrue(mb_check_encoding($bat, 'ASCII'));
+        // Notepad รุ่นเก่าต้องการ BOM + CRLF จึงจะอ่านไทยได้และขึ้นบรรทัดถูก
+        $readme = $files['README.txt'];
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $readme);
+        $this->assertSame(0, preg_match('/(?<!\r)\n/', $readme), 'README ลงท้าย CRLF');
+        // ตัวเปิดบน Mac — shell script บรรทัด LF ล้วน
+        $command = $files['02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.command'];
+        $this->assertStringStartsWith("#!/bin/bash\n", $command);
+        $this->assertStringNotContainsString("\r", $command);
+    }
+
+    /** Archive Utility คืนสิทธิ์รันจาก ZIP — ไม่มีสิทธิ์รัน ดับเบิลคลิก .command บน Mac ไม่ได้ */
+    public function test_mac_launcher_is_executable_inside_the_zip(): void
+    {
+        [$schedule] = $this->round();
+        $path = app(FormFillExportService::class)->zip($schedule, 'first_name');
+
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        foreach (['เริ่มกรอกฟอร์ม.command', '01-สมชาย ใจดีมาก/เริ่มกรอกฟอร์ม.command'] as $entry) {
+            $this->assertTrue($zip->getExternalAttributesName($entry, $opsys, $attr), $entry);
+            $this->assertSame(\ZipArchive::OPSYS_UNIX, $opsys);
+            $this->assertSame(0755, ($attr >> 16) & 0777, $entry);
+        }
+        $zip->close();
+        @unlink($path);
     }
 
     /** แอป Flutter ส่งทุกไฟล์เป็น application/octet-stream — รูปบัตรจากแอปต้องยังมาใน ZIP */
@@ -457,14 +485,17 @@ class FormFillExportTest extends TestCase
             '01-สมชาย ใจดีมาก/autofill.js',
             '01-สมชาย ใจดีมาก/data.json',
             '01-สมชาย ใจดีมาก/เริ่มกรอกฟอร์ม.bat',
+            '01-สมชาย ใจดีมาก/เริ่มกรอกฟอร์ม.command',
             '02-สมหญิง ใจดี/README.txt',
             '02-สมหญิง ใจดี/autofill.js',
             '02-สมหญิง ใจดี/data.json',
             '02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.bat',
+            '02-สมหญิง ใจดี/เริ่มกรอกฟอร์ม.command',
             'README.txt',
             'autofill.js',
             'data.json',
             'เริ่มกรอกฟอร์ม.bat',
+            'เริ่มกรอกฟอร์ม.command',
         ], array_keys($files));
         $this->assertArrayNotHasKey('idCardFilePath', json_decode($files['data.json'], true)[0]);
     }

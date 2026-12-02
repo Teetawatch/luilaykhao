@@ -37,9 +37,13 @@ class FormFillExportService
 {
     /**
      * ไฟล์ใน resources/form-fill/ ที่แนบไปใน ZIP ทุกครั้ง (ชั้นบนสุด + ทุกโฟลเดอร์คน) —
-     * .bat = ดับเบิลคลิกรันบน Windows ติดตั้ง Bun/playwright-core ครั้งแรกให้เอง
+     * .bat = ดับเบิลคลิกรันบน Windows ติดตั้ง Bun/playwright-core ครั้งแรกให้เอง ·
+     * .command = ตัวเดียวกันบน Mac (ต้องมีสิทธิ์รันใน ZIP ไม่งั้นดับเบิลคลิกไม่ได้)
      */
-    public const TOOL_FILES = ['autofill.js', 'README.txt', 'เริ่มกรอกฟอร์ม.bat'];
+    public const TOOL_FILES = ['autofill.js', 'README.txt', 'เริ่มกรอกฟอร์ม.bat', 'เริ่มกรอกฟอร์ม.command'];
+
+    /** ไฟล์ที่ต้องรันได้บน Mac/Linux — ZIP เก็บสิทธิ์แบบ unix ให้ Archive Utility คืนให้ตอนแตก */
+    private const EXECUTABLE_TOOLS = ['เริ่มกรอกฟอร์ม.command'];
 
     private const GROUPS = [
         'text_fields' => 'ช่องข้อความ',
@@ -112,10 +116,13 @@ class FormFillExportService
         $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
         $zip->addFromString('data.json', $this->json(array_column($people, 'root')));
 
-        // สคริปต์กรอกฟอร์ม + วิธีใช้ ฉบับล่าสุดไปกับข้อมูลทุกครั้ง — แก้ที่ resources/form-fill/
-        $tools = collect(self::TOOL_FILES)
-            ->mapWithKeys(fn (string $name) => [$name => resource_path('form-fill/'.$name)])
-            ->filter(fn (string $source) => is_file($source));
+        $tools = $this->toolFiles();
+        $addTool = function (string $name, string $bytes, string $entry) use ($zip): void {
+            $zip->addFromString($entry, $bytes);
+            if (in_array($name, self::EXECUTABLE_TOOLS, true)) {
+                $zip->setExternalAttributesName($entry, \ZipArchive::OPSYS_UNIX, 0100755 << 16);
+            }
+        };
 
         foreach ($people as $person) {
             $folder = $person['folder'].'/';
@@ -127,18 +134,43 @@ class FormFillExportService
 
             // โฟลเดอร์คนส่งต่อให้คนช่วยได้ทั้งโฟลเดอร์ รันในนั้นได้เลยไม่ต้องหาสคริปต์เพิ่ม —
             // สคริปต์อ่าน data.json ข้างตัวก่อน path ไฟล์ในนั้นก็ชี้ข้างตัว
-            foreach ($tools as $name => $source) {
-                $zip->addFile($source, $folder.$name);
+            foreach ($tools as $name => $bytes) {
+                $addTool($name, $bytes, $folder.$name);
             }
         }
 
-        foreach ($tools as $name => $source) {
-            $zip->addFile($source, $name);
+        foreach ($tools as $name => $bytes) {
+            $addTool($name, $bytes, $name);
         }
 
         $zip->close();
 
         return $path;
+    }
+
+    /**
+     * สคริปต์กรอกฟอร์ม + ตัวเปิด + วิธีใช้ ฉบับล่าสุดไปกับข้อมูลทุกครั้ง — แก้ที่ resources/form-fill/
+     * README.txt ใส่ BOM + CRLF: Notepad รุ่นเก่า (Windows 10 ก่อน 1903) ไม่มี BOM = อ่านไทยเป็นภาษาต่างดาว
+     * และไม่มี CR = ขึ้นบรรทัดเดียวยาว
+     *
+     * @return array<string, string> ชื่อไฟล์ => เนื้อไฟล์
+     */
+    private function toolFiles(): array
+    {
+        $files = [];
+        foreach (self::TOOL_FILES as $name) {
+            $source = resource_path('form-fill/'.$name);
+            if (! is_file($source)) {
+                continue;
+            }
+            $bytes = (string) file_get_contents($source);
+            if (str_ends_with($name, '.txt')) {
+                $bytes = "\xEF\xBB\xBF".preg_replace("/\r?\n/", "\r\n", preg_replace('/^\xEF\xBB\xBF/', '', $bytes));
+            }
+            $files[$name] = $bytes;
+        }
+
+        return $files;
     }
 
     public function zipName(TripSchedule $schedule): string

@@ -16,7 +16,7 @@ const { chromium } = (() => {
     return require('playwright');
   }
 })();
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,9 +30,21 @@ const DEBUG_PORT = 9222;
 const CHROME_URL = `http://127.0.0.1:${DEBUG_PORT}`;
 // โปรไฟล์ Chrome แยกของสคริปต์ ล็อกอินครั้งเดียวแล้วจำไว้ — Chrome ไม่ยอมเปิดพอร์ต
 // 9222 กับโปรไฟล์หลักของเครื่อง · ที่เดียวกับคำสั่งเปิด Chrome เองใน README รุ่นก่อน
-const PROFILE_DIR =
-  process.env.AUTOFILL_PROFILE_DIR ||
-  (process.platform === 'win32' ? 'C:\\chrome-autofill' : path.join(os.homedir(), '.chrome-autofill'));
+// เครื่องที่บริษัทล็อกไว้สร้างโฟลเดอร์ที่ C:\ ไม่ได้ → ใช้โฟลเดอร์ของผู้ใช้แทน (เครื่องที่เคยใช้
+// C:\chrome-autofill อยู่แล้วใช้ที่เดิมต่อ ล็อกอินไม่หาย)
+function profileDir() {
+  if (process.env.AUTOFILL_PROFILE_DIR) return process.env.AUTOFILL_PROFILE_DIR;
+  if (process.platform !== 'win32') return path.join(os.homedir(), '.chrome-autofill');
+  const classic = 'C:\\chrome-autofill';
+  try {
+    fs.mkdirSync(classic, { recursive: true });
+    fs.accessSync(classic, fs.constants.W_OK);
+    return classic;
+  } catch {
+    return path.join(process.env.LOCALAPPDATA || os.homedir(), 'luilaykhao-autofill', 'chrome-profile');
+  }
+}
+const PROFILE_DIR = profileDir();
 const LAST_FORM_FILE = path.join(PROFILE_DIR, 'last-form-url.txt');
 
 // คำในหัวข้อคำถาม — ลองทีละคำตามลำดับ เจอคำไหนก่อนใช้คำนั้น (คำเจาะจงไว้หน้า คำกว้างไว้ท้าย)
@@ -211,6 +223,17 @@ function scanForm() {
   const groups = [];
   const byKey = new Map();
   const formNo = (el) => (el.form ? [...document.forms].indexOf(el.form) : -1);
+  // วงกลมที่ไม่มี name (เว็บ React/Vue มักไม่ใส่) — รวมตัวที่อยู่ในกรอบเดียวกันเป็นข้อเดียว:
+  // กรอบเล็กสุดที่มีวงกลมไม่มีชื่อมากกว่าหนึ่งตัวและไม่มีช่องชนิดอื่นปน
+  const unnamedRadioBox = (el) => {
+    let a = el.parentElement;
+    for (let up = 0; up < 4 && a && a !== document.body; up++, a = a.parentElement) {
+      const inside = [...a.querySelectorAll(SEL)].filter((c) => set.has(c));
+      if (inside.some((c) => typeOf(c) !== 'radio' || c.name)) return el;
+      if (inside.length > 1) return a;
+    }
+    return el;
+  };
   for (const el of controls) {
     const t = typeOf(el);
     const role = el.tagName === 'INPUT' ? '' : el.getAttribute('role') || '';
@@ -218,7 +241,7 @@ function scanForm() {
     let key = null;
     if (t === 'radio' || role === 'radio') {
       kind = 'radio';
-      key = t === 'radio' ? (el.name ? `r${formNo(el)}:${el.name}` : el) : el.closest('[role="radiogroup"]') || el.parentElement;
+      key = t === 'radio' ? (el.name ? `r${formNo(el)}:${el.name}` : unnamedRadioBox(el)) : el.closest('[role="radiogroup"]') || el.parentElement;
     } else if (t === 'checkbox' || role === 'checkbox') {
       kind = 'checkbox';
       key = t === 'checkbox' && el.name ? `c${formNo(el)}:${el.name}` : el.closest('[role="group"], fieldset') || el;
@@ -380,18 +403,53 @@ function scanForm() {
   return out;
 }
 
-/** ทุกข้อในทุกเฟรมของหน้า (บางเว็บวางฟอร์มไว้ใน iframe) */
+/**
+ * รอไม่เกิน ms แล้วใช้ fallback — evaluate ของ Playwright ไม่มี timeout ของมันเอง เฟรมที่
+ * โหลดค้าง (โฆษณา/แผนที่/วิดีโอ ที่เซิร์ฟเวอร์ไม่ตอบ) ทำให้สคริปต์ค้างทั้งหน้าไม่รู้จบ
+ */
+function within(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallback),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+const FRAME_MS = 2500;
+const TIMED_OUT = Symbol('timed-out');
+// iframe ที่ค้างไปแล้วครั้งหนึ่ง → ข้าม 1 นาที หรือจนกว่าจะเปลี่ยนหน้า (url เปลี่ยน) ไม่งั้นทุกช่อง
+// ต้องรอมันใหม่ · หน้าหลักไม่เคยถูกข้าม (เว็บหนัก ๆ อาจช้าแค่ตอนเพิ่งโหลด)
+const stuckFrames = new WeakMap();
+const STUCK_SKIP_MS = 60000;
+
+/** เฟรมที่ถามได้ — ไม่ปิดไปแล้ว และไม่ใช่ iframe ที่เพิ่งค้างอยู่ที่หน้าเดิม */
+function liveFrames(page) {
+  return page.frames().filter((f) => {
+    if (f.isDetached()) return false;
+    const s = stuckFrames.get(f);
+    return !s || s.url !== f.url() || Date.now() > s.until;
+  });
+}
+
+/** evaluate ในเฟรม รอไม่เกิน FRAME_MS — iframe ที่ค้างถูกจำไว้ แล้วคืน fallback */
+async function inFrame(frame, fn, arg, fallback) {
+  const r = await within(frame.evaluate(fn, arg), FRAME_MS, TIMED_OUT);
+  if (r !== TIMED_OUT) return r;
+  if (frame.parentFrame()) stuckFrames.set(frame, { url: frame.url(), until: Date.now() + STUCK_SKIP_MS });
+  return fallback;
+}
+
+/** ทุกข้อในทุกเฟรมของหน้า (บางเว็บวางฟอร์มไว้ใน iframe) — ทุกเฟรมพร้อมกัน เฟรมที่ค้างถูกข้าม */
 async function scanAll(page) {
+  const frames = liveFrames(page);
+  // เฟรมที่กำลังโหลด/ปิดไปแล้ว/ค้าง = ไม่มีข้อ
+  const found = await Promise.all(frames.map((frame) => inFrame(frame, scanForm, undefined, [])));
   const out = [];
-  for (const frame of page.frames()) {
-    let found;
-    try {
-      found = await frame.evaluate(scanForm);
-    } catch {
-      continue; // เฟรมที่กำลังโหลด/ปิดไปแล้ว
-    }
-    for (const q of found) out.push({ ...q, frame, page });
-  }
+  frames.forEach((frame, i) => {
+    for (const q of found[i] || []) out.push({ ...q, frame, page });
+  });
   return out;
 }
 
@@ -430,13 +488,14 @@ function pick(questions, keywords, { require = [], exclude = [], upload = false,
 }
 
 async function markDone(q) {
-  await q.frame
-    .evaluate((id) => {
+  await within(
+    q.frame.evaluate((id) => {
       document
         .querySelectorAll(`[data-llk-q="${id}"], [data-llk-c="${id}"]`)
         .forEach((el) => el.setAttribute('data-llk-done', '1'));
-    }, q.id)
-    .catch(() => {});
+    }, q.id),
+    FRAME_MS
+  );
 }
 
 /**
@@ -446,24 +505,21 @@ async function markDone(q) {
  *   all = true   ลืมทั้งหมด กรอกทับของเดิม (พิมพ์เลขตามด้วย !)
  */
 async function clearDone(page, all = true) {
-  for (const frame of page.frames()) {
-    await frame
-      .evaluate((all) => {
-        const hasValue = (el) => {
-          if (el.matches('input[type="radio"], input[type="checkbox"]')) return el.checked;
-          if (el.tagName === 'SELECT') return el.selectedIndex > 0;
-          if (el.matches('input, textarea')) return el.value !== '' || (el.type === 'file' && el.files.length > 0);
-          if (el.getAttribute('aria-checked') === 'true') return true;
-          // กล่องคำถามของ Google Form / ช่องเลือกที่ทำเอง — ดูว่าข้างในมีอะไรกรอกไว้ไหม
-          return [...el.querySelectorAll('input, textarea')].some((i) => i.type !== 'hidden' && i.value !== '') ||
-            !!el.querySelector('[aria-checked="true"]');
-        };
-        document.querySelectorAll('[data-llk-done]').forEach((el) => {
-          if (all || !hasValue(el)) el.removeAttribute('data-llk-done');
-        });
-      }, all)
-      .catch(() => {});
-  }
+  const forget = (all) => {
+    const hasValue = (el) => {
+      if (el.matches('input[type="radio"], input[type="checkbox"]')) return el.checked;
+      if (el.tagName === 'SELECT') return el.selectedIndex > 0;
+      if (el.matches('input, textarea')) return el.value !== '' || (el.type === 'file' && el.files.length > 0);
+      if (el.getAttribute('aria-checked') === 'true') return true;
+      // กล่องคำถามของ Google Form / ช่องเลือกที่ทำเอง — ดูว่าข้างในมีอะไรกรอกไว้ไหม
+      return [...el.querySelectorAll('input, textarea')].some((i) => i.type !== 'hidden' && i.value !== '') ||
+        !!el.querySelector('[aria-checked="true"]');
+    };
+    document.querySelectorAll('[data-llk-done]').forEach((el) => {
+      if (all || !hasValue(el)) el.removeAttribute('data-llk-done');
+    });
+  };
+  await Promise.all(liveFrames(page).map((frame) => inFrame(frame, forget, all)));
 }
 
 // ====== เทียบตัวเลือก ======
@@ -539,7 +595,10 @@ const optionAt = (q, i) => q.frame.locator(`[data-llk-o="${q.id}:${i}"]`);
 
 /** พิมพ์ลงช่อง — ช่องที่ล็อกให้เลือกจากปฏิทินเท่านั้น (readonly) ใส่ค่าตรง ๆ แล้วบอกหน้าเว็บว่าเปลี่ยนแล้ว */
 async function setValue(loc, value) {
+  // ช่อง readonly — fill() รอจนหมดเวลาก่อนยอมแพ้ (ช้าไปช่องละหลายวินาที) ใส่ค่าตรง ๆ เลย
+  const typable = await within(loc.evaluate((el) => !el.readOnly && !el.disabled), FRAME_MS, true);
   try {
+    if (!typable) throw new Error('readonly');
     await loc.fill(value, { timeout: 4000 });
     return true;
   } catch {
@@ -605,10 +664,20 @@ async function chooseOption(q, value) {
   const i = optionIndex(q.options, value);
   if (i === -1) return false;
   const loc = optionAt(q, i);
-  const checked = await loc
-    .evaluate((el) => el.checked === true || el.getAttribute('aria-checked') === 'true')
-    .catch(() => false);
-  if (checked) return true; // รันซ้ำหน้าเดิมไม่ติ๊กออก
+  // วงกลม/ช่องติ๊กของ HTML จริง: คลิกในหน้าเว็บตรง ๆ — เว็บส่วนใหญ่ซ่อนตัวจริงไว้ใต้ป้ายที่แต่งหน้าตา
+  // คลิกแบบเมาส์ของ Playwright จะรอให้ "ไม่มีอะไรบัง" จนหมดเวลาข้อละ 3 วินาที
+  // (รันซ้ำหน้าเดิม: ติ๊กอยู่แล้วไม่คลิก ไม่ติ๊กออก)
+  const state = await within(
+    loc.evaluate((el) => {
+      if (el.checked === true || el.getAttribute('aria-checked') === 'true') return 'checked';
+      if (el.tagName !== 'INPUT') return 'custom';
+      el.click();
+      return el.checked ? 'checked' : 'custom';
+    }),
+    FRAME_MS,
+    'custom'
+  );
+  if (state === 'checked') return true;
   if (await loc.isVisible().catch(() => false)) {
     try {
       await loc.click({ timeout: 3000 });
@@ -1265,7 +1334,11 @@ function printHelp() {
   console.log('     หลายคน เช่น 1-4   = กรอกต่อกันในหน้าเดียว (เว็บที่มีช่องของหลายคนในหน้าเดียว)');
   console.log('     เลขตามด้วย ! เช่น 3! = กรอกทับช่องที่มีข้อมูลอยู่แล้ว (ปกติสคริปต์ข้ามช่องที่กรอกไว้)');
   console.log('     ลิงก์ https://...  = เปิดลิงก์นั้นในแท็บที่เปิดอยู่');
-  console.log('     a = เปิดแท็บละคน ทุกคน (Google Form) · l = ดูรายชื่อ · q = ออก');
+  console.log('     a = เปิดแท็บละคน ทุกคน (Google Form) · u = เปิดฟอร์มที่ใช้ครั้งก่อน · l = ดูรายชื่อ · q = ออก');
+  if (process.platform === 'win32') {
+    // QuickEdit ของหน้าต่างดำ: คลิกในหน้าต่าง = Windows หยุดสคริปต์ไว้จนกว่าจะกดปุ่ม ดูเหมือนค้าง
+    console.log('   ⚠️ ระหว่างกรอกอย่าคลิกในหน้าต่างดำนี้ — Windows จะหยุดสคริปต์ไว้ ถ้าเผลอคลิกให้กด Esc');
+  }
 }
 
 /** "3" "1-4" "1,3,5" → ตำแหน่งในรายชื่อ (เริ่ม 0) · null = อ่านไม่ออก */
@@ -1286,21 +1359,48 @@ function parseSelection(answer, count) {
 
 /** Chrome ก่อน ไม่มีค่อยใช้ Edge — Edge เป็น Chromium และมีในทุก Windows 10/11 */
 function browserCandidates() {
+  // AUTOFILL_BROWSER = ชี้ chrome.exe เอง (Chrome แบบพกพา/ติดตั้งที่แปลก ๆ)
+  const custom = process.env.AUTOFILL_BROWSER ? [process.env.AUTOFILL_BROWSER] : [];
   if (process.platform === 'win32') {
     const env = process.env;
-    const roots = [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env['ProgramFiles(x86)'], env.LOCALAPPDATA].filter(Boolean);
+    const roots = [env.PROGRAMFILES, env.ProgramW6432, env['PROGRAMFILES(X86)'], env['ProgramFiles(x86)'], env.LOCALAPPDATA].filter(Boolean);
     return [
+      ...custom,
       ...roots.map((r) => path.join(r, 'Google', 'Chrome', 'Application', 'chrome.exe')),
+      ...registryApp('chrome.exe'),
       ...roots.map((r) => path.join(r, 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
+      ...registryApp('msedge.exe'),
     ];
   }
   if (process.platform === 'darwin') {
+    const apps = ['/Applications', path.join(os.homedir(), 'Applications')];
     return [
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      ...custom,
+      ...apps.map((a) => path.join(a, 'Google Chrome.app/Contents/MacOS/Google Chrome')),
+      ...apps.map((a) => path.join(a, 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge')),
+      ...apps.map((a) => path.join(a, 'Chromium.app/Contents/MacOS/Chromium')),
     ];
   }
-  return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  return [...custom, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+}
+
+/** ที่ติดตั้งจริงตามที่ Windows จดไว้ (App Paths) — Chrome/Edge ที่ไม่ได้อยู่ใน Program Files */
+function registryApp(exe) {
+  const out = [];
+  for (const hive of ['HKCU', 'HKLM']) {
+    try {
+      const r = spawnSync('reg', ['query', `${hive}\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${exe}`, '/ve'], {
+        encoding: 'utf8',
+        timeout: 3000,
+        windowsHide: true,
+      });
+      const m = String(r.stdout || '').match(/REG_(?:EXPAND_)?SZ\s+(.+)/);
+      if (m) out.push(m[1].trim().replace(/^"|"$/g, '').replace(/%([^%]+)%/g, (_, v) => process.env[v] || ''));
+    } catch {
+      // ไม่มี reg.exe / ไม่มีคีย์ — ใช้ที่ทางปกติ
+    }
+  }
+  return out;
 }
 
 async function debugPortUp() {
@@ -1366,7 +1466,7 @@ async function activePage(context) {
 
   const states = await Promise.all(
     pages.map((p) =>
-      p.evaluate(() => [document.visibilityState === 'visible', document.hasFocus()]).catch(() => [false, false])
+      within(p.evaluate(() => [document.visibilityState === 'visible', document.hasFocus()]), FRAME_MS, [false, false])
     )
   );
   const focused = pages.filter((_, i) => states[i][1]);
@@ -1377,7 +1477,7 @@ async function activePage(context) {
   const list = visible.length ? visible : pages;
   console.log('\nเปิดอยู่หลายแท็บ — จะกรอกแท็บไหน');
   for (const [i, p] of list.entries()) {
-    console.log(`   ${i + 1}. ${(await p.title().catch(() => '')) || p.url()}`);
+    console.log(`   ${i + 1}. ${(await within(p.title(), FRAME_MS, '')) || p.url()}`);
   }
   const n = Number(await ask('เลขแท็บ > '));
   return list[n - 1] || null;
@@ -1385,16 +1485,16 @@ async function activePage(context) {
 
 /** แท็บที่ยังไม่มีใครกรอกอะไร — แท็บที่กรอกค้างไว้ไม่ยุ่ง เปิดแท็บใหม่แทน */
 async function isBlank(page) {
-  try {
-    return await page.evaluate(
+  return within(
+    page.evaluate(
       () =>
         ![...document.querySelectorAll('input, textarea')].some(
           (el) => !['hidden', 'radio', 'checkbox', 'submit', 'button'].includes(el.type) && el.value
         ) && !document.querySelector('[aria-checked="true"], input:checked')
-    );
-  } catch {
-    return false;
-  }
+    ),
+    FRAME_MS,
+    false
+  );
 }
 
 /** รอจนหน้าเว็บมีช่องให้กรอก (หน้าเพิ่งโหลด / เว็บที่วาดฟอร์มทีหลัง) */
@@ -1438,7 +1538,7 @@ async function fillHere(context, people, indices, done, overwrite = false) {
   rememberFormUrl(page.url());
   await clearDone(page, overwrite);
 
-  console.log(`🚀 กรอกลงหน้า: ${(await page.title().catch(() => '')) || page.url()}`);
+  console.log(`🚀 กรอกลงหน้า: ${(await within(page.title(), FRAME_MS, '')) || page.url()}`);
   for (const i of indices) {
     if (await fillOne(page, people[i], i)) done.add(i);
   }
@@ -1510,17 +1610,31 @@ async function main() {
   printMissing(people);
 
   // 2. เชื่อมต่อกับ Chrome พอร์ต 9222 — ยังไม่ได้เปิดไว้ สคริปต์เปิดให้เอง
-  if (!(await ensureBrowser())) return;
-  let browser;
-  try {
-    browser = await chromium.connectOverCDP(CHROME_URL);
-  } catch {
-    console.log('❌ ต่อ Chrome ไม่ได้ — ปิดหน้าต่าง Chrome ที่สคริปต์เปิดไว้ แล้วลองใหม่');
-    return;
-  }
+  //    เผลอปิดหน้าต่าง Chrome ระหว่างทาง → คำสั่งถัดไปเปิดใหม่และต่อให้เอง ไม่ต้องปิดหน้าต่างดำ
+  let browser = null;
+  let context = null;
+  const connect = async () => {
+    if (browser && browser.isConnected()) return true;
+    const again = browser !== null;
+    if (again) console.log('🌐 หน้าต่าง Chrome ถูกปิดไป — กำลังเปิดใหม่');
+    if (!(await ensureBrowser())) return false;
+    try {
+      browser = await chromium.connectOverCDP(CHROME_URL, { timeout: 20000 });
+    } catch {
+      browser = null;
+      console.log('❌ ต่อ Chrome ไม่ได้ — ปิดหน้าต่าง Chrome ที่สคริปต์เปิดไว้ แล้วลองใหม่');
+      return false;
+    }
+    context = browser.contexts()[0] || (await browser.newContext());
+    if (again) {
+      const last = lastFormUrl();
+      console.log(last ? `   พิมพ์ u = เปิดฟอร์มเดิมอีกครั้ง (${last})` : '   เปิดหน้าลงทะเบียนอีกครั้ง แล้วพิมพ์คำสั่งใหม่');
+    }
+    return true;
+  };
+  if (!(await connect())) return;
 
   try {
-    const context = browser.contexts()[0];
     const done = new Set();
     printPeople(people, done);
     printHelp();
@@ -1539,7 +1653,10 @@ async function main() {
         if (cmd === 'l') {
           printPeople(people, done);
           printHelp();
-        } else if (cmd === 'a') {
+          continue;
+        }
+        if (!(await connect())) continue;
+        if (cmd === 'a') {
           const left = people.map((_, i) => i).filter((i) => !done.has(i));
           await fillInTabs(context, people, left.length ? left : people.map((_, i) => i), done);
         } else if (cmd === 'u' && lastFormUrl()) {
@@ -1563,7 +1680,7 @@ async function main() {
     }
   } finally {
     // ตัดการเชื่อมต่อ ปล่อยแท็บทั้งหมดค้างไว้ใน Chrome
-    await browser.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
   }
 }
 
