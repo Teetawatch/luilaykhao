@@ -45,6 +45,8 @@ class User extends Authenticatable
             'self_reported_max_elevation_m' => 'integer',
             'hiking_baseline_updated_at' => 'datetime',
             'marketing_push_enabled' => 'boolean',
+            // หมวดแจ้งเตือนที่ลูกค้าปิดเอง (booking/payment/reminder/tracking) — ดู NotificationPreferenceService
+            'notification_preferences' => 'array',
             'public_profile_enabled' => 'boolean',
             // แชทแปลอัตโนมัติ — ปิดแล้วห้องไม่แปลเผื่อคนนี้ (ยังกดแปลทีละข้อความได้)
             'chat_auto_translate' => 'boolean',

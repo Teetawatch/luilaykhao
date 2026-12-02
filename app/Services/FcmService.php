@@ -59,6 +59,11 @@ class FcmService
 
     public function sendNotification(SmartNotification $notification): void
     {
+        // ลูกค้าปิดหมวดนี้ไว้ (บัญชี → การแจ้งเตือน) — แถวในหน้าแจ้งเตือนยังอยู่ ไม่เด้ง push
+        if (! app(NotificationPreferenceService::class)->allows((int) $notification->user_id, $notification->type)) {
+            return;
+        }
+
         $tokens = FcmToken::where('user_id', $notification->user_id)
             ->where('is_active', true)
             ->pluck('token');
@@ -102,6 +107,22 @@ class FcmService
         }
 
         $notifications = collect($notifications);
+        // ทั้งชุดเป็นประเภทเดียวกันแทบเสมอ แต่คัดตามประเภทของแต่ละแถวเผื่อไว้
+        $preferences = app(NotificationPreferenceService::class);
+        $notifications = $notifications
+            ->groupBy('type')
+            ->flatMap(function ($group, $type) use ($preferences) {
+                $allowed = array_flip($preferences->allowedUserIds(
+                    $group->pluck('user_id')->map(fn ($id) => (int) $id)->all(),
+                    (string) $type,
+                ));
+
+                return $group->filter(fn (SmartNotification $n) => isset($allowed[(int) $n->user_id]));
+            })
+            ->values();
+        if ($notifications->isEmpty()) {
+            return;
+        }
         $tokensByUser = FcmToken::whereIn('user_id', $notifications->pluck('user_id')->unique()->all())
             ->where('is_active', true)
             ->get(['user_id', 'token'])
@@ -309,6 +330,10 @@ class FcmService
      */
     public function sendToUser(int $userId, string $title, string $body, array $data = [], array $display = []): void
     {
+        if (! app(NotificationPreferenceService::class)->allows($userId, $data['type'] ?? null)) {
+            return;
+        }
+
         $tokens = FcmToken::where('user_id', $userId)
             ->where('is_active', true)
             ->pluck('token');

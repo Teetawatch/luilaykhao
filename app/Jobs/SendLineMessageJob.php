@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\SmartNotification;
 use App\Services\LineMessagingService;
+use App\Services\NotificationPreferenceService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -33,6 +34,11 @@ class SendLineMessageJob implements ShouldQueue
 
         if (! $notification) {
             return; // ผู้ใช้ลบการแจ้งเตือนทิ้งระหว่างรอคิว
+        }
+
+        // ลูกค้าปิดหมวดนี้ไว้ในแอป — ไม่ส่งทาง LINE แทนด้วย
+        if (! app(NotificationPreferenceService::class)->allows((int) $notification->user_id, $notification->type)) {
+            return;
         }
 
         $line->sendNotification($notification);

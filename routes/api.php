@@ -391,6 +391,10 @@ Route::prefix('v1')->group(function () {
         // วิดเจ็ตหน้าโฮม — ทริปถัดไป + ยอดที่ต้องจ่ายงวดหน้า (แอปเขียนต่อให้ฝั่ง native)
         Route::get('me/home-widget', [HomeWidgetController::class, 'show']);
 
+        // หมวดแจ้งเตือนที่ลูกค้าปิดเอง — เซิร์ฟเวอร์งด push/LINE ของหมวดนั้น (NotificationPreferenceService)
+        Route::get('me/notification-preferences', [NotificationController::class, 'preferences']);
+        Route::put('me/notification-preferences', [NotificationController::class, 'updatePreferences'])->middleware('throttle:30,1');
+
         // AI ผู้ช่วยส่วนตัว — ถามเรื่องการจองของตัวเอง (คนละตัวกับ /concierge ที่แนะนำทริป)
         Route::get('me/assistant/suggestions', [MyTripAssistantController::class, 'suggestions']);
         Route::post('me/assistant', [MyTripAssistantController::class, 'ask'])

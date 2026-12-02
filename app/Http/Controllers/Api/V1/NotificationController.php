@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\FcmToken;
 use App\Models\SmartNotification;
+use App\Models\User;
+use App\Services\NotificationPreferenceService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -143,5 +145,39 @@ class NotificationController extends Controller
             ->update(['is_active' => false]);
 
         return $this->success(null, 'ยกเลิกอุปกรณ์รับแจ้งเตือนสำเร็จ');
+    }
+
+    /**
+     * หมวดแจ้งเตือนที่เปิด/ปิด (บัญชี → การแจ้งเตือน) — `customized` = เคยตั้งแล้ว
+     * แอปรุ่นก่อนเก็บค่าไว้แค่ในเครื่อง ถ้ายังไม่เคยตั้งบนเซิร์ฟเวอร์ แอปจะส่งค่าในเครื่องขึ้นมาครั้งเดียว
+     */
+    public function preferences(Request $request, NotificationPreferenceService $preferences): JsonResponse
+    {
+        return $this->success($this->preferencePayload($request->user(), $preferences));
+    }
+
+    public function updatePreferences(Request $request, NotificationPreferenceService $preferences): JsonResponse
+    {
+        $rules = [];
+        foreach (NotificationPreferenceService::CATEGORIES as $category) {
+            $rules[$category] = ['sometimes', 'boolean'];
+        }
+        $validated = $request->validate($rules);
+
+        $preferences->update($request->user(), $validated);
+
+        return $this->success(
+            $this->preferencePayload($request->user()->refresh(), $preferences),
+            'บันทึกการตั้งค่าการแจ้งเตือนแล้ว',
+        );
+    }
+
+    /** @return array{preferences: array<string, bool>, customized: bool} */
+    private function preferencePayload(User $user, NotificationPreferenceService $preferences): array
+    {
+        return [
+            'preferences' => $preferences->forUser($user),
+            'customized' => $preferences->isCustomized($user),
+        ];
     }
 }
