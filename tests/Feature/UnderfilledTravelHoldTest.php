@@ -23,6 +23,7 @@ use App\Services\SmsService;
 use App\Services\TripBriefService;
 use App\Services\TripChatTimelineService;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
@@ -208,6 +209,24 @@ class UnderfilledTravelHoldTest extends TestCase
         // ยืนยันแล้วลงห้องตามปกติ (ยังอยู่ในช่วงผ่อนผันของข้อความ)
         $this->confirm($held);
         $this->assertContains('countdown_7d', $timeline->syncFor($held->fresh()));
+    }
+
+    public function test_chat_intro_invite_waits_until_the_round_is_sure_to_go(): void
+    {
+        // 09-13 = D-3 · ชวนแนะนำตัวตอน 12:00 ของวันที่ 10
+        $at = CarbonImmutable::parse('2026-09-10 12:30', 'Asia/Bangkok');
+        $held = $this->schedule(3, '2026-09-13');
+        $this->booking($held);
+        $this->booking($held);
+        $timeline = app(TripChatTimelineService::class);
+
+        // "อีก 3 วันได้เจอกันแล้ว" ไม่ลงห้องที่ยังไม่ครบขั้นต่ำ
+        $this->assertNotContains('intro_3d', $timeline->syncFor($held, $at));
+        $this->assertFalse(ChatMessage::where('schedule_id', $held->id)->where('system_key', 'intro_3d')->exists());
+
+        // ทีมงานยืนยันออกแล้ว (ยังอยู่ในช่วงผ่อนผัน) → ลงห้องตามปกติ
+        $this->confirm($held);
+        $this->assertContains('intro_3d', $timeline->syncFor($held->fresh(), $at->addHour()));
     }
 
     // ── แจ้งคนไม่ครบในห้องแชท ──────────────────────────────────────────

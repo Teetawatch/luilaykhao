@@ -83,7 +83,9 @@ class ChatSocialTest extends TestCase
     public function test_timeline_invites_intros_three_days_before_with_a_cta(): void
     {
         $departure = now('Asia/Bangkok')->addDays(3)->toDateString();
+        // รอบที่ยืนยันออกแล้ว — รอบที่ยังไม่ครบขั้นต่ำไม่ได้ข้อความนี้ (UnderfilledTravelHoldTest)
         $schedule = $this->tripSchedule(['departure_date' => $departure, 'return_date' => $departure]);
+        $schedule->forceFill(['departure_confirmed_at' => now()])->save();
         [$a] = $this->party($schedule, ['เอ']);
         $this->party($schedule, ['บี']);
 
