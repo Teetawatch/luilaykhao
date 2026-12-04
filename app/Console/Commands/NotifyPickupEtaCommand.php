@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\SmartNotification;
 use App\Models\TripSchedule;
 use App\Services\Maps\VehicleEtaService;
+use App\Services\PickupDelayService;
 use App\Services\VehicleLocationService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -28,7 +29,7 @@ class NotifyPickupEtaCommand extends Command
     /** ถือว่าตำแหน่งรถใช้ไม่ได้ถ้าเก่ากว่านี้ (นาที) */
     private const STALE_AFTER_MINUTES = 20;
 
-    public function handle(VehicleEtaService $etaService): int
+    public function handle(VehicleEtaService $etaService, PickupDelayService $delays): int
     {
         $schedules = TripSchedule::with('trip')
             // เทียบกับวันออกรถจริง — รอบที่รถออกคืนก่อนวันทริปจะรับลูกค้าในวันก่อนหน้า
@@ -50,8 +51,12 @@ class NotifyPickupEtaCommand extends Command
         }
 
         $sent = 0;
+        $late = 0;
 
         foreach ($schedules as $schedule) {
+            // "รถจะถึงช้ากว่านัด" — คิดจาก ETA ร่วมล้วน ๆ จึงไม่ต้องรอพิกัดข้างล่าง
+            $late += $delays->notifySchedule($schedule);
+
             $location = $this->vehicleLocation($schedule->vehicle_id);
             if (! $location) {
                 continue;
@@ -90,7 +95,11 @@ class NotifyPickupEtaCommand extends Command
                     continue;
                 }
 
-                if ($this->dispatchNotification($booking, $schedule, $point->pickup_location, $minutes, $stage)) {
+                // รถช้ากว่านัด — บอกไว้ในบรรทัดเดียวกัน ลูกค้าที่เพิ่งได้ ETA ครั้งแรกตอนรถ
+                // เหลือไม่ถึง 20 นาทีจะไม่เคยได้ push "ช้ากว่านัด" แยก
+                $delay = $stage === 'arrived' ? null : $delays->delayFor($schedule, $point);
+
+                if ($this->dispatchNotification($booking, $schedule, $point->pickup_location, $minutes, $stage, $delay)) {
                     $sent++;
                 }
             }
@@ -98,6 +107,9 @@ class NotifyPickupEtaCommand extends Command
 
         if ($sent > 0) {
             $this->info("Sent {$sent} pickup ETA notification(s).");
+        }
+        if ($late > 0) {
+            $this->info("Sent {$late} running-late notification(s).");
         }
 
         return self::SUCCESS;
@@ -150,6 +162,7 @@ class NotifyPickupEtaCommand extends Command
         ?string $pickupName,
         int $minutes,
         string $stage,
+        ?array $delay = null,
     ): bool {
         $cacheKey = "eta_notified:{$booking->id}:{$stage}";
         if (Cache::has($cacheKey)) {
@@ -168,6 +181,10 @@ class NotifyPickupEtaCommand extends Command
         } else {
             $title = 'รถใกล้ถึงจุดรับแล้ว 🚐';
             $body = "รถของทริป \"$tripTitle\" จะถึง$place ในอีกประมาณ $minutes นาที เตรียมตัวได้เลย";
+        }
+
+        if ($delay !== null) {
+            $body .= ' ('.PickupDelayService::shortNote($delay).')';
         }
 
         SmartNotification::send(

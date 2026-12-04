@@ -245,6 +245,21 @@ class TripActivityService
         $copy = $this->copyFor($stage, $anchor, $departTime, $pickupTime, $etaMinutes, $pickupName, $booking, $viewer);
         $progress = $this->progress($stage, $anchor, $etaMinutes);
 
+        // รถจะถึงช้ากว่านัด — ลูกค้าเห็นเวลานัดบนการ์ดมาตั้งแต่เช้า ถ้าไม่บอกว่ารถช้า
+        // เขาจะไปยืนรอตรงเวลานัดเปล่า ๆ (ETA เดียวกับ push "รถจะถึงช้ากว่านัด")
+        $delay = in_array($stage, ['enroute', 'approaching', 'arriving'], true) && $viewer->pin === null
+            ? app(PickupDelayService::class)->delayFor($schedule, $viewer->point)
+            : null;
+        if ($delay && $stage !== 'arriving') {
+            $copy['detail'] .= ' · '.PickupDelayService::shortNote($delay);
+        }
+
+        // วันเดินทางตรงช่วงหยุดยาว — ก่อนรถส่งพิกัดมา บอกไว้ก่อนว่ารถอาจช้ากว่านัด
+        if ($stage === 'preparing' && app(HolidayRushService::class)->forSchedule($schedule)) {
+            [$rushFrom, $rushTo] = HolidayRushService::delayRange();
+            $copy['detail'] .= " · หยุดยาว รถอาจช้า {$rushFrom}–{$rushTo} นาที";
+        }
+
         if ($stage === 'onboard') {
             // ส่งถึงจุดส่งมาพักหนึ่งแล้ว — ทริปจบจริง เก็บการ์ดออกจากหน้าจอล็อก
             // แทนที่จะแช่ "ถึงจุดส่งแล้ว" ไว้จนเที่ยงคืน
@@ -279,6 +294,9 @@ class TripActivityService
             'vehicle_label' => $this->vehicleLabel($schedule),
             ...$this->vehicleCard($schedule, $stage, $etaMinutes),
             ...$this->arrivalCard($booking, $viewer, $schedule, $stage, $pickupAt),
+            // ช้ากว่านัดกี่นาที + เวลาที่คาดว่าจะถึง (ปัด 5 นาที) — แอปแต่งข้อความเองตามภาษา
+            'late_minutes' => $delay['late_minutes'] ?? null,
+            'late_expected_at' => isset($delay['expected_at']) ? $delay['expected_at']->toIso8601String() : null,
             'updated_at' => now()->toIso8601String(),
         ]);
     }

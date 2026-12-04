@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\HolidayRushService;
 use App\Support\AppLocale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,13 @@ class PublicHoliday extends Model
             'is_active' => 'boolean',
             'name_locked' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // ป้าย "วันหยุดยาว รถอาจช้า" บนใบจองแคชตามวัน — แก้ตารางวันหยุดแล้วต้องเห็นทันที
+        static::saved(fn () => HolidayRushService::flush());
+        static::deleted(fn () => HolidayRushService::flush());
     }
 
     public function scopeActive(Builder $query): Builder

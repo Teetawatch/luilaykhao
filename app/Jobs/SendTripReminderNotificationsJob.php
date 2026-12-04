@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Booking;
 use App\Models\SmartNotification;
+use App\Services\HolidayRushService;
 use App\Services\TripFactsService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -70,6 +71,13 @@ class SendTripReminderNotificationsJob implements ShouldQueue
                     $body = "{$tripTitle} ออกเดินทางพรุ่งนี้{$timeNote}";
                     $body .= $facts !== '' ? " · {$facts}" : '';
                     $body .= ' อย่าลืมเช็กรายการสิ่งที่ต้องเตรียมให้พร้อม';
+
+                    // ตรงช่วงหยุดยาว รถไปถึงจุดรับช้ากว่านัดทุกครั้ง — บอกไว้ตั้งแต่คืนก่อน
+                    // ลูกค้าจะได้ไม่รู้สึกว่าโดนเบี้ยวนัดตอนยืนรอ
+                    $rushes = app(HolidayRushService::class);
+                    if ($rush = $rushes->forSchedule($booking->schedule)) {
+                        $body .= ' · '.$rushes->noteFor($rush).' ระหว่างรอดูตำแหน่งรถสดได้ในวันเดินทาง';
+                    }
                 } else {
                     $body = "{$tripTitle} ใกล้ถึงแล้ว เริ่มเตรียมของตามเช็กลิสต์ได้เลย";
                 }
@@ -84,6 +92,7 @@ class SendTripReminderNotificationsJob implements ShouldQueue
                         'trip_id' => $booking->schedule?->trip_id,
                         'schedule_id' => $booking->schedule_id,
                         'days_before' => $daysBefore,
+                        'holiday_rush' => $daysBefore === 1 && app(HolidayRushService::class)->forSchedule($booking->schedule) !== null,
                         'route' => 'booking',
                     ],
                 );

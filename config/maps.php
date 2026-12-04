@@ -40,6 +40,21 @@ return [
 
         // จุดรับที่คิดต่อหนึ่งคำขอ — เกิน 11 จุด (10 intermediates) Google คิดเป็น Pro
         'max_stops' => 11,
+
+        // "รถจะถึงช้ากว่านัด" (PickupDelayService) — ETA ช้ากว่าเวลานัดของจุดตั้งแต่กี่นาทีถึงบอก
+        // ลูกค้า (push + การ์ดวันเดินทาง) ใช้ ETA เดิม ไม่เรียก Google เพิ่ม
+        'late_minutes' => (int) env('MAPS_ETA_LATE_MINUTES', 10),
+
+        // push ซ้ำเมื่อช้าเพิ่มอีกกี่นาที และไม่เกินกี่ครั้งต่อจุดต่อวัน
+        'late_renotify_step' => (int) env('MAPS_ETA_LATE_RENOTIFY_STEP', 10),
+        'late_max_notices' => (int) env('MAPS_ETA_LATE_MAX_NOTICES', 3),
+    ],
+
+    // ── วันหยุดยาว (HolidayRushService) ──────────────────────────────────────
+    // ช่วงนาทีที่บอกลูกค้าล่วงหน้าว่ารถอาจมาช้า — บนใบจอง เตือนวันก่อนเดินทาง และการ์ดวันเดินทาง
+    'holiday_rush' => [
+        'delay_from' => (int) env('HOLIDAY_RUSH_DELAY_FROM', 15),
+        'delay_to' => (int) env('HOLIDAY_RUSH_DELAY_TO', 40),
     ],
 
     // ── เพดานการใช้ (กันบิลบาน) ─────────────────────────────────────────────

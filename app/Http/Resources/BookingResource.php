@@ -7,6 +7,7 @@ use App\Models\PartnerCommission;
 use App\Services\BookingDocumentService;
 use App\Services\CheckInPassService;
 use App\Services\ForceMajeureService;
+use App\Services\HolidayRushService;
 use App\Services\PickupArrivalService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
@@ -214,6 +215,12 @@ class BookingResource extends JsonResource
             // ไทย ให้เซิร์ฟเวอร์ตัดสิน หน้าจอไม่ต้องคิดวันเอง
             'pickup_status_open' => $this->relationLoaded('schedule')
                 && app(PickupStatusService::class)->canReport($this->resource),
+            // วันรถมารับตรงช่วงหยุดยาว — รถถึงจุดรับช้ากว่านัดเกือบทุกครั้ง แอปขึ้นป้ายบอก
+            // ล่วงหน้า (ชื่อวันหยุดตามภาษาของ request) null = วันปกติ/เดินทางไปแล้ว
+            'holiday_rush' => $this->when(
+                ! $this->forStaffList && $this->relationLoaded('schedule') && $this->schedule,
+                fn () => app(HolidayRushService::class)->forBooking($this->resource),
+            ),
             'status' => $this->status,
             'can_review' => $this->status === 'confirmed'
                 && $this->relationLoaded('schedule')

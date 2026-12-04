@@ -228,6 +228,17 @@ class VehicleEtaService
      */
     public function minutesFor(int $scheduleId, ?int $pickupPointId): ?int
     {
+        $arriveAt = $this->arrivalFor($scheduleId, $pickupPointId);
+
+        return $arriveAt ? max(0, (int) ceil(now()->diffInSeconds($arriveAt, false) / 60)) : null;
+    }
+
+    /**
+     * เวลาจริง (instant) ที่รถจะถึงจุดรับนี้ตามคำตอบของ Google — เงื่อนไขเดียวกับ
+     * minutesFor() ใช้เทียบกับเวลานัดของจุดว่ารถจะช้ากว่านัดกี่นาที (PickupDelayService)
+     */
+    public function arrivalFor(int $scheduleId, ?int $pickupPointId): ?Carbon
+    {
         if (! $pickupPointId) {
             return null;
         }
@@ -240,9 +251,9 @@ class VehicleEtaService
             return null;
         }
 
-        foreach ($this->present($snapshot, false)['stops'] as $stop) {
+        foreach ($snapshot['stops'] ?? [] as $stop) {
             if ((int) $stop['pickup_point_id'] === $pickupPointId) {
-                return (int) $stop['eta_minutes'];
+                return Carbon::parse($stop['arrive_at']);
             }
         }
 

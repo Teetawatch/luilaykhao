@@ -97,6 +97,8 @@ class NotificationPreferenceService
         'tracking' => [
             'vehicle_departed',
             'vehicle_approaching',
+            // รถจะถึงช้ากว่านัด (PickupDelayService) — ข่าวของรถคันเดียวกับข้างบน ปิดพร้อมกัน
+            'pickup_running_late',
             'pickup_approaching',
             'pickup_mate_arrived',
         ],
