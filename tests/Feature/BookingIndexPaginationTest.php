@@ -240,6 +240,24 @@ class BookingIndexPaginationTest extends TestCase
             ->assertJsonPath('meta.destinations_count', 2);
     }
 
+    public function test_history_meta_counts_refunds_apart_from_plain_cancellations(): void
+    {
+        $user = User::factory()->create();
+        $this->makeBooking($user, 'confirmed', -10, -9);
+        // ยกเลิกก่อนจ่าย ไม่มีเงินคืน — อยู่ "ที่ผ่านมา" ไม่ใช่แท็บคืนเงิน
+        $this->makeBooking($user, 'cancelled', -20, -19);
+        // ใบเก่าที่คืนเงินแล้วแต่ไม่มี refund_status
+        $this->makeBooking($user, 'refunded', -30, -29);
+        $this->makeBooking($user, 'cancelled', -40, -39)->forceFill(['refund_status' => 'processing'])->save();
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/bookings?scope=history&per_page=1')
+            ->assertOk()
+            ->assertJsonPath('meta.history_count', 4)
+            ->assertJsonPath('meta.cancelled_count', 3)
+            ->assertJsonPath('meta.refund_count', 2);
+    }
+
     public function test_history_includes_bookings_as_a_companion(): void
     {
         $owner = User::factory()->create();

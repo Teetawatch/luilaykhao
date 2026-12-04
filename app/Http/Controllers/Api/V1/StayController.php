@@ -176,7 +176,7 @@ class StayController extends Controller
 
     public function myBookings(Request $request): JsonResponse
     {
-        $items = StayBooking::with(['stay', 'review', 'tripBooking'])
+        $items = StayBooking::with(['stay', 'roomType', 'review', 'tripBooking'])
             ->where('user_id', $request->user()->id)
             ->orderByDesc('created_at')
             ->limit(100)

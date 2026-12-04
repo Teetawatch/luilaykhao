@@ -328,6 +328,16 @@ class BookingController extends Controller
                 // แท็บ "เดินทางแล้ว" / "ยกเลิก" ของแอปนับจากตรงนี้ เพราะแอปถือประวัติไว้แค่บางหน้า
                 'travelled_count' => $historyCount - $cancelledCount,
                 'cancelled_count' => $cancelledCount,
+                // แท็บ "กำลังคืนเงิน/คืนเงินแล้ว" ของแอป = ใบยกเลิกที่มีเรื่องคืนเงิน (ตรงกับ
+                // RefundService::stateOf ไม่เป็น null) ใบยกเลิกที่ไม่มีเงินคืนไปอยู่ "ที่ผ่านมา"
+                'refund_count' => $history()
+                    ->whereIn('bookings.status', self::CANCELLED_STATUSES)
+                    ->where(fn ($q) => $q
+                        ->whereIn('bookings.refund_status', [...RefundService::OPEN_STATES, RefundService::REFUNDED])
+                        ->orWhere(fn ($inner) => $inner
+                            ->whereNull('bookings.refund_status')
+                            ->where('bookings.status', 'refunded')))
+                    ->count(),
                 'destinations_count' => Trip::query()
                     ->whereIn('id', TripSchedule::query()
                         ->select('trip_id')
