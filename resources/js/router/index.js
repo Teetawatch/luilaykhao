@@ -244,7 +244,8 @@ const routes = [
     component: () => import('../pages/StayDetailPage.vue'),
     meta: { ogType: 'article' }
   },
-  { path: '/my-stays', name: 'my-stays', component: () => import('../pages/MyStaysPage.vue'), meta: { requiresAuth: true, title: 'ที่พักของฉัน', robots: 'noindex, nofollow' } },
+  // ใบจองที่พักรวมอยู่ใน "การจองของฉัน" แล้ว — ลิงก์เก่า (อีเมล/บุ๊กมาร์ก) พาไปที่ประเภทที่พัก
+  { path: '/my-stays', name: 'my-stays', redirect: { path: '/my-bookings', query: { kind: 'stay' } }, meta: { requiresAuth: true, title: 'ที่พักของฉัน', robots: 'noindex, nofollow' } },
   // หน้าของเจ้าของที่พัก — ลิงก์ลับที่ทีมงานส่งให้ทาง LINE ไม่ต้องล็อกอิน
   { path: '/host/:token', name: 'stay-host', component: () => import('../pages/StayHostPage.vue'), meta: { title: 'จัดการที่พัก', robots: 'noindex, nofollow' } },
   {

@@ -1385,7 +1385,7 @@ const accountQuickLinks = computed(() => [
 ]);
 
 const accountMoreLinks = computed(() => [
-  { to: '/my-stays', icon: 'cottage', label: $t('ที่พักของฉัน') },
+  { to: '/my-bookings?kind=stay', icon: 'cottage', label: $t('ที่พักของฉัน') },
   { to: '/my-reviews', icon: 'reviews', label: $t('รีวิวของฉัน') },
   { to: '/group-plans', icon: 'groups', label: $t('กลุ่มไปด้วยกัน') },
   { to: '/passport', icon: 'hiking', label: $t('สมุดสะสมการเดินทาง'), short: $t('สมุดสะสมทริป') },

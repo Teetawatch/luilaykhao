@@ -12,6 +12,7 @@ use App\Http\Resources\SchedulePhotoResource;
 use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\Review;
+use App\Models\StayBooking;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
@@ -19,9 +20,11 @@ use App\Services\BookingService;
 use App\Services\ConvoyService;
 use App\Services\ForceMajeureService;
 use App\Services\ModerationService;
+use App\Services\MyBookingsFeedService;
 use App\Services\PartnerService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
+use App\Services\StayPresenter;
 use App\Services\WeatherService;
 use App\Support\ClientChannel;
 use App\Support\TermsConsent;
@@ -272,28 +275,7 @@ class BookingController extends Controller
             )
             ->when($scope === 'current', fn ($q) => $this->whereStillCurrent($q))
             ->when($scope === 'history', fn ($q) => $q->whereNot(fn ($inner) => $this->whereStillCurrent($inner)))
-            ->with([
-                'user',
-                'schedule.trip',
-                'schedule.pickupPoints',
-                'schedule.staff',
-                'schedule.vehicle',
-                // ผู้ร่วมเดินทางทั้งหมดในรอบ (ทุกการจองที่ยัง active) สำหรับแสดงอวาตาร์
-                'schedule.bookings' => fn ($q) => $q->select('id', 'schedule_id', 'user_id', 'status')
-                    ->whereIn('status', TripSchedule::ACTIVE_BOOKING_STATUSES),
-                // เอาเฉพาะคอลัมน์ที่ใช้แสดงชื่อ — ไม่ดึง id_card/allergies/health_notes
-                // ที่เข้ารหัสไว้ ไม่งั้นแค่เปิดหน้า "การจองของฉัน" ก็ต้องถอดรหัส
-                // 3 ฟิลด์ต่อผู้โดยสารทุกคนของทุกรอบที่เกี่ยวข้อง
-                'schedule.bookings.passengers' => fn ($q) => $q->select('id', 'booking_id', 'name', 'nickname'),
-                'pickupPoint',
-                'seats',
-                'passengers.pickupPoint',
-                'installmentPayments',
-                'splitShares',
-                // เฉพาะรีวิวของผู้ที่กำลังดู (เจ้าของหรือเพื่อนร่วมเดินทาง) เพื่อให้ can_review เป็นรายคน
-                'review' => fn ($q) => $q->where('user_id', $userId),
-                'staffReviews' => fn ($q) => $q->where('reviewer_user_id', $request->user()->id),
-            ])
+            ->with($this->listRelations($userId))
             // ประวัติแบ่งหน้าตามวันเดินทาง (ล่าสุดก่อน) ตรงกับที่แอปเรียงแสดง — ถ้าแบ่ง
             // ตามวันที่จอง หน้าถัดไปจะมีทริปที่ต้องแทรกขึ้นไปเหนือรายการที่เห็นอยู่แล้ว
             ->when(
@@ -371,6 +353,98 @@ class BookingController extends Controller
             $bookings->through(fn ($b) => new BookingResource($b)),
             meta: $meta,
         );
+    }
+
+    /**
+     * ทุกการจองของผู้ใช้ในรายการเดียว (ทริป เที่ยวบิน ที่พัก) สำหรับหน้า "การจองของฉัน"
+     * บนเว็บ — แท็บ all|upcoming|past|refund และประเภท trip|flight|stay แบ่งหน้าที่นี่
+     * แต่ละรายการคือ {type, kind, bucket, booking} โดย booking เป็นรูปเดียวกับ
+     * `GET bookings` (ทริป) หรือ `GET stay-bookings` (ที่พัก)
+     */
+    public function feed(Request $request, MyBookingsFeedService $feed): JsonResponse
+    {
+        $data = $request->validate([
+            'tab' => ['nullable', 'string', Rule::in(MyBookingsFeedService::TABS)],
+            'kind' => ['nullable', 'string', Rule::in(MyBookingsFeedService::KINDS)],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:30'],
+        ]);
+        $userId = $request->user()->id;
+        $perPage = (int) ($data['per_page'] ?? 8);
+        $page = (int) ($data['page'] ?? 1);
+
+        $result = $feed->entries(
+            $userId,
+            fn ($q) => $this->whereStillCurrent($q),
+            $data['kind'] ?? null,
+            $data['tab'] ?? 'all',
+        );
+        $total = $result['entries']->count();
+        $slice = $result['entries']->forPage($page, $perPage)->values();
+
+        $memberships = BookingMember::where('user_id', $userId)
+            ->where('status', BookingMember::STATUS_ACTIVE)
+            ->orderBy('id')
+            ->get();
+        $trips = Booking::with($this->listRelations($userId))
+            ->whereIn('id', $slice->where('type', 'trip')->pluck('id'))
+            ->get();
+        $this->primeMemberships($trips, $userId, $memberships);
+        Trip::loadListStats($trips->map(fn ($b) => $b->schedule?->trip));
+        $trips = $trips->keyBy('id');
+        $stays = StayBooking::with(['stay', 'roomType', 'review', 'tripBooking'])
+            ->whereIn('id', $slice->where('type', 'stay')->pluck('id'))
+            ->get()
+            ->keyBy('id');
+
+        $items = $slice->map(function (array $entry) use ($trips, $stays, $request) {
+            $booking = $entry['type'] === 'trip'
+                ? ($trips->has($entry['id']) ? (new BookingResource($trips[$entry['id']]))->resolve($request) : null)
+                : ($stays->has($entry['id']) ? StayPresenter::booking($stays[$entry['id']]) : null);
+
+            return $booking === null ? null : [
+                'type' => $entry['type'],
+                'kind' => $entry['kind'],
+                'bucket' => $entry['bucket'],
+                'booking' => $booking,
+            ];
+        })->filter()->values();
+
+        return $this->success($items, meta: [
+            'current_page' => $page,
+            'last_page' => max(1, (int) ceil($total / $perPage)),
+            'per_page' => $perPage,
+            'total' => $total,
+            'counts' => $result['counts'],
+            'kinds' => $result['kinds'],
+        ]);
+    }
+
+    /** ความสัมพันธ์ที่ BookingResource ใช้ในรายการจอง — ใช้ร่วมกันทั้ง index และ feed */
+    private function listRelations(int $userId): array
+    {
+        return [
+            'user',
+            'schedule.trip',
+            'schedule.pickupPoints',
+            'schedule.staff',
+            'schedule.vehicle',
+            // ผู้ร่วมเดินทางทั้งหมดในรอบ (ทุกการจองที่ยัง active) สำหรับแสดงอวาตาร์
+            'schedule.bookings' => fn ($q) => $q->select('id', 'schedule_id', 'user_id', 'status')
+                ->whereIn('status', TripSchedule::ACTIVE_BOOKING_STATUSES),
+            // เอาเฉพาะคอลัมน์ที่ใช้แสดงชื่อ — ไม่ดึง id_card/allergies/health_notes
+            // ที่เข้ารหัสไว้ ไม่งั้นแค่เปิดหน้า "การจองของฉัน" ก็ต้องถอดรหัส
+            // 3 ฟิลด์ต่อผู้โดยสารทุกคนของทุกรอบที่เกี่ยวข้อง
+            'schedule.bookings.passengers' => fn ($q) => $q->select('id', 'booking_id', 'name', 'nickname'),
+            'pickupPoint',
+            'seats',
+            'passengers.pickupPoint',
+            'installmentPayments',
+            'splitShares',
+            // เฉพาะรีวิวของผู้ที่กำลังดู (เจ้าของหรือเพื่อนร่วมเดินทาง) เพื่อให้ can_review เป็นรายคน
+            'review' => fn ($q) => $q->where('user_id', $userId),
+            'staffReviews' => fn ($q) => $q->where('reviewer_user_id', $userId),
+        ];
     }
 
     /**

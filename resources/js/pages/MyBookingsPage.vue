@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan relative overflow-hidden">
     <PageHeader
       :title="$t('การจองของฉัน')"
-      :subtitle="$t('ดูสถานะการจอง ชำระเงินงวดถัดไป และตั๋วเดินทางของทุกทริปได้ที่นี่')"
+      :subtitle="$t('ทริป ที่พัก และทุกการจองของคุณ รวมไว้ที่นี่')"
       :crumbs="[{ to: '/profile', label: $t('บัญชีของฉัน') }]"
       container="max-w-4xl px-4 sm:px-6"
     >
@@ -19,56 +19,63 @@
       <!-- คิวรอที่นั่งของฉัน -->
       <MyWaitlist />
 
-      <!-- Tabs -->
-      <div class="flex gap-1.5 mb-6 sm:mb-8 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-fit border border-[#E8EEEF]">
-        <button
-          @click="activeTab = 'upcoming'"
-          class="px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2"
-          :class="activeTab === 'upcoming'
-            ? 'bg-[var(--color-accent)] text-white'
-            : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-[#F4F7F6]'">
-          <span class="material-symbols-rounded text-[20px]" :style="activeTab === 'upcoming' ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">event_upcoming</span>
-          {{ $t('ที่กำลังจะมาถึง') }}
-          <span v-if="upcomingCount" class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center"
-            :class="activeTab === 'upcoming' ? 'bg-white/25 text-white' : 'bg-[#E8EEEF] text-[#505E5E]'">{{ upcomingCount }}</span>
-        </button>
-        <button
-          @click="activeTab = 'past'"
-          class="px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2"
-          :class="activeTab === 'past'
-            ? 'bg-[var(--color-accent)] text-white'
-            : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-[#F4F7F6]'">
-          <span class="material-symbols-rounded text-[20px]" :style="activeTab === 'past' ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">history</span>
-          {{ $t('ที่ผ่านมาแล้ว') }}
-          <span v-if="pastCount" class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center"
-            :class="activeTab === 'past' ? 'bg-white/25 text-white' : 'bg-[#E8EEEF] text-[#505E5E]'">{{ pastCount }}</span>
-        </button>
+      <!-- แท็บสถานะ (แบบแอปจองท่องเที่ยว) — จอแคบเลื่อนแนวนอนได้ -->
+      <div class="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto no-scrollbar mb-3">
+        <div class="flex gap-1.5 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-max border border-[#E8EEEF]" role="tablist">
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            role="tab"
+            :aria-selected="activeTab === tab.key"
+            @click="activeTab = tab.key"
+            class="px-4 sm:px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2 whitespace-nowrap"
+            :class="activeTab === tab.key
+              ? 'bg-[var(--color-accent)] text-white'
+              : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-[#F4F7F6]'">
+            <span class="material-symbols-rounded text-[20px]" :style="activeTab === tab.key ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">{{ tab.icon }}</span>
+            {{ tab.label }}
+            <span class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center"
+              :class="activeTab === tab.key ? 'bg-white/25 text-white' : 'bg-[#E8EEEF] text-[#505E5E]'">{{ counts[tab.key] ?? 0 }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ประเภทการจอง — ทุกประเภท/ทริป/ที่พัก/เที่ยวบิน (ประเภทใหม่เพิ่มใน kinds) -->
+      <div class="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto no-scrollbar mb-6 sm:mb-8">
+        <div class="flex gap-2 w-max">
+          <button
+            v-for="k in kindOptions"
+            :key="k.key || 'all'"
+            @click="activeKind = k.key"
+            :aria-pressed="activeKind === k.key"
+            class="px-3.5 py-2 rounded-full text-[13px] font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap"
+            :class="activeKind === k.key
+              ? 'bg-[#F0FAFA] text-[var(--color-accent)] border-[var(--color-accent)]/45'
+              : 'bg-white text-[#505E5E] border-[#E8EEEF] hover:border-[#BCDFDF]'">
+            <span class="material-symbols-rounded text-[17px]">{{ k.icon }}</span>
+            {{ k.label }}
+          </button>
+        </div>
       </div>
 
       <!-- Loading -->
-      <div v-if="bookingStore.loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
+      <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูลการจอง...') }}</p>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="filteredBookings.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
+      <div v-else-if="entries.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
         <div class="relative z-10 flex flex-col items-center px-4">
           <div class="w-24 h-24 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5 border border-[#E8EEEF]">
-            <span class="material-symbols-rounded text-[44px] text-[#8FA5A5]">
-              {{ activeTab === 'upcoming' ? 'event_busy' : 'history_toggle_off' }}
-            </span>
+            <span class="material-symbols-rounded text-[44px] text-[#8FA5A5]">{{ emptyState.icon }}</span>
           </div>
-          <h3 class="text-lg font-bold text-[#1a1c1c] mb-2">{{ $t('ยังไม่มีการจอง') }}</h3>
-          <p class="text-[#505E5E] text-sm mb-6 max-w-sm mx-auto">
-            {{ activeTab === 'upcoming' 
-                ? $t('คุณยังไม่มีแผนการเดินทางที่กำลังจะมาถึง เริ่มค้นหาประสบการณ์ใหม่ๆ ได้เลย!') 
-                : $t('คุณยังไม่เคยเดินทางกับเรามาก่อน ลองดูทริปที่น่าสนใจสิ') }}
-          </p>
-          <router-link to="/trips"
+          <h3 class="text-lg font-bold text-[#1a1c1c] mb-2">{{ emptyState.title }}</h3>
+          <p class="text-[#505E5E] text-sm mb-6 max-w-sm mx-auto">{{ emptyState.body }}</p>
+          <router-link :to="emptyState.to"
              class="inline-flex items-center gap-2 bg-[var(--color-accent)] text-white px-6 py-3 rounded-full font-bold text-sm hover:bg-[var(--color-accent-mid)] transition-all">
-            <span class="material-symbols-rounded text-[20px]">explore</span>
-            {{ $t('เริ่มค้นหากิจกรรม') }}
+            <span class="material-symbols-rounded text-[20px]">{{ emptyState.ctaIcon }}</span>
+            {{ emptyState.cta }}
             <span class="material-symbols-rounded text-[20px]">arrow_forward</span>
           </router-link>
         </div>
@@ -76,9 +83,10 @@
 
       <!-- Booking Cards -->
       <div v-else class="space-y-4">
+        <template v-for="{ type, bucket, booking: b } in entries" :key="`${type}-${b.id}`">
+        <StayBookingRow v-if="type === 'stay'" :booking="b" />
         <article
-          v-for="b in filteredBookings"
-          :key="b.id"
+          v-else
           class="bg-white rounded-[24px] overflow-hidden flex flex-col md:flex-row group border border-[#E8EEEF] transition-all duration-300 hover:border-[var(--color-accent)]/25 hover:-translate-y-0.5 relative"
           :class="{ 'opacity-80': b.status === 'cancelled' || b.status === 'refunded' }">
 
@@ -258,7 +266,7 @@
 
               <!-- สรุปทริป — ขึ้นเฉพาะรอบที่จบแล้ว เพราะ recap ต้องรอวันสุดท้ายผ่านไป -->
               <router-link
-                v-if="activeTab === 'past' && (b.status === 'completed' || b.status === 'confirmed')"
+                v-if="bucket === 'past' && (b.status === 'completed' || b.status === 'confirmed')"
                 :to="`/recap/${b.booking_ref}`"
                 class="flex-1 text-center border-2 border-[#0F3D3E] text-[#0F3D3E] py-2.5 px-4 rounded-[12px] font-bold text-sm hover:bg-[#E3F2F2] transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">auto_awesome</span>
@@ -266,7 +274,7 @@
               </router-link>
 
               <router-link
-                v-if="activeTab === 'past' && b.status === 'completed'"
+                v-if="bucket === 'past' && b.status === 'completed'"
                 to="/my-reviews"
                 class="flex-1 text-center border-2 border-[var(--color-accent)] text-[var(--color-accent)] py-2.5 px-4 rounded-[12px] font-bold text-sm hover:bg-[#E3F2F2] transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">star</span>
@@ -350,6 +358,7 @@
             </div>
           </div>
         </article>
+        </template>
 
         <!-- Pagination -->
         <nav v-if="lastPage > 1" class="flex justify-center items-center mt-6 sm:mt-8 gap-2" :aria-label="$t('หน้าของรายการจอง')">
@@ -571,6 +580,7 @@ import RescheduleModal from '../components/RescheduleModal.vue';
 import PostponementRefundModal from '../components/PostponementRefundModal.vue';
 import SeatHandoverModal from '../components/SeatHandoverModal.vue';
 import PermitSignModal from '../components/PermitSignModal.vue';
+import StayBookingRow from '../components/StayBookingRow.vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const swal = useSwal();
@@ -583,7 +593,14 @@ const PER_PAGE = 8;
 
 const bookingStore = useBookingStore();
 const seatsStore = useSeatsStore();
-const activeTab = ref('upcoming');
+const TABS = ['all', 'upcoming', 'past', 'refund'];
+const KINDS = ['trip', 'flight', 'stay'];
+// แท็บ/ประเภทอยู่ใน query (?tab=&kind=) — ลิงก์ "ที่พักของฉัน" เดิมเปิดมาที่ ?kind=stay
+const activeTab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'all');
+const activeKind = ref(KINDS.includes(route.query.kind) ? route.query.kind : null);
+const loading = ref(true);
+const entries = ref([]);
+const feedMeta = ref(null);
 const showStaffReviewModal = ref(false);
 const reviewSubmitting = ref(false);
 const reviewingBooking = ref(null);
@@ -660,14 +677,48 @@ function displayStatusLabel(b) {
   return statusLabel(b.status);
 }
 
-// การกรองและการนับย้ายไปฝั่งเซิร์ฟเวอร์แล้ว หน้านี้จึงแสดงสิ่งที่ได้มาตรง ๆ
-const filteredBookings = computed(() => bookingStore.bookings);
+// ทุกการจอง (ทริป เที่ยวบิน ที่พัก) มาจาก GET me/bookings ที่จัดแท็บ เรียง และแบ่งหน้า
+// ให้แล้ว — กติกาเดียวกับแอป (MyBookingsFeedService) หน้านี้แสดงสิ่งที่ได้มาตรง ๆ
+const tabs = computed(() => [
+  { key: 'all', label: $t('การจองทั้งหมด'), icon: 'receipt_long' },
+  { key: 'upcoming', label: $t('เร็ว ๆ นี้'), icon: 'event_upcoming' },
+  { key: 'past', label: $t('ที่ผ่านมา'), icon: 'history' },
+  { key: 'refund', label: $t('กำลังคืนเงิน/คืนเงินแล้ว'), icon: 'currency_exchange' },
+]);
 
-const upcomingCount = computed(() => bookingStore.meta?.upcoming_count ?? 0);
-const pastCount = computed(() => bookingStore.meta?.past_count ?? 0);
+const counts = computed(() => feedMeta.value?.counts ?? {});
 
-const currentPage = computed(() => bookingStore.meta?.current_page ?? 1);
-const lastPage = computed(() => bookingStore.meta?.last_page ?? 1);
+// เที่ยวบิน (รอบที่บินไป) ขึ้นเฉพาะคนที่มี — ทริปส่วนใหญ่ไปรถ ชิปที่กดแล้วว่างทุกครั้งเป็นแค่สิ่งรบกวน
+const kindOptions = computed(() => [
+  { key: null, label: $t('ทุกประเภท'), icon: 'apps' },
+  { key: 'trip', label: $t('ทริป'), icon: 'landscape' },
+  { key: 'stay', label: $t('ที่พัก'), icon: 'cottage' },
+  ...((feedMeta.value?.kinds?.flight > 0 || activeKind.value === 'flight')
+    ? [{ key: 'flight', label: $t('เที่ยวบิน'), icon: 'flight' }]
+    : []),
+]);
+
+const emptyState = computed(() => {
+  if (activeKind.value === 'stay') {
+    return {
+      icon: 'cottage',
+      title: $t('ยังไม่มีการจองที่พัก'),
+      body: $t('พักคืนก่อนหรือหลังทริปกับชุมชนใกล้ ๆ ได้เลย'),
+      to: '/stays', cta: $t('หาที่พัก'), ctaIcon: 'search',
+    };
+  }
+  const trips = { to: '/trips', cta: $t('เริ่มค้นหากิจกรรม'), ctaIcon: 'explore' };
+  if (activeTab.value === 'upcoming') {
+    return { icon: 'event_busy', title: $t('ยังไม่มีการจอง'), body: $t('คุณยังไม่มีแผนการเดินทางที่กำลังจะมาถึง เริ่มค้นหาประสบการณ์ใหม่ๆ ได้เลย!'), ...trips };
+  }
+  if (activeTab.value === 'refund') {
+    return { icon: 'currency_exchange', title: $t('ไม่มีรายการคืนเงิน'), body: $t('การจองที่ยกเลิกและมีเงินต้องคืนจะแสดงที่นี่ พร้อมสถานะการโอนคืน'), ...trips };
+  }
+  return { icon: 'history_toggle_off', title: $t('ยังไม่มีการจอง'), body: $t('คุณยังไม่เคยเดินทางกับเรามาก่อน ลองดูทริปที่น่าสนใจสิ'), ...trips };
+});
+
+const currentPage = computed(() => feedMeta.value?.current_page ?? 1);
+const lastPage = computed(() => feedMeta.value?.last_page ?? 1);
 
 /**
  * เลขหน้าที่จะแสดง — ย่อเป็นช่วงรอบหน้าปัจจุบันพร้อม … เมื่อมีหลายหน้า
@@ -694,12 +745,45 @@ const pageNumbers = computed(() => {
   return withGaps;
 });
 
-function load(page = 1) {
-  return bookingStore.fetchMyBookings({ page, perPage: PER_PAGE, scope: activeTab.value });
+let loadSeq = 0;
+
+async function load(page = 1) {
+  // สลับแท็บเร็ว ๆ — คำตอบของแท็บก่อนหน้าที่มาช้าต้องไม่ทับรายการของแท็บปัจจุบัน
+  const seq = ++loadSeq;
+  loading.value = true;
+  try {
+    const res = await api.get('/me/bookings', {
+      params: { tab: activeTab.value, kind: activeKind.value || undefined, page, per_page: PER_PAGE },
+    });
+    if (seq !== loadSeq) return;
+    entries.value = res.data.data || [];
+    feedMeta.value = res.data.meta ?? null;
+  } catch (e) {
+    if (seq === loadSeq) toast.error(e?.response?.data?.message || $t('โหลดการจองไม่สำเร็จ'));
+  } finally {
+    if (seq === loadSeq) loading.value = false;
+  }
 }
 
-// สลับแท็บ = ถามเซิร์ฟเวอร์ใหม่ และกลับไปหน้าแรกเสมอ
-watch(activeTab, () => load(1));
+// เมนู "ที่พักของฉัน" กดขณะอยู่หน้านี้อยู่แล้ว — หน้าเดิมถูกใช้ซ้ำ ต้องตาม query ใหม่เอง
+watch(() => [route.query.tab, route.query.kind], ([tab, kind]) => {
+  const nextTab = TABS.includes(tab) ? tab : 'all';
+  const nextKind = KINDS.includes(kind) ? kind : null;
+  if (nextTab !== activeTab.value) activeTab.value = nextTab;
+  if (nextKind !== activeKind.value) activeKind.value = nextKind;
+});
+
+// สลับแท็บ/ประเภท = ถามเซิร์ฟเวอร์ใหม่ กลับไปหน้าแรก และจำไว้ใน URL
+watch([activeTab, activeKind], () => {
+  router.replace({
+    query: {
+      ...route.query,
+      tab: activeTab.value === 'all' ? undefined : activeTab.value,
+      kind: activeKind.value || undefined,
+    },
+  });
+  load(1);
+});
 
 const statusMap = {
   pending:   $t('รอชำระเงิน'),
@@ -1035,3 +1119,13 @@ onMounted(async () => {
   openFromLink();
 });
 </script>
+
+<style scoped>
+/* แท็บสถานะ/ชิปประเภทเลื่อนแนวนอนได้บนจอแคบ ไม่ต้องมีสกรอลบาร์มาบัง */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+</style>

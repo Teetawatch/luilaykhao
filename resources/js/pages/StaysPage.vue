@@ -6,7 +6,7 @@
       :subtitle="$t('โฮมสเตย์และที่พักของคนในพื้นที่ จองคืนก่อนหรือหลังทริปได้ในที่เดียว')"
     >
       <template #actions>
-        <router-link v-if="auth.isLoggedIn" to="/my-stays" class="hero-btn hero-btn--outline"> {{ $t('ที่พักที่จองไว้') }} <span class="material-symbols-rounded icon-20">arrow_forward</span>
+        <router-link v-if="auth.isLoggedIn" to="/my-bookings?kind=stay" class="hero-btn hero-btn--outline"> {{ $t('ที่พักที่จองไว้') }} <span class="material-symbols-rounded icon-20">arrow_forward</span>
         </router-link>
       </template>
     </PageHero>

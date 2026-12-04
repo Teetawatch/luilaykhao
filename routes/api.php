@@ -403,6 +403,8 @@ Route::prefix('v1')->group(function () {
         // Bookings
         Route::post('bookings', [BookingController::class, 'store']);
         Route::get('bookings', [BookingController::class, 'index']);
+        // ทุกการจอง (ทริป/เที่ยวบิน/ที่พัก) รวมในรายการเดียว — หน้า "การจองของฉัน" บนเว็บ
+        Route::get('me/bookings', [BookingController::class, 'feed']);
         // ใบจองที่ทีมงานเปิดให้ก่อนลูกค้าจะมีบัญชี — ผูกเข้าบัญชีตัวเองด้วยเลขที่จอง
         Route::get('me/claimable-bookings', [AccountClaimController::class, 'index']);
         Route::post('bookings/claim', [AccountClaimController::class, 'claim'])->middleware('throttle:10,1');
