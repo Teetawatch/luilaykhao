@@ -5,10 +5,8 @@ namespace App\Jobs;
 use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\SmartNotification;
-use App\Models\User;
 use App\Services\PickupArrivalService;
 use App\Services\TripActivityViewer;
-use App\Support\AppLinks;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -24,9 +22,8 @@ use Illuminate\Support\Facades\Log;
  * เพื่อนที่ผูกที่นั่งได้จุดของตัวเอง (TripActivityViewer ตัวเดียวกับการ์ดหน้าจอล็อก)
  * คนที่ไม่มีแอปได้ทาง LINE พร้อมลิงก์ใบเดินทาง /t/ ซึ่งมีรูปทีละขั้นอยู่ในนั้น
  *
- * คนที่มีแอปไม่ได้ข้อความนี้ — คืนเดียวกันได้ "พรุ่งนี้เดินทางแล้ว"
- * (SendTripDayGuideRemindersJob) ซึ่งบอกจุดสังเกตไว้ในเนื้อความและเปิดคู่มือวันเดินทาง
- * ที่มีขั้น "ไปที่จุดรับ" พร้อมรูปอยู่แล้ว
+ * คนที่มีแอปได้ทั้งข้อความนี้และ "พรุ่งนี้เดินทางแล้ว" (SendTripDayGuideRemindersJob
+ * เปิดคู่มือวันเดินทาง) ในคืนเดียวกัน — เจ้าของเลือกให้ได้ทั้งสอง (2026-12-05)
  */
 class SendMeetingSpotRemindersJob implements ShouldQueue
 {
@@ -78,13 +75,9 @@ class SendMeetingSpotRemindersJob implements ShouldQueue
             ->map(fn ($id) => (int) $id)
             ->unique();
 
-        $users = User::whereIn('id', $userIds)->get()->keyBy('id');
         $sent = 0;
 
         foreach ($userIds as $userId) {
-            if (AppLinks::hasApp($users->get($userId))) {
-                continue;
-            }
             $guide = TripActivityViewer::resolve($booking, $userId, $arrivals)?->point?->meetingGuide();
             if ($guide === null || ($guide['landmark'] === null && $guide['steps'] === [])) {
                 continue;

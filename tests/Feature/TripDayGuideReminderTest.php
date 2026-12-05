@@ -54,7 +54,7 @@ class TripDayGuideReminderTest extends TestCase
         $this->assertSame($booking->booking_ref, $sent[0]->data['booking_ref']);
     }
 
-    public function test_people_without_the_app_are_left_to_the_meeting_spot_message(): void
+    public function test_app_users_get_both_messages_and_people_without_the_app_get_the_meeting_spot_one(): void
     {
         $schedule = $this->schedule(1);
         $point = $this->point($schedule, ['pickup_time' => '06:30', 'meeting_spot' => 'หน้า 7-Eleven']);
@@ -65,9 +65,9 @@ class TripDayGuideReminderTest extends TestCase
         $this->runJob();
         app()->call([new SendMeetingSpotRemindersJob, 'handle']);
 
-        // มีแอป: ได้คู่มือข้อความเดียว ไม่ได้ "รอรถตรงนี้" ซ้ำในคืนเดียวกัน
-        $this->assertSame(
-            [SendTripDayGuideRemindersJob::TYPE],
+        // มีแอป: ได้ทั้งคู่มือวันเดินทางและ "รอรถตรงนี้"
+        $this->assertEqualsCanonicalizing(
+            [SendTripDayGuideRemindersJob::TYPE, SendMeetingSpotRemindersJob::TYPE],
             SmartNotification::where('user_id', $withApp->user_id)->pluck('type')->all(),
         );
         // ไม่มีแอป: ไม่ได้คู่มือ (เปิดไม่ได้) ได้ข้อความจุดรอรถเดิม (ไปทาง LINE)
