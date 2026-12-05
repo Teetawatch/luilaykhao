@@ -119,7 +119,7 @@ return [
             'robots' => 'noindex, nofollow',
         ],
         '/my-staff-earnings' => [
-            'title' => 'รายได้ของฉัน',
+            'title' => null,
             'description' => null,
             'robots' => 'noindex, nofollow',
         ],
