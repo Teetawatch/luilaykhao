@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\BookingMember;
+use App\Models\GiftVoucher;
 use App\Models\User;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
@@ -283,6 +284,9 @@ class AccountClaimService
             foreach ($bookings as $booking) {
                 $this->attach($booking, $target, 'claim_link');
             }
+
+            // บัตรแทนเงินสดที่ทีมงานชดเชยเข้าบัญชีเงา (TripCompensationService) ตามเจ้าของไปด้วย
+            GiftVoucher::where('owner_user_id', $shadow->id)->update(['owner_user_id' => $target->id]);
 
             // ปิดบัญชีเงาแทนการลบ — แถวอื่น (SmsLog, การแจ้งเตือนเก่า) ยังชี้มาที่ id นี้
             $shadow->forceFill([

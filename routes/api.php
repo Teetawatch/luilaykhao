@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
 use App\Http\Controllers\Api\V1\AdminPlaceController;
 use App\Http\Controllers\Api\V1\AdminPriceSheetController;
+use App\Http\Controllers\Api\V1\AdminCompensationController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
@@ -1169,6 +1170,9 @@ Route::prefix('v1')->group(function () {
         // ทริปไม่ออก — ยกเลิกทั้งรอบแล้วคืนเงินเต็มจำนวนทุกคน
         Route::get('schedules/{id}/cancel-refund', [AdminRefundController::class, 'schedulePreview']);
         Route::post('schedules/{id}/cancel-refund', [AdminRefundController::class, 'cancelSchedule']);
+        // ชดเชยลูกค้าทั้งรอบ (รถมาช้า/รถเสีย) — บัตรแทนเงินสดหรือโค้ดส่วนลดเข้าบัญชี; แจกได้เฉพาะ admin|finance
+        Route::get('schedules/{id}/compensations', [AdminCompensationController::class, 'index'])->whereNumber('id');
+        Route::post('schedules/{id}/compensations', [AdminCompensationController::class, 'store'])->whereNumber('id')->middleware('role:admin|finance');
         Route::post('bookings/{ref}/transfer', [AdminController::class, 'transferBooking']);
         Route::get('bookings/{ref}/handovers', [AdminSeatHandoverController::class, 'index']);
         Route::post('bookings/{ref}/handovers', [AdminSeatHandoverController::class, 'store']);

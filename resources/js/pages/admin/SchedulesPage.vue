@@ -246,6 +246,10 @@
                       <button v-if="sch.booked_seats > 0" class="btn-icon btn-move" @click="openMoveBookingsModal(sch)" title="ย้ายการจองไปยังรอบอื่น">
                         <span class="material-symbols-rounded">swap_horiz</span>
                       </button>
+                      <button v-if="sch.booked_seats > 0" class="btn-icon btn-compensate" @click="compSchedule = sch"
+                        title="ชดเชยลูกค้าทั้งรอบ (รถมาช้า/รถเสีย) — บัตรแทนเงินสดหรือโค้ดส่วนลดเข้าบัญชี">
+                        <span class="material-symbols-rounded">volunteer_activism</span>
+                      </button>
                       <button class="btn-icon btn-force-majeure" @click="openForceMajeure(sch)"
                         :title="sch.force_majeure_at ? 'ลูกค้าที่รอเลือกรอบใหม่' : 'ยกเลิกรอบ (เหตุสุดวิสัย/คนไม่ครบ) ให้ลูกค้าเลือกรอบใหม่เอง'">
                         <span class="material-symbols-rounded">thunderstorm</span>
@@ -262,6 +266,8 @@
         </div>
       </div>
     </div>
+
+    <AdminCompensationModal :schedule="compSchedule" @close="compSchedule = null" />
 
     <!-- Form Modal -->
     <div class="modal-overlay" v-if="showForm">
@@ -2442,6 +2448,7 @@ import { useRoute } from 'vue-router';
 import { useAdminStore } from '../../stores/admin';
 import api from '../../lib/axios';
 import VehicleSelect from '../../components/VehicleSelect.vue';
+import AdminCompensationModal from '../../components/AdminCompensationModal.vue';
 import { useToast } from '../../lib/toast';
 const toast = useToast();
 const route = useRoute();
@@ -3474,6 +3481,8 @@ const fmReasonPresets = [
 const fmUnderfilledPresets = [
   'ผู้ร่วมเดินทางไม่ครบตามจำนวนขั้นต่ำ',
 ];
+// ชดเชยลูกค้าทั้งรอบ — null = ปิดหน้าต่าง (AdminCompensationModal)
+const compSchedule = ref(null);
 const fmKind = ref('force_majeure');
 const fmStateLabels = {
   awaiting: 'รอลูกค้าเลือก',
@@ -7735,6 +7744,13 @@ onMounted(async () => {
 .btn-force-majeure:hover {
   background: #fffbeb;
   border-color: #fcd34d;
+}
+.btn-compensate {
+  color: #2d7a4f;
+}
+.btn-compensate:hover {
+  background: #f0f7f3;
+  border-color: #a7d3b8;
 }
 .fm-explain {
   background: #fffbeb;

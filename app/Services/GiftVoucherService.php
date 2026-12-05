@@ -72,7 +72,10 @@ class GiftVoucherService
      * ทีมงานออกบัตรให้ลูกค้าโดยไม่มีเงินเข้า (ชดเชยทริปที่มีปัญหา รางวัลกิจกรรม)
      * — ใช้ได้ทันที ไม่นับเป็นยอดขายบัตร
      *
-     * @param  array{amount: int|float, recipient_name?: ?string, from_name?: ?string, message?: ?string, design?: ?string, note: string}  $data
+     * `owner_user_id` = ใส่เข้าบัญชีลูกค้าเลย (ชดเชยทั้งรอบ — TripCompensationService)
+     * `expires_at` = วันหมดอายุที่แอดมินเลือก (ไม่ใส่ = validity_days ปกติ)
+     *
+     * @param  array{amount: int|float, recipient_name?: ?string, from_name?: ?string, message?: ?string, design?: ?string, note: string, owner_user_id?: ?int, expires_at?: ?\DateTimeInterface}  $data
      */
     public function issueComplimentary(User $admin, array $data): GiftVoucher
     {
@@ -82,6 +85,8 @@ class GiftVoucherService
             $voucher = GiftVoucher::create([
                 'code' => GiftVoucher::generateCode(),
                 'purchaser_user_id' => null,
+                'owner_user_id' => $data['owner_user_id'] ?? null,
+                'claimed_at' => isset($data['owner_user_id']) ? now() : null,
                 'amount' => round((float) $data['amount'], 2),
                 'balance' => round((float) $data['amount'], 2),
                 'status' => GiftVoucher::STATUS_ACTIVE,
@@ -91,7 +96,7 @@ class GiftVoucherService
                 'message' => self::clean($data['message'] ?? null),
                 'design' => in_array($data['design'] ?? null, $designs, true) ? $data['design'] : $designs[0],
                 'paid_at' => now(),
-                'expires_at' => now()->addDays((int) config('gift_voucher.validity_days', 365)),
+                'expires_at' => $data['expires_at'] ?? now()->addDays((int) config('gift_voucher.validity_days', 365)),
                 'reviewed_by_id' => $admin->id,
                 'reviewed_at' => now(),
                 'review_note' => self::clean($data['note'] ?? null),
