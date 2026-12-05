@@ -91,17 +91,44 @@
           </template>
         </section>
 
-        <!-- ติดต่อที่พัก (หลังยืนยัน) -->
-        <section v-if="b.stay?.host_phone || b.stay?.address" class="card mt-4">
-          <h2 class="text-lg font-black text-[var(--color-text-dark)]">{{ $t('ติดต่อที่พัก') }}</h2>
-          <p v-if="b.stay.host_name" class="mt-2 font-bold">{{ b.stay.host_name }}</p>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <a v-if="b.stay.host_phone" :href="'tel:' + b.stay.host_phone" class="chip"><span class="material-symbols-rounded icon-18">call</span>{{ b.stay.host_phone }}</a>
-            <span v-if="b.stay.host_line_id" class="chip"><span class="material-symbols-rounded icon-18">chat</span>LINE {{ b.stay.host_line_id }}</span>
-            <a v-if="mapLink" :href="mapLink" target="_blank" rel="noopener" class="chip"><span class="material-symbols-rounded icon-18">map</span>{{ $t('เปิดแผนที่') }}</a>
-          </div>
+        <!-- เงินคืน — ไปหน้าติดตาม -->
+        <router-link v-if="b.refund" :to="`/stays/bookings/${b.ref}/refund`" class="card mt-4 refund-link" :class="'refund-link--' + b.refund.status">
+          <span class="material-symbols-rounded icon-28">{{ b.refund.status === 'refunded' ? 'task_alt' : b.refund.status === 'pending' ? 'currency_exchange' : 'info' }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-black text-[var(--color-text-dark)]">{{ $t('ติดตามการคืนเงิน') }}</span>
+            <span class="block text-[13px] font-semibold text-[var(--color-text-mid)]">
+              {{ b.refund.status_label }}<span v-if="b.refund.amount > 0"> · ฿{{ money(b.refund.amount) }}</span><span v-if="b.refund.expected_by_label"> · {{ b.refund.expected_by_label }}</span>
+            </span>
+          </span>
+          <span class="material-symbols-rounded icon-22 text-[var(--color-text-muted)]">chevron_right</span>
+        </router-link>
+
+        <!-- ติดต่อที่พัก — แชทได้เสมอ, เบอร์เจ้าของ/ที่อยู่หลังยืนยัน -->
+        <StayContactCard v-if="b.stay" class="mt-4" :slug="b.stay.slug" :contact="b.contact" :unread="b.chat_unread || 0" :booking-ref="b.ref" />
+        <section v-if="b.stay?.address || mapLink" class="card mt-4">
+          <h2 class="text-lg font-black text-[var(--color-text-dark)]">{{ $t('ที่ตั้งที่พัก') }}</h2>
           <p v-if="b.stay.address" class="mt-2 text-[14px] text-[var(--color-text-mid)]">{{ b.stay.address }}</p>
+          <a v-if="mapLink" :href="mapLink" target="_blank" rel="noopener" class="chip mt-2"><span class="material-symbols-rounded icon-18">map</span>{{ $t('เปิดแผนที่') }}</a>
         </section>
+
+        <!-- ใบยืนยันทางอีเมล -->
+        <section v-if="['confirmed', 'completed'].includes(b.status)" class="card mt-4 flex flex-wrap items-center gap-3">
+          <span class="material-symbols-rounded icon-28 text-[var(--color-accent)]">mail</span>
+          <p class="min-w-0 flex-1 text-[14px] text-[var(--color-text-mid)]">
+            {{ $t('ใบยืนยันฉบับเต็ม (ที่อยู่ เวลาเช็คอิน ยอดรายคืน และนโยบายยกเลิก) ส่งเข้าอีเมลแล้ว') }}
+            <span v-if="b.guest_email" class="font-bold">{{ b.guest_email }}</span>
+          </p>
+          <button type="button" class="chip press" :disabled="emailing" @click="resendEmail">
+            <span class="material-symbols-rounded icon-18">forward_to_inbox</span>{{ emailing ? $t('กำลังส่ง…') : $t('ส่งอีกครั้ง') }}
+          </button>
+        </section>
+
+        <!-- เงื่อนไข + ยกเลิกได้ถึงวันไหน -->
+        <StayPolicyTimeline v-if="showPolicy" class="mt-4"
+          :policy-label="b.cancellation_policy?.label"
+          :schedule="b.policy_schedule"
+          :lines="b.cancellation_policy?.lines || []"
+          :terms="b.booking_terms || []" />
 
         <!-- ยอด -->
         <section class="card mt-4 text-[14px]">
@@ -112,11 +139,9 @@
           <div class="row total"><span>{{ $t('รวม') }}</span><span>฿{{ money(b.total_amount) }}</span></div>
           <div v-if="b.refund_status" class="mt-3 rounded-xl bg-[var(--color-sand)] p-3">
             <p class="font-bold">{{ $t('คืนเงิน ฿{money} · {p}', { money: money(b.refund_amount), p: b.refund_status === 'refunded' ? $t('โอนคืนแล้ว') : $t('รอโอนคืน (ภายใน 7 วันทำการ)') }) }}</p>
-            <template v-if="b.refund_status === 'pending'">
-              <p v-if="!b.refund_account_set" class="mt-1 text-sm font-bold text-amber-700">{{ $t('กรุณาแจ้งบัญชีรับเงินคืน') }}</p>
-              <AccountForm v-model="account" class="mt-2" />
-              <button class="btn mt-2" @click="saveAccount">{{ b.refund_account_set ? $t('แก้บัญชีรับเงินคืน') : $t('บันทึกบัญชี') }}</button>
-            </template>
+            <router-link :to="`/stays/bookings/${b.ref}/refund`" class="mt-1 inline-block text-sm font-bold text-[var(--color-accent)] underline">
+              {{ b.refund_status === 'pending' && !b.refund_account_set ? $t('แจ้งบัญชีรับเงินคืน') : $t('ดูสถานะการคืนเงิน') }}
+            </router-link>
           </div>
         </section>
 
@@ -167,6 +192,8 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import BeamPayPanel from '../components/BeamPayPanel.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
+import StayContactCard from '../components/stays/StayContactCard.vue';
+import StayPolicyTimeline from '../components/stays/StayPolicyTimeline.vue';
 
 /** ช่องกรอกบัญชีรับเงินคืน — ใช้ทั้งตอนยกเลิกและตอนแจ้งบัญชีทีหลัง */
 const AccountForm = defineComponent({
@@ -201,6 +228,20 @@ const rating = ref(0);
 const comment = ref('');
 const reviewing = ref(false);
 const manualPay = ref(false);
+const emailing = ref(false);
+const showPolicy = computed(() => ['requested', 'awaiting_payment', 'payment_review', 'confirmed'].includes(b.value?.status));
+
+async function resendEmail() {
+  emailing.value = true;
+  try {
+    const res = await api.post(`/stay-bookings/${b.value.ref}/email`);
+    toast.success(res.data.message);
+  } catch (err) {
+    toast.error(err.response?.data?.message || $t('ส่งอีเมลไม่สำเร็จ'));
+  } finally {
+    emailing.value = false;
+  }
+}
 const now = ref(Date.now());
 const timer = setInterval(() => { now.value = Date.now(); }, 30000);
 onBeforeUnmount(() => clearInterval(timer));
@@ -332,16 +373,6 @@ async function doCancel() {
   }
 }
 
-async function saveAccount() {
-  try {
-    const res = await api.put(`/stay-bookings/${b.value.ref}/refund-account`, account.value);
-    b.value = res.data.data;
-    toast.success(res.data.message);
-  } catch (err) {
-    toast.error(err.response?.data?.message || $t('บันทึกไม่สำเร็จ'));
-  }
-}
-
 async function sendReview() {
   reviewing.value = true;
   try {
@@ -378,6 +409,9 @@ watch(() => route.params.ref, (ref) => ref && load(), { immediate: true });
 .btn:disabled { opacity: 0.45; }
 .btn--ghost { background: var(--color-sand); color: var(--color-text-dark); }
 .btn--danger { background: #dc2626; }
+.refund-link { display: flex; align-items: center; gap: 0.75rem; }
+.refund-link--pending { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.refund-link--refunded { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.45rem 0.85rem; border-radius: 999px; background: var(--color-sand); font-size: 14px; font-weight: 700; color: var(--color-text-dark); }
 .row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0; color: var(--color-text-mid); }
 .row.total { margin-top: 0.3rem; padding-top: 0.5rem; border-top: 1px dashed var(--color-sand-dark); font-size: 16px; font-weight: 900; color: var(--color-text-dark); }

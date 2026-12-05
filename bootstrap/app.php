@@ -136,6 +136,16 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // Chat — ป้องกันสแปมข้อความ
+        // ส่งใบยืนยันที่พักเข้าอีเมลซ้ำ — แยกตัวนับจาก throttle:x,y (ตัวนั้นนับรวมทุก route ของผู้ใช้)
+        RateLimiter::for('stay-email', function (Request $request) {
+            return Limit::perMinutes(10, 3)->by('stay-email:'.($request->user()?->id ?? $request->ip()));
+        });
+
+        // หัวใจที่พัก — กดสลับรัว ๆ ไม่ควรไปกินโควตาการจองของผู้ใช้คนเดียวกัน
+        RateLimiter::for('stay-save', function (Request $request) {
+            return Limit::perMinute(60)->by('stay-save:'.($request->user()?->id ?? $request->ip()));
+        });
+
         RateLimiter::for('chat', function (Request $request) {
             $key = ($request->user()?->id ?? $request->ip());
 

@@ -64,6 +64,9 @@ return [
         'stay_host_new_booking',
         'stay_host_cancelled',
         'stay_payout',
+        // แชทกับที่พัก — แขกที่จองผ่านเว็บได้รู้ว่าที่พักตอบแล้ว · เจ้าของได้รู้ว่ามีข้อความจากแขก
+        'stay_message',
+        'stay_host_message',
         // ผลใบสมัครสตาฟฟรีแลนซ์ — หลายคนสมัครจากเว็บ/LINE และไม่มีแอป
         'staff_application_approved',
         'staff_application_info_needed',

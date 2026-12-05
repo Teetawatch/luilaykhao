@@ -21,6 +21,11 @@
           <router-link to="/stays" class="hover:text-white">{{ $t('ที่พักชุมชน') }}</router-link>
           <span class="material-symbols-rounded icon-16 opacity-60">chevron_right</span>
           <span class="truncate text-white">{{ stay.name }}</span>
+          <span class="flex-1"></span>
+          <router-link v-if="saved.slugs.size" to="/stays/saved" class="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-white backdrop-blur hover:bg-white/25">
+            <span class="material-symbols-rounded icon-16">favorite</span>{{ $t('ที่บันทึกไว้ {n}', { n: saved.slugs.size }) }}
+          </router-link>
+          <StaySaveButton :stay="stay" class="ml-2 shrink-0" />
         </nav>
         <div class="flex-1"></div>
         <div class="relative z-10 mx-auto w-full max-w-6xl px-4 pb-7 sm:pb-10 sm:px-6 md:px-8">
@@ -134,13 +139,13 @@
                   {{ stay.license_label }}<span v-if="stay.license_no"> {{ $t('เลขที่ {license_no}', { license_no: stay.license_no }) }}</span>
                 </p>
               </div>
-              <div class="side-card">
-                <p class="font-extrabold text-[var(--color-text-dark)]">{{ $t('ยกเลิกแบบ{label}', { label: stay.cancellation_policy.label }) }}</p>
-                <ul class="mt-2 space-y-1 text-[14px] text-[var(--color-text-mid)]">
-                  <li v-for="line in stay.cancellation_policy.lines" :key="line">• {{ line }}</li>
-                </ul>
-              </div>
+              <StayPolicyTimeline
+                :policy-label="$t('ยกเลิกแบบ{label}', { label: stay.cancellation_policy.label })"
+                :schedule="availability?.policy_schedule || null"
+                :lines="stay.cancellation_policy.lines" />
             </div>
+            <p v-if="!availability" class="mt-2 text-[12.5px] text-[var(--color-text-muted)]">{{ $t('เลือกวันเข้าพักเพื่อดูว่ายกเลิกได้ถึงวันไหน คืนเงินกี่ %') }}</p>
+            <StayPolicyTimeline v-if="stay.booking_terms?.length" class="mt-4" :title="$t('เงื่อนไขการจอง')" :lines="stay.booking_terms" />
           </section>
 
           <section v-if="stay.trips.length">
@@ -222,6 +227,10 @@
                 <label v-if="tripBookingRef" class="mt-2 flex items-center gap-2 text-[13px] font-bold text-[var(--color-text-mid)]">
                   <input type="checkbox" v-model="linkTrip" /> {{ $t('ผูกกับการจองทริป {tripBookingRef}', { tripBookingRef }) }}
                 </label>
+                <label class="field mt-2"><span>{{ $t('ส่งใบยืนยันไปอีเมลอื่นด้วย (ไม่บังคับ)') }}</span><input v-model="guestEmail" type="email" inputmode="email" maxlength="150" placeholder="name@example.com" /></label>
+                <p v-if="quote?.policy_schedule?.free_until_label" class="mt-3 flex items-center gap-1 text-[13px] font-bold text-emerald-700">
+                  <span class="material-symbols-rounded icon-18">event_available</span>{{ quote.policy_schedule.free_until_label }}
+                </p>
                 <button type="button" class="book-btn press mt-4" :disabled="!quote || submitting || !guestName.trim() || !guestPhone.trim()" @click="submit">
                   {{ submitting ? $t('กำลังจอง…') : stay.booking_mode === 'instant' ? $t('จองและไปชำระเงิน') : $t('ส่งคำขอจอง') }}
                 </button>
@@ -229,6 +238,7 @@
               <router-link v-else :to="{ name: 'login', query: { redirect: $route.fullPath } }" class="book-btn press mt-4 text-center"> {{ $t('เข้าสู่ระบบเพื่อจอง') }} </router-link>
             </template>
           </div>
+          <StayContactCard class="mt-4" :slug="stay.slug" :contact="stay.contact" />
         </aside>
       </div>
     </template>
@@ -243,11 +253,16 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
+import StayContactCard from '../components/stays/StayContactCard.vue';
+import StayPolicyTimeline from '../components/stays/StayPolicyTimeline.vue';
+import StaySaveButton from '../components/stays/StaySaveButton.vue';
+import { useSavedStaysStore } from '../stores/savedStays';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const toast = useToast();
+const saved = useSavedStaysStore();
 
 const loading = ref(true);
 const notFound = ref(false);
@@ -266,6 +281,7 @@ const quote = ref(null);
 const quoteError = ref('');
 const guestName = ref(auth.user?.name || '');
 const guestPhone = ref(auth.user?.phone || '');
+const guestEmail = ref('');
 const note = ref('');
 const submitting = ref(false);
 // มาจากหน้าใบจองทริป "จองที่พักคืนก่อน/หลังทริป"
@@ -343,6 +359,7 @@ function bookingBody() {
     experiences: chosenExperiences.value.map(id => ({ id })),
     guest_name: guestName.value.trim(),
     guest_phone: guestPhone.value.trim(),
+    guest_email: guestEmail.value.trim() || null,
     note: note.value.trim() || null,
     trip_booking_ref: linkTrip.value && tripBookingRef ? tripBookingRef : null,
   };

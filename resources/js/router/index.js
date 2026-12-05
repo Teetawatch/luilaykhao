@@ -235,11 +235,30 @@ const routes = [
       ogType: 'website'
     }
   },
+  // ที่พักที่กดหัวใจไว้ + ตารางเทียบ — ต้องมาก่อน /stays/:slug
+  {
+    path: '/stays/saved',
+    name: 'saved-stays',
+    component: () => import('../pages/SavedStaysPage.vue'),
+    meta: { requiresAuth: true, title: 'ที่พักที่บันทึกไว้', robots: 'noindex, nofollow' }
+  },
+  {
+    path: '/stays/bookings/:ref/refund',
+    name: 'stay-refund',
+    component: () => import('../pages/StayRefundPage.vue'),
+    meta: { requiresAuth: true, title: 'ติดตามการคืนเงิน', robots: 'noindex, nofollow' }
+  },
   {
     path: '/stays/bookings/:ref',
     name: 'stay-booking',
     component: () => import('../pages/StayBookingPage.vue'),
     meta: { requiresAuth: true, title: 'ใบจองที่พัก', robots: 'noindex, nofollow' }
+  },
+  {
+    path: '/stays/:slug/chat',
+    name: 'stay-chat',
+    component: () => import('../pages/StayChatPage.vue'),
+    meta: { requiresAuth: true, title: 'แชทกับที่พัก', robots: 'noindex, nofollow' }
   },
   {
     path: '/stays/:slug',

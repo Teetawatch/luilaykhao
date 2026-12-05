@@ -263,6 +263,9 @@ Route::prefix('v1')->group(function () {
         Route::post('bookings/{ref}/approve', [StayHostController::class, 'approve']);
         Route::post('bookings/{ref}/decline', [StayHostController::class, 'decline']);
         Route::post('reviews/{review}/reply', [StayHostController::class, 'replyReview'])->whereNumber('review');
+        Route::get('threads', [StayHostController::class, 'threads']);
+        Route::get('threads/{thread}', [StayHostController::class, 'thread'])->whereNumber('thread');
+        Route::post('threads/{thread}/messages', [StayHostController::class, 'reply'])->whereNumber('thread');
     });
 
     // เนื้อหาหน้า "ข้อมูลก่อนไป" (เช็คลิสต์/ระดับความยาก/FAQ/วิธีจอง/ปัญหา)
@@ -476,6 +479,14 @@ Route::prefix('v1')->group(function () {
         Route::post('stay-bookings/{ref}/cancel', [StayController::class, 'cancel']);
         Route::put('stay-bookings/{ref}/refund-account', [StayController::class, 'refundAccount']);
         Route::post('stay-bookings/{ref}/review', [StayController::class, 'review']);
+        Route::post('stay-bookings/{ref}/email', [StayController::class, 'emailBooking'])->middleware('throttle:stay-email');
+        // หัวใจ — ที่พักที่บันทึกไว้เทียบก่อนตัดสินใจ
+        Route::get('saved-stays', [StayController::class, 'saved']);
+        Route::post('stays/{slug}/save', [StayController::class, 'save'])->middleware('throttle:stay-save');
+        Route::delete('stays/{slug}/save', [StayController::class, 'unsave'])->middleware('throttle:stay-save');
+        // แชทกับที่พัก (เจ้าของตอบจากลิงก์ลับ ทีมงานตอบแทนได้)
+        Route::get('stays/{slug}/messages', [StayController::class, 'messages']);
+        Route::post('stays/{slug}/messages', [StayController::class, 'sendMessage'])->middleware('throttle:chat');
 
         // บัตรของขวัญแบบระบุยอดเงิน (ซื้อ/จ่าย/เพิ่มเข้าบัญชี — ใช้ตอนจองผ่าน gift_voucher_code)
         Route::get('gift-vouchers', [GiftVoucherController::class, 'index']);
@@ -1343,6 +1354,9 @@ Route::prefix('v1')->group(function () {
         Route::post('stay-reviews/{review}/toggle', [AdminStayController::class, 'toggleReview'])->whereNumber('review');
         Route::get('stay-bookings', [AdminStayController::class, 'bookings']);
         Route::get('stay-bookings/summary', [AdminStayController::class, 'summary']);
+        Route::get('stay-threads', [AdminStayController::class, 'threads']);
+        Route::get('stay-threads/{thread}', [AdminStayController::class, 'thread'])->whereNumber('thread');
+        Route::post('stay-threads/{thread}/messages', [AdminStayController::class, 'threadReply'])->whereNumber('thread')->middleware('throttle:chat');
         Route::get('stay-bookings/{ref}', [AdminStayController::class, 'showBooking']);
         Route::put('stay-bookings/{ref}/note', [AdminStayController::class, 'bookingNote']);
         Route::post('stay-bookings/{ref}/{action}', [AdminStayController::class, 'bookingAction'])

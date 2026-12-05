@@ -79,7 +79,7 @@ class SeoMeta
             }
         }
 
-        if (preg_match('#^/stays/([^/]+)$#', $path, $matches) && $matches[1] !== 'bookings') {
+        if (preg_match('#^/stays/([^/]+)$#', $path, $matches) && ! in_array($matches[1], ['bookings', 'saved'], true)) {
             $resolved = self::stay(urldecode($matches[1]), $path);
             if ($resolved) {
                 return $resolved;

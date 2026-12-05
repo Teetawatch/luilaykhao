@@ -7,11 +7,14 @@ use App\Models\Payment;
 use App\Models\Stay;
 use App\Models\StayBooking;
 use App\Models\StayExperience;
+use App\Models\StayMessage;
 use App\Models\StayReview;
 use App\Models\StayRoomType;
+use App\Models\StayThread;
 use App\Models\User;
 use App\Services\StayAvailabilityService;
 use App\Services\StayBookingService;
+use App\Services\StayMessageService;
 use App\Services\StayPresenter;
 use App\Support\ThaiSlug;
 use App\Traits\ApiResponse;
@@ -29,6 +32,7 @@ class AdminStayController extends Controller
     public function __construct(
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
+        private StayMessageService $messages,
     ) {}
 
     // ── ที่พัก ───────────────────────────────────────────────────────
@@ -272,9 +276,12 @@ class AdminStayController extends Controller
 
         $requested = (int) ($counts[StayBooking::STATUS_REQUESTED] ?? 0);
         $slipReview = (int) ($counts[StayBooking::STATUS_PAYMENT_REVIEW] ?? 0);
+        // แชทที่ลูกค้าพูดล่าสุด = ยังไม่มีใครตอบ (เจ้าของหรือทีมงาน)
+        $unanswered = StayThread::where('last_sender_role', StayMessage::ROLE_CUSTOMER)->count();
 
         return $this->success([
-            'attention' => $requested + $slipReview + $refundPending,
+            'attention' => $requested + $slipReview + $refundPending + $unanswered,
+            'unanswered_messages' => $unanswered,
             'requested' => $requested,
             'payment_review' => $slipReview,
             'awaiting_payment' => (int) ($counts[StayBooking::STATUS_AWAITING_PAYMENT] ?? 0),
@@ -293,6 +300,60 @@ class AdminStayController extends Controller
                 'room_nights' => (int) ($month->room_nights ?? 0),
             ],
         ]);
+    }
+
+    // ── แชทลูกค้า ↔ ที่พัก ──────────────────────────────────────────
+
+    public function threads(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'filter' => ['nullable', Rule::in(['all', 'unanswered'])],
+            'stay_id' => ['nullable', 'integer'],
+        ]);
+
+        $threads = StayThread::query()
+            ->whereNotNull('last_message_at')
+            ->when(($data['filter'] ?? 'all') === 'unanswered', fn ($q) => $q->where('last_sender_role', StayMessage::ROLE_CUSTOMER))
+            ->when($data['stay_id'] ?? null, fn ($q, $id) => $q->where('stay_id', $id))
+            ->with(['user:id,name,nickname,phone', 'booking', 'stay:id,name,slug,host_user_id'])
+            ->orderByDesc('last_message_at')
+            ->limit(200)
+            ->get();
+
+        return $this->success($threads->map(fn (StayThread $t) => StayMessageService::presentThread($t, 'staff'))->values()->all());
+    }
+
+    public function thread(Request $request, int $thread): JsonResponse
+    {
+        $model = StayThread::with(['user:id,name,nickname,phone,email', 'booking', 'stay'])->findOrFail($thread);
+        $items = $this->messages->messages($model, $request->integer('after_id') ?: null)
+            ->map(fn (StayMessage $m) => StayMessageService::presentMessage($m, $model, 'staff'))
+            ->all();
+
+        return $this->success([
+            'thread' => StayMessageService::presentThread($model, 'staff') + [
+                'customer_email' => $model->user?->email,
+                'host_url' => $model->stay?->hostUrl(),
+                'host_phone' => $model->stay?->host_phone,
+            ],
+            'messages' => $items,
+        ]);
+    }
+
+    public function threadReply(Request $request, int $thread): JsonResponse
+    {
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:'.StayMessageService::MAX_LENGTH],
+        ]);
+        $model = StayThread::with(['user:id,name,nickname', 'stay'])->findOrFail($thread);
+
+        try {
+            $message = $this->messages->post($model, StayMessage::ROLE_STAFF, $data['body'], $request->user());
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(StayMessageService::presentMessage($message, $model, 'staff'), 'ส่งข้อความแล้ว', 201);
     }
 
     public function bookings(Request $request): JsonResponse
@@ -481,7 +542,7 @@ class AdminStayController extends Controller
             'latitude', 'longitude', 'map_url', 'summary', 'description', 'community_story',
             'highlights', 'amenities', 'house_rules', 'check_in_time', 'check_out_time',
             'cover_image', 'gallery', 'booking_mode', 'cancellation_policy', 'host_user_id',
-            'host_name', 'host_phone', 'host_line_id', 'license_type', 'license_no',
+            'host_name', 'host_phone', 'host_line_id', 'public_phone', 'license_type', 'license_no',
             'payout_account', 'status', 'sort_order', 'admin_note',
         ]), [
             'commission_percent' => (float) $stay->commission_percent,
@@ -555,6 +616,7 @@ class AdminStayController extends Controller
             'host_name' => ['nullable', 'string', 'max:150'],
             'host_phone' => ['nullable', 'string', 'max:30'],
             'host_line_id' => ['nullable', 'string', 'max:60'],
+            'public_phone' => ['nullable', 'boolean'],
             'license_type' => ['nullable', Rule::in(array_keys(Stay::LICENSE_TYPES))],
             'license_no' => ['nullable', 'string', 'max:100'],
             'payout_account' => ['nullable', 'array'],
@@ -578,6 +640,11 @@ class AdminStayController extends Controller
                     'message' => 'เพิ่มห้องอย่างน้อยหนึ่งแบบก่อนเปิดขาย',
                 ], 422));
             }
+        }
+
+        // คอลัมน์ไม่รับ null — ส่ง null มา = ไม่เปลี่ยน
+        if (array_key_exists('public_phone', $data) && $data['public_phone'] === null) {
+            unset($data['public_phone']);
         }
 
         return $data;

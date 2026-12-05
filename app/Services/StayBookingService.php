@@ -44,6 +44,7 @@ class StayBookingService
     public function __construct(
         private StayAvailabilityService $availability,
         private PromptPayService $promptPay,
+        private MailService $mail,
     ) {}
 
     // ── ลูกค้า ──────────────────────────────────────────────────────
@@ -431,6 +432,9 @@ class StayBookingService
         $this->notifyHost($stay, 'stay_host_new_booking', 'มีแขกจองที่พักแล้ว 🎉',
             "{$confirmed->guest_name} · {$confirmed->room_name} · ".$this->dateRange($confirmed).' · '.$confirmed->guests.' คน');
 
+        // ใบยืนยันฉบับเต็มเข้าอีเมล — คิว ไม่บล็อก webhook/การอนุมัติสลิป
+        $this->mail->sendStayBookingEmail($confirmed, 'confirmed');
+
         return $confirmed->fresh();
     }
 
@@ -501,6 +505,7 @@ class StayBookingService
 
         $this->notifyCustomer($refunded, 'stay_refunded', 'คืนเงินค่าที่พักแล้ว',
             "{$refunded->ref} · โอนคืน ฿".number_format((float) $refunded->refund_amount).' เข้าบัญชีที่แจ้งไว้เรียบร้อยครับ');
+        $this->mail->sendStayBookingEmail($refunded, 'refunded');
 
         return $refunded->fresh();
     }
@@ -515,7 +520,7 @@ class StayBookingService
             throw new \Exception('กรุณากรอกบัญชีรับเงินคืนให้ครบ');
         }
 
-        $booking->update(['refund_account' => self::normaliseAccount($account)]);
+        $booking->update(['refund_account' => self::normaliseAccount($account), 'refund_account_at' => now()]);
         $this->notifyTeam($booking, 'stay_refund_account', 'ลูกค้าแจ้งบัญชีรับเงินคืนค่าที่พัก', "{$booking->ref} พร้อมโอนคืนแล้ว");
 
         return $booking->fresh();
@@ -712,6 +717,7 @@ class StayBookingService
                 'refund_amount' => $refund,
                 'refund_status' => $refund > 0 ? StayBooking::REFUND_PENDING : null,
                 'refund_account' => $refund > 0 && $refundAccount ? self::normaliseAccount($refundAccount) : null,
+                'refund_account_at' => $refund > 0 && $refundAccount ? now() : null,
             ];
 
             // ส่วนที่ไม่คืน (ยกเลิกกระชั้น) ยังแบ่งให้เจ้าของตามสัดส่วนเดิม
@@ -741,6 +747,8 @@ class StayBookingService
             $this->notifyTeam($cancelled, 'stay_refund_pending', 'มีเงินคืนค่าที่พักรอโอน',
                 "{$cancelled->ref} · ฿".number_format((float) $cancelled->refund_amount).($cancelled->refund_account ? '' : ' (รอลูกค้าแจ้งบัญชี)'));
         }
+
+        $this->mail->sendStayBookingEmail($cancelled, 'cancelled');
 
         return $cancelled->fresh();
     }

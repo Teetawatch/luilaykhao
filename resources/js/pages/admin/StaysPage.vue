@@ -335,6 +335,13 @@
               <label>LINE ID</label>
               <input v-model="form.host_line_id" />
             </div>
+            <div class="form-group full-width">
+              <label class="check-row">
+                <input type="checkbox" v-model="form.public_phone" />
+                โชว์เบอร์/LINE เจ้าของบนหน้าที่พักก่อนจอง
+                <span class="hint">(ปิด = ปุ่มโทรบนหน้าที่พักโทรหาทีมงาน · แชทกับที่พักใช้ได้เสมอ)</span>
+              </label>
+            </div>
             <div class="form-group">
               <label>บัญชีในระบบของเจ้าของ <span class="hint">(ไม่บังคับ — ได้แจ้งเตือน)</span></label>
               <div class="host-search">
@@ -636,7 +643,7 @@ function emptyForm() {
     highlights: [], amenities: [], house_rules: '', check_in_time: '14:00', check_out_time: '11:00',
     cover_image: '', gallery: [], booking_mode: 'request', cancellation_policy: 'moderate',
     commission_percent: options.value?.default_commission_percent ?? 12, status: 'draft',
-    host_user_id: null, host_user: null, host_name: '', host_phone: '', host_line_id: '',
+    host_user_id: null, host_user: null, host_name: '', host_phone: '', host_line_id: '', public_phone: false,
     license_type: null, license_no: '', payout_account: { bank: '', number: '', name: '' },
     admin_note: '', trips: [], rooms: [], experiences: [], reviews: [], host_url: null,
   };
@@ -769,6 +776,7 @@ function stayPayload() {
   body.latitude = f.latitude === '' || f.latitude === null ? null : Number(f.latitude);
   body.longitude = f.longitude === '' || f.longitude === null ? null : Number(f.longitude);
   body.commission_percent = Number(f.commission_percent || 0);
+  body.public_phone = !!f.public_phone;
   body.highlights = f.highlights;
   body.amenities = f.amenities;
   body.gallery = f.gallery;

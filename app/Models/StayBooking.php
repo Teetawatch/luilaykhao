@@ -74,7 +74,7 @@ class StayBooking extends Model
         'payment_due_at', 'slip_path', 'slip_ocr_status', 'slip_ocr_result', 'payment_ref', 'payment_method',
         'paid_at', 'paid_amount', 'payment_reviewed_by_id', 'payment_note',
         'cancelled_at', 'cancelled_by', 'cancel_reason', 'refund_amount', 'refund_status',
-        'refund_account', 'refunded_at', 'refund_note',
+        'refund_account', 'refund_account_at', 'refunded_at', 'refund_note',
         'completed_at', 'payout_eligible_at', 'payout_id', 'review_invited_at', 'admin_note',
     ];
 
@@ -105,6 +105,7 @@ class StayBooking extends Model
             'cancelled_at' => 'datetime',
             'refund_amount' => 'decimal:2',
             'refund_account' => 'encrypted:array',
+            'refund_account_at' => 'datetime',
             'refunded_at' => 'datetime',
             'completed_at' => 'datetime',
             'payout_eligible_at' => 'datetime',

@@ -17,7 +17,9 @@
       </button>
     </div>
 
-    <div class="table-card">
+    <StayThreadPanel v-if="status === 'chat'" base="/admin" viewer="staff" @changed="loadUnanswered" />
+
+    <div v-else class="table-card">
       <div class="search-row">
         <input v-model="q" placeholder="ค้นเลขใบจอง ชื่อ หรือเบอร์" @keyup.enter="fetchPage(1)" />
         <select v-model="stayId" @change="fetchPage(1)">
@@ -191,6 +193,7 @@ import { useRoute, useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import StayThreadPanel from '../../components/stays/StayThreadPanel.vue';
 
 const FILTERS = [
   { key: '', label: 'ทั้งหมด' },
@@ -203,6 +206,7 @@ const FILTERS = [
   { key: 'cancelled', label: 'ยกเลิก' },
   { key: 'declined', label: 'ห้องไม่ว่าง' },
   { key: 'expired', label: 'หมดเวลา' },
+  { key: 'chat', label: 'แชทลูกค้า' },
 ];
 
 const BEAM_METHOD = {
@@ -300,13 +304,30 @@ const timeline = computed(() => {
   ].filter(Boolean).sort((a, b) => new Date(a.at) - new Date(b.at));
 });
 
+const unanswered = ref(0);
+
+async function loadUnanswered() {
+  try {
+    const res = await api.get('/admin/stay-bookings/summary');
+    unanswered.value = res.data.data?.unanswered_messages || 0;
+  } catch {
+    unanswered.value = 0;
+  }
+}
+
 function countFor(key) {
   if (!key) return 0;
+  if (key === 'chat') return unanswered.value;
   return meta.value.counts?.[key] || 0;
 }
 
 function setStatus(key) {
   status.value = key;
+  if (key === 'chat') {
+    syncQuery();
+    loadUnanswered();
+    return;
+  }
   fetchPage(1);
 }
 
@@ -399,7 +420,8 @@ async function saveNote() {
 }
 
 onMounted(async () => {
-  fetchPage(1);
+  loadUnanswered();
+  if (status.value !== 'chat') fetchPage(1);
   try {
     const res = await api.get('/admin/stays');
     stayOptions.value = (res.data?.data?.stays || []).map(st => ({ id: st.id, name: st.name }));

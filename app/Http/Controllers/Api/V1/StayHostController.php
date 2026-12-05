@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Stay;
 use App\Models\StayBooking;
+use App\Models\StayMessage;
 use App\Models\StayReview;
+use App\Models\StayThread;
 use App\Models\StayRoomType;
 use App\Services\StayAvailabilityService;
 use App\Services\StayBookingService;
+use App\Services\StayMessageService;
 use App\Services\StayPresenter;
 use App\Traits\ApiResponse;
 use Carbon\CarbonImmutable;
@@ -28,6 +31,7 @@ class StayHostController extends Controller
     public function __construct(
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
+        private StayMessageService $messages,
     ) {}
 
     public function show(Request $request, string $token): JsonResponse
@@ -87,7 +91,57 @@ class StayHostController extends Controller
             ],
             'reviews' => $stay->reviews()->where('is_hidden', false)->with('user:id,name,nickname')->latest()->limit(20)->get()
                 ->map(fn (StayReview $r) => StayPresenter::review($r))->all(),
+            'messages_unread' => (int) StayMessage::query()
+                ->join('stay_threads', 'stay_threads.id', '=', 'stay_messages.stay_thread_id')
+                ->where('stay_threads.stay_id', $stay->id)
+                ->where('stay_messages.sender_role', StayMessage::ROLE_CUSTOMER)
+                ->whereColumn('stay_messages.id', '>', 'stay_threads.host_last_read_id')
+                ->count(),
         ]);
+    }
+
+    /** ห้องแชทกับแขกทั้งหมดของที่พักนี้ ล่าสุดก่อน */
+    public function threads(string $token): JsonResponse
+    {
+        $stay = $this->stay($token);
+        $threads = StayThread::where('stay_id', $stay->id)
+            ->whereNotNull('last_message_at')
+            ->with(['user:id,name,nickname', 'booking', 'stay'])
+            ->orderByDesc('last_message_at')
+            ->limit(100)
+            ->get();
+
+        return $this->success($threads->map(fn (StayThread $t) => StayMessageService::presentThread($t, 'host', $this->messages->unread($t, 'host')))->values()->all());
+    }
+
+    public function thread(Request $request, string $token, int $thread): JsonResponse
+    {
+        $model = $this->ownThread($token, $thread);
+        $items = $this->messages->messages($model, $request->integer('after_id') ?: null)
+            ->map(fn (StayMessage $m) => StayMessageService::presentMessage($m, $model, 'host'))
+            ->all();
+        $this->messages->markRead($model, 'host');
+
+        return $this->success([
+            'thread' => StayMessageService::presentThread($model, 'host'),
+            'messages' => $items,
+        ]);
+    }
+
+    public function reply(Request $request, string $token, int $thread): JsonResponse
+    {
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:'.StayMessageService::MAX_LENGTH],
+        ], ['body.required' => 'กรุณาพิมพ์ข้อความ']);
+        $model = $this->ownThread($token, $thread);
+
+        try {
+            $message = $this->messages->post($model, StayMessage::ROLE_HOST, $data['body']);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(StayMessageService::presentMessage($message, $model, 'host'), 'ส่งข้อความแล้ว', 201);
     }
 
     public function calendar(Request $request, string $token): JsonResponse
@@ -187,6 +241,15 @@ class StayHostController extends Controller
         abort_if(strlen($token) < 20, 404);
 
         return Stay::where('host_token', $token)->firstOrFail();
+    }
+
+    private function ownThread(string $token, int $thread): StayThread
+    {
+        $stay = $this->stay($token);
+        $model = StayThread::where('stay_id', $stay->id)->with(['user:id,name,nickname', 'booking'])->findOrFail($thread);
+        $model->setRelation('stay', $stay);
+
+        return $model;
     }
 
     private function booking(string $token, string $ref): StayBooking

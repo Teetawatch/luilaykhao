@@ -51,7 +51,7 @@ class Stay extends Model
         'latitude', 'longitude', 'map_url', 'summary', 'description', 'community_story',
         'highlights', 'amenities', 'house_rules', 'check_in_time', 'check_out_time',
         'cover_image', 'gallery', 'booking_mode', 'cancellation_policy', 'commission_percent',
-        'host_user_id', 'host_name', 'host_phone', 'host_line_id', 'host_token',
+        'host_user_id', 'host_name', 'host_phone', 'host_line_id', 'public_phone', 'host_token',
         'license_type', 'license_no', 'payout_account', 'status', 'sort_order',
         'rating_avg', 'rating_count', 'admin_note',
     ];
@@ -72,6 +72,7 @@ class Stay extends Model
             'rating_avg' => 'decimal:2',
             'rating_count' => 'integer',
             'views_count' => 'integer',
+            'public_phone' => 'boolean',
         ];
     }
 
@@ -103,6 +104,11 @@ class Stay extends Model
     public function payouts(): HasMany
     {
         return $this->hasMany(StayPayout::class);
+    }
+
+    public function threads(): HasMany
+    {
+        return $this->hasMany(StayThread::class);
     }
 
     public function hostUser(): BelongsTo

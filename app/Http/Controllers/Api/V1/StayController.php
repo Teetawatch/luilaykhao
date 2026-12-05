@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\SavedStay;
 use App\Models\Stay;
 use App\Models\StayBooking;
+use App\Models\StayMessage;
+use App\Models\StayThread;
 use App\Models\StayPayout;
 use App\Models\StayRoomType;
 use App\Models\Trip;
@@ -12,8 +15,11 @@ use App\Services\Beam\BeamException;
 use App\Services\BeamPaymentService;
 use App\Services\PaymentNotAvailableException;
 use App\Services\StayAvailabilityService;
+use App\Services\MailService;
 use App\Services\StayBookingService;
+use App\Services\StayMessageService;
 use App\Services\StayPresenter;
+use App\Support\StayPolicySchedule;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +35,7 @@ class StayController extends Controller
     public function __construct(
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
+        private StayMessageService $messages,
     ) {}
 
     // ── สาธารณะ ─────────────────────────────────────────────────────
@@ -60,8 +67,10 @@ class StayController extends Controller
             ->orderBy('name')
             ->get();
 
+        $saved = $this->savedIds($request);
+
         return $this->success([
-            'stays' => $stays->map(fn (Stay $s) => StayPresenter::card($s))->values()->all(),
+            'stays' => $stays->map(fn (Stay $s) => StayPresenter::card($s) + ['is_saved' => isset($saved[$s->id])])->values()->all(),
             'filters' => [
                 'provinces' => Stay::active()->whereNotNull('province')->distinct()->orderBy('province')->pluck('province')->values()->all(),
                 'types' => collect(Stay::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
@@ -70,12 +79,12 @@ class StayController extends Controller
         ]);
     }
 
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse
     {
         $stay = Stay::active()->where('slug', $slug)->with(['roomTypes', 'experiences', 'trips'])->firstOrFail();
         $stay->increment('views_count');
 
-        return $this->success(StayPresenter::detail($stay));
+        return $this->success(StayPresenter::detail($stay) + ['is_saved' => isset($this->savedIds($request)[$stay->id])]);
     }
 
     /** ห้องว่างและราคาของทุกห้องในวันที่เลือก */
@@ -121,6 +130,8 @@ class StayController extends Controller
             'check_out' => $data['check_out'],
             'guests' => $guests,
             'rooms' => $rooms,
+            // นโยบายยกเลิกเป็นวันที่จริงของวันที่เลือก — โชว์ก่อนกดจอง
+            'policy_schedule' => StayPolicySchedule::for($stay->cancellation_policy, $data['check_in']),
         ]);
     }
 
@@ -138,16 +149,19 @@ class StayController extends Controller
         }
 
         $quote['available_units'] = $this->availability->availableUnits($room, $data['check_in'], $data['check_out']);
+        $quote['policy_schedule'] = StayPolicySchedule::for($stay->cancellation_policy, $data['check_in']);
+        $quote['booking_terms'] = StayPresenter::terms($stay);
 
         return $this->success($quote);
     }
 
-    public function forTrip(string $slug): JsonResponse
+    public function forTrip(Request $request, string $slug): JsonResponse
     {
         $trip = Trip::where('slug', $slug)->firstOrFail();
         $stays = $trip->stays()->active()->with('roomTypes')->orderBy('sort_order')->get();
+        $saved = $this->savedIds($request);
 
-        return $this->success($stays->map(fn (Stay $s) => StayPresenter::card($s, $s->pivot?->distance_note))->values()->all());
+        return $this->success($stays->map(fn (Stay $s) => StayPresenter::card($s, $s->pivot?->distance_note) + ['is_saved' => isset($saved[$s->id])])->values()->all());
     }
 
     // ── ลูกค้าที่ล็อกอิน ────────────────────────────────────────────
@@ -187,7 +201,139 @@ class StayController extends Controller
 
     public function showBooking(Request $request, string $ref): JsonResponse
     {
-        return $this->success(StayPresenter::booking($this->own($request, $ref)));
+        $booking = $this->own($request, $ref);
+        $thread = StayThread::where('stay_id', $booking->stay_id)->where('user_id', $request->user()->id)->first();
+
+        return $this->success(StayPresenter::booking($booking) + [
+            'chat_unread' => $thread ? $this->messages->unread($thread, 'customer') : 0,
+        ]);
+    }
+
+    /**
+     * POST /stay-bookings/{ref}/email — ส่งใบยืนยันเข้าอีเมลอีกครั้ง (ใบที่ยืนยันแล้วเท่านั้น)
+     */
+    public function emailBooking(Request $request, string $ref, MailService $mail): JsonResponse
+    {
+        $booking = $this->own($request, $ref);
+        if (! in_array($booking->status, [StayBooking::STATUS_CONFIRMED, StayBooking::STATUS_COMPLETED], true)) {
+            return $this->error('ส่งใบยืนยันได้หลังการจองได้รับการยืนยันแล้วครับ', 422);
+        }
+
+        $sent = $mail->sendStayBookingEmail($booking, 'confirmed');
+        if ($sent === 0) {
+            return $this->error('ยังไม่มีอีเมลที่ส่งได้ กรุณาเพิ่มอีเมลในบัญชีของคุณก่อนครับ', 422);
+        }
+
+        return $this->success(['sent' => $sent], 'ส่งใบยืนยันเข้าอีเมลแล้ว');
+    }
+
+    // ── ที่พักที่บันทึกไว้ (หัวใจ) ─────────────────────────────────────
+
+    /** GET /saved-stays — ล่าสุดก่อน พร้อมข้อมูลเทียบ */
+    public function saved(Request $request): JsonResponse
+    {
+        $rows = SavedStay::where('user_id', $request->user()->id)
+            ->whereHas('stay', fn ($q) => $q->where('status', '!=', Stay::STATUS_DRAFT))
+            ->with('stay.roomTypes')
+            ->latest('id')
+            ->limit(SavedStay::MAX_PER_USER)
+            ->get();
+
+        return $this->success($rows->map(fn (SavedStay $row) => StayPresenter::compare($row->stay) + [
+            'saved_at' => $row->created_at?->toISOString(),
+        ])->values()->all());
+    }
+
+    public function save(Request $request, string $slug): JsonResponse
+    {
+        $stay = Stay::active()->where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+
+        if (! SavedStay::where('user_id', $user->id)->where('stay_id', $stay->id)->exists()
+            && SavedStay::where('user_id', $user->id)->count() >= SavedStay::MAX_PER_USER) {
+            return $this->error('บันทึกที่พักได้สูงสุด '.SavedStay::MAX_PER_USER.' แห่ง ลบที่ไม่ใช้ออกก่อนนะครับ', 422);
+        }
+
+        // createOrFirst — กดหัวใจรัว ๆ สองครั้งพร้อมกันไม่ชน unique
+        SavedStay::createOrFirst(['user_id' => $user->id, 'stay_id' => $stay->id]);
+
+        return $this->success(['slug' => $stay->slug, 'is_saved' => true], 'บันทึกที่พักแล้ว');
+    }
+
+    public function unsave(Request $request, string $slug): JsonResponse
+    {
+        $stayId = Stay::where('slug', $slug)->value('id');
+        if ($stayId) {
+            SavedStay::where('user_id', $request->user()->id)->where('stay_id', $stayId)->delete();
+        }
+
+        return $this->success(['slug' => $slug, 'is_saved' => false], 'นำออกจากที่บันทึกไว้แล้ว');
+    }
+
+    // ── แชทกับที่พัก ───────────────────────────────────────────────
+
+    /** GET /stays/{slug}/messages — ห้องของลูกค้าคนนี้กับที่พักนี้ (ยังไม่มี = ว่าง ไม่สร้างห้อง) */
+    public function messages(Request $request, string $slug): JsonResponse
+    {
+        $stay = Stay::where('slug', $slug)->where('status', '!=', Stay::STATUS_DRAFT)->firstOrFail();
+        $user = $request->user();
+        $thread = StayThread::where('stay_id', $stay->id)->where('user_id', $user->id)->with('stay')->first();
+        $afterId = $request->integer('after_id') ?: null;
+
+        $confirmed = StayBooking::where('stay_id', $stay->id)->where('user_id', $user->id)
+            ->whereIn('status', [StayBooking::STATUS_CONFIRMED, StayBooking::STATUS_COMPLETED])->exists();
+
+        $items = [];
+        if ($thread) {
+            $items = $this->messages->messages($thread, $afterId)
+                ->map(fn (StayMessage $m) => StayMessageService::presentMessage($m, $thread, 'customer'))
+                ->all();
+            $this->messages->markRead($thread, 'customer');
+        }
+
+        return $this->success([
+            'stay' => [
+                'id' => $stay->id,
+                'slug' => $stay->slug,
+                'name' => $stay->tr('name'),
+                'cover_image' => $stay->coverUrl(),
+                'province' => $stay->tr('province'),
+                'host_name' => $confirmed || $stay->public_phone ? $stay->host_name : null,
+            ],
+            'contact' => StayPresenter::contact($stay, $confirmed),
+            'messages' => $items,
+            'max_length' => StayMessageService::MAX_LENGTH,
+        ]);
+    }
+
+    public function sendMessage(Request $request, string $slug): JsonResponse
+    {
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:'.StayMessageService::MAX_LENGTH],
+            'booking_ref' => ['nullable', 'string', 'max:40'],
+        ], ['body.required' => 'กรุณาพิมพ์ข้อความ']);
+
+        $stay = Stay::where('slug', $slug)->where('status', '!=', Stay::STATUS_DRAFT)->firstOrFail();
+        $user = $request->user();
+
+        $booking = filled($data['booking_ref'] ?? null)
+            ? StayBooking::where('ref', $data['booking_ref'])->where('stay_id', $stay->id)->where('user_id', $user->id)->first()
+            : null;
+        // ไม่ระบุใบ — ผูกกับใบล่าสุดที่ยังไม่จบของที่พักนี้ ให้เจ้าของรู้ว่าแขกคนไหน
+        $booking ??= StayBooking::where('stay_id', $stay->id)->where('user_id', $user->id)
+            ->whereIn('status', [StayBooking::STATUS_REQUESTED, StayBooking::STATUS_AWAITING_PAYMENT, StayBooking::STATUS_PAYMENT_REVIEW, StayBooking::STATUS_CONFIRMED])
+            ->latest('id')->first();
+
+        $thread = $this->messages->threadFor($user, $stay);
+        $thread->setRelation('stay', $stay);
+
+        try {
+            $message = $this->messages->post($thread, StayMessage::ROLE_CUSTOMER, $data['body'], $user, $booking);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(StayMessageService::presentMessage($message, $thread, 'customer'), 'ส่งข้อความแล้ว', 201);
     }
 
     public function payment(Request $request, string $ref): JsonResponse
@@ -328,6 +474,17 @@ class StayController extends Controller
     }
 
     // ── ภายใน ──────────────────────────────────────────────────────
+
+    /** @return array<int, true> id ที่พักที่ผู้ใช้ (ถ้าล็อกอิน) กดหัวใจไว้ */
+    private function savedIds(Request $request): array
+    {
+        $user = $request->user() ?? $request->user('sanctum');
+        if (! $user) {
+            return [];
+        }
+
+        return SavedStay::where('user_id', $user->id)->pluck('stay_id')->flip()->map(fn () => true)->all();
+    }
 
     private function own(Request $request, string $ref): StayBooking
     {

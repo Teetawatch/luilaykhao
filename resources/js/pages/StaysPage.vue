@@ -8,6 +8,9 @@
       <template #actions>
         <router-link v-if="auth.isLoggedIn" to="/my-bookings?kind=stay" class="hero-btn hero-btn--outline"> {{ $t('ที่พักที่จองไว้') }} <span class="material-symbols-rounded icon-20">arrow_forward</span>
         </router-link>
+        <router-link v-if="auth.isLoggedIn" to="/stays/saved" class="hero-btn hero-btn--outline">
+          <span class="material-symbols-rounded icon-20">favorite</span> {{ saved.slugs.size ? $t('ที่บันทึกไว้ {n}', { n: saved.slugs.size }) : $t('ที่บันทึกไว้') }}
+        </router-link>
       </template>
     </PageHero>
 
@@ -82,6 +85,7 @@
             <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
               <span class="stay-chip">{{ stay.type_label }}</span>
             </div>
+            <StaySaveButton :stay="stay" class="absolute right-3 top-3" />
             <p class="absolute bottom-3 left-4 right-4 flex items-center gap-1 text-[13px] font-bold text-white/90">
               <span class="material-symbols-rounded icon-16">location_on</span>
               {{ [stay.district, stay.province].filter(Boolean).join(' · ') }}
@@ -120,9 +124,12 @@ import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import PageHero from '../components/PageHero.vue';
+import StaySaveButton from '../components/stays/StaySaveButton.vue';
+import { useSavedStaysStore } from '../stores/savedStays';
 
 const route = useRoute();
 const auth = useAuthStore();
+const saved = useSavedStaysStore();
 const loading = ref(true);
 const stays = ref([]);
 const provinces = ref([]);

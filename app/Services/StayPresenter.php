@@ -7,8 +7,11 @@ use App\Models\StayBooking;
 use App\Models\StayExperience;
 use App\Models\StayReview;
 use App\Models\StayRoomType;
+use App\Support\AppLocale;
 use App\Support\ContentLocale;
 use App\Support\MediaDisk;
+use App\Support\SiteSettings;
+use App\Support\StayPolicySchedule;
 
 /**
  * รูปร่าง JSON ของที่พัก/ใบจอง — ลูกค้า เจ้าของ และหลังบ้านเห็นคนละชุด
@@ -43,6 +46,26 @@ class StayPresenter
         ];
     }
 
+    /**
+     * การ์ดในหน้า "ที่พักที่บันทึกไว้" — ข้อมูลที่ใช้เทียบหลายที่ข้างกันได้ทันที
+     */
+    public static function compare(Stay $stay): array
+    {
+        $rooms = $stay->relationLoaded('roomTypes') ? $stay->roomTypes->where('is_active', true) : collect();
+
+        return self::card($stay) + [
+            'price_to' => $rooms->isNotEmpty() ? (float) $rooms->max('price_per_night') : null,
+            'room_type_count' => $rooms->count(),
+            'max_guests' => $rooms->isNotEmpty() ? (int) $rooms->max('max_guests') : null,
+            'breakfast' => $rooms->contains(fn ($r) => (bool) $r->breakfast_included),
+            'check_in_time' => $stay->check_in_time,
+            'check_out_time' => $stay->check_out_time,
+            'cancellation_policy' => self::policy($stay->cancellation_policy),
+            'status' => $stay->status,
+            'bookable' => $stay->isBookable(),
+        ];
+    }
+
     public static function detail(Stay $stay): array
     {
         $reviews = $stay->reviews()->where('is_hidden', false)->with('user:id,name,nickname,avatar')->latest()->limit(20)->get();
@@ -74,7 +97,135 @@ class StayPresenter
             ])->values()->all(),
             'reviews' => $reviews->map(fn (StayReview $r) => self::review($r))->all(),
             'payment_minutes' => (int) config('stays.instant_payment_minutes', 30),
+            'contact' => self::contact($stay),
+            'booking_terms' => self::terms($stay),
         ];
+    }
+
+    /**
+     * ช่องทางติดต่อที่พัก — แชทได้เสมอ (เจ้าของตอบจากลิงก์ลับ ทีมงานตอบแทนได้)
+     *
+     * เบอร์เจ้าของโชว์ก่อนจองเฉพาะที่ทีมงานเปิด public_phone ไว้ ที่เหลือปุ่มโทรไปหาทีมงาน
+     * ซึ่งช่วยประสานให้ หลังยืนยันการจองแล้วเห็นเบอร์เจ้าของเสมอ (เหมือนเดิม)
+     */
+    public static function contact(Stay $stay, bool $confirmed = false): array
+    {
+        $hostVisible = ($confirmed || $stay->public_phone) && filled($stay->host_phone);
+        $supportPhone = SiteSettings::supportPhone();
+
+        return [
+            'chat' => true,
+            'phone' => $hostVisible ? $stay->host_phone : ($supportPhone ?: null),
+            'phone_owner' => $hostVisible ? 'host' : 'team',
+            'phone_label' => $hostVisible ? __('โทรหาที่พัก') : __('โทรหาทีมงาน (ช่วยประสานที่พักให้)'),
+            'host_name' => $hostVisible ? $stay->host_name : null,
+            'line_id' => $hostVisible ? $stay->host_line_id : null,
+            'support_line_url' => SiteSettings::supportLineUrl() ?: null,
+            'support_hours' => SiteSettings::supportHours(),
+        ];
+    }
+
+    /**
+     * เงื่อนไขการจองเป็นข้อ ๆ — หน้าที่พัก ขั้นจอง และใบจองใช้ชุดเดียวกัน
+     *
+     * @return array<int, string>
+     */
+    public static function terms(Stay $stay, ?string $mode = null): array
+    {
+        $mode ??= $stay->booking_mode;
+        $policy = (array) config('stays.policies.'.$stay->cancellation_policy, []);
+
+        $lines = $mode === Stay::MODE_INSTANT
+            ? [__('จองแล้วห้องถูกกันไว้ให้ :minutes นาทีระหว่างรอชำระเงิน ชำระแล้วยืนยันห้องทันที', ['minutes' => (int) config('stays.instant_payment_minutes', 30)])]
+            : [
+                __('ส่งคำขอได้โดยยังไม่ต้องจ่าย ที่พักจะยืนยันห้องว่างภายใน :hours ชั่วโมง', ['hours' => (int) config('stays.request_expire_hours', 48)]),
+                __('เมื่อที่พักยืนยันแล้ว ชำระเงินภายใน :hours ชั่วโมงเพื่อยืนยันห้อง', ['hours' => (int) config('stays.request_payment_hours', 24)]),
+            ];
+
+        $lines[] = __('เช็คอินตั้งแต่ :in น. · เช็คเอาท์ก่อน :out น.', ['in' => $stay->check_in_time, 'out' => $stay->check_out_time]);
+        $lines[] = __('จองได้ครั้งละไม่เกิน :nights คืน', ['nights' => (int) config('stays.max_nights', 14)]);
+        $lines[] = __('ยกเลิกเองได้ในแอปหรือเว็บก่อนวันเข้าพัก คืนเงินตามนโยบาย:label', ['label' => __($policy['label'] ?? $stay->cancellation_policy)]);
+        $lines[] = __('เงินคืนโอนเข้าบัญชีที่แจ้งไว้ภายใน :days วันทำการ', ['days' => StayPolicySchedule::REFUND_BUSINESS_DAYS]);
+
+        if (! $stay->public_phone) {
+            $lines[] = __('ที่อยู่และเบอร์ของเจ้าของที่พักจะแสดงหลังยืนยันการจอง ระหว่างนี้ทักแชทถามที่พักได้เลย');
+        }
+
+        return $lines;
+    }
+
+    /**
+     * สถานะเงินคืนของใบที่ยกเลิกหลังจ่าย — หน้า "ติดตามการคืนเงิน"
+     *
+     * ขั้น: ยกเลิกแล้ว → แจ้งบัญชีรับเงินคืน → ทีมงานโอนคืน → ได้รับเงินคืน
+     * null = ไม่ได้ยกเลิก หรือยังไม่เคยจ่าย (ไม่มีอะไรให้ติดตาม)
+     */
+    public static function refund(StayBooking $b): ?array
+    {
+        if ($b->status !== StayBooking::STATUS_CANCELLED || ! $b->isPaid()) {
+            return null;
+        }
+
+        $paid = (float) $b->paid_amount;
+        $amount = (float) $b->refund_amount;
+        $status = $amount <= 0 ? 'none' : ($b->refund_status === StayBooking::REFUND_REFUNDED ? 'refunded' : 'pending');
+        $accountSet = $b->refund_account !== null;
+        $accountAt = $accountSet ? ($b->refund_account_at ?? $b->cancelled_at) : null;
+        $expected = $status === 'pending' && $accountAt ? StayPolicySchedule::refundExpectedBy($accountAt) : null;
+
+        $steps = [];
+        if ($status !== 'none') {
+            $steps = [
+                ['key' => 'cancelled', 'label' => __('ยกเลิกการจองแล้ว'), 'done' => true, 'at' => $b->cancelled_at?->toISOString()],
+                ['key' => 'account', 'label' => __('แจ้งบัญชีรับเงินคืน'), 'done' => $accountSet, 'at' => $accountAt?->toISOString()],
+                ['key' => 'transfer', 'label' => __('ทีมงานกำลังโอนเงินคืน'), 'done' => $status === 'refunded', 'at' => null],
+                ['key' => 'refunded', 'label' => __('ได้รับเงินคืนแล้ว'), 'done' => $status === 'refunded', 'at' => $b->refunded_at?->toISOString()],
+            ];
+            // ขั้นปัจจุบัน = ขั้นแรกที่ยังไม่เสร็จ
+            foreach ($steps as $i => $step) {
+                if (! $step['done']) {
+                    $steps[$i]['current'] = true;
+                    break;
+                }
+            }
+        }
+
+        return [
+            'status' => $status,
+            'status_label' => match ($status) {
+                'refunded' => __('คืนเงินเรียบร้อยแล้ว'),
+                'pending' => $accountSet ? __('ทีมงานกำลังโอนเงินคืน') : __('รอคุณแจ้งบัญชีรับเงินคืน'),
+                default => __('ยกเลิกหลังกำหนด ไม่มีเงินคืนตามนโยบาย'),
+            },
+            'paid_amount' => $paid,
+            'amount' => $amount,
+            'percent' => $paid > 0 ? (int) round($amount / $paid * 100) : 0,
+            'retained_amount' => round(max(0, $paid - $amount), 2),
+            'cancelled_by' => $b->cancelled_by,
+            'cancelled_at' => $b->cancelled_at?->toISOString(),
+            'cancel_reason' => $b->cancel_reason,
+            'account_set' => $accountSet,
+            'account_masked' => $accountSet ? self::maskAccount((array) $b->refund_account) : null,
+            'can_edit_account' => $status === 'pending',
+            'expected_by' => $expected?->toDateString(),
+            'expected_by_label' => $expected ? __('ภายใน :date', ['date' => AppLocale::shortDate($expected)]) : null,
+            'refunded_at' => $b->refunded_at?->toISOString(),
+            'refund_note' => $b->refund_note,
+            'business_days' => StayPolicySchedule::REFUND_BUSINESS_DAYS,
+            'steps' => $steps,
+        ];
+    }
+
+    /** "กสิกรไทย ••••1234 · สมชาย" — ไม่ส่งเลขบัญชีเต็มกลับไปที่หน้าจอ */
+    public static function maskAccount(array $account): string
+    {
+        $number = preg_replace('/\D/', '', (string) ($account['number'] ?? ''));
+        $tail = $number !== '' ? '••••'.substr($number, -4) : '';
+
+        return trim(implode(' · ', array_filter([
+            trim(((string) ($account['bank'] ?? '')).' '.$tail),
+            (string) ($account['name'] ?? ''),
+        ])));
     }
 
     public static function room(StayRoomType $room): array
@@ -183,6 +334,10 @@ class StayPresenter
             'refund_status' => $b->refund_status,
             'refund_account_set' => $b->refund_account !== null,
             'refunded_at' => $b->refunded_at?->toISOString(),
+            'refund' => self::refund($b),
+            'policy_schedule' => $b->check_in ? StayPolicySchedule::for($b->cancellation_policy, $b->check_in) : null,
+            'contact' => $stay ? self::contact($stay, $confirmed) : null,
+            'booking_terms' => $stay ? self::terms($stay, $b->booking_mode) : [],
             'can_pay' => $b->canPay(),
             'can_cancel' => $b->canCancel(),
             'can_review' => $b->canReview() && ! ($b->relationLoaded('review') ? $b->review !== null : $b->review()->exists()),

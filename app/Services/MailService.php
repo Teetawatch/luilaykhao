@@ -22,6 +22,7 @@ use App\Mail\PassportInfoNeededMail;
 use App\Mail\PasswordResetMail;
 use App\Mail\PaymentConfirmedMail;
 use App\Mail\StaffApplicationDecisionMail;
+use App\Mail\StayBookingMail;
 use App\Mail\TripBriefMail;
 use App\Mail\TripPostponedMail;
 use App\Mail\TripResumedMail;
@@ -34,6 +35,7 @@ use App\Models\GiftVoucher;
 use App\Models\InstallmentPayment;
 use App\Models\Receipt;
 use App\Models\StaffApplication;
+use App\Models\StayBooking;
 use App\Models\User;
 use App\Support\AccountLinks;
 use App\Support\AppLocale;
@@ -477,6 +479,39 @@ class MailService
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * อีเมลใบจองที่พัก (ยืนยัน / ยกเลิก / คืนเงินแล้ว) — ถึงอีเมลผู้เข้าพักที่กรอกตอนจอง
+     * และอีเมลบัญชีผู้จอง ถ้าเป็นคนละอีเมลส่งทั้งสอง
+     *
+     * @return int จำนวนอีเมลที่เข้าคิว (0 = ไม่มีอีเมลที่ส่งได้)
+     */
+    public function sendStayBookingEmail(StayBooking $booking, string $kind = 'confirmed'): int
+    {
+        $booking->loadMissing('user');
+
+        $emails = collect([$booking->guest_email, $booking->user?->email])
+            ->map(fn ($e) => $this->normaliseEmail($e))
+            ->filter(fn ($e) => $e && $this->isDeliverable($e) && ! str_ends_with($e, '@social.local'))
+            ->unique()
+            ->values();
+
+        $sent = 0;
+        foreach ($emails as $email) {
+            try {
+                Mail::to($email)->locale(AppLocale::forUser($booking->user))->send(new StayBookingMail($booking, $kind));
+                $sent++;
+            } catch (\Throwable $e) {
+                Log::error('Failed to send stay booking email', [
+                    'stay_booking_id' => $booking->id,
+                    'kind' => $kind,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $sent;
     }
 
     /**

@@ -29,7 +29,7 @@
 
         <div class="tabs mt-4">
           <button v-for="t in TABS" :key="t.key" class="tab" :class="{ on: tab === t.key }" @click="tab = t.key">
-            {{ t.label }}<span v-if="t.key === 'requests' && data.requests.length" class="dot">{{ data.requests.length }}</span>
+            {{ t.label }}<span v-if="t.key === 'requests' && data.requests.length" class="dot">{{ data.requests.length }}</span><span v-if="t.key === 'messages' && data.messages_unread" class="dot">{{ data.messages_unread }}</span>
           </button>
         </div>
 
@@ -65,6 +65,12 @@
           </template>
         </section>
 
+        <!-- ข้อความจากแขก -->
+        <section v-if="tab === 'messages'" class="mt-3">
+          <p class="mb-3 px-1 text-[13px] text-[var(--color-text-mid)]">แขกถามเรื่องห้อง ทางมา ที่จอดรถ ได้ที่นี่ ทีมงานลุยเลเขาเห็นด้วยและช่วยตอบได้ถ้าคุณไม่สะดวก</p>
+          <StayThreadPanel :base="base" viewer="host" @changed="load" />
+        </section>
+
         <!-- ปฏิทิน -->
         <section v-if="tab === 'calendar'" class="card mt-3">
           <p class="mb-3 text-[13px] text-[var(--color-text-mid)]">ขายห้องผ่านช่องทางอื่นไปแล้ว หรือห้องไม่พร้อม? ปิดห้องในวันนั้นที่นี่ ลูกค้าจะได้ไม่จองซ้อน</p>
@@ -97,6 +103,7 @@ import Swal from 'sweetalert2';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import StayCalendarEditor from '../components/StayCalendarEditor.vue';
+import StayThreadPanel from '../components/stays/StayThreadPanel.vue';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${String(y + 543).slice(2)}`; };
@@ -116,6 +123,7 @@ const BookingLines = defineComponent({
 const TABS = [
   { key: 'requests', label: 'คำขอ' },
   { key: 'upcoming', label: 'แขกที่จะมา' },
+  { key: 'messages', label: 'ข้อความ' },
   { key: 'calendar', label: 'ปิด/เปิดห้อง' },
   { key: 'reviews', label: 'รีวิว' },
 ];
@@ -126,7 +134,7 @@ const token = String(route.params.token);
 const base = `/host/stays/${token}`;
 const loading = ref(true);
 const data = ref(null);
-const tab = ref('requests');
+const tab = ref(route.query.tab === 'messages' ? 'messages' : 'requests');
 const busy = ref(false);
 const replies = reactive({});
 
@@ -139,7 +147,7 @@ async function load() {
     const res = await api.get(base);
     data.value = res.data.data;
     data.value.reviews.forEach((r) => { replies[r.id] = r.host_reply || ''; });
-    if (!data.value.requests.length && tab.value === 'requests') tab.value = 'upcoming';
+    if (!data.value.requests.length && tab.value === 'requests') tab.value = data.value.messages_unread ? 'messages' : 'upcoming';
   } catch {
     data.value = null;
   } finally {
