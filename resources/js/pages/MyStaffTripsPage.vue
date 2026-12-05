@@ -6,10 +6,16 @@
           <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ตารางงานสตาฟของฉัน</h1>
           <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
         </div>
-        <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#D7E0E1] text-[var(--color-accent)] font-semibold text-sm hover:bg-[#F7FBFB]" @click="loadData" :disabled="loading" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
-          <span class="material-symbols-rounded text-[18px]">refresh</span>
-          รีเฟรช
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <router-link v-if="isStaff" to="/my-staff-earnings" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-accent)] text-white font-semibold text-sm hover:opacity-90" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <span class="material-symbols-rounded text-[18px]">payments</span>
+            รายได้ของฉัน
+          </router-link>
+          <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#D7E0E1] text-[var(--color-accent)] font-semibold text-sm hover:bg-[#F7FBFB]" @click="refresh" :disabled="loading" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <span class="material-symbols-rounded text-[18px]">refresh</span>
+            รีเฟรช
+          </button>
+        </div>
       </section>
 
       <div class="grid sm:grid-cols-2 gap-4 mb-6">
@@ -29,6 +35,10 @@
           </div>
         </div>
       </div>
+
+      <StaffJobBoard v-if="isStaff" ref="jobBoard" :cutoff-days="schedules[0]?.drop?.cutoff_days ?? 7" @claimed="loadData" />
+
+      <h2 v-if="isStaff" class="text-xl font-bold text-[#1a1c1c] mb-3" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">งานที่ได้รับแล้ว</h2>
 
       <div v-if="loading" class="flex justify-center py-12 sm:py-20">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
@@ -79,6 +89,22 @@
               </div>
             </div>
           </div>
+
+          <!-- ถอนตัว: ก่อนเส้นตายถอนเองได้ หลังเส้นตายแจ้งทีมงาน -->
+          <div v-if="sch.drop && (sch.drop.can_drop_self || sch.drop.can_request)" class="mt-3 pt-3 border-t border-[#F0F3F3] flex flex-wrap items-center justify-between gap-2 text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <template v-if="sch.drop.requested_at">
+              <span class="font-semibold text-[#9A3412]">แจ้งทีมงานว่าไปไม่ได้แล้ว รอทีมงานติดต่อกลับ</span>
+              <button class="font-semibold text-[var(--color-accent)]" :disabled="busyId === sch.id" @click="cancelDrop(sch)">ไปได้แล้ว — ยกเลิกคำขอ</button>
+            </template>
+            <template v-else-if="sch.drop.can_drop_self">
+              <span class="text-[#6b7280]">ถอนตัวเองได้ถึง {{ sch.drop.self_drop_until_label }}</span>
+              <button class="font-semibold text-[#6b7280] hover:text-[#B91C1C]" :disabled="busyId === sch.id" @click="dropSelf(sch)">ถอนตัวจากงานนี้</button>
+            </template>
+            <template v-else>
+              <span class="text-[#6b7280]">เลยเส้นตายถอนตัวแล้ว ({{ sch.drop.cutoff_days }} วันก่อนออกเดินทาง)</span>
+              <button class="font-semibold text-[#B91C1C]" :disabled="busyId === sch.id" @click="requestDrop(sch)">แจ้งทีมงานว่าไปไม่ได้</button>
+            </template>
+          </div>
         </article>
       </div>
     </div>
@@ -90,12 +116,66 @@ import { DATE_LOCALE } from '@/i18n';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import api from '../lib/axios';
+import StaffJobBoard from '../components/staff/StaffJobBoard.vue';
+import { useSwal } from '../lib/swal';
+import { useToast } from '../lib/toast';
 
 const auth = useAuthStore();
 
 const loading = ref(false);
 const summary = ref({ avg_rating: null, total_reviews: 0 });
 const schedules = ref([]);
+const jobBoard = ref(null);
+const busyId = ref(null);
+const swal = useSwal();
+const toast = useToast();
+
+const dropCall = async (sch, request) => {
+  busyId.value = sch.id;
+  try {
+    const res = await request();
+    toast.success(res.data?.message || 'บันทึกแล้ว');
+    await loadData();
+    jobBoard.value?.load();
+  } catch (e) {
+    toast.error(e?.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+  } finally {
+    busyId.value = null;
+  }
+};
+
+const dropSelf = async (sch) => {
+  const res = await swal.confirm({
+    title: 'ถอนตัวจากงานนี้?',
+    text: `${sch.trip?.title || ''} — ชื่อคุณจะออกจากทีมของรอบทันที ทีมงานได้รับแจ้งและเปิดรับคนแทน (ไม่มีใบเตือน)`,
+    input: 'textarea',
+    inputPlaceholder: 'เหตุผล (ไม่บังคับ)',
+    confirmText: 'ถอนตัว',
+    icon: 'warning',
+  });
+  if (!res.isConfirmed) return;
+  await dropCall(sch, () => api.post(`/staff/schedules/${sch.id}/drop`, { reason: String(res.value || '').trim() || null }));
+};
+
+const requestDrop = async (sch) => {
+  const res = await swal.confirm({
+    title: 'แจ้งทีมงานว่าไปไม่ได้',
+    text: 'เลยเส้นตายถอนตัวแล้ว ทีมงานจะพิจารณาและติดต่อกลับ — ถอนตัวช้าอาจได้ใบเตือน (เหตุสุดวิสัยไม่นับ)',
+    input: 'textarea',
+    inputPlaceholder: 'เหตุผลที่ไปไม่ได้ เช่น ป่วย / เหตุในครอบครัว',
+    confirmText: 'แจ้งทีมงาน',
+    icon: 'warning',
+  });
+  if (!res.isConfirmed) return;
+  const reason = String(res.value || '').trim();
+  if (reason.length < 5) {
+    toast.error('กรุณาบอกเหตุผลให้ทีมงาน');
+    return;
+  }
+  await dropCall(sch, () => api.post(`/staff/schedules/${sch.id}/drop`, { reason }));
+};
+
+const cancelDrop = (sch) => dropCall(sch, () => api.post(`/staff/schedules/${sch.id}/drop/cancel`));
 
 const isStaff = computed(() => {
   const roles = auth.user?.roles?.map((r) => (typeof r === 'string' ? r : r.name)) || [];
@@ -147,6 +227,11 @@ const loadData = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const refresh = () => {
+  jobBoard.value?.load();
+  loadData();
 };
 
 onMounted(loadData);

@@ -125,6 +125,135 @@
         </div>
       </section>
 
+      <!-- ── กระดานงานสตาฟ ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">badge</span>
+          <div>
+            <h2>กระดานงานสตาฟ</h2>
+            <p>เกณฑ์ขาประจำที่กดรับงานได้ทันที กติกาถอนตัว และใบเตือน</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ขาประจำ: ทำงานจบมาแล้วอย่างน้อย</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_trusted_min_jobs" type="number" min="0" max="50" step="1" />
+            <span class="unit">รอบ</span>
+            <button v-if="isChanged('staff_trusted_min_jobs')" class="reset-link" @click="reset('staff_trusted_min_jobs')">
+              คืนค่าเดิม ({{ defaults.staff_trusted_min_jobs }})
+            </button>
+          </div>
+          <span class="help">ทำงานจบครบจำนวนนี้ (รอบที่ไม่ถูกยกเลิก วันกลับผ่านไปแล้ว ไม่นับรอบที่ไม่มา) และรีวิวผ่านเกณฑ์ข้างล่าง = ขาประจำ กดรับงานบนกระดานได้ทันที</span>
+        </div>
+
+        <div class="field">
+          <label>ขาประจำ: คะแนนรีวิวเฉลี่ยไม่ต่ำกว่า</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_trusted_min_rating" type="number" min="0" max="5" step="0.1" />
+            <span class="unit">ดาว</span>
+            <button v-if="isChanged('staff_trusted_min_rating')" class="reset-link" @click="reset('staff_trusted_min_rating')">
+              คืนค่าเดิม ({{ defaults.staff_trusted_min_rating }})
+            </button>
+          </div>
+          <span class="help">นับคะแนนเมื่อมีรีวิวอย่างน้อย 3 รีวิว · แอดมินให้/ถอนสถานะขาประจำรายคนได้ที่หน้ากระดานงานสตาฟ แท็บทีมสตาฟ</span>
+        </div>
+
+        <div class="field">
+          <label>สตาฟถอนตัวเองได้ถึงก่อนออกเดินทาง</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_drop_cutoff_days" type="number" min="0" max="30" step="1" />
+            <span class="unit">วัน</span>
+            <button v-if="isChanged('staff_drop_cutoff_days')" class="reset-link" @click="reset('staff_drop_cutoff_days')">
+              คืนค่าเดิม ({{ defaults.staff_drop_cutoff_days }})
+            </button>
+          </div>
+          <span class="help">เช่น 7 = รอบออกวันเสาร์ที่ 20 ถอนเองได้ถึงสิ้นวันศุกร์ที่ 12 หลังจากนั้นต้องกด "แจ้งทีมงานว่าไปไม่ได้" แล้วทีมงานตัดสิน</span>
+        </div>
+
+        <div class="field">
+          <label>ใบเตือนมีผล</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_strike_days" type="number" min="7" max="365" step="1" />
+            <span class="unit">วัน</span>
+            <button v-if="isChanged('staff_strike_days')" class="reset-link" @click="reset('staff_strike_days')">
+              คืนค่าเดิม ({{ defaults.staff_strike_days }})
+            </button>
+          </div>
+          <span class="help">ถอนตัวหลังเส้นตาย = 1 แต้ม · ไม่มาทำงานโดยไม่แจ้ง = 2 แต้ม · มีใบเตือนที่ยังมีผลอยู่ = ไม่เป็นขาประจำ</span>
+        </div>
+
+        <div class="field">
+          <label>แต้มสะสมถึงเท่านี้ งดขอรับงานจากกระดาน</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_suspend_points" type="number" min="1" max="20" step="1" />
+            <span class="unit">แต้ม</span>
+            <button v-if="isChanged('staff_suspend_points')" class="reset-link" @click="reset('staff_suspend_points')">
+              คืนค่าเดิม ({{ defaults.staff_suspend_points }})
+            </button>
+          </div>
+          <span class="help">นับเฉพาะใบเตือนที่ยังมีผล · ทีมงานยังใส่ชื่อเข้ารอบเองได้ตามปกติ</span>
+        </div>
+
+        <div class="field">
+          <label>งดขอรับงานนาน</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_suspend_days" type="number" min="1" max="365" step="1" />
+            <span class="unit">วัน</span>
+            <button v-if="isChanged('staff_suspend_days')" class="reset-link" @click="reset('staff_suspend_days')">
+              คืนค่าเดิม ({{ defaults.staff_suspend_days }})
+            </button>
+          </div>
+          <span class="help">นับจากวันที่ได้ใบเตือนใบที่ทำให้แต้มถึงเกณฑ์</span>
+        </div>
+      </section>
+
+      <!-- ── ค่าตอบแทนสตาฟ ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">payments</span>
+          <div>
+            <h2>ค่าตอบแทนสตาฟ</h2>
+            <p>รอบการจ่าย การหักภาษี ณ ที่จ่าย และข้อมูลผู้จ่ายบนหนังสือรับรอง 50 ทวิ</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>จ่ายค่าตอบแทนเมื่อไร</label>
+          <div class="choice-row">
+            <label class="choice" :class="{ on: form.staff_payout_mode === 'per_trip' }">
+              <input v-model="form.staff_payout_mode" type="radio" value="per_trip" />
+              <strong>ทีละทริป หลังทริปจบ</strong>
+              <small>อนุมัติแล้วถึงกำหนดจ่ายทันที</small>
+            </label>
+            <label class="choice" :class="{ on: form.staff_payout_mode === 'semi_monthly' }">
+              <input v-model="form.staff_payout_mode" type="radio" value="semi_monthly" />
+              <strong>รวมจ่ายเดือนละ 2 ครั้ง</strong>
+              <small>ถึงกำหนดวันที่ 15 และสิ้นเดือน</small>
+            </label>
+          </div>
+          <span class="help">ทริปจบแล้วระบบสร้างรายได้ให้ทุกคนในทีม (รออนุมัติ) ที่หน้าค่าตอบแทนสตาฟ · เปลี่ยนแล้วมีผลกับรายการที่อนุมัติหลังจากนี้</span>
+        </div>
+
+        <div class="field">
+          <label>หักภาษี ณ ที่จ่าย</label>
+          <div class="input-row">
+            <input v-model.number="form.staff_withholding_percent" type="number" min="0" max="15" step="0.5" />
+            <span class="unit">%</span>
+            <button v-if="isChanged('staff_withholding_percent')" class="reset-link" @click="reset('staff_withholding_percent')">
+              คืนค่าเดิม ({{ defaults.staff_withholding_percent }})
+            </button>
+          </div>
+          <span class="help">0 = ไม่หัก (ผู้ประกอบการบุคคลธรรมดาโดยทั่วไปไม่มีหน้าที่หัก 3% ค่าบริการ) · ถ้าจดเป็นนิติบุคคลให้ตั้ง 3 — ระบบจะหักเมื่อโอนครั้งละตั้งแต่ 1,000 บาท และออกหนังสือรับรอง 50 ทวิ ให้สตาฟดาวน์โหลดเอง</span>
+        </div>
+
+        <div class="field">
+          <label>เลขประจำตัวผู้เสียภาษีของผู้ประกอบการ (13 หลัก)</label>
+          <input v-model="form.company_tax_id" class="wide" inputmode="numeric" maxlength="17" placeholder="เช่น 0105560000000" />
+          <span class="help">บุคคลธรรมดาใช้เลขบัตรประชาชน · พิมพ์บนหนังสือ 50 ทวิ (ใช้เฉพาะเมื่อตั้งหัก ณ ที่จ่ายมากกว่า 0%)</span>
+        </div>
+      </section>
+
       <!-- ── ช่วงเวลางดรบกวน ── -->
       <section class="setting-card">
         <div class="card-head">
@@ -456,6 +585,15 @@ const form = reactive({
   underfilled_min_seats: 8,
   waitlist_offer_ttl_minutes: 15,
   rental_cutoff_days: 3,
+  staff_trusted_min_jobs: 3,
+  staff_trusted_min_rating: 4.5,
+  staff_drop_cutoff_days: 7,
+  staff_strike_days: 90,
+  staff_suspend_points: 3,
+  staff_suspend_days: 30,
+  staff_payout_mode: 'per_trip',
+  staff_withholding_percent: 0,
+  company_tax_id: '',
   quiet_hours_enabled: true,
   quiet_start_hour: 21,
   quiet_end_hour: 8,
@@ -577,7 +715,7 @@ async function load() {
     licenceImageUrl.value = res.data.data.licence_image_url || '';
     // ช่องข้อความว่างมาเป็น null จาก API — แปลงเป็นสตริงว่างให้ input ผูกค่าได้
     ['support_phone', 'support_line', 'support_email', 'support_hours', 'support_opens',
-      'support_closes', 'operator_name', 'operator_address', 'licence_image', 'van_card_image'].forEach((k) => {
+      'support_closes', 'operator_name', 'operator_address', 'licence_image', 'van_card_image', 'company_tax_id'].forEach((k) => {
       form[k] = form[k] ?? '';
     });
   } catch {
@@ -603,6 +741,7 @@ async function save() {
       licence_no: form.licence_no?.trim(),
       licence_image: form.licence_image?.trim() || null,
       van_card_image: form.van_card_image?.trim() || null,
+      company_tax_id: String(form.company_tax_id || '').replace(/\D/g, '') || null,
     });
     // เซิร์ฟเวอร์คืน URL ที่ใช้จริงหลังบันทึก — รวมกรณีถอยไปใช้รูปเดิม
     licenceImageUrl.value = res.data.data?.licence_image_url || '';
@@ -685,6 +824,16 @@ onMounted(load);
   background: none; border: none; cursor: pointer; margin-left: auto;
   font-size: 12px; color: #2563eb; text-decoration: underline;
 }
+.choice-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.choice {
+  flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; cursor: pointer;
+  padding: 11px 14px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff;
+}
+.field .choice { margin: 0; font-weight: 400; }
+.choice input { display: none; }
+.choice strong { font-size: 13.5px; color: #111827; }
+.choice small { font-size: 12px; color: #6b7280; }
+.choice.on { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .help { display: block; margin-top: 7px; font-size: 12px; color: #9ca3af; line-height: 1.6; }
 
 .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 18px; cursor: pointer; font-size: 13.5px; color: #374151; }

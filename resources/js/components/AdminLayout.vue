@@ -49,6 +49,9 @@
               <span v-if="item.badge === 'stays' && stayAttentionCount" class="nav-badge calm">{{ stayAttentionCount }}</span>
               <span v-if="item.badge === 'finance' && financeOverdueCount" class="nav-badge calm">{{ financeOverdueCount }}</span>
               <span v-if="item.badge === 'tracking' && trackingAttentionCount" class="nav-badge">{{ trackingAttentionCount }}</span>
+              <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm">{{ staffApplicationCount }}</span>
+              <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm">{{ staffJobCount }}</span>
+              <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm">{{ staffPayCount }}</span>
             </router-link>
           </div>
 
@@ -68,6 +71,9 @@
               <span v-if="item.badge === 'stays' && stayAttentionCount" class="nav-badge calm collapsed-badge">{{ stayAttentionCount }}</span>
               <span v-if="item.badge === 'finance' && financeOverdueCount" class="nav-badge calm collapsed-badge">{{ financeOverdueCount }}</span>
               <span v-if="item.badge === 'tracking' && trackingAttentionCount" class="nav-badge collapsed-badge">{{ trackingAttentionCount }}</span>
+              <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm collapsed-badge">{{ staffApplicationCount }}</span>
+              <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm collapsed-badge">{{ staffJobCount }}</span>
+              <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm collapsed-badge">{{ staffPayCount }}</span>
             </router-link>
           </div>
         </div>
@@ -185,6 +191,26 @@ const loadIntakeCount = async () => {
   }
 };
 
+// ใบสมัครสตาฟฟรีแลนซ์ที่รอพิจารณา + สตาฟที่ขอรับงานจากกระดานงานแล้วรอยืนยัน
+// ไม่เร่งด่วนระดับนาที — ถามทุก 5 นาทีพอ
+const staffApplicationCount = ref(0);
+const staffJobCount = ref(0);
+// ค่าตอบแทนสตาฟ: รายการรออนุมัติ + คนที่ถึงกำหนดจ่าย
+const staffPayCount = ref(0);
+let staffApplicationTimer = null;
+
+const loadStaffApplicationCount = async () => {
+  const [apps, jobs, pay] = await Promise.allSettled([
+    api.get('/admin/staff-applications/summary'),
+    api.get('/admin/staff-jobs/summary'),
+    api.get('/admin/staff-pay/summary'),
+  ]);
+  // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
+  if (apps.status === 'fulfilled') staffApplicationCount.value = apps.value.data.data.pending || 0;
+  if (jobs.status === 'fulfilled') staffJobCount.value = jobs.value.data.data.pending || 0;
+  if (pay.status === 'fulfilled') staffPayCount.value = pay.value.data.data.attention || 0;
+};
+
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ
 // ลูกค้ารอคำตอบอยู่ ถ้าไม่มีใครเห็นจะหมดเวลาเองใน 48 ชม.
 const stayAttentionCount = ref(0);
@@ -254,6 +280,7 @@ const menuGroups = ref([
       { to: '/admin/reports', icon: 'fas fa-chart-line', label: 'รายงาน' },
       { to: '/admin/finance', icon: 'fas fa-money-bill-wave', label: 'บัญชีทริป', finance: true, badge: 'finance' },
       { to: '/admin/onsite-money', icon: 'fas fa-wallet', label: 'เงินหน้างาน', finance: true },
+      { to: '/admin/staff-pay', icon: 'fas fa-hand-holding-dollar', label: 'ค่าตอบแทนสตาฟ', finance: true, badge: 'staffPay' },
     ],
     isOpen: true
   },
@@ -350,6 +377,8 @@ const menuGroups = ref([
       { to: '/admin/permit-forms', icon: 'fas fa-file-signature', label: 'แบบฟอร์มอุทยาน' },
       { to: '/admin/shopping', icon: 'fas fa-cart-shopping', label: 'ของที่ต้องซื้อก่อนออกทริป' },
       { to: '/admin/staff-assignments', icon: 'fas fa-user-check', label: 'มอบหมายสตาฟ' },
+      { to: '/admin/staff-applications', icon: 'fas fa-id-card-clip', label: 'ใบสมัครสตาฟ', badge: 'staffApps' },
+      { to: '/admin/staff-jobs', icon: 'fas fa-clipboard-list', label: 'กระดานงานสตาฟ', badge: 'staffJobs' },
       { to: '/admin/staff-reviews', icon: 'fas fa-award', label: 'คะแนนรีวิวทีมงาน' },
       { to: '/admin/chat', icon: 'fas fa-comments', label: 'แชทกลุ่มทริป' },
       { to: '/admin/support', icon: 'fas fa-headset', label: 'ศูนย์ช่วยเหลือ' },
@@ -430,6 +459,9 @@ onMounted(() => {
   loadStayAttention();
   stayTimer = setInterval(loadStayAttention, 120000);
 
+  loadStaffApplicationCount();
+  staffApplicationTimer = setInterval(loadStaffApplicationCount, 300000);
+
   loadFinanceOverdueCount();
   financeTimer = setInterval(loadFinanceOverdueCount, 600000);
 
@@ -443,6 +475,7 @@ onBeforeUnmount(() => {
   document.body.style.overflow = '';
   if (sosTimer) clearInterval(sosTimer);
   if (intakeTimer) clearInterval(intakeTimer);
+  if (staffApplicationTimer) clearInterval(staffApplicationTimer);
   if (stayTimer) clearInterval(stayTimer);
   if (financeTimer) clearInterval(financeTimer);
   if (trackingTimer) clearInterval(trackingTimer);

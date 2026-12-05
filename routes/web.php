@@ -24,6 +24,7 @@ use App\Http\Controllers\PublicRescheduleController;
 use App\Http\Controllers\PublicSharePaymentController;
 use App\Http\Controllers\PublicTripBriefController;
 use App\Http\Controllers\SlipController;
+use App\Http\Controllers\StaffTaxCertificateController;
 use App\Http\Controllers\TripStoryController;
 use App\Models\Article;
 use App\Models\ArticleCategory;
@@ -172,6 +173,12 @@ Route::get('/receipt/{token}', [PublicReceiptController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:120,1')
     ->name('public.receipt.show');
+
+// หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) ของการโอนค่าตอบแทนสตาฟ — ลิงก์ลงนามมีอายุเท่านั้น
+Route::get('/staff/tax-certificate/{payout}', [StaffTaxCertificateController::class, 'show'])
+    ->whereNumber('payout')
+    ->middleware(['signed', 'throttle:60,1'])
+    ->name('staff.tax-certificate');
 
 // Gift reveal — หน้า "เปิดของขวัญ" สาธารณะจากลิงก์ที่ผู้ให้ส่งให้ผู้รับ
 Route::get('/gift/{code}', [PublicGiftController::class, 'show'])

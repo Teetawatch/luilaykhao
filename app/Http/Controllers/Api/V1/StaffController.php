@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\ScheduleExpense;
+use App\Models\ScheduleStaffAssignment;
 use App\Models\StaffReview;
 use App\Models\TripSchedule;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Services\RentalHandoutService;
 use App\Services\ScheduleFinanceService;
 use App\Services\ScheduleLedgerService;
 use App\Services\SchedulePhotoService;
+use App\Services\StaffDropoutService;
 use App\Services\StaffFeeService;
 use App\Services\StaffIntroService;
 use App\Services\StaffPermitService;
@@ -86,6 +88,13 @@ class StaffController extends Controller
 
         $today = now()->toDateString();
 
+        // แถวมอบหมายของตัวเอง — สถานะถอนตัว/คำขอ "ไปไม่ได้" ต่อรอบ
+        $myAssignments = ScheduleStaffAssignment::where('user_id', $userId)
+            ->whereNull('released_at')
+            ->get()
+            ->keyBy('schedule_id');
+        $dropouts = app(StaffDropoutService::class);
+
         return $this->success([
             'summary' => [
                 'total_reviews' => (int) ($summary?->total_reviews ?? 0),
@@ -93,7 +102,7 @@ class StaffController extends Controller
                 'total_schedules' => $schedules->count(),
                 'upcoming_count' => $schedules->filter(fn ($s) => $s->departure_date?->toDateString() >= $today)->count(),
             ],
-            'schedules' => $schedules->map(function ($s) use ($userId, $request) {
+            'schedules' => $schedules->map(function ($s) use ($userId, $request, $myAssignments, $dropouts) {
                 // Count individual *passengers*, not bookings — a single group
                 // booking can carry multiple travelers and the staff manifest
                 // needs the headcount, matching the admin manifest endpoint.
@@ -241,6 +250,8 @@ class StaffController extends Controller
                     'photo_upload_open' => $this->schedulePhotos->staffWindowOpen($s),
                     // แบบฟอร์มอุทยานของสตาฟเอง — null = รอบนี้ไม่ต้องเซ็น
                     'permit_form' => $this->staffPermits->statusFor($s, $request->user()),
+                    // ถอนตัวเองได้ถึงเมื่อไร / แจ้งไปไม่ได้ไว้แล้วหรือยัง — StaffDropoutService
+                    'drop' => $dropouts->infoFor($s, $myAssignments->get($s->id)),
                 ];
             })->values(),
             'photo_rounds' => $photoRounds->map(fn (TripSchedule $s) => [

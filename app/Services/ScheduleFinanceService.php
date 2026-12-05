@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingPassenger;
 use App\Models\ExpenseTemplate;
 use App\Models\ScheduleExpense;
+use App\Models\StaffEarning;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Support\SiteSettings;
@@ -450,11 +451,27 @@ class ScheduleFinanceService
         $skipped = 0;
         $total = 0.0;
 
-        foreach ($schedule->activeStaff as $staff) {
-            $rate = (float) ($staff->staff_day_rate ?? 0);
+        // รายได้สตาฟที่ระบบคิดไว้แล้ว (ค่าตอบแทนเฟส 4) ชนะเรตต่อวันในโปรไฟล์ — ใช้ยอดจริงที่จะจ่าย
+        // รวมคนที่ถูกปล่อยออกจากทีมหลังทริปจบแล้วด้วย; รายการที่ถูกตัด = ไม่มีค่าใช้จ่าย
+        $earnings = StaffEarning::where('schedule_id', $schedule->id)->get()->keyBy('user_id');
+        $people = $schedule->activeStaff
+            ->concat($earnings->isEmpty() ? [] : User::whereIn('id', $earnings->keys())->get())
+            ->unique('id');
+
+        foreach ($people as $staff) {
+            $earning = $earnings->get($staff->id);
             $name = 'ค่าตอบแทน '.$staff->name;
 
-            if ($rate <= 0) {
+            if ($earning) {
+                $amount = $earning->status === StaffEarning::STATUS_VOID ? 0.0 : round($earning->amount(), 2);
+                $note = $earning->source === StaffEarning::SOURCE_BOARD ? 'ยอดตามกระดานงาน' : 'ยอดตามรายได้สตาฟ';
+            } else {
+                $rate = (float) ($staff->staff_day_rate ?? 0);
+                $amount = round($rate * $days, 2);
+                $note = number_format($rate, 2).' บาท × '.$days.' วัน';
+            }
+
+            if ($amount <= 0) {
                 $skipped++;
 
                 continue;
@@ -466,13 +483,12 @@ class ScheduleFinanceService
                 continue;
             }
 
-            $amount = round($rate * $days, 2);
             $expense = $schedule->expenses()->create([
                 'kind' => ScheduleExpense::KIND_EXPENSE,
                 'category' => 'staff',
                 'name' => $name,
                 'amount' => $amount,
-                'note' => number_format($rate, 2).' บาท × '.$days.' วัน',
+                'note' => $note,
                 'spent_at' => $schedule->departure_date?->toDateString(),
                 'created_by' => $actor->id,
             ]);

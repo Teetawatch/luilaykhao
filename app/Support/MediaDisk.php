@@ -66,8 +66,9 @@ class MediaDisk
      *
      * driver-documents/ holds scans of a driver's licence — an identity document,
      * so it never goes near the public bucket the rest of the media library uses.
+     * staff-applications/ holds freelance applicants' ID cards and portraits.
      */
-    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/'];
+    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/', 'staff-applications/'];
 
     /**
      * A short-lived signed URL for a slip. R2 yields a native presigned URL;

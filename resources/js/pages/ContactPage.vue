@@ -171,6 +171,13 @@
                     <div class="flex items-center gap-2 text-primary font-bold">
                       <span class="material-symbols-rounded">handshake</span> {{ $t('ข้อมูลสำหรับพาร์ทเนอร์สตาฟเดินป่า') }} </div>
 
+                    <!-- อยากเป็นสตาฟ = มีใบสมัครที่ทีมงานอนุมัติได้ในระบบแล้ว ไม่ต้องส่งผ่านกล่องข้อความ -->
+                    <router-link to="/join-team" class="flex items-center gap-3 p-4 bg-white rounded-2xl border border-primary/20 hover:border-primary transition-colors">
+                      <span class="material-symbols-rounded text-primary">hiking</span>
+                      <span class="text-sm text-text-dark"><strong>{{ $t('อยากเป็นสตาฟฟรีแลนซ์?') }}</strong> {{ $t('สมัครผ่านใบสมัครสตาฟ ทีมงานพิจารณาและแจ้งผลได้เร็วกว่า') }}</span>
+                      <span class="material-symbols-rounded ml-auto text-text-muted">chevron_right</span>
+                    </router-link>
+
                     <div class="group space-y-2">
                       <label class="text-sm font-bold text-text-dark ml-1 group-focus-within:text-primary transition-colors">{{ $t('ป่าที่เคยไปเดิน') }}</label>
                       <textarea v-model="form.forests_hiked" rows="4" :placeholder="$t('เช่น เขาหลวง (นครศรีธรรมราช), ภูสอยดาว, เขาช้างเผือก, ป่าฮาลา-บาลา ฯลฯ เล่าประสบการณ์ของคุณได้เลย')"

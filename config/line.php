@@ -62,6 +62,10 @@ return [
         'stay_host_new_booking',
         'stay_host_cancelled',
         'stay_payout',
+        // ผลใบสมัครสตาฟฟรีแลนซ์ — หลายคนสมัครจากเว็บ/LINE และไม่มีแอป
+        'staff_application_approved',
+        'staff_application_info_needed',
+        'staff_application_rejected',
         // เงิน
         'payment_confirmed',
         'deposit_paid',

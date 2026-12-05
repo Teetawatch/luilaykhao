@@ -101,9 +101,12 @@ const routes = [
   { path: '/installment-payment/:bookingRef', name: 'installment-payment', component: () => import('../pages/InstallmentPaymentPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/chat/schedule/:scheduleId', name: 'trip-chat', component: () => import('../pages/TripChatPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/my-reviews', name: 'my-reviews', component: () => import('../pages/MyReviewsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
+  { path: '/my-staff-earnings', name: 'my-staff-earnings', component: () => import('../pages/MyStaffEarningsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/my-staff-trips', name: 'my-staff-trips', component: () => import('../pages/MyStaffTripsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/loyalty', name: 'loyalty', component: () => import('../pages/LoyaltyPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/referral', name: 'referral', component: () => import('../pages/ReferralPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
+  // ร่วมงานกับเรา — อ่านได้ทุกคน ส่งใบสมัครต้องเข้าสู่ระบบ (หน้าเปิดหน้าต่างเข้าสู่ระบบเอง)
+  { path: '/join-team', name: 'join-team', component: () => import('../pages/JoinTeamPage.vue'), meta: { title: 'ร่วมงานกับเรา', description: 'สมัครเป็นสตาฟฟรีแลนซ์ของลุยเลเขา พาลูกทริปเดินป่า ขึ้นดอย ลงทะเล ในวันที่คุณสะดวก' } },
   { path: '/partner', name: 'partner', component: () => import('../pages/PartnerPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow', title: 'พาร์ทเนอร์ช่วยขาย' } },
   { path: '/notifications', name: 'notifications', component: () => import('../pages/NotificationsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   {
@@ -333,6 +336,9 @@ const routes = [
       { path: 'drivers', name: 'admin-drivers', component: () => import('../pages/admin/DriversPage.vue') },
       { path: 'users', name: 'admin-users', component: () => import('../pages/admin/UsersPage.vue') },
       { path: 'staff-assignments', name: 'admin-staff-assignments', component: () => import('../pages/admin/StaffAssignmentsPage.vue') },
+      { path: 'staff-applications', name: 'admin-staff-applications', component: () => import('../pages/admin/StaffApplicationsPage.vue') },
+      { path: 'staff-jobs', name: 'admin-staff-jobs', component: () => import('../pages/admin/StaffJobsPage.vue') },
+      { path: 'staff-pay', name: 'admin-staff-pay', component: () => import('../pages/admin/StaffPayPage.vue') },
       { path: 'calendar', name: 'admin-calendar', component: () => import('../pages/admin/CalendarPage.vue') },
       { path: 'customers', name: 'admin-customers', component: () => import('../pages/admin/CustomersPage.vue') },
       { path: 'birthdate-followup', name: 'admin-birthdate-followup', component: () => import('../pages/admin/BirthdateFollowupPage.vue') },

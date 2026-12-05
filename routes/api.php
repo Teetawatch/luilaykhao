@@ -27,7 +27,11 @@ use App\Http\Controllers\Api\V1\AdminRentalController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AdminSosController;
+use App\Http\Controllers\Api\V1\AdminStaffApplicationController;
+use App\Http\Controllers\Api\V1\AdminStaffJobController;
+use App\Http\Controllers\Api\V1\AdminStaffPayController;
 use App\Http\Controllers\Api\V1\AdminStaffReviewController;
+use App\Http\Controllers\Api\V1\AdminStaffTeamController;
 use App\Http\Controllers\Api\V1\AdminStayController;
 use App\Http\Controllers\Api\V1\AdminUnderfilledEmailController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
@@ -114,7 +118,10 @@ use App\Http\Controllers\Api\V1\SharedExpenseController;
 use App\Http\Controllers\Api\V1\ShoppingListController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SplitPaymentController;
+use App\Http\Controllers\Api\V1\StaffApplicationController;
 use App\Http\Controllers\Api\V1\StaffController;
+use App\Http\Controllers\Api\V1\StaffEarningController;
+use App\Http\Controllers\Api\V1\StaffJobController;
 use App\Http\Controllers\Api\V1\StaffPermitController;
 use App\Http\Controllers\Api\V1\StaffPhotoController;
 use App\Http\Controllers\Api\V1\StayController;
@@ -452,6 +459,11 @@ Route::prefix('v1')->group(function () {
         Route::post('charter-requests/{charter}/decline', [CharterRequestController::class, 'decline'])->whereNumber('charter');
         Route::post('charter-requests/{charter}/cancel', [CharterRequestController::class, 'cancel'])->whereNumber('charter');
 
+        // สมัครเป็นสตาฟฟรีแลนซ์ — ส่ง/แก้ใบสมัคร (มีรูปบัตร+รูปถ่าย) ถอนใบสมัคร
+        Route::get('me/staff-application', [StaffApplicationController::class, 'show']);
+        Route::post('me/staff-application', [StaffApplicationController::class, 'store'])->middleware('throttle:10,60');
+        Route::post('me/staff-application/withdraw', [StaffApplicationController::class, 'withdraw'])->middleware('throttle:10,60');
+
         // ที่พักชุมชน — จอง จ่าย ยกเลิก รีวิว
         Route::post('stays/{slug}/bookings', [StayController::class, 'store'])->middleware('throttle:10,1');
         Route::get('stay-bookings', [StayController::class, 'myBookings']);
@@ -740,6 +752,19 @@ Route::prefix('v1')->group(function () {
 
         // Staff assignment and reviews
         Route::get('staff/schedules/my', [StaffController::class, 'mySchedules']);
+        // กระดานงานสตาฟ — ดูงานที่เปิดรับ / ขอรับงาน / ถอนคำขอ (StaffJobBoardService)
+        Route::get('staff/jobs', [StaffJobController::class, 'index']);
+        Route::post('staff/jobs/{opening}/request', [StaffJobController::class, 'request'])->whereNumber('opening')->middleware('throttle:30,60');
+        Route::post('staff/job-requests/{jobRequest}/withdraw', [StaffJobController::class, 'withdraw'])->whereNumber('jobRequest');
+        // เฟส 3: ขาประจำกดรับทันที / สถานะขาประจำ + ใบเตือน / ถอนตัวจากงานที่ได้แล้ว
+        Route::post('staff/jobs/{opening}/claim', [StaffJobController::class, 'claim'])->whereNumber('opening')->middleware('throttle:30,60');
+        Route::get('staff/standing', [StaffJobController::class, 'standing']);
+        Route::post('staff/schedules/{schedule}/drop', [StaffJobController::class, 'drop'])->whereNumber('schedule')->middleware('throttle:10,60');
+        Route::post('staff/schedules/{schedule}/drop/cancel', [StaffJobController::class, 'cancelDrop'])->whereNumber('schedule');
+        // เฟส 4: รายได้ของฉัน / บัญชีรับเงิน / ลิงก์ 50 ทวิ (StaffPayService)
+        Route::get('staff/earnings', [StaffEarningController::class, 'index']);
+        Route::put('staff/payout-account', [StaffEarningController::class, 'updateAccount'])->middleware('throttle:20,60');
+        Route::get('staff/payouts/{payout}/certificate', [StaffEarningController::class, 'certificate'])->whereNumber('payout');
         Route::get('staff/reviews/my', [StaffController::class, 'myReviews']);
         // โปรไฟล์แนะนำตัวที่เด้งเป็นการ์ดในห้องแชทของรอบ
         Route::get('staff/profile', [StaffController::class, 'profile']);
@@ -1228,6 +1253,48 @@ Route::prefix('v1')->group(function () {
         Route::put('charter-requests/{charter}/note', [AdminCharterRequestController::class, 'note'])->whereNumber('charter');
         Route::post('charter-requests/{charter}/schedule', [AdminCharterRequestController::class, 'createSchedule'])->whereNumber('charter');
         Route::post('charter-requests/{charter}/link-booking', [AdminCharterRequestController::class, 'linkBooking'])->whereNumber('charter');
+
+        // ใบสมัครสตาฟฟรีแลนซ์ — อนุมัติแล้วบัญชีได้สิทธิ์ staff
+        Route::get('staff-applications', [AdminStaffApplicationController::class, 'index']);
+        Route::get('staff-applications/summary', [AdminStaffApplicationController::class, 'summary']);
+        Route::get('staff-applications/{application}', [AdminStaffApplicationController::class, 'show'])->whereNumber('application');
+        Route::post('staff-applications/{application}/approve', [AdminStaffApplicationController::class, 'approve'])->whereNumber('application');
+        Route::post('staff-applications/{application}/request-info', [AdminStaffApplicationController::class, 'requestInfo'])->whereNumber('application');
+        Route::post('staff-applications/{application}/reject', [AdminStaffApplicationController::class, 'reject'])->whereNumber('application');
+        Route::put('staff-applications/{application}/note', [AdminStaffApplicationController::class, 'note'])->whereNumber('application');
+        // กระดานงานสตาฟ — เปิดรับคนต่อรอบ/ตำแหน่ง และยืนยันคนที่ขอรับงาน
+        Route::get('staff-jobs', [AdminStaffJobController::class, 'index']);
+        Route::get('staff-jobs/summary', [AdminStaffJobController::class, 'summary']);
+        Route::get('staff-jobs/schedules', [AdminStaffJobController::class, 'schedules']);
+        Route::get('staff-jobs/{opening}', [AdminStaffJobController::class, 'show'])->whereNumber('opening');
+        Route::post('schedules/{schedule}/staff-jobs', [AdminStaffJobController::class, 'store'])->whereNumber('schedule');
+        Route::put('staff-jobs/{opening}', [AdminStaffJobController::class, 'update'])->whereNumber('opening');
+        Route::post('staff-jobs/{opening}/close', [AdminStaffJobController::class, 'close'])->whereNumber('opening');
+        Route::post('staff-jobs/{opening}/reopen', [AdminStaffJobController::class, 'reopen'])->whereNumber('opening');
+        Route::post('staff-job-requests/{jobRequest}/confirm', [AdminStaffJobController::class, 'confirm'])->whereNumber('jobRequest');
+        Route::post('staff-job-requests/{jobRequest}/decline', [AdminStaffJobController::class, 'decline'])->whereNumber('jobRequest');
+        // ทีมสตาฟ: ขาประจำ ใบเตือน บันทึกไม่มา คำขอไปไม่ได้
+        Route::get('staff-team', [AdminStaffTeamController::class, 'index']);
+        Route::get('staff-team/{user}', [AdminStaffTeamController::class, 'show'])->whereNumber('user');
+        Route::put('staff-team/{user}/trust', [AdminStaffTeamController::class, 'trust'])->whereNumber('user');
+        Route::post('staff-team/{user}/no-show', [AdminStaffTeamController::class, 'noShow'])->whereNumber('user');
+        Route::post('staff-strikes/{strike}/revoke', [AdminStaffTeamController::class, 'revokeStrike'])->whereNumber('strike');
+        Route::get('staff-drop-requests', [AdminStaffTeamController::class, 'dropRequests']);
+        Route::post('staff-drop-requests/{assignment}/release', [AdminStaffTeamController::class, 'releaseDrop'])->whereNumber('assignment');
+        Route::post('staff-drop-requests/{assignment}/keep', [AdminStaffTeamController::class, 'keepDrop'])->whereNumber('assignment');
+        // ค่าตอบแทนสตาฟ — ดูได้ admin/operator; อนุมัติ แก้ยอด ตัด และโอน ต้อง admin|finance
+        Route::get('staff-pay', [AdminStaffPayController::class, 'index']);
+        Route::get('staff-pay/summary', [AdminStaffPayController::class, 'summary']);
+        Route::get('staff-pay/payees/{user}', [AdminStaffPayController::class, 'payee'])->whereNumber('user')->middleware('role:admin|finance');
+        Route::get('staff-payouts/{payout}/certificate', [AdminStaffPayController::class, 'certificate'])->whereNumber('payout');
+        Route::middleware('role:admin|finance')->group(function () {
+            Route::post('staff-earnings/approve', [AdminStaffPayController::class, 'approve']);
+            Route::put('staff-earnings/{earning}', [AdminStaffPayController::class, 'adjust'])->whereNumber('earning');
+            Route::post('staff-earnings/{earning}/void', [AdminStaffPayController::class, 'void'])->whereNumber('earning');
+            Route::post('staff-earnings/{earning}/restore', [AdminStaffPayController::class, 'restore'])->whereNumber('earning');
+            Route::post('staff-pay/payees/{user}/payouts', [AdminStaffPayController::class, 'payout'])->whereNumber('user');
+            Route::put('staff-team/{user}/paid-outside', [AdminStaffPayController::class, 'paidOutside'])->whereNumber('user');
+        });
 
         // บัตรของขวัญ — ตรวจสลิป ปรับยอด ยกเลิก ออกบัตรชดเชย
         Route::get('gift-vouchers', [AdminGiftVoucherController::class, 'index']);

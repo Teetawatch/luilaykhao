@@ -15,9 +15,7 @@ use App\Http\Resources\ScheduleVehicleOptionResource;
 use App\Http\Resources\TripResource;
 use App\Http\Resources\TripScheduleResource;
 use App\Http\Resources\VehicleResource;
-use App\Jobs\NotifyTripCrewAssignedJob;
 use App\Jobs\ProcessWaitlistJob;
-use App\Jobs\SendStaffAssignmentPushJob;
 use App\Models\Booking;
 use App\Models\BookingPassenger;
 use App\Models\BookingSeat;
@@ -46,7 +44,6 @@ use App\Services\BookingDocumentService;
 use App\Services\BookingService;
 use App\Services\BroadcastNotificationService;
 use App\Services\CharterRequestService;
-use App\Services\ChatRoomEventService;
 use App\Services\CustomerAccountService;
 use App\Services\DriverLoginCodeService;
 use App\Services\ForceMajeureService;
@@ -59,6 +56,7 @@ use App\Services\ScheduleSeatNotifier;
 use App\Services\SeatLayoutConflict;
 use App\Services\SeatLayoutGuard;
 use App\Services\SmsService;
+use App\Services\StaffAssignmentService;
 use App\Services\TripAlertService;
 use App\Services\TripBriefService;
 use App\Services\VehicleDriverService;
@@ -1195,44 +1193,12 @@ class AdminController extends Controller
         // Detaching would drop the row a released assignment lives in, taking the
         // record of who worked the round with it — so only touch active rows here
         // and revive released ones by clearing released_at.
-        $removedStaffIds = $existingStaffIds->diff($wantedStaffIds)->values();
-        $schedule->activeStaff()->detach($removedStaffIds->all());
+        // ออกจากรอบ = ลบแถว + แจ้งในแชท + เปิดตำแหน่งบนกระดานงานคืน — ทางเดียวกับการถอนตัว
+        app(StaffAssignmentService::class)->remove($schedule, $existingStaffIds->diff($wantedStaffIds));
 
-        if ($removedStaffIds->isNotEmpty()) {
-            $chatEvents = app(ChatRoomEventService::class);
-            foreach (User::whereIn('id', $removedStaffIds->all())->get() as $staff) {
-                $chatEvents->staffRemoved($schedule, $staff);
-            }
-        }
+        // เข้ารอบ = push สตาฟ + แจ้งลูกค้า + แนะนำตัวในแชท — ทางเดียวกับกระดานงาน
+        app(StaffAssignmentService::class)->add($schedule, $wantedStaffIds->diff($existingStaffIds), $request->user());
 
-        foreach ($wantedStaffIds->diff($existingStaffIds) as $staffId) {
-            ScheduleStaffAssignment::updateOrCreate(
-                ['schedule_id' => $schedule->id, 'user_id' => $staffId],
-                ['assigned_by' => $request->user()->id, 'released_at' => null],
-            );
-        }
-
-        $newStaffIds = $wantedStaffIds->diff($existingStaffIds)->values();
-
-        if ($newStaffIds->isNotEmpty()) {
-            SendStaffAssignmentPushJob::dispatch(
-                $schedule->id,
-                $newStaffIds->all(),
-                $request->user()->id,
-            );
-
-            // ลูกค้าในรอบก็ควรรู้ว่ามีสตาฟประจำรอบแล้ว (พร้อมเบอร์ในใบจอง)
-            NotifyTripCrewAssignedJob::dispatch(
-                $schedule->id,
-                NotifyTripCrewAssignedJob::KIND_STAFF,
-            );
-
-            // แนะนำตัวทีมงานในห้องแชทของรอบด้วย ลูกค้าจะได้รู้ว่าทักใครได้
-            $chatEvents = app(ChatRoomEventService::class);
-            foreach (User::whereIn('id', $newStaffIds->all())->get() as $staff) {
-                $chatEvents->staffAssigned($schedule, $staff);
-            }
-        }
         $schedule->load(['trip', 'vehicle']);
         $schedule->loadCount([
             'bookings as active_bookings_count' => fn ($q) => $q->whereIn('status', TripSchedule::ACTIVE_BOOKING_STATUSES),

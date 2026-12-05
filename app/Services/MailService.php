@@ -21,6 +21,7 @@ use App\Mail\PassportExpiringMail;
 use App\Mail\PassportInfoNeededMail;
 use App\Mail\PasswordResetMail;
 use App\Mail\PaymentConfirmedMail;
+use App\Mail\StaffApplicationDecisionMail;
 use App\Mail\TripBriefMail;
 use App\Mail\TripPostponedMail;
 use App\Mail\TripResumedMail;
@@ -32,6 +33,7 @@ use App\Models\EmailLog;
 use App\Models\GiftVoucher;
 use App\Models\InstallmentPayment;
 use App\Models\Receipt;
+use App\Models\StaffApplication;
 use App\Models\User;
 use App\Support\AccountLinks;
 use App\Support\AppLocale;
@@ -472,6 +474,28 @@ class MailService
         } catch (\Throwable $e) {
             Log::error('Failed to send gift voucher email', [
                 'voucher_id' => $voucher->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * ผลใบสมัครสตาฟฟรีแลนซ์ (ผ่าน / ขอข้อมูลเพิ่ม / ไม่ผ่าน) ถึงผู้สมัคร
+     */
+    public function sendStaffApplicationEmail(StaffApplication $application): void
+    {
+        $application->loadMissing('user');
+
+        $email = $application->user?->email;
+        if (! $this->isDeliverable($email) || str_ends_with(strtolower((string) $email), '@social.local')) {
+            return;
+        }
+
+        try {
+            Mail::to($email)->locale(AppLocale::forUser($application->user))->send(new StaffApplicationDecisionMail($application));
+        } catch (\Throwable $e) {
+            Log::error('Failed to send staff application email', [
+                'staff_application_id' => $application->id,
                 'error' => $e->getMessage(),
             ]);
         }

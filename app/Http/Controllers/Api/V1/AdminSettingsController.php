@@ -75,6 +75,16 @@ class AdminSettingsController extends Controller
             'finance_close_grace_days' => ['nullable', 'integer', 'min:1', 'max:90'],
             'finance_block_new_rounds' => ['nullable', 'boolean'],
             'chat_auto_answer_enabled' => ['nullable', 'boolean'],
+            // กระดานงานสตาฟ — nullable เพราะฟอร์มรุ่นก่อนไม่มีช่องเหล่านี้ (เติมค่าเดิมกลับด้านล่าง)
+            'staff_trusted_min_jobs' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'staff_trusted_min_rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
+            'staff_drop_cutoff_days' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'staff_strike_days' => ['nullable', 'integer', 'min:7', 'max:365'],
+            'staff_suspend_points' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'staff_suspend_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'staff_payout_mode' => ['nullable', 'in:per_trip,semi_monthly'],
+            'staff_withholding_percent' => ['nullable', 'numeric', 'min:0', 'max:15'],
+            'company_tax_id' => ['nullable', 'string', 'regex:/^[0-9]{13}$/'],
         ]);
 
         if ($data['quiet_start_hour'] === $data['quiet_end_hour']) {
@@ -103,6 +113,17 @@ class AdminSettingsController extends Controller
         foreach (['finance_strict_mode', 'finance_require_category', 'finance_close_requires_expense', 'finance_close_requires_settled', 'finance_block_new_rounds', 'chat_auto_answer_enabled'] as $flag) {
             $data[$flag] = (bool) ($data[$flag] ?? SiteSettings::bool($flag));
         }
+
+        foreach (['staff_trusted_min_jobs', 'staff_drop_cutoff_days', 'staff_strike_days', 'staff_suspend_points', 'staff_suspend_days'] as $key) {
+            $data[$key] = (int) ($data[$key] ?? SiteSettings::int($key));
+        }
+        $data['staff_payout_mode'] = $data['staff_payout_mode'] ?? SiteSettings::get('staff_payout_mode');
+        $data['staff_withholding_percent'] = round((float) ($data['staff_withholding_percent'] ?? SiteSettings::get('staff_withholding_percent')), 2);
+        // ไม่ได้ส่งมา (ฟอร์มรุ่นก่อน) ต่างจากส่ง null มา (ล้างค่า)
+        if (! array_key_exists('company_tax_id', $data)) {
+            $data['company_tax_id'] = SiteSettings::get('company_tax_id') ?: null;
+        }
+        $data['staff_trusted_min_rating'] = round((float) ($data['staff_trusted_min_rating'] ?? SiteSettings::get('staff_trusted_min_rating')), 1);
 
         $data['finance_slip_required_above'] = (float) ($data['finance_slip_required_above'] ?? SiteSettings::get('finance_slip_required_above'));
 

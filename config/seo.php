@@ -118,6 +118,11 @@ return [
             'description' => null,
             'robots' => 'noindex, nofollow',
         ],
+        '/my-staff-earnings' => [
+            'title' => 'รายได้ของฉัน',
+            'description' => null,
+            'robots' => 'noindex, nofollow',
+        ],
         '/my-staff-trips' => [
             'title' => null,
             'description' => null,
@@ -176,6 +181,10 @@ return [
             'title' => 'คำถามที่พบบ่อย (FAQ)',
             'description' => 'รวมคำถามที่พบบ่อยเกี่ยวกับการจองทริปลุยเลเขา การยกเลิก การคืนเงิน สิ่งที่ต้องเตรียม ความปลอดภัย และอื่นๆ',
             'type' => 'article',
+        ],
+        '/join-team' => [
+            'title' => 'ร่วมงานกับเรา',
+            'description' => 'สมัครเป็นสตาฟฟรีแลนซ์ของลุยเลเขา พาลูกทริปเดินป่า ขึ้นดอย ลงทะเล ในวันที่คุณสะดวก',
         ],
         '/contact' => [
             'title' => 'ติดต่อเรา',

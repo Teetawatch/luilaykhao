@@ -54,6 +54,7 @@ use App\Jobs\SendYearReviewReadyJob;
 use App\Jobs\SettleChatPollsJob;
 use App\Jobs\StartScheduledFlashSalesJob;
 use App\Jobs\SyncPublicHolidaysJob;
+use App\Jobs\SyncStaffEarningsJob;
 use App\Jobs\WarnExpiringLoyaltyPointsJob;
 use App\Services\OpsHealthService;
 use Illuminate\Foundation\Inspiring;
@@ -199,6 +200,8 @@ Schedule::job(new PurgeExpiredSchedulePhotosJob)->hourly()->withoutOverlapping()
 Schedule::job(new ClearEndedTripDriverPinsJob)->dailyAt('03:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ปลดสตาฟออกจากรอบที่จบไปแล้ว เพื่อไม่ให้ใครค้างอยู่กับทริปเก่า (ประวัติยังอยู่ครบ)
 Schedule::job(new ReleaseEndedTripStaffJob)->dailyAt('03:40')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ค่าตอบแทนสตาฟ — สร้างรายได้รออนุมัติให้ทีมของรอบที่จบแล้ว (StaffPayService)
+Schedule::job(new SyncStaffEarningsJob)->dailyAt('04:05')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ลบรูปที่แนบมากับเคส SOS ที่ปิดไปเกิน 180 วัน — ตัวเคสยังอยู่ครบ ลบเฉพาะไฟล์รูป
 Schedule::job(new PruneSosPhotosJob)->dailyAt('03:50')->timezone('Asia/Bangkok')->withoutOverlapping();
 // วันหยุดราชการไทย (ปฏิทิน Google) — หน้าวันหยุดยาวในแอป · วันหยุดพิเศษที่ ครม. ประกาศเพิ่มมาถึงภายในสัปดาห์

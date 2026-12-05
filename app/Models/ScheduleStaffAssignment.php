@@ -14,11 +14,15 @@ class ScheduleStaffAssignment extends Model
         'released_at',
         // หัวหน้าทริปของทั้งขบวน — ตั้งผ่าน ConvoyService::setLead เท่านั้น
         'is_lead',
+        // แจ้ง "ไปไม่ได้" หลังเส้นตายถอนตัว — StaffDropoutService
+        'drop_requested_at',
+        'drop_reason',
     ];
 
     protected $casts = [
         'released_at' => 'datetime',
         'is_lead' => 'boolean',
+        'drop_requested_at' => 'datetime',
     ];
 
     public function schedule(): BelongsTo

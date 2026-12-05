@@ -86,6 +86,7 @@
             <li><router-link to="/seasons">{{ $t('เดือนไหนไปไหนดี') }}</router-link></li>
             <li><router-link to="/checklist">{{ $t('เช็คลิสต์ของที่ต้องเตรียม') }}</router-link></li>
             <li><router-link to="/problem">{{ $t('แจ้งปัญหาการใช้งาน') }}</router-link></li>
+            <li><router-link to="/join-team">{{ $t('ร่วมงานกับเรา') }}</router-link></li>
           </ul>
         </div>
 
