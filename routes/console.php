@@ -5,7 +5,6 @@ use App\Jobs\AnnounceDepartedTripsJob;
 use App\Jobs\AnnounceSaleCampaignJob;
 use App\Jobs\ApprovePartnerCommissionsJob;
 use App\Jobs\AskTripAttendanceJob;
-use App\Jobs\SendMeetingSpotRemindersJob;
 use App\Jobs\AwardTripMedalsJob;
 use App\Jobs\BroadcastLowSeatsJob;
 use App\Jobs\ClearEndedTripDriverPinsJob;
@@ -39,6 +38,7 @@ use App\Jobs\SendCheckInRemindersJob;
 use App\Jobs\SendDepartureSoonRemindersJob;
 use App\Jobs\SendFinanceCloseRemindersJob;
 use App\Jobs\SendForceMajeureRemindersJob;
+use App\Jobs\SendMeetingSpotRemindersJob;
 use App\Jobs\SendRefundAccountRemindersJob;
 use App\Jobs\SendRentalOrderRemindersJob;
 use App\Jobs\SendReviewInvitesJob;
@@ -46,6 +46,7 @@ use App\Jobs\SendSafeTravelsJob;
 use App\Jobs\SendStaffShiftRemindersJob;
 use App\Jobs\SendTravelDocumentRemindersJob;
 use App\Jobs\SendTripBriefsJob;
+use App\Jobs\SendTripDayGuideRemindersJob;
 use App\Jobs\SendTripReminderNotificationsJob;
 use App\Jobs\SendUnderfilledTripWarningsJob;
 use App\Jobs\SendWeatherAlertsJob;
@@ -83,6 +84,8 @@ Schedule::job(new SendTripReminderNotificationsJob)->dailyAt('08:20')->timezone(
 Schedule::job(new AskTripAttendanceJob)->dailyAt('10:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // "พรุ่งนี้รอรถตรงนี้" — คู่มือจุดนัด (จุดสังเกต + รูปทีละขั้น) ของที่นั่งแต่ละคน คืนก่อนรถออก
 Schedule::job(new SendMeetingSpotRemindersJob)->dailyAt('18:00')->timezone('Asia/Bangkok')->withoutOverlapping();
+// "พรุ่งนี้เดินทางแล้ว" — คนที่มีแอป แตะแล้วเปิดคู่มือวันเดินทาง (แทนข้อความจุดรอรถข้างบน)
+Schedule::job(new SendTripDayGuideRemindersJob)->dailyAt('18:00')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เตือนเซ็นแบบฟอร์มอุทยานก่อนวันที่ทีมงานต้องลงทะเบียน (กำหนดต่อแบบฟอร์ม)
 Schedule::job(new RemindPermitSignaturesJob)->dailyAt('11:00')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เอกสารแนบที่ทริปบังคับแต่ยังไม่ได้แนบ — push D-7 / D-3 / D-1 (ลูกค้าจองก่อนแนบทีหลังได้)

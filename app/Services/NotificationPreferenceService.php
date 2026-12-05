@@ -87,6 +87,7 @@ class NotificationPreferenceService
             'checkin_reminder',
             'trip_departure_soon',
             'meeting_spot_reminder',
+            'trip_day_guide',
             'weather_alert',
             'safe_travels',
             'attendance_check',

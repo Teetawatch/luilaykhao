@@ -1599,5 +1599,6 @@
     "ปฏิเสธการเข้าสู่ระบบแล้ว": "Sign-in request declined",
     "กำลังย่อไฟล์...": "Shrinking file...",
     "พร้อมส่ง ·": "Ready to send ·",
-    "แนะนำให้ถ่ายรูปบัตรด้วยมือถือได้เลย ไม่ต้องสแกนเป็น PDF — ถ้าแนบ PDF ไฟล์ใหญ่ ระบบจะย่อให้อัตโนมัติ": "Just take a photo of the card with your phone — no need to scan it to PDF. Large PDFs are shrunk automatically."
+    "แนะนำให้ถ่ายรูปบัตรด้วยมือถือได้เลย ไม่ต้องสแกนเป็น PDF — ถ้าแนบ PDF ไฟล์ใหญ่ ระบบจะย่อให้อัตโนมัติ": "Just take a photo of the card with your phone — no need to scan it to PDF. Large PDFs are shrunk automatically.",
+    "พรุ่งนี้เดินทางแล้ว! ดูทีละขั้นว่าต้องทำอะไร 🎒": "Your trip is tomorrow! See step by step what to do 🎒"
 }
