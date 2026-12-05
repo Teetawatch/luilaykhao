@@ -2282,9 +2282,32 @@
           <!-- target select -->
           <div class="apply-section">
             <div class="apply-section-title"><span class="material-symbols-rounded">calendar_month</span> เลือกรอบปลายทาง ({{ copySelectedIds.length }} รอบ)</div>
-            <div style="display:flex;gap:8px;margin-bottom:8px;">
-              <button class="btn-sm btn-secondary" @click="copySelectAll()">เลือกทั้งหมด</button>
+            <div class="search-box copy-target-search">
+              <span class="material-symbols-rounded">search</span>
+              <input
+                v-model="copySearch"
+                type="text"
+                placeholder="ค้นหาชื่อทริป วันที่ หรือทะเบียนรถ..."
+                aria-label="ค้นหารอบปลายทาง"
+              />
+              <button
+                v-if="copySearch"
+                type="button"
+                class="copy-search-clear"
+                aria-label="ล้างคำค้นหา"
+                @click="copySearch = ''"
+              >
+                <span class="material-symbols-rounded">close</span>
+              </button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn-sm btn-secondary" @click="copySelectAll()" :disabled="!copyVisibleTargets.length">
+                {{ copySearch.trim() ? `เลือกทั้งหมดที่พบ (${copyVisibleTargets.length})` : 'เลือกทั้งหมด' }}
+              </button>
               <button class="btn-sm btn-secondary" @click="copySelectedIds = []">ยกเลิกทั้งหมด</button>
+              <span v-if="copyHiddenSelectedCount" class="copy-hidden-note">
+                เลือกไว้อีก {{ copyHiddenSelectedCount }} รอบที่ไม่ตรงกับคำค้นหา
+              </span>
             </div>
             <div class="copy-target-list">
               <div v-for="group in copyTargetGroups" :key="group.trip_id" style="margin-bottom:8px;">
@@ -2302,6 +2325,9 @@
               </div>
               <div v-if="!copyTargets.length" class="pickup-inline-empty">
                 <span class="material-symbols-rounded">event_busy</span> ไม่มีรอบอื่นให้คัดลอก
+              </div>
+              <div v-else-if="!copyTargetGroups.length" class="pickup-inline-empty">
+                <span class="material-symbols-rounded">search_off</span> ไม่พบรอบที่ตรงกับ “{{ copySearch.trim() }}”
               </div>
             </div>
           </div>
@@ -3754,15 +3780,53 @@ const copySelectedIds = ref([]);
 const copySubmitting = ref(false);
 const copyMode = ref('append'); // 'append' | 'replace'
 const copySourceCount = ref(0);
+const copySearch = ref('');
 
 const copyTargets = computed(() =>
   (admin.schedules.data || []).filter(s => s.id !== copySource.value?.id)
 );
 
+// ค้นหารอบปลายทาง — ทุกคำต้องเจอในชื่อทริป วันที่ ทะเบียนรถ หรือสถานะ
+// (พิมพ์ "อินทนนท์ 2026-07" หรือ "อินทนนท์ ก.ย." ก็กรองได้ทั้งทริปและเดือน)
+const copyThaiDates = (ymd) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return ['short', 'long']
+    .map((month) => d.toLocaleDateString('th-TH', { day: 'numeric', month, year: 'numeric' }))
+    .join(' ');
+};
+
+const copySearchText = (sch) => [
+  sch.trip?.title,
+  sch.departure_date,
+  sch.return_date,
+  copyThaiDates(sch.departure_date),
+  copyThaiDates(sch.return_date),
+  sch.vehicle?.license_plate,
+  sch.vehicle?.name,
+  statusLabels[sch.status],
+].filter(Boolean).join(' ').toLowerCase();
+
+const copyVisibleTargets = computed(() => {
+  const words = copySearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return copyTargets.value;
+  return copyTargets.value.filter((sch) => {
+    const text = copySearchText(sch);
+    return words.every((w) => text.includes(w));
+  });
+});
+
+// รอบที่ติ๊กไว้แต่ถูกคำค้นหาซ่อนอยู่ — ยังคัดลอกไปด้วย จึงต้องบอกให้เห็น
+const copyHiddenSelectedCount = computed(() => {
+  const visible = new Set(copyVisibleTargets.value.map((s) => s.id));
+  return copySelectedIds.value.filter((id) => !visible.has(id)).length;
+});
+
 // Group target rounds by trip, putting the source's trip first for quick access
 const copyTargetGroups = computed(() => {
   const map = new Map();
-  for (const sch of copyTargets.value) {
+  for (const sch of copyVisibleTargets.value) {
     const tid = sch.trip_id;
     if (!map.has(tid)) {
       map.set(tid, { trip_id: tid, trip_title: sch.trip?.title || 'N/A', schedules: [] });
@@ -3779,8 +3843,11 @@ const copyTargetGroups = computed(() => {
   return groups;
 });
 
+// ตอนค้นหาอยู่ = เพิ่มเฉพาะรอบที่เห็น โดยไม่ทิ้งรอบที่ติ๊กไว้ก่อนหน้า
 const copySelectAll = () => {
-  copySelectedIds.value = copyTargets.value.map(s => s.id);
+  const ids = new Set(copySelectedIds.value);
+  for (const s of copyVisibleTargets.value) ids.add(s.id);
+  copySelectedIds.value = [...ids];
 };
 
 // ── ดึงจุดรับจากรอบอื่น (pull) ─────────────────────
@@ -3821,6 +3888,7 @@ const copyPickupPoints = async (sch) => {
   if (!sch) return;
   copySource.value = sch;
   copySelectedIds.value = [];
+  copySearch.value = '';
   copyMode.value = 'images';
   // Prefer already-loaded points when copying from the open pickup manager
   copySourceCount.value = (sch.id === pickupSchedule.value?.id ? pickupPoints.value.length : (sch.pickup_points?.length || 0));
@@ -3839,6 +3907,7 @@ const copyPickupTimes = () => {
   if (!sch) return;
 
   copySource.value = sch;
+  copySearch.value = '';
   copyMode.value = 'times';
   copySourceCount.value = pickupPointsWithTime.value;
   copySelectedIds.value = copyTargets.value
@@ -6057,6 +6126,47 @@ onMounted(async () => {
 }
 .btn-sm.btn-secondary:hover {
   background: #f9fafb;
+}
+
+.copy-target-search {
+  margin-bottom: 8px;
+}
+
+.copy-target-search input {
+  padding-right: 38px;
+}
+
+.copy-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.copy-search-clear:hover {
+  background: var(--color-sand);
+}
+
+.copy-target-search .copy-search-clear .material-symbols-rounded {
+  position: static;
+  transform: none;
+  font-size: 18px;
+}
+
+.copy-hidden-note {
+  font-size: 12px;
+  color: #b45309;
+  font-weight: 600;
 }
 
 .copy-target-list {

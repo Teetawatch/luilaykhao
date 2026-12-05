@@ -4591,10 +4591,48 @@ onUnmounted(() => {
 /* ─── Tabs ────────────────────────────────────────────────────────────── */
 .detail-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 4px;
   padding: 0 24px;
   border-bottom: 1px solid #eeeeee;
   overflow-x: auto;
+  background: var(--color-white);
+}
+
+/* ส่วนหัว/KPI/แท็บ/ปุ่มล่างต้องไม่ถูกบีบ — แถบแท็บเป็น scroll container
+   เลยหดได้ถึง 0 และหายไปทั้งแถบ (เปลี่ยนแท็บบนมือถือไม่ได้) */
+.detail-header,
+.detail-kpis,
+.detail-actions {
+  flex-shrink: 0;
+}
+
+/* จอแคบหรือเตี้ย: หัว + KPI 6 ช่องกินจอเกือบหมด ถ้าเลื่อนแค่ .detail-body
+   เนื้อหาจะเหลือช่องไม่กี่สิบพิกเซล — ให้เลื่อนทั้งโมดัลแทน
+   โดยแถบแท็บติดบน ปุ่มล่างติดล่าง */
+@media (max-width: 768px), (max-height: 760px) {
+  .detail-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .detail-modal .detail-body {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .detail-modal .detail-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+
+  .detail-modal .detail-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
 }
 
 .detail-tab {
