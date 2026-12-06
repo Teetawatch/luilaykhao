@@ -6,6 +6,7 @@ use App\Models\SaleCampaign;
 use App\Models\TripSchedule;
 use App\Support\Countries;
 use App\Support\MedalDesign;
+use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
@@ -89,6 +90,9 @@ class TripResource extends JsonResource
             'type' => $this->type,
             'location' => $trip->tr('location'),
             'region' => $this->region,
+            // จังหวัด (คีย์คงที่ + ชื่อตามภาษา) — ป้ายที่ไปบนการ์ด และตัวกรองเลือกตามจังหวัด
+            'province' => $this->province,
+            'province_label' => ThaiProvinces::label($this->province),
             // ปลายทาง — ทริปเก่าทุกทริปเป็น 'domestic' โดยค่าเริ่มต้น
             'destination_type' => $this->destination_type,
             'is_international' => $this->isInternational(),

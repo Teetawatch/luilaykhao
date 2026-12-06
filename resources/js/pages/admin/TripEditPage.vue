@@ -74,6 +74,16 @@
               <input v-model.trim="form.location" required placeholder="เช่น เชียงใหม่" data-required-field="location" />
             </div>
             <div class="form-group" v-if="!isInternational">
+              <label>จังหวัด</label>
+              <select v-model="form.province" @change="applyProvinceRegion">
+                <option value="">— ให้ระบบเดาจากช่องสถานที่ —</option>
+                <optgroup v-for="group in provinceGroups" :key="group.region" :label="group.label">
+                  <option v-for="p in group.items" :key="p.key" :value="p.key">{{ p.name_th }}</option>
+                </optgroup>
+              </select>
+              <p class="field-hint">ลูกค้ากรอง "เลือกตามจังหวัด" ในแอปด้วยค่านี้ · เลือกแล้วระบบเติมภาคให้</p>
+            </div>
+            <div class="form-group" v-if="!isInternational">
               <label>ภูมิภาค (ภาค) *</label>
               <select v-model="form.region" required data-required-field="region">
                 <option value="" disabled>เลือกภาค</option>
@@ -1334,7 +1344,7 @@ const handleMediaSelect = (data) => {
 };
 
 const form = reactive({
-  title: '', type: 'trekking', location: '', region: '', description: '',
+  title: '', type: 'trekking', location: '', region: '', province: '', description: '',
   destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
   difficulty: 'medium', duration_days: 1, distance_km: null, elevation_gain_m: null, max_participants: 10,
   medal_name: '', medal_icon: '', medal_color: '', medal_image: '',
@@ -1580,6 +1590,7 @@ const buildTripPayload = () => {
     // ส่งเฉพาะฝั่งที่ตรงกับปลายทาง ไม่งั้นค่าที่ค้างจากการสลับตัวเลือกจะติดไปด้วย
     // แล้วทริปต่างประเทศจะโผล่ในตัวกรอง "ภาคเหนือ" ของหน้าเว็บ
     region: isInternational.value ? '' : String(form.region || '').trim(),
+    province: isInternational.value ? null : (form.province || null),
     country_code: isInternational.value ? String(form.country_code || '').trim() : '',
     timezone: isInternational.value ? String(form.timezone || '').trim() : '',
     travel_document_mode: isInternational.value ? (form.travel_document_mode || 'passport') : null,
@@ -2485,6 +2496,38 @@ const filteredTrips = computed(() => {
   return allTrips.value.filter(t => t.title.toLowerCase().includes(q) || t.location.toLowerCase().includes(q));
 });
 
+// ทะเบียน 77 จังหวัดจาก backend (ThaiProvinces) — จัดกลุ่มตามภาคใน <optgroup>
+const provinces = ref([]);
+const REGION_LABELS = {
+  north: 'ภาคเหนือ',
+  central: 'ภาคกลาง',
+  east: 'ภาคตะวันออก',
+  west: 'ภาคตะวันตก',
+  northeast: 'ภาคอีสาน',
+  south: 'ภาคใต้',
+};
+const provinceGroups = computed(() => Object.entries(REGION_LABELS)
+  .map(([region, label]) => ({
+    region,
+    label,
+    items: provinces.value.filter((p) => p.region === region),
+  }))
+  .filter((group) => group.items.length));
+const loadProvinces = async () => {
+  try {
+    const res = await api.get('/trips/provinces');
+    provinces.value = res.data.data || [];
+  } catch {
+    provinces.value = []; // เลือกจังหวัดไม่ได้ชั่วคราว ระบบยังเดาจากช่องสถานที่ให้
+  }
+};
+// เลือกจังหวัดแล้วเติมภาคให้ — กรุงเทพฯ มีตัวเลือกภาคของตัวเอง
+const applyProvinceRegion = () => {
+  const picked = provinces.value.find((p) => p.key === form.province);
+  if (!picked) return;
+  form.region = picked.key === 'bangkok' ? 'bangkok' : picked.region;
+};
+
 const initData = async () => {
   if (isEdit.value) {
     loading.value = true;
@@ -2496,6 +2539,7 @@ const initData = async () => {
       // ไม่ผูกกับ undefined ซึ่งจะทำให้ select ว่างเปล่าแทนที่จะเป็น "ในประเทศ"
       form.destination_type = trip.destination_type || 'domestic';
       form.country_code = trip.country_code || '';
+      form.province = trip.province || '';
       form.timezone = trip.timezone || '';
       form.travel_document_mode = trip.travel_document_mode || 'passport';
       form.border_pass_fee = trip.border_pass_fee ?? null;
@@ -2570,6 +2614,7 @@ onMounted(() => {
   }
   initData();
   loadCountries();
+  loadProvinces();
   loadMedalOptions();
   categoriesStore.fetchAdminCategories();
 });

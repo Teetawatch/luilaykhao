@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasContentTranslations;
 use App\Support\Countries;
 use App\Support\MedalDesign;
+use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
@@ -36,7 +37,7 @@ class Trip extends Model
     ];
 
     protected $fillable = [
-        'title', 'slug', 'type', 'location', 'region', 'description',
+        'title', 'slug', 'type', 'location', 'region', 'province', 'description',
         'destination_type', 'country_code', 'timezone', 'travel_document_mode', 'border_pass_fee',
         'difficulty', 'duration_days', 'distance_km', 'elevation_gain_m', 'max_participants',
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
@@ -46,6 +47,23 @@ class Trip extends Model
         'document_requirements', 'checkin_bring', 'meal_plan',
         'route_track', 'permit_form_id',
     ];
+
+    protected static function booted(): void
+    {
+        // จังหวัด (ตัวกรอง "เลือกตามจังหวัด") — แอดมินไม่ได้เลือกก็เดาจากช่องสถานที่ให้
+        // ทริปต่างประเทศไม่มีจังหวัด. ไม่เติม region ให้ — ภาคที่ว่างมีความหมายอยู่แล้ว
+        // (กระดานงานสตาฟแจ้งสตาฟทุกภาคเมื่อทริปไม่มีภาค)
+        static::saving(function (Trip $trip) {
+            if ($trip->destination_type === 'international') {
+                $trip->province = null;
+
+                return;
+            }
+            if (! ThaiProvinces::exists($trip->province)) {
+                $trip->province = ThaiProvinces::detect($trip->location);
+            }
+        });
+    }
 
     protected function casts(): array
     {

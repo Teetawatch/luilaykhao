@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Models\Trip;
 use App\Rules\KnownCountry;
 use App\Support\MedalDesign;
+use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripItinerary;
 use App\Support\TripMealPlan;
@@ -26,6 +27,8 @@ class StoreTripRequest extends FormRequest
             'location' => ['required', 'string', 'max:255'],
             // ภาคเป็นของประเทศไทย — ทริปต่างประเทศระบุประเทศแทน
             'region' => ['required_if:destination_type,domestic', 'nullable', 'string', 'max:50'],
+            // จังหวัด (คีย์ ThaiProvinces) — ว่างได้ ระบบเดาจากช่องสถานที่ให้
+            'province' => ['nullable', 'string', Rule::in(array_keys(ThaiProvinces::ALL))],
             'destination_type' => ['nullable', 'in:domestic,international'],
             'country_code' => [
                 'required_if:destination_type,international',

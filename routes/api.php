@@ -206,6 +206,8 @@ Route::prefix('v1')->group(function () {
         Route::get('trips/map', [TripController::class, 'map']);
         // ภาค/ประเทศที่มีทริปอยู่จริง พร้อมจำนวน — แถบเลือกปลายทางหน้ารวมทริป
         Route::get('trips/destinations', [TripController::class, 'destinations']);
+        // ทะเบียน 77 จังหวัด — ช่องเลือกจังหวัดในฟอร์มทริป (ต้องอยู่ก่อน trips/{slug})
+        Route::get('trips/provinces', [TripController::class, 'provinces']);
         Route::get('trips/almost-full', [TripController::class, 'almostFull']);
         Route::get('trips/flash-sale', [TripController::class, 'flashSale']);
         // ปฏิทินทริปรายเดือน — หน้าที่ทีมงานส่งลิงก์ให้ลูกค้าเวลาถามว่าเดือนหน้ามีอะไร

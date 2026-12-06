@@ -15,6 +15,7 @@ use App\Support\AppLocale;
 use App\Support\ContentLocale;
 use App\Support\Countries;
 use App\Support\MediaDisk;
+use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
 use App\Support\TripListCache;
 use App\Support\UrgentPopupSettings;
@@ -61,6 +62,10 @@ class TripController extends Controller
         // ภาคของไทย — คู่ขนานกับ country สำหรับทริปในประเทศ
         if ($request->filled('region')) {
             $query->where('region', $request->region);
+        }
+        // จังหวัด (คีย์ ThaiProvinces เช่น chiang-mai) — แถบ "เลือกตามจังหวัด"
+        if ($request->filled('province')) {
+            $query->where('province', (string) $request->province);
         }
         if ($request->filled('min_days')) {
             $query->where('duration_days', '>=', (int) $request->min_days);
@@ -135,13 +140,21 @@ class TripController extends Controller
      * สิ่งที่เก็บลงแคชต้องเป็น array ล้วน — Collection ที่ถูก serialize ลง
      * cache driver แล้วอ่านกลับมาจะกลายเป็นออบเจ็กต์ ไม่ใช่ลิสต์ใน JSON
      */
+    /** ทะเบียน 77 จังหวัด (คีย์ ชื่อตามภาษา ภาค) — ช่องเลือกจังหวัดในฟอร์มทริปของแอดมิน */
+    public function provinces(): JsonResponse
+    {
+        return $this->success(ThaiProvinces::options());
+    }
+
     public function destinations(): JsonResponse
     {
+        // แคชเก็บแค่คีย์ + จำนวน (ไม่ขึ้นกับภาษา) — ชื่อภาค/จังหวัดเติมตอนตอบตามภาษาของ request
+        // เดิมเก็บป้ายไทยลงแคชตัวเดียว หน้าอังกฤษ/จีนเลยได้ชื่อภาคเป็นภาษาไทย
         $facets = Cache::remember('trips-destinations', now()->addMinutes(10), function () {
             $counts = Trip::query()
                 ->where('status', 'active')
-                ->selectRaw('destination_type, region, country_code, count(*) as total')
-                ->groupBy('destination_type', 'region', 'country_code')
+                ->selectRaw('destination_type, region, province, country_code, count(*) as total')
+                ->groupBy('destination_type', 'region', 'province', 'country_code')
                 ->get();
 
             $domestic = $counts->where('destination_type', '!=', 'international');
@@ -154,6 +167,20 @@ class TripController extends Controller
                     'count' => (int) $domestic->where('region', $key)->sum('total'),
                 ])
                 ->filter(fn ($region) => $region['count'] > 0)
+                ->values()
+                ->all();
+
+            // จังหวัดที่มีทริปอยู่จริง มากสุดก่อน — ภาคของจังหวัดมาจากทะเบียนจังหวัด
+            // (ไม่ใช่ trips.region) แผ่นเลือกจังหวัดในแอปจะได้จัดกลุ่มได้ถูกเสมอ
+            $provinces = $domestic
+                ->filter(fn ($row) => ThaiProvinces::exists($row->province))
+                ->groupBy('province')
+                ->map(fn ($rows, $key) => [
+                    'key' => $key,
+                    'region' => ThaiProvinces::region($key),
+                    'count' => (int) $rows->sum('total'),
+                ])
+                ->sortBy([['count', 'desc'], ['key', 'asc']])
                 ->values()
                 ->all();
 
@@ -176,6 +203,7 @@ class TripController extends Controller
                 'domestic' => [
                     'count' => (int) $domestic->sum('total'),
                     'regions' => $regions,
+                    'provinces' => $provinces,
                 ],
                 'international' => [
                     'count' => (int) $international->sum('total'),
@@ -183,6 +211,19 @@ class TripController extends Controller
                 ],
             ];
         });
+
+        $facets['domestic']['regions'] = array_map(
+            fn ($region) => [...$region, 'label' => __($region['label'])],
+            $facets['domestic']['regions'],
+        );
+        $facets['domestic']['provinces'] = array_map(
+            fn ($province) => [
+                ...$province,
+                'label' => ThaiProvinces::label($province['key']),
+                'region_label' => __(Place::REGIONS[$province['region']] ?? ''),
+            ],
+            $facets['domestic']['provinces'] ?? [],
+        );
 
         return $this->success($facets);
     }
