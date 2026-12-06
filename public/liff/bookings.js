@@ -310,8 +310,11 @@ async function showBookingDetail(ref, tab) {
     ${earlyDepartureHtml(schedule)}
   </div></div>`));
 
+  // ติดตามการคืนเงิน (มีบัญชีให้กรอก) แทนข้อความคืนเงินของการ์ดรอบเดิม
+  if (booking.refund) content.appendChild(refundBlock(booking));
+
   // รอบเดิมออกไม่ได้ (เหตุสุดวิสัย) — มาก่อนทุกอย่าง รวมถึงยอดค้าง
-  if (booking.force_majeure) content.appendChild(forceMajeureBlock(booking));
+  if (booking.force_majeure && !(booking.refund && refundState(booking))) content.appendChild(forceMajeureBlock(booking));
 
   // สิ่งที่ต้องทำต่อ (ถ้ามี) อยู่บนสุดเสมอ — เงินค้างคือเรื่องที่ต้องเห็นก่อนอย่างอื่น
   const todo = outstandingBlock(booking);
@@ -402,7 +405,114 @@ function outstandingBlock(booking) {
     box.appendChild(btn);
   }
 
+  // ยอดเพิ่มเติม (ค่าทำ Border Pass ที่ทีมงานเพิ่มทีหลัง, ของที่สั่งเพิ่ม, ทีมงานจองให้แล้วให้จ่ายทีหลัง)
+  // อ่านจาก extra_due ตัวเดียว — ห้ามคิด total − paid เอง (ยอดคงเหลือมัดจำ/งวดมีทางจ่ายของมันแล้ว)
+  const extra = Number(booking.extra_due?.amount || 0);
+  if (extra > 0) {
+    has = true;
+    box.appendChild(el(`<div class="banner warn">ยอดเพิ่มเติมที่ต้องชำระ ${baht(extra)}${Number(booking.border_pass_total || 0) > 0 ? ' (รวมค่าทำ Border Pass)' : ''}</div>`));
+    const btn = el(`<button class="btn" data-role="pay-extra">ชำระยอดเพิ่มเติม · ${baht(extra)}</button>`);
+    btn.onclick = () => showOutstandingPayment(booking, { purpose: 'extra', amount: extra, label: 'ยอดเพิ่มเติม' });
+    box.appendChild(btn);
+  }
+
   return has ? box : null;
+}
+
+/* --------- ติดตามการคืนเงิน (RefundService) --------- */
+
+const REFUND_STEPS = [
+  ['awaiting_account', 'แจ้งบัญชีรับเงินคืน'],
+  ['requested', 'ทีมงานรับเรื่องแล้ว'],
+  ['processing', 'กำลังโอนคืน'],
+  ['refunded', 'โอนคืนแล้ว'],
+];
+
+/**
+ * ทีมงานเปิดเรื่องคืนเงิน (ทริปไม่ออก/ยกเลิก) — ลูกค้า LINE ได้ข้อความ "แจ้งบัญชีรับเงินคืน"
+ * แต่เดิมกรอกบัญชีได้แค่ในแอป หน้านี้ให้กรอก/แก้ได้จนกว่าทีมงานเริ่มโอน
+ */
+function refundBlock(booking) {
+  const refund = booking.refund;
+  const wrap = el(`<div class="card" data-role="refund"><div class="body"></div></div>`);
+  const body = wrap.querySelector('.body');
+  const at = REFUND_STEPS.findIndex(([key]) => key === refund.state);
+  const amount = Number(refund.amount ?? refund.paid_amount ?? 0);
+
+  body.appendChild(el(`<p class="title">${refund.state === 'refunded' ? 'โอนเงินคืนแล้ว' : 'การคืนเงิน'}${amount > 0 ? ' · ' + baht(amount) : ''}</p>`));
+  if (refund.reason) body.appendChild(el(`<p class="muted" style="margin:2px 0 8px">${esc(refund.reason)}</p>`));
+
+  const steps = el(`<div></div>`);
+  REFUND_STEPS.forEach(([key, label], i) => {
+    const done = i < at || refund.state === 'refunded';
+    const now = i === at && refund.state !== 'refunded';
+    steps.appendChild(el(`<div class="kv"><span class="k">${done ? '✅' : now ? '⏳' : '◻️'} ${esc(label)}</span><span class="v">${now ? 'ขั้นนี้' : ''}</span></div>`));
+  });
+  body.appendChild(steps);
+
+  if (refund.note && refund.state === 'awaiting_account') {
+    body.appendChild(el(`<div class="banner warn" style="margin-top:8px">${esc(refund.note)}</div>`));
+  }
+  if (refund.account) {
+    body.appendChild(el(`<p class="muted" style="margin:8px 0 0">บัญชีรับเงินคืน: ${esc(refund.account.label || (refund.account.bank + ' ' + refund.account.number_masked))}${refund.state !== 'refunded' ? ' · ' + esc(refund.eta_label || '') : ''}</p>`));
+  }
+  if (refund.slip_url) {
+    const slip = el(`<button class="btn secondary" style="margin-top:8px">ดูสลิปโอนคืน</button>`);
+    slip.onclick = () => liff.openWindow({ url: refund.slip_url, external: true });
+    body.appendChild(slip);
+  }
+
+  if (refund.can_edit_account && booking.viewer_is_owner !== false) {
+    const btn = el(`<button class="btn" data-role="refund-account" style="margin-top:10px">${refund.account ? 'แก้บัญชีรับเงินคืน' : 'แจ้งบัญชีรับเงินคืน'}</button>`);
+    btn.onclick = () => openRefundAccount(booking);
+    body.appendChild(btn);
+  }
+  return wrap;
+}
+
+function openRefundAccount(booking) {
+  const refund = booking.refund;
+  const sheet = openSheet('บัญชีรับเงินคืน');
+  const options = (refund.banks || []).map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+  sheet.body.appendChild(el(`<div>
+    <label class="field"><span>ธนาคาร / พร้อมเพย์</span>
+      <select id="refundAccBank"><option value="">เลือก…</option>${options}</select></label>
+    <label class="field"><span id="refundAccNumberLabel">เลขบัญชี</span>
+      <input id="refundAccNumber" inputmode="numeric" autocomplete="off" placeholder="เช่น 123-4-56789-0"></label>
+    <label class="field"><span>ชื่อบัญชี</span>
+      <input id="refundAccName" maxlength="120" placeholder="ชื่อ-นามสกุลตามบัญชี"></label>
+  </div>`));
+  sheet.body.querySelector('#refundAccBank').onchange = (e) => {
+    const promptPay = e.target.value === 'พร้อมเพย์';
+    sheet.body.querySelector('#refundAccNumberLabel').textContent = promptPay ? 'เบอร์มือถือ / เลขบัตรประชาชน' : 'เลขบัญชี';
+  };
+  sheet.body.appendChild(el(`<p class="muted">ทีมงานโอนคืนเข้าบัญชีนี้${esc(refund.eta_label || '')} — แก้ได้จนกว่าทีมงานจะเริ่มโอน</p>`));
+
+  const save = el(`<button class="btn">บันทึกบัญชี</button>`);
+  save.onclick = async () => {
+    sheet.body.querySelector('.banner.error')?.remove();
+    const body = {
+      bank: sheet.body.querySelector('#refundAccBank').value,
+      account_number: sheet.body.querySelector('#refundAccNumber').value.trim(),
+      account_name: sheet.body.querySelector('#refundAccName').value.trim(),
+    };
+    if (!body.bank || !body.account_number || !body.account_name) {
+      return sheet.error('กรอกธนาคาร เลขบัญชี และชื่อบัญชีให้ครบก่อนนะครับ');
+    }
+    save.disabled = true;
+    save.textContent = 'กำลังบันทึก…';
+    try {
+      const res = await api('/bookings/' + encodeURIComponent(booking.booking_ref) + '/refund/account', { method: 'POST', body });
+      sheet.close();
+      alert(res.message || 'บันทึกบัญชีรับเงินคืนแล้ว');
+      reloadBookingDetail();
+    } catch (e) {
+      save.disabled = false;
+      save.textContent = 'บันทึกบัญชี';
+      sheet.error(e.message);
+    }
+  };
+  sheet.foot.appendChild(save);
 }
 
 /* --------- Flexi-Price: "ไปต่อกันไหม?" --------- */
@@ -835,8 +945,16 @@ function renderBookingPeople(pane, booking) {
       ${p.phone ? `<div class="kv"><span class="k">เบอร์โทร</span><span class="v">${esc(p.phone)}</span></div>` : ''}
       ${p.blood_group ? `<div class="kv"><span class="k">กรุ๊ปเลือด</span><span class="v">${esc(p.blood_group)}</span></div>` : ''}
       ${p.pickup_point ? `<div class="kv"><span class="k">จุดขึ้นรถ</span><span class="v">${esc(p.pickup_point.pickup_location || p.pickup_point.region_label || '-')}</span></div>` : ''}
+      ${travelDocumentLine(booking, p)}
     </div></div>`));
   });
+
+  // พาสปอร์ตที่ยังขาด/ใกล้หมดอายุ — หน้าเดียวกับลิงก์ในอีเมล (สลับ Border Pass ได้ที่นั่นด้วย)
+  if (booking.passport_url) {
+    const fill = el(`<button class="btn" data-role="passport-url" style="margin:4px 0 12px">กรอกข้อมูลพาสปอร์ตที่ยังขาด</button>`);
+    fill.onclick = () => liff.openWindow({ url: booking.passport_url, external: false });
+    pane.appendChild(fill);
+  }
 
   // เอกสารแนบ — ทริปที่ขอเอกสารไว้ (รวมบัตรประชาชนของคนทำ Border Pass) ยังตามส่ง
   // ทีหลังได้จากที่นี่ รายการรายคนมาจากเซิร์ฟเวอร์ ไม่เดาเองว่าใครต้องแนบอะไร
@@ -868,6 +986,20 @@ function renderBookingPeople(pane, booking) {
     invite.onclick = () => sendBookingInvite(booking, invite);
     pane.appendChild(invite);
   }
+}
+
+/** เอกสารเดินทางของคนนี้ (ทริปต่างประเทศ) + ค่าทำ/สถานะ Border Pass */
+function travelDocumentLine(booking, p) {
+  const mode = booking.schedule?.trip?.travel_document_mode;
+  if (!mode || mode === 'on_site') return '';
+  if (p.travel_document === 'border_pass') {
+    const fee = Number(p.border_pass_fee || 0);
+    const bits = ['Border Pass'];
+    if (fee > 0) bits.push('ค่าทำ ' + baht(fee));
+    if (p.border_pass_submitted) bits.push('ทีมงานยื่นทำแล้ว');
+    return `<div class="kv"><span class="k">เอกสารเดินทาง</span><span class="v">${esc(bits.join(' · '))}</span></div>`;
+  }
+  return `<div class="kv"><span class="k">เอกสารเดินทาง</span><span class="v">${p.passport_no ? 'พาสปอร์ต' : 'ยังไม่ได้กรอกพาสปอร์ต'}</span></div>`;
 }
 
 /**
@@ -1001,7 +1133,9 @@ function renderBookingMoney(pane, booking) {
     <div class="kv"><span class="k">ชำระแล้ว</span><span class="v">${baht(paid)}</span></div>
     ${booking.addons_total ? `<div class="kv"><span class="k">บริการเสริม</span><span class="v">${baht(booking.addons_total)}</span></div>` : ''}
     ${booking.rentals_total ? `<div class="kv"><span class="k">อุปกรณ์เช่า</span><span class="v">${baht(booking.rentals_total)}</span></div>` : ''}
-    <div class="kv total"><span class="k">คงเหลือ</span><span class="v price">${baht(Math.max(0, total - paid))}</span></div>
+    ${Number(booking.border_pass_total || 0) > 0 ? `<div class="kv"><span class="k">ค่าทำ Border Pass</span><span class="v">${baht(booking.border_pass_total)}</span></div>` : ''}
+    ${Number(booking.waived_amount || 0) > 0 ? `<div class="kv"><span class="k">ทีมงานยกเว้นให้</span><span class="v">-${baht(booking.waived_amount)}</span></div>` : ''}
+    <div class="kv total"><span class="k">คงเหลือ</span><span class="v price">${baht(Math.max(0, total - paid - Number(booking.waived_amount || 0)))}</span></div>
   </div></div>`));
 
   // ตารางงวดผ่อน
@@ -1160,6 +1294,12 @@ async function shareSplitLink(share) {
 function renderBookingManage(pane, booking) {
   const actions = [];
 
+  // เช่าอุปกรณ์เพิ่มหลังจอง — เปิดถึงสิ้นวัน D-2 (null = ทริปไม่มีของให้เช่า)
+  if (booking.rental_ordering?.open && booking.status === 'confirmed') {
+    actions.push(['เช่าอุปกรณ์เพิ่ม', () => showRentalOrders(booking),
+      booking.rental_ordering.last_day ? 'สั่งเพิ่มได้ถึง ' + thaiDate(booking.rental_ordering.last_day) : 'สั่งเพิ่มแล้วชำระเป็นยอดเพิ่มเติม']);
+  }
+
   if (booking.can_modify) {
     actions.push(['เปลี่ยนจุดขึ้นรถ', () => openChangePickup(booking),
       booking.modification_deadline ? 'เปลี่ยนได้ถึง ' + thaiDate(booking.modification_deadline.slice(0, 10)) : '']);
@@ -1210,6 +1350,166 @@ function renderBookingManage(pane, booking) {
   });
 
   pane.appendChild(el(`<p class="muted center" style="margin-top:16px">ต้องการความช่วยเหลือ ทักแชททีมงานในห้องแชทนี้ได้เลยครับ</p>`));
+}
+
+/* --------- เช่าอุปกรณ์เพิ่มหลังจอง (RentalOrderService) --------- */
+
+let rentalScreen = { booking: null, overview: null, picks: {}, busy: false, error: null };
+
+const RENTAL_STATUS = {
+  awaiting_payment: ['รอชำระ', 'warn'],
+  paid: ['ชำระแล้ว', 'ok'],
+  cancelled: ['ยกเลิกแล้ว', ''],
+};
+
+/**
+ * ลูกค้า LINE ไม่มีแอป เดิมเช่าของเพิ่มหลังจองไม่ได้เลย — สั่งที่นี่แล้วยอดเข้าเป็น
+ * ยอดเพิ่มเติม (extra_due) จ่ายต่อทางเดียวกับค่าทำ Border Pass (purpose extra)
+ */
+async function showRentalOrders(booking) {
+  stopPaymentTimers();
+  rentalScreen = { booking, overview: null, picks: {}, busy: false, error: null };
+  loading('กำลังโหลดอุปกรณ์ให้เช่า…');
+  try {
+    rentalScreen.overview = (await api('/bookings/' + encodeURIComponent(booking.booking_ref) + '/rentals')).data;
+  } catch (e) {
+    return errorScreen(e.message, () => showRentalOrders(booking));
+  }
+  renderRentalScreen();
+}
+
+function rentalPickedTotal() {
+  const catalog = rentalScreen.overview?.catalog || [];
+  return catalog.reduce((sum, item) => sum + Number(item.price || 0) * (rentalScreen.picks[item.key] || 0), 0);
+}
+
+function renderRentalScreen({ keepScroll = false } = {}) {
+  const scrollY = keepScroll ? window.scrollY : 0;
+  const { booking, overview, picks } = rentalScreen;
+  const ref = booking.booking_ref;
+
+  const node = el(`<div></div>`);
+  node.appendChild(appbar('เช่าอุปกรณ์เพิ่ม', () => showBookingDetail(ref, 'manage')));
+  const content = el(`<div class="content"></div>`);
+
+  const orders = overview.orders || [];
+  const unpaid = orders.find((o) => o.status === 'awaiting_payment');
+  const catalog = (overview.catalog || []).filter((item) => Number(item.price || 0) > 0);
+
+  if (!overview.open) {
+    content.appendChild(el(`<div class="banner warn" data-role="rental-closed">${esc(overview.closed_reason || 'ปิดรับเช่าอุปกรณ์เพิ่มแล้ว')}</div>`));
+  } else if (overview.last_day_label) {
+    content.appendChild(el(`<p class="muted">สั่งเพิ่มได้ถึง ${esc(overview.last_day_label)} · ยอดเช่าเข้าเป็นยอดเพิ่มเติมของการจอง ชำระแล้วรายการจึงยืนยัน</p>`));
+  }
+
+  // ก้อนที่ยังไม่จ่ายมีได้ทีละก้อน — ต้องจ่ายหรือยกเลิกก่อนสั่งใหม่
+  if (unpaid) {
+    const due = Number(overview.extra_due || 0);
+    content.appendChild(el(`<div class="banner warn">มีรายการเช่ารอชำระ ${baht(unpaid.amount)} — ชำระหรือยกเลิกก่อนสั่งเพิ่ม · ไม่ชำระภายในวันสุดท้าย รายการจะถูกยกเลิกเอง</div>`));
+    const pay = el(`<button class="btn" data-role="rental-pay">ชำระ ${baht(due > 0 ? due : unpaid.amount)}</button>`);
+    pay.onclick = () => payRentalOrder();
+    content.appendChild(pay);
+  }
+
+  if (overview.open && !unpaid) {
+    content.appendChild(el(`<div class="section-heading">เลือกอุปกรณ์</div>`));
+    if (!catalog.length) {
+      content.appendChild(el(`<div class="empty">ทริปนี้ไม่มีอุปกรณ์ให้เช่าเพิ่ม</div>`));
+    }
+    catalog.forEach((item) => {
+      const parts = Array.isArray(item.parts) && item.parts.length
+        ? item.parts.map((p) => (typeof p === 'string' ? p : `${p.name || ''} ${p.quantity || ''}`.trim())).join(' · ')
+        : '';
+      const view = { ...item, description: [item.description, parts ? 'ในชุดมี ' + parts : ''].filter(Boolean).join(' · ') };
+      const qty = picks[item.key] || 0;
+      const row = qtyRow(view, qty, 20, 'ต่อชิ้น', (next) => {
+        rentalScreen.picks[item.key] = Math.max(0, Math.min(20, next));
+        rentalScreen.error = null;
+        renderRentalScreen({ keepScroll: true });
+      }, 'pick-rental');
+      row.dataset.rental = item.key;
+      content.appendChild(row);
+    });
+
+    const total = rentalPickedTotal();
+    if (rentalScreen.error) content.appendChild(el(`<div class="banner warn">${esc(rentalScreen.error)}</div>`));
+    const submit = el(`<button class="btn" data-role="rental-submit" ${total <= 0 || rentalScreen.busy ? 'disabled' : ''}>
+      ${rentalScreen.busy ? 'กำลังสั่ง…' : (total > 0 ? 'สั่งเช่าและชำระ · ' + baht(total) : 'เลือกอุปกรณ์อย่างน้อย 1 ชิ้น')}</button>`);
+    submit.onclick = () => submitRentalOrder();
+    content.appendChild(submit);
+  }
+
+  if (orders.length) {
+    content.appendChild(el(`<div class="section-heading">รายการที่สั่งแล้ว</div>`));
+    orders.forEach((order) => {
+      const [label, tone] = RENTAL_STATUS[order.status] || [order.status, ''];
+      const items = (order.items || []).map((i) => `${esc(i.name)} × ${Number(i.quantity || 0)}`).join('<br>');
+      const card = el(`<div class="card" data-order="${Number(order.id)}"><div class="body">
+        <div class="meta"><strong>${baht(order.amount)}</strong><span class="tag ${tone}">${esc(label)}</span></div>
+        <div class="muted" style="margin-top:6px">${items}</div>
+        ${order.cancel_reason && order.status === 'cancelled' ? `<div class="muted" style="margin-top:6px">${esc(order.cancel_reason)}</div>` : ''}
+      </div></div>`);
+      if (order.status === 'awaiting_payment') {
+        const cancel = el(`<button class="btn secondary" data-role="rental-cancel" style="margin-top:10px">ยกเลิกรายการนี้</button>`);
+        cancel.onclick = () => cancelRentalOrder(order);
+        card.querySelector('.body').appendChild(cancel);
+      }
+      content.appendChild(card);
+    });
+  }
+
+  node.appendChild(content);
+  render(node);
+  if (scrollY) window.scrollTo(0, scrollY);
+}
+
+async function submitRentalOrder() {
+  if (rentalScreen.busy) return;
+  const items = Object.entries(rentalScreen.picks)
+    .filter(([, qty]) => qty > 0)
+    .map(([key, quantity]) => ({ key, quantity }));
+  if (!items.length) return;
+
+  rentalScreen.busy = true;
+  renderRentalScreen({ keepScroll: true });
+  try {
+    const res = await api('/bookings/' + encodeURIComponent(rentalScreen.booking.booking_ref) + '/rentals', {
+      method: 'POST',
+      body: { items },
+    });
+    rentalScreen.overview = res.data.overview;
+    rentalScreen.booking = res.data.booking;
+    rentalScreen.picks = {};
+    rentalScreen.busy = false;
+    payRentalOrder();
+  } catch (e) {
+    rentalScreen.busy = false;
+    rentalScreen.error = e.message;
+    renderRentalScreen({ keepScroll: true });
+  }
+}
+
+/** จ่ายผ่านหน้ายอดค้างตัวเดิม — ยอดเช่าเป็นส่วนหนึ่งของ extra_due */
+function payRentalOrder() {
+  const booking = rentalScreen.booking;
+  // หน้าจ่ายกด "กลับ" แล้วไปหน้าใบจอง — ให้ใบจองที่แคชไว้เป็นตัวที่มียอดเช่าแล้ว
+  detail = { booking, tab: 'money' };
+  const amount = Number(booking.extra_due?.amount ?? rentalScreen.overview?.extra_due ?? 0);
+  showOutstandingPayment(booking, { purpose: 'extra', amount, label: 'ค่าเช่าอุปกรณ์' });
+}
+
+async function cancelRentalOrder(order) {
+  const ok = await askConfirm('ยกเลิกรายการเช่า', `ยกเลิกรายการเช่า ${baht(order.amount)} ใช่ไหม? ยอดจะถูกหักออกจากการจอง`, 'ยกเลิกรายการ', 'ไม่ใช่');
+  if (!ok) return;
+  try {
+    const res = await api('/bookings/' + encodeURIComponent(rentalScreen.booking.booking_ref) + '/rentals/orders/' + Number(order.id), { method: 'DELETE' });
+    rentalScreen.overview = res.data.overview;
+    rentalScreen.booking = res.data.booking;
+    detail = { booking: res.data.booking, tab: 'manage' };
+    renderRentalScreen();
+  } catch (e) {
+    alert(e.message);
+  }
 }
 
 function openChangePickup(booking) {

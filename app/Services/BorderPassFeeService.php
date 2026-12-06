@@ -322,7 +322,7 @@ class BorderPassFeeService
             $booking->user_id,
             'border_pass_fee_added',
             'ค่าทำ Border Pass',
-            sprintf('ทีมงานเพิ่มค่าทำ Border Pass %s บาท (%s) เข้ายอดการจอง %s แล้ว ชำระได้ที่หน้าการจองในแอป',
+            sprintf('ทีมงานเพิ่มค่าทำ Border Pass %s บาท (%s) เข้ายอดการจอง %s แล้ว เปิดดูและชำระได้ที่หน้าการจอง',
                 number_format($total, 0), $names, $booking->booking_ref),
             ['booking_ref' => $booking->booking_ref, 'route' => 'booking'],
         );

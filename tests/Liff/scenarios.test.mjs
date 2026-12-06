@@ -235,6 +235,29 @@ console.log('\n▶ ทริปต่างประเทศ (รถตู้ +
     assert(text().includes('เลขที่พาสปอร์ต'), 'ไม่มีช่องพาสปอร์ต');
     assert(!text().includes('บัตรประชาชน (ด้านหน้า)'), 'คนมีพาสปอร์ตไม่ต้องแนบบัตร');
   });
+  step('ติ๊ก "ขอกรอกเลขทีหลัง" แล้วช่องเลข/วันหมดอายุหายไป แต่ชื่ออังกฤษยังอยู่', () => {
+    const later = w.document.querySelector('#pax-0 [data-role="passport-later"] input');
+    assert(later, 'ไม่มีตัวเลือกกรอกพาสปอร์ตทีหลัง');
+    later.checked = true;
+    later.dispatchEvent(new w.Event('change'));
+    assert(!w.document.querySelector('#pax-0 [data-f="passport_no"]'), 'ช่องเลขพาสปอร์ตยังอยู่');
+    assert(!w.document.querySelector('#pax-0 [data-f="passport_expires_at"]'), 'ช่องวันหมดอายุยังอยู่');
+    assert(w.document.querySelector('#pax-0 [data-f="name_en"]'), 'ชื่ออังกฤษต้องยังกรอก');
+    assert(w.document.querySelector('#pax-0 [data-role="passport-later"] input').checked, 'ติ๊กหาย');
+  });
+  step('กรอกทีหลัง = ไม่ฟ้องเลข/วันหมดอายุ แต่ยังฟ้องชื่ออังกฤษ', () => {
+    const keys = JSON.parse(w.eval(`JSON.stringify(Object.keys(passengerErrors({ ...blankPassenger(), travel_document: 'passport', passport_later: true }, 0)))`));
+    assert(!keys.includes('passport_no') && !keys.includes('passport_expires_at'), keys.join(','));
+    assert(keys.includes('name_en'), keys.join(','));
+    const strict = JSON.parse(w.eval(`JSON.stringify(Object.keys(passengerErrors({ ...blankPassenger(), travel_document: 'passport', passport_later: false }, 0)))`));
+    assert(strict.includes('passport_no') && strict.includes('passport_expires_at'), strict.join(','));
+  });
+  step('เอาติ๊กออกแล้วช่องพาสปอร์ตกลับมา', () => {
+    const later = w.document.querySelector('#pax-0 [data-role="passport-later"] input');
+    later.checked = false;
+    later.dispatchEvent(new w.Event('change'));
+    assert(w.document.querySelector('#pax-0 [data-f="passport_no"]'), 'ช่องเลขพาสปอร์ตไม่กลับมา');
+  });
   step('ชาวต่างชาติไม่มีตัวเลือก Border Pass', () => {
     const nat = w.document.querySelector('#pax-0 [data-f="nationality"]');
     nat.innerHTML = '<option value="TH">ไทย</option><option value="JP">ญี่ปุ่น</option>';

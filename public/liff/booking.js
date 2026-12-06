@@ -78,6 +78,8 @@ const canChooseBorderPass = (p) => travelDocumentMode() === 'passport_or_border_
   && (p.nationality || 'TH') === 'TH';
 // ยังไม่ได้เลือกก็นับว่าต้องมีพาสปอร์ต (backend ทำแบบเดียวกัน)
 const needsPassport = (p) => collectsPassport() && !(canChooseBorderPass(p) && p.travel_document === 'border_pass');
+// ขอกรอกเลขพาสปอร์ตทีหลัง — ตรงกับ passportLater() ของเว็บ
+const passportLater = (p) => needsPassport(p) && p.passport_later === true;
 const isDivingTrip = () => ['diving', 'snorkeling'].includes(bk.trip?.type);
 
 // ประเภทรถของรอบ — จอยทริปกับรอบที่บินไปไม่มีให้เลือก
@@ -213,8 +215,24 @@ function discountAmount() {
   return Number(bk.promoData.value || 0);
 }
 
+// ค่าทำ Border Pass ต่อคน — บวกหลังส่วนลด (ไม่ร่วมส่วนลด) เหมือน BookingService
+function borderPassFee() {
+  return travelDocumentMode() === 'passport_or_border_pass'
+    ? Math.max(0, Number(bk.trip?.border_pass_fee) || 0)
+    : 0;
+}
+
+function borderPassCount() {
+  return bk.passengers.slice(0, paxCount())
+    .filter((p) => p && canChooseBorderPass(p) && p.travel_document === 'border_pass').length;
+}
+
+function borderPassTotal() {
+  return borderPassFee() * borderPassCount();
+}
+
 function estimateTotal() {
-  return Math.max(0, subtotalAmount() - discountAmount());
+  return Math.max(0, subtotalAmount() - discountAmount()) + borderPassTotal();
 }
 
 /* ===================== ขั้นที่ 1: รถ / ที่นั่ง / จุดรับ ===================== */
@@ -913,7 +931,7 @@ function tickLock() {
 function blankPassenger() {
   return {
     title: '', name: '', nickname: '', id_card: '',
-    name_en: '', nationality: 'TH', passport_no: '', passport_expires_at: '', travel_document: '',
+    name_en: '', nationality: 'TH', passport_no: '', passport_expires_at: '', passport_later: false, travel_document: '',
     birth_date: '', phone: '', email: '', blood_group: '',
     allergies: '', health_notes: '', halal_food: false,
     emergency_contact: '', emergency_phone: '',
@@ -1019,11 +1037,14 @@ function passengerErrors(p, i) {
   } else if (needsPassport(p)) {
     if (!hasText(p.name_en)) errors.name_en = 'กรุณากรอกชื่อ-สกุลภาษาอังกฤษตามพาสปอร์ต';
     else if (!/^[A-Za-z\s.'-]+$/.test(p.name_en)) errors.name_en = 'กรอกได้เฉพาะตัวอักษรภาษาอังกฤษ';
-    if (!hasText(p.passport_no)) errors.passport_no = 'กรุณากรอกเลขที่พาสปอร์ต';
-    else if (!/^[A-Za-z0-9]{5,20}$/.test(p.passport_no)) errors.passport_no = 'เลขที่พาสปอร์ตไม่ถูกต้อง';
-    if (!hasText(p.passport_expires_at)) errors.passport_expires_at = 'กรุณาระบุวันหมดอายุพาสปอร์ต';
-    else if (minPassportExpiry() && p.passport_expires_at < minPassportExpiry()) {
-      errors.passport_expires_at = 'พาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง';
+    // "ขอกรอกเลขทีหลัง" — ชื่ออังกฤษยังต้องมี (ใช้ทำรายชื่อ) ส่วนเลข/วันหมดอายุตามเก็บทีหลัง
+    if (!passportLater(p)) {
+      if (!hasText(p.passport_no)) errors.passport_no = 'กรุณากรอกเลขที่พาสปอร์ต';
+      else if (!/^[A-Za-z0-9]{5,20}$/.test(p.passport_no)) errors.passport_no = 'เลขที่พาสปอร์ตไม่ถูกต้อง';
+      if (!hasText(p.passport_expires_at)) errors.passport_expires_at = 'กรุณาระบุวันหมดอายุพาสปอร์ต';
+      else if (minPassportExpiry() && p.passport_expires_at < minPassportExpiry()) {
+        errors.passport_expires_at = 'พาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง';
+      }
     }
   }
 
@@ -1176,12 +1197,22 @@ function passengerCard(p, i) {
         <button type="button" class="chip${p.travel_document === 'passport' ? ' on' : ''}" data-doc="passport">มีพาสปอร์ต</button>
         <button type="button" class="chip${p.travel_document === 'border_pass' ? ' on' : ''}" data-doc="border_pass">ไม่มี · ทำ Border Pass</button>
       </div>
-      ${p.travel_document === 'border_pass' ? '<small class="field-hint">ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย</small>' : ''}`,
+      ${p.travel_document === 'border_pass' ? '<small class="field-hint">ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย</small>' : ''}
+      ${p.travel_document === 'border_pass' && borderPassFee() > 0 ? `<small class="field-hint" data-role="border-pass-fee"><strong>ค่าทำ Border Pass ${baht(borderPassFee())} ต่อคน บวกในยอดจองแล้ว · หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน</strong></small>` : ''}`,
       show('travel_document')) : ''}
     ${collectsPassport() && (!canChooseBorderPass(p) || p.travel_document === 'passport') ? `
       ${field('ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต)', `<input data-f="name_en" maxlength="255" style="text-transform:uppercase" placeholder="SOMCHAI JAIDEE" value="${esc(p.name_en)}">`, show('name_en'))}
-      ${field('เลขที่พาสปอร์ต', `<input data-f="passport_no" maxlength="20" style="text-transform:uppercase" placeholder="AA1234567" value="${esc(p.passport_no)}">`, show('passport_no'))}
-      ${field('วันหมดอายุพาสปอร์ต', `<input data-f="passport_expires_at" type="date" min="${esc(minPassportExpiry())}" value="${esc(p.passport_expires_at)}">`, show('passport_expires_at'))}
+      <label class="pick${p.passport_later ? ' on' : ''}" data-role="passport-later" style="margin-bottom:12px">
+        <input type="checkbox" ${p.passport_later ? 'checked' : ''}>
+        <div class="pick-body">
+          <div class="pick-name">ยังไม่มีพาสปอร์ตอยู่กับตัว ขอกรอกเลขทีหลัง</div>
+          <div class="pick-sub">จองไปก่อนได้ เราจะส่งลิงก์ให้กรอกเลขและวันหมดอายุพาสปอร์ต และกรอกได้ในหน้าการจองของคุณ</div>
+        </div>
+      </label>
+      ${p.passport_later ? '' : `
+        ${field('เลขที่พาสปอร์ต', `<input data-f="passport_no" maxlength="20" style="text-transform:uppercase" placeholder="AA1234567" value="${esc(p.passport_no)}">`, show('passport_no'))}
+        ${field('วันหมดอายุพาสปอร์ต', `<input data-f="passport_expires_at" type="date" min="${esc(minPassportExpiry())}" value="${esc(p.passport_expires_at)}">`, show('passport_expires_at'))}
+      `}
     ` : ''}
     ${field('วันเกิด', `<input data-f="birth_date" type="date" max="${esc(todayDate)}" value="${esc(p.birth_date)}">`, show('birth_date'))}
     <div class="row2">
@@ -1241,6 +1272,16 @@ function passengerCard(p, i) {
       renderPassengerStep();
     };
   });
+
+  // ขอกรอกเลขพาสปอร์ตทีหลัง — ซ่อน/โชว์ช่องเลขพาสปอร์ต จึงวาดขั้นนี้ใหม่
+  const later = body.querySelector('[data-role="passport-later"] input');
+  if (later) {
+    later.onchange = () => {
+      p.passport_later = later.checked;
+      saveDraft();
+      renderPassengerStep();
+    };
+  }
 
   // สัญชาติ (ทริปต่างประเทศ) — เติมรายการประเทศเมื่อโหลดเสร็จ
   const nationality = body.querySelector('[data-f="nationality"]');
@@ -1401,6 +1442,8 @@ function applyTravellerData(i, src, titleBlocked) {
     nationality: src.nationality || 'TH',
     passport_no: src.passport_no || '',
     passport_expires_at: src.passport_expires_at ? String(src.passport_expires_at).slice(0, 10) : '',
+    // ดึงคนที่มีเลขพาสปอร์ตอยู่แล้ว = ไม่ต้อง "กรอกทีหลัง" อีก
+    passport_later: src.passport_no ? false : !!p.passport_later,
     birth_date: src.birth_date ? String(src.birth_date).slice(0, 10) : '',
     phone: src.phone || '',
     email: src.email || p.email || '',
@@ -1643,6 +1686,7 @@ function renderSummaryStep({ keepScroll = false } = {}) {
     ${addonLines()}
     ${rentalLines()}
     ${bk.promoData ? `<div class="kv"><span class="k">ส่วนลด ${esc(bk.promoCode)}</span><span class="v">-${baht(discountAmount())}</span></div>` : ''}
+    ${borderPassTotal() > 0 ? `<div class="kv" data-role="border-pass-line"><span class="k">ค่าทำ Border Pass (${borderPassCount()} คน)</span><span class="v">${baht(borderPassTotal())}</span></div>` : ''}
     <div class="kv total"><span class="k">ยอดรวม</span><span class="v price">${baht(estimateTotal())}</span></div>
   </div></div>`));
 
@@ -1819,8 +1863,9 @@ async function submitBooking(banner, btn, termsVersion) {
         id_card: thai ? digitsOnly(p.id_card) : null,
         name_en: needsPassport(p) ? String(p.name_en || '').trim().toUpperCase() : null,
         nationality: international ? (p.nationality || 'TH') : 'TH',
-        passport_no: needsPassport(p) ? String(p.passport_no || '').trim().toUpperCase() : null,
-        passport_expires_at: needsPassport(p) ? (p.passport_expires_at || null) : null,
+        passport_no: needsPassport(p) && !passportLater(p) ? String(p.passport_no || '').trim().toUpperCase() : null,
+        passport_expires_at: needsPassport(p) && !passportLater(p) ? (p.passport_expires_at || null) : null,
+        passport_later: passportLater(p),
         travel_document: canChooseBorderPass(p) ? (p.travel_document || null) : null,
         birth_date: p.birth_date || null,
         phone: thai ? digitsOnly(p.phone) : String(p.phone || '').trim(),

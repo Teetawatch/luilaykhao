@@ -1027,7 +1027,10 @@ async function submitOutstandingSlip(btn, banner) {
 
   // ปลายทางของสลิปเป็นคนละ endpoint ของแต่ละแบบ (คนละ service ที่ต้องอัปเดต)
   let path = '/payments/charge-balance';
-  if (item.purpose === 'installment_due') {
+  if (item.purpose === 'extra') {
+    // ยอดเพิ่มเติม (ค่าทำ Border Pass / ของที่เพิ่มทีหลัง / ทีมงานให้จ่ายทีหลัง)
+    path = '/payments/charge-extra';
+  } else if (item.purpose === 'installment_due') {
     path = '/payments/charge-installment';
     form.append('installment_no', String(item.installmentNo));
   } else if (item.purpose === 'split_share') {
