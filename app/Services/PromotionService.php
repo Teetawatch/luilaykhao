@@ -26,18 +26,27 @@ class PromotionService
     /** ใบจองสถานะนี้ไม่นับว่าใช้โค้ดไปแล้ว — ตรงกับ BookingObserver::REVERSING_STATUSES */
     public const ENDED_STATUSES = ['cancelled', 'refunded'];
 
+    /** วันนี้ตามเวลาไทย (Y-m-d) — วันเริ่ม/วันสิ้นสุดโปรโมชันเป็นวันตามปฏิทินไทย */
+    public static function thaiToday(): string
+    {
+        return now('Asia/Bangkok')->toDateString();
+    }
+
     /**
      * เหตุที่ใช้โค้ดนี้ไม่ได้ (ข้อความภาษาไทยผ่าน __()) หรือ null = ใช้ได้
      * `$tripId` null = ไม่ตรวจทริป (เช่น ตอนเก็บคูปองจากหน้าแรก)
      */
     public function problemFor(Promotion $promotion, ?int $userId, ?int $tripId): ?string
     {
-        $today = now()->startOfDay();
+        // start_date/end_date are Thai calendar days — compare against the Thai
+        // date, not UTC (between 00:00–07:00 Thai time UTC is still yesterday,
+        // so a code starting "today" was refused as not started yet).
+        $today = self::thaiToday();
 
         return match (true) {
             ! $promotion->is_active => __('ไม่พบโค้ดส่วนลดนี้ หรือโค้ดถูกปิดใช้งานแล้ว'),
-            $promotion->start_date && $today->lt($promotion->start_date) => __('โค้ดส่วนลดนี้ยังไม่เริ่มใช้งาน'),
-            $promotion->end_date && $today->gt($promotion->end_date),
+            $promotion->start_date && $today < $promotion->start_date->toDateString() => __('โค้ดส่วนลดนี้ยังไม่เริ่มใช้งาน'),
+            $promotion->end_date && $today > $promotion->end_date->toDateString(),
             $promotion->ends_at && now()->gt($promotion->ends_at) => __('โค้ดส่วนลดนี้หมดอายุแล้ว'),
             $promotion->max_uses && $promotion->used_count >= $promotion->max_uses => __('โค้ดส่วนลดนี้ถูกใช้ครบจำนวนแล้ว'),
             $tripId !== null && ! $promotion->appliesToTrip($tripId) => __('โค้ดส่วนลดนี้ใช้กับทริปนี้ไม่ได้'),

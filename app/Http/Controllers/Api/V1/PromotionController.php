@@ -55,12 +55,14 @@ class PromotionController extends Controller
      */
     private function activePromotions(): Builder
     {
+        $today = PromotionService::thaiToday();
+
         return Promotion::where('promotions.is_active', true)
-            ->where(function ($q) {
-                $q->whereNull('promotions.start_date')->orWhere('promotions.start_date', '<=', now()->startOfDay());
+            ->where(function ($q) use ($today) {
+                $q->whereNull('promotions.start_date')->orWhereDate('promotions.start_date', '<=', $today);
             })
-            ->where(function ($q) {
-                $q->whereNull('promotions.end_date')->orWhere('promotions.end_date', '>=', now()->startOfDay());
+            ->where(function ($q) use ($today) {
+                $q->whereNull('promotions.end_date')->orWhereDate('promotions.end_date', '>=', $today);
             })
             ->where(function ($q) {
                 $q->whereNull('promotions.max_uses')->orWhereColumn('promotions.used_count', '<', 'promotions.max_uses');
