@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Trip;
+use App\Models\TripSchedule;
 use App\Models\User;
 use App\Support\ThaiProvinces;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -154,5 +155,33 @@ class TripProvinceFilterTest extends TestCase
             ->postJson('/api/v1/admin/trips', ['province' => 'atlantis'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('province');
+    }
+
+    public function test_trips_can_be_filtered_by_departure_window(): void
+    {
+        $soon = $this->trip(['title' => 'ใกล้']);
+        $later = $this->trip(['title' => 'ไกล']);
+        $closed = $this->trip(['title' => 'ปิดรับ']);
+        $round = fn (Trip $trip, string $date, string $status = 'open') => TripSchedule::create([
+            'trip_id' => $trip->id,
+            'departure_date' => $date,
+            'return_date' => $date,
+            'total_seats' => 10,
+            'transport_type' => 'van',
+            'status' => $status,
+        ]);
+        $round($soon, now()->addDays(3)->toDateString());
+        $round($later, now()->addDays(40)->toDateString());
+        $round($closed, now()->addDays(3)->toDateString(), 'cancelled');
+
+        $from = now()->toDateString();
+        $to = now()->addDays(30)->toDateString();
+        $titles = collect($this->getJson("/api/v1/trips?date_from={$from}&date_to={$to}")->assertOk()->json('data'))
+            ->pluck('title')->all();
+
+        $this->assertSame(['ใกล้'], $titles);
+
+        // ค่าผิดรูปแบบไม่พัง และไม่กรองตามขอบนั้น
+        $this->getJson('/api/v1/trips?date_from=bad&date_to='.$to)->assertOk()->assertJsonCount(1, 'data');
     }
 }

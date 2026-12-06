@@ -78,6 +78,17 @@ class TripController extends Controller
                 $q->where('departure_date', $request->date)->where('status', 'open');
             });
         }
+        // ช่วงวันออกเดินทาง (Y-m-d) — ปุ่มลัด "สุดสัปดาห์นี้" / "ภายใน 30 วัน" บนหน้ารวมทริป
+        // นับเฉพาะรอบที่เปิดรับและยังไม่ออกเดินทาง
+        if ($request->filled('date_from') || $request->filled('date_to')) {
+            $from = $this->isoDate($request->input('date_from'));
+            $to = $this->isoDate($request->input('date_to'));
+            $query->whereHas('schedules', function ($q) use ($from, $to) {
+                $q->where('status', 'open')->notDeparted()
+                    ->when($from, fn ($q) => $q->where('departure_date', '>=', $from))
+                    ->when($to, fn ($q) => $q->where('departure_date', '<=', $to));
+            });
+        }
         if ($request->filled('search')) {
             $search = $request->search;
             $locale = ContentLocale::current();
@@ -140,6 +151,12 @@ class TripController extends Controller
      * สิ่งที่เก็บลงแคชต้องเป็น array ล้วน — Collection ที่ถูก serialize ลง
      * cache driver แล้วอ่านกลับมาจะกลายเป็นออบเจ็กต์ ไม่ใช่ลิสต์ใน JSON
      */
+    /** "2026-12-12" ที่ถูกรูปแบบเท่านั้น — ค่าอื่นไม่กรอง (ไม่ใช่ 500) */
+    private function isoDate(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : null;
+    }
+
     /** ทะเบียน 77 จังหวัด (คีย์ ชื่อตามภาษา ภาค) — ช่องเลือกจังหวัดในฟอร์มทริปของแอดมิน */
     public function provinces(): JsonResponse
     {
