@@ -538,6 +538,13 @@ class BookingService
                 }
             }
 
+            // ค่าทำ Border Pass — ค่าบริการยื่นเอกสารตามจริงต่อคน ไม่ร่วมส่วนลด/Coin/แต้ม
+            // จึงบวกหลังส่วนลดทุกชนิด แต่ก่อนบัตรของขวัญ (บัตรคือเงิน จ่ายค่าทำได้)
+            // แช่ยอดรายคนไว้ที่ผู้เดินทาง — BorderPassFeeService ดูแลต่อเมื่อเปลี่ยนเอกสารทีหลัง
+            $borderPassFees = app(BorderPassFeeService::class)->feesForNewPassengers($schedule->trip, $passengers);
+            $borderPassTotal = round(array_sum($borderPassFees), 2);
+            $totalAmount = round((float) $totalAmount + $borderPassTotal, 2);
+
             // บัตรของขวัญ — หักหลังส่วนลดทุกชนิด เพราะบัตรคือ "เงินที่จ่ายมาแล้ว" ไม่ใช่
             // ส่วนลด total_amount ที่เหลือคือยอดที่ยังต้องจ่ายเป็นเงิน PaymentQuote
             // (มัดจำ/งวด/แบ่งจ่าย) จึงคิดต่อจากยอดนี้ได้เองโดยไม่ต้องรู้จักบัตร
@@ -591,6 +598,7 @@ class BookingService
                 'addons_total' => $addonsTotal,
                 'selected_rentals' => $selectedRentalSnapshots,
                 'rentals_total' => $rentalsTotal,
+                'border_pass_total' => $borderPassTotal,
                 'promotion_id' => $promotionId,
                 'promotion_code' => ($promotionId || $redemption) ? $promotionCode : null,
                 'discount_amount' => $discountAmount,
@@ -649,11 +657,14 @@ class BookingService
             // Create passengers
             foreach ($passengers as $index => $passengerData) {
                 $resolvedPickupPoint = $isJoinTrip ? null : ($passengerPickupPoints[$index] ?? null);
-                BookingPassenger::create([
+                $passenger = new BookingPassenger([
                     'booking_id' => $booking->id,
                     'pickup_point_id' => $resolvedPickupPoint?->id,
                     ...$schedule->trip->applyTravelDocument(array_diff_key($passengerData, ['pickup_point_id' => null])),
                 ]);
+                // คิดไว้ใน total_amount แล้ว — ใส่ยอดก่อนบันทึก ตัวคิดเงินจะได้ไม่บวกซ้ำ
+                $passenger->border_pass_fee = ($borderPassFees[$index] ?? 0) > 0 ? $borderPassFees[$index] : null;
+                $passenger->save();
             }
 
             // Create seats if seat-based and NOT join trip

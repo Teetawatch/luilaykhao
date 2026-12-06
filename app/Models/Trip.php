@@ -37,7 +37,7 @@ class Trip extends Model
 
     protected $fillable = [
         'title', 'slug', 'type', 'location', 'region', 'description',
-        'destination_type', 'country_code', 'timezone', 'travel_document_mode',
+        'destination_type', 'country_code', 'timezone', 'travel_document_mode', 'border_pass_fee',
         'difficulty', 'duration_days', 'distance_km', 'elevation_gain_m', 'max_participants',
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
         'price_per_person', 'departure_point', 'latitude', 'longitude',
@@ -51,6 +51,7 @@ class Trip extends Model
     {
         return [
             'price_per_person' => 'decimal:2',
+            'border_pass_fee' => 'decimal:2',
             'duration_days' => 'integer',
             'distance_km' => 'decimal:2',
             'elevation_gain_m' => 'integer',
@@ -228,6 +229,15 @@ class Trip extends Model
     public function offersBorderPass(): bool
     {
         return $this->travelDocumentMode() === self::DOCS_PASSPORT_OR_BORDER_PASS;
+    }
+
+    /**
+     * ค่าทำ Border Pass ต่อคน — 0 เมื่อทริปไม่ได้ให้เลือก Border Pass หรือไม่เก็บ
+     * (ดู BorderPassFeeService ที่คิดเงินจริง)
+     */
+    public function borderPassFee(): float
+    {
+        return $this->offersBorderPass() ? round(max(0.0, (float) $this->border_pass_fee), 2) : 0.0;
     }
 
     /**

@@ -36,6 +36,8 @@ class StoreTripRequest extends FormRequest
             ],
             'timezone' => ['nullable', 'string', 'max:64', 'timezone'],
             'travel_document_mode' => ['nullable', Rule::in(Trip::TRAVEL_DOCUMENT_MODES)],
+            // ค่าทำ Border Pass ต่อคน — ใช้เฉพาะโหมด passport_or_border_pass
+            'border_pass_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'description' => ['nullable', 'string'],
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'duration_days' => ['required', 'integer', 'min:1'],

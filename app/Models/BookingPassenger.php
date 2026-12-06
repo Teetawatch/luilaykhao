@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasNameParts;
 use App\Services\BookingDocumentService;
+use App\Services\BorderPassFeeService;
 use App\Services\PermitSignatureService;
 use App\Support\PermitFormFields;
 use Illuminate\Database\Eloquent\Model;
@@ -44,6 +45,8 @@ class BookingPassenger extends Model
             'id_card' => 'encrypted',
             'passport_no' => 'encrypted',
             'passport_expires_at' => 'date',
+            'border_pass_fee' => 'decimal:2',
+            'border_pass_submitted_at' => 'datetime',
             'allergies' => 'encrypted',
             'halal_food' => 'boolean',
             'self_fill_expires_at' => 'datetime',
@@ -99,6 +102,14 @@ class BookingPassenger extends Model
             // เซ็นใหม่หรือล้างลายเซ็น — ไฟล์เดิมไม่มีใครอ้างถึงแล้ว
             if ($passenger->wasChanged('permit_signature_path') && filled($passenger->getOriginal('permit_signature_path'))) {
                 PermitSignatureService::deleteFile($passenger->getOriginal('permit_signature_path'));
+            }
+        });
+
+        // ค่าทำ Border Pass ตามเอกสารที่เลือก — ทุกช่องทางที่สร้าง/เปลี่ยนเอกสารผ่านที่นี่
+        // (ตัวคิดเงินบันทึกแบบเงียบ จึงไม่วนกลับมาที่ hook นี้อีก)
+        static::saved(function (BookingPassenger $passenger) {
+            if ($passenger->wasRecentlyCreated || $passenger->wasChanged(['travel_document', 'nationality'])) {
+                app(BorderPassFeeService::class)->reconcile($passenger);
             }
         });
 

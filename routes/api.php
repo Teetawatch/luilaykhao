@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AdminArticleController;
 use App\Http\Controllers\Api\V1\AdminAtRiskScheduleController;
 use App\Http\Controllers\Api\V1\AdminBroadcastController;
 use App\Http\Controllers\Api\V1\AdminCharterRequestController;
+use App\Http\Controllers\Api\V1\AdminCompensationController;
 use App\Http\Controllers\Api\V1\AdminContentTranslationController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AdminExtendedController;
@@ -22,7 +23,6 @@ use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
 use App\Http\Controllers\Api\V1\AdminPlaceController;
 use App\Http\Controllers\Api\V1\AdminPriceSheetController;
-use App\Http\Controllers\Api\V1\AdminCompensationController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
@@ -1434,6 +1434,10 @@ Route::prefix('v1')->group(function () {
         Route::get('calendar/schedules/{id}/payments', [AdminExtendedController::class, 'schedulePayments'])->whereNumber('id');
         // รายชื่อ + รูปบัตรประชาชนหน้า/หลังของคนทำ Border Pass ทั้งรอบ — ใช้ยื่นด่าน
         Route::get('calendar/schedules/{id}/border-pass', [AdminExtendedController::class, 'borderPassList'])->whereNumber('id');
+        // ทีมงานยื่นทำ Border Pass แล้ว = ล็อกลูกค้าเปลี่ยนเอกสารเอง + ค่าทำไม่คืน
+        Route::post('calendar/schedules/{id}/border-pass/submitted', [AdminExtendedController::class, 'markBorderPassSubmitted'])->whereNumber('id');
+        // เรียกเก็บค่าทำ Border Pass ย้อนหลังเข้ายอดจอง (เป็นยอดเพิ่มเติมให้ลูกค้าจ่ายในแอป)
+        Route::post('bookings/{ref}/border-pass-fee', [AdminExtendedController::class, 'chargeBorderPassFee']);
         // เอกสารทั้งรอบ: แบบฟอร์มอุทยาน (ใครยังไม่เซ็น + ลิงก์) + ไฟล์ที่ลูกค้าแนบ, ZIP ทั้งรอบ/รายคน
         Route::get('calendar/schedules/{id}/documents', [AdminExtendedController::class, 'scheduleDocuments'])->whereNumber('id');
         Route::get('calendar/schedules/{id}/documents/download', [AdminExtendedController::class, 'downloadScheduleDocuments'])

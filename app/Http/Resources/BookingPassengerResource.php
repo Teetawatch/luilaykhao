@@ -27,6 +27,9 @@ class BookingPassengerResource extends JsonResource
             'passport_expires_at' => $this->passport_expires_at?->toDateString(),
             // passport | border_pass — มีค่าเฉพาะทริปที่ให้เลือก Border Pass
             'travel_document' => $this->travel_document,
+            // ค่าทำ Border Pass ที่คิดกับคนนี้ · ทีมงานยื่นทำแล้ว (= เปลี่ยนเอกสารเองไม่ได้ ค่าทำไม่คืน)
+            'border_pass_fee' => $this->border_pass_fee !== null ? (float) $this->border_pass_fee : null,
+            'border_pass_submitted' => $this->border_pass_submitted_at !== null,
             'phone' => $this->phone,
             'email' => $this->email,
             'blood_group' => $this->blood_group,

@@ -3064,5 +3064,7 @@
   "ใบยืนยันฉบับเต็ม (ที่อยู่ เวลาเช็คอิน ยอดรายคืน และนโยบายยกเลิก) ส่งเข้าอีเมลแล้ว": "The full confirmation (address, check-in time, nightly prices and cancellation policy) has been emailed to you.",
   "ส่งอีกครั้ง": "Send again",
   "ดูสถานะการคืนเงิน": "View refund status",
-  "ส่งอีเมลไม่สำเร็จ": "Couldn't send the email"
+  "ส่งอีเมลไม่สำเร็จ": "Couldn't send the email",
+  "ค่าทำ Border Pass": "Border Pass fee",
+  "ค่าทำ Border Pass ฿{fee} ต่อคน บวกในยอดจองแล้ว · หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน": "Border Pass fee ฿{fee} per person, already added to your total · once our team has submitted it you can no longer switch to a passport, and the fee is non-refundable"
 }

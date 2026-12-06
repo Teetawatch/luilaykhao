@@ -103,6 +103,14 @@
                 </select>
                 <p class="field-hint">{{ travelDocumentHint }}</p>
               </div>
+              <div v-if="form.travel_document_mode === 'passport_or_border_pass'" class="form-group">
+                <label>ค่าทำ Border Pass (บาท/คน)</label>
+                <input v-model.number="form.border_pass_fee" type="number" min="0" step="1" placeholder="เช่น 100" />
+                <p class="field-hint">
+                  บวกเข้ายอดจองอัตโนมัติเมื่อลูกค้าเลือก Border Pass (ไม่ร่วมส่วนลด) · เปลี่ยนมาเลือกทีหลัง = เป็นยอดเพิ่มเติมให้จ่ายในแอป
+                  · เว้นว่าง = ไม่เก็บ · กด "ยื่นทำแล้ว" ในรายชื่อ Border Pass ของรอบ = ลูกค้าเปลี่ยนเป็นพาสปอร์ตเองไม่ได้ และค่าทำไม่คืน
+                </p>
+              </div>
               <div class="form-group">
                 <label>เขตเวลาปลายทาง</label>
                 <input v-model.trim="form.timezone" placeholder="เช่น Asia/Kathmandu" />
@@ -1327,7 +1335,7 @@ const handleMediaSelect = (data) => {
 
 const form = reactive({
   title: '', type: 'trekking', location: '', region: '', description: '',
-  destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport',
+  destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
   difficulty: 'medium', duration_days: 1, distance_km: null, elevation_gain_m: null, max_participants: 10,
   medal_name: '', medal_icon: '', medal_color: '', medal_image: '',
   price_per_person: 0, departure_point: '', status: 'active', cover_image: '', cover_video: '', thumbnail_image: '',
@@ -1575,6 +1583,10 @@ const buildTripPayload = () => {
     country_code: isInternational.value ? String(form.country_code || '').trim() : '',
     timezone: isInternational.value ? String(form.timezone || '').trim() : '',
     travel_document_mode: isInternational.value ? (form.travel_document_mode || 'passport') : null,
+    border_pass_fee: isInternational.value && form.travel_document_mode === 'passport_or_border_pass'
+      && form.border_pass_fee !== '' && form.border_pass_fee !== null && form.border_pass_fee !== undefined
+      ? Number(form.border_pass_fee)
+      : null,
     description: form.description ?? '',
     departure_point: String(form.departure_point || '').trim(),
     cover_image: form.cover_image || '',
@@ -2486,6 +2498,7 @@ const initData = async () => {
       form.country_code = trip.country_code || '';
       form.timezone = trip.timezone || '';
       form.travel_document_mode = trip.travel_document_mode || 'passport';
+      form.border_pass_fee = trip.border_pass_fee ?? null;
       form.latitude = trip.latitude || null;
       form.longitude = trip.longitude || null;
       form.gallery = normalizeArray(trip.gallery);

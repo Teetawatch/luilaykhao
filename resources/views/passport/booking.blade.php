@@ -70,6 +70,9 @@
                             <div class="hint" data-border-pass-note hidden>
                                 ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนที่ให้ไว้ตอนจอง วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย
                                 — ด่านขอรูปบัตรประชาชนด้านหน้าและด้านหลังเป็นหลักฐาน
+                                @if (($fee = $booking->schedule?->trip?->borderPassFee() ?? 0) > 0)
+                                    <br><strong>ค่าทำ Border Pass {{ number_format($fee) }} บาทต่อคน เพิ่มในยอดการจอง — หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน</strong>
+                                @endif
                                 @include('partials.border-pass-id-upload', [
                                     'frontName' => "border_pass_front[{$passenger->id}]",
                                     'backName' => "border_pass_back[{$passenger->id}]",

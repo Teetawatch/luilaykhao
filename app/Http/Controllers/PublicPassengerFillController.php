@@ -7,6 +7,7 @@ use App\Models\BookingPassenger;
 use App\Models\Trip;
 use App\Rules\ThaiName;
 use App\Services\BookingDocumentService;
+use App\Services\BorderPassFeeService;
 use App\Support\Countries;
 use App\Support\TripDocumentRequirements;
 use Carbon\Carbon;
@@ -126,6 +127,12 @@ class PublicPassengerFillController extends Controller
                     ->withInput()
                     ->withErrors(['passport_expires_at' => __('พาสปอร์ตต้องมีอายุเหลืออย่างน้อย 6 เดือนนับจากวันเดินทาง')]);
             }
+        }
+
+        // ทีมงานยื่นทำ Border Pass แล้ว/ใกล้วันเดินทาง — สลับเอกสารเองไม่ได้ (ค่าทำไม่คืน)
+        if ($offersBorderPass
+            && ($locked = app(BorderPassFeeService::class)->lockReason($passenger, $data['travel_document'] ?? null))) {
+            return back()->withInput()->withErrors(['travel_document' => $locked]);
         }
 
         if ($trip) {

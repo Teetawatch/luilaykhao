@@ -94,6 +94,37 @@
         </div>
       </section>
 
+      <!-- ── Border Pass ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">badge</span>
+          <div>
+            <h2>Border Pass (ทริปที่ให้เลือกพาสปอร์ตหรือ Border Pass)</h2>
+            <p>ค่าทำ Border Pass ต่อคนตั้งที่หน้าแก้ทริป · ลูกค้าเปลี่ยนเอกสารเองได้ถึงวันที่ตั้งไว้</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ล็อกการเปลี่ยนเอกสารก่อนเดินทาง</label>
+          <div class="input-row">
+            <input v-model.number="form.border_pass_lock_days" type="number" min="0" max="30" />
+            <span class="unit">วัน</span>
+            <button
+              v-if="isChanged('border_pass_lock_days')"
+              class="reset-link"
+              @click="reset('border_pass_lock_days')"
+            >
+              คืนค่าเดิม ({{ defaults.border_pass_lock_days }})
+            </button>
+          </div>
+          <span class="help">
+            ตั้งแต่ "N วันก่อนเดินทาง" ลูกค้าสลับพาสปอร์ต ↔ Border Pass เองไม่ได้ ต้องให้ทีมงานแก้
+            <br />กด "ยื่นทำแล้ว" ในรายชื่อ Border Pass ของรอบ = ล็อกคนนั้นทันที และค่าทำไม่คืน
+            <br />0 = ล็อกเฉพาะวันเดินทาง (หรือเมื่อทีมงานกดยื่นทำแล้ว)
+          </span>
+        </div>
+      </section>
+
       <!-- ── เช่าอุปกรณ์เพิ่ม ── -->
       <section class="setting-card">
         <div class="card-head">
@@ -585,6 +616,7 @@ const form = reactive({
   underfilled_min_seats: 8,
   waitlist_offer_ttl_minutes: 15,
   rental_cutoff_days: 3,
+  border_pass_lock_days: 3,
   staff_trusted_min_jobs: 3,
   staff_trusted_min_rating: 4.5,
   staff_drop_cutoff_days: 7,

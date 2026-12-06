@@ -805,7 +805,7 @@
                           {{ bookingStatusLabels[person.booking_status] || person.booking_status }}
                         </span>
                         <span v-if="person.checked_in" class="tiny-chip check">เช็คอินแล้ว</span>
-                        <span v-if="person.travel_document === 'border_pass'" class="tiny-chip border-pass">ทำ Border Pass</span>
+                        <span v-if="person.travel_document === 'border_pass'" class="tiny-chip border-pass">ทำ Border Pass{{ person.border_pass_submitted ? ' · ยื่นแล้ว' : '' }}</span>
                       </div>
                       <span v-if="person.customer_name" class="cell-owner">ผู้จอง: {{ person.customer_name }}</span>
                     </td>
@@ -1267,6 +1267,8 @@
               {{ borderPass.data?.trip_title || '' }} · {{ formatDate(borderPass.data?.departure_date) }}
               · {{ borderPass.data?.passengers?.length || 0 }} คน
               <template v-if="borderPass.data?.missing_count"> · ยังไม่ส่งรูปบัตร {{ borderPass.data.missing_count }} คน</template>
+              <template v-if="borderPass.data"> · ยื่นแล้ว {{ borderPass.data.submitted_count || 0 }} คน</template>
+              <template v-if="borderPass.data?.fee"> · ค่าทำ {{ formatCurrency(borderPass.data.fee) }}/คน</template>
             </p>
           </div>
           <button class="modal-close" @click="borderPass.open = false">
@@ -1280,11 +1282,49 @@
               🔒 สำเนาบัตรประชาชนใช้ยื่นด่านเท่านั้น ห้ามส่งต่อในแชท — ระบบลบไฟล์ทิ้งอัตโนมัติ
               {{ borderPass.data.retention_days }} วันหลังจบทริป · ลิงก์รูปหมดอายุในไม่กี่นาที เปิดหน้านี้ใหม่ถ้าเปิดไม่ขึ้น
             </p>
+            <p class="export-note" style="margin-top:0">
+              กด <strong>ยื่นทำแล้ว</strong> หลังยื่นด่าน = ลูกค้าเปลี่ยนเป็นพาสปอร์ตเองไม่ได้ และค่าทำไม่คืน
+              (ระบบล็อกเองด้วยเมื่อถึง {{ borderPass.data.lock_days }} วันก่อนเดินทาง)
+              <button
+                v-if="borderPassPending.length"
+                class="bp-action"
+                :disabled="borderPass.busy"
+                @click="markBorderPassSubmitted(borderPassPending, true)"
+              >ยื่นทำแล้วทั้งหมด ({{ borderPassPending.length }})</button>
+            </p>
             <div v-for="(person, index) in borderPass.data.passengers" :key="person.passenger_id" class="border-pass-row">
               <div class="border-pass-info">
                 <strong>{{ index + 1 }}. {{ [person.title, person.name].filter(Boolean).join(' ') }}</strong>
                 <span>บัตร {{ person.id_card || '—' }} · เกิด {{ person.birth_date ? formatBirthDate(person.birth_date) : '—' }}</span>
                 <span class="ref-chip">{{ person.booking_ref }}</span>
+                <span class="bp-chips">
+                  <span v-if="person.switched_to_passport" class="bp-chip warn">เปลี่ยนเป็นพาสปอร์ตแล้ว</span>
+                  <span v-if="person.submitted_at" class="bp-chip ok">ยื่นทำแล้ว {{ formatDateTime(person.submitted_at) }}</span>
+                  <span v-if="person.fee > 0" class="bp-chip" :class="person.booking_extra_due > 0 ? 'warn' : 'ok'">
+                    ค่าทำ {{ formatCurrency(person.fee) }} · {{ person.booking_extra_due > 0 ? `ใบนี้ค้าง ${formatCurrency(person.booking_extra_due)}` : 'จ่ายครบแล้ว' }}
+                  </span>
+                  <span v-else class="bp-chip warn">ยังไม่มีค่าทำในยอดจอง</span>
+                </span>
+                <span class="bp-actions">
+                  <button
+                    v-if="!person.submitted_at && !person.switched_to_passport"
+                    class="bp-action"
+                    :disabled="borderPass.busy"
+                    @click="markBorderPassSubmitted([person], true)"
+                  >ยื่นทำแล้ว</button>
+                  <button
+                    v-else-if="person.submitted_at"
+                    class="bp-action ghost"
+                    :disabled="borderPass.busy"
+                    @click="markBorderPassSubmitted([person], false)"
+                  >เอาเครื่องหมายออก</button>
+                  <button
+                    v-if="!(person.fee > 0)"
+                    class="bp-action"
+                    :disabled="borderPass.busy"
+                    @click="chargeBorderPassFee(person)"
+                  >เรียกเก็บค่าทำ</button>
+                </span>
               </div>
               <div class="border-pass-files">
                 <template v-for="side in [['front', 'ด้านหน้า'], ['back', 'ด้านหลัง']]" :key="side[0]">
@@ -3018,7 +3058,62 @@ function downloadCsv(headers, rows, filename) {
 
 // รายชื่อทำ Border Pass ของรอบ — โหลดตอนกดเปิดเท่านั้น (ลิงก์รูปบัตรเป็น signed URL
 // อายุสั้น และไม่ควรติดไปกับข้อมูลปฏิทินที่โหลดทุกรอบ)
-const borderPass = reactive({ open: false, loading: false, data: null });
+const borderPass = reactive({ open: false, loading: false, busy: false, data: null });
+
+const borderPassPending = computed(() => (borderPass.data?.passengers || [])
+  .filter((person) => !person.submitted_at && !person.switched_to_passport));
+
+async function reloadBorderPass() {
+  if (!borderPass.data?.schedule_id) return;
+  const res = await api.get(`/admin/calendar/schedules/${borderPass.data.schedule_id}/border-pass`);
+  borderPass.data = res.data.data;
+}
+
+// ยื่นด่านแล้ว = ล็อกไม่ให้ลูกค้าเปลี่ยนเป็นพาสปอร์ตเอง และค่าทำไม่คืน (BorderPassFeeService)
+async function markBorderPassSubmitted(people, submitted) {
+  if (!submitted && !confirm('เอาเครื่องหมาย "ยื่นทำแล้ว" ออก? ลูกค้าจะเปลี่ยนเป็นพาสปอร์ตเองได้อีก')) return;
+  borderPass.busy = true;
+  try {
+    await api.post(`/admin/calendar/schedules/${borderPass.data.schedule_id}/border-pass/submitted`, {
+      passenger_ids: people.map((person) => person.passenger_id),
+      submitted,
+    });
+    await reloadBorderPass();
+  } catch (e) {
+    alert(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+  } finally {
+    borderPass.busy = false;
+  }
+}
+
+// เรียกเก็บค่าทำย้อนหลัง (ยอดจองไม่เคยมีค่าทำ / ลูกค้าเปลี่ยนเป็นพาสปอร์ตหลังทีมงานยื่นแล้ว)
+// ยอดเข้าใบจองเป็น "ยอดเพิ่มเติม" ลูกค้าได้ push และจ่ายในแอปได้
+async function chargeBorderPassFee(person) {
+  const fallback = borderPass.data?.fee || 100;
+  const input = prompt(
+    `เรียกเก็บค่าทำ Border Pass ของ ${person.name} (${person.booking_ref}) เข้ายอดจอง\nจำนวนเงิน (บาท):`,
+    String(fallback),
+  );
+  if (input === null) return;
+  const amount = Number(input);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert('จำนวนเงินไม่ถูกต้อง');
+    return;
+  }
+  borderPass.busy = true;
+  try {
+    const res = await api.post(`/admin/bookings/${person.booking_ref}/border-pass-fee`, {
+      passenger_ids: [person.passenger_id],
+      amount,
+    });
+    alert(`${res.data.message} · ใบนี้ค้างจ่าย ${formatCurrency(res.data.data.extra_due)}`);
+    await reloadBorderPass();
+  } catch (e) {
+    alert(e.response?.data?.message || 'เรียกเก็บไม่สำเร็จ');
+  } finally {
+    borderPass.busy = false;
+  }
+}
 
 async function openBorderPass(sch) {
   borderPass.open = true;
@@ -5220,6 +5315,16 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--color-border, #e5e7eb);
 }
 .border-pass-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
+.bp-chips, .bp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.bp-chip { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: #f1f5f9; color: #334155; }
+.bp-chip.ok { background: #dcfce7; color: #166534; }
+.bp-chip.warn { background: #fef3c7; color: #92400e; }
+.bp-action {
+  font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; cursor: pointer;
+  border: 1px solid #0f766e; background: #0f766e; color: #fff; margin-left: 4px;
+}
+.bp-action.ghost { background: #fff; color: #0f766e; }
+.bp-action:disabled { opacity: .5; cursor: default; }
 .border-pass-files { display: flex; gap: 8px; flex-shrink: 0; }
 .border-pass-file {
   width: 96px;

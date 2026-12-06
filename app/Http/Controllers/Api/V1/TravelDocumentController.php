@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Trip;
+use App\Services\BorderPassFeeService;
 use App\Services\TravelDocumentService;
 use App\Support\Countries;
 use App\Support\PersonName;
@@ -87,7 +88,8 @@ class TravelDocumentController extends Controller
             ];
         }
 
-        $result = $this->documents->apply($booking, $rows);
+        // ทีมงานแก้ให้ลูกค้าได้แม้ยื่นทำ Border Pass แล้ว/ถึงวันล็อก
+        $result = $this->documents->apply($booking, $rows, $request->user()->hasAnyRole(['admin', 'operator', 'staff']));
 
         if ($result['errors']) {
             // ส่งข้อความรายคนกลับไปด้วย แอปจะได้ชี้ช่องที่ผิดให้ตรงคน ไม่ใช่ขึ้น
@@ -107,6 +109,7 @@ class TravelDocumentController extends Controller
         $expiringIds = $this->documents->expiringTooSoon($booking)->pluck('id')->all();
         $missingIds = $this->documents->missing($booking)->pluck('id')->all();
         $trip = $booking->schedule?->trip;
+        $fees = app(BorderPassFeeService::class);
 
         return [
             'booking_ref' => $booking->booking_ref,
@@ -115,7 +118,7 @@ class TravelDocumentController extends Controller
             'departure_date' => $booking->schedule?->departure_date?->toDateString(),
             'passport' => $this->documents->summary($booking),
             'nationalities' => Countries::options(),
-            'passengers' => $booking->passengers->map(fn ($passenger) => [
+            'passengers' => $booking->passengers->each(fn ($passenger) => $passenger->setRelation('booking', $booking))->map(fn ($passenger) => [
                 'id' => $passenger->id,
                 'name' => $passenger->name,
                 'name_en' => $passenger->name_en,
@@ -129,6 +132,13 @@ class TravelDocumentController extends Controller
                 'travel_document' => $trip?->resolveTravelDocument($passenger->travel_document, $passenger->nationality),
                 'can_border_pass' => (bool) $trip?->offersBorderPass()
                     && $this->documents->borderPassError($passenger) === null,
+                // ค่าทำ Border Pass ที่คิดกับคนนี้แล้ว · ทีมงานยื่นทำแล้ว · ลูกค้าเปลี่ยนเอกสารเองไม่ได้
+                'border_pass_fee' => (float) $passenger->border_pass_fee,
+                'border_pass_submitted' => $passenger->border_pass_submitted_at !== null,
+                'document_locked' => $fees->isLocked($passenger),
+                'document_lock_reason' => $fees->isLocked($passenger)
+                    ? $fees->lockReason($passenger, $passenger->travel_document === Trip::DOC_BORDER_PASS ? Trip::DOC_PASSPORT : Trip::DOC_BORDER_PASS)
+                    : null,
                 'is_missing' => in_array($passenger->id, $missingIds, true),
                 'is_expiring' => in_array($passenger->id, $expiringIds, true),
             ])->values(),

@@ -80,6 +80,11 @@ class TravelDocumentService
             'required' => $required,
             'mode' => $booking->schedule?->trip?->travelDocumentMode(),
             'offers_border_pass' => (bool) $booking->schedule?->trip?->offersBorderPass(),
+            // ค่าทำ Border Pass ต่อคน (0 = ไม่เก็บ) และวันที่ลูกค้าเปลี่ยนเอกสารเองไม่ได้แล้ว
+            'border_pass_fee' => (float) ($booking->schedule?->trip?->borderPassFee() ?? 0),
+            'document_lock_date' => $booking->schedule?->trip?->offersBorderPass()
+                ? BorderPassFeeService::lockStartsAt($booking)?->toDateString()
+                : null,
             'minimum_expiry' => $this->minimumExpiry($booking)?->toDateString(),
             'validity_months' => self::VALIDITY_MONTHS,
             'missing_count' => $required ? $this->missing($booking)->count() : 0,
@@ -101,11 +106,15 @@ class TravelDocumentService
      * เจอแถวผิดแม้แถวเดียวจะไม่บันทึกอะไรเลย — ลูกค้าจะได้แก้แล้วกดส่งใหม่ทั้งใบ
      * ไม่ต้องเดาว่าอันไหนเข้าไปแล้วอันไหนยัง
      *
+     * ลูกค้าสลับพาสปอร์ต ↔ Border Pass เองไม่ได้เมื่อทีมงานยื่นทำแล้วหรือถึงวันล็อก
+     * (BorderPassFeeService::lockReason) — `$asTeam` = ทีมงานแก้ให้ ข้ามการล็อก
+     *
      * @param  array<int|string, array<string, mixed>>  $rows
      * @return array{saved: int, errors: array<int, string>}
      */
-    public function apply(Booking $booking, array $rows): array
+    public function apply(Booking $booking, array $rows, bool $asTeam = false): array
     {
+        $fees = app(BorderPassFeeService::class);
         $minimumExpiry = $this->minimumExpiry($booking);
         $trip = $booking->schedule?->trip;
         $errors = [];
@@ -122,6 +131,12 @@ class TravelDocumentService
                 : null;
 
             if ($choice === Trip::DOC_BORDER_PASS) {
+                if (! $asTeam && ($locked = $fees->lockReason($passenger, Trip::DOC_BORDER_PASS))) {
+                    $errors[$passenger->id] = "{$passenger->name}: {$locked}";
+
+                    continue;
+                }
+
                 if ($error = $this->borderPassError($passenger)) {
                     $errors[$passenger->id] = "{$passenger->name}: {$error}";
 
@@ -145,6 +160,13 @@ class TravelDocumentService
             $expiresAt = trim((string) ($row['passport_expires_at'] ?? ''));
 
             if ($nameEn === '' && $passportNo === '' && $expiresAt === '') {
+                continue;
+            }
+
+            if (! $asTeam && $trip?->offersBorderPass()
+                && ($locked = $fees->lockReason($passenger, Trip::DOC_PASSPORT))) {
+                $errors[$passenger->id] = "{$passenger->name}: {$locked}";
+
                 continue;
             }
 

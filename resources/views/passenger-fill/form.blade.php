@@ -76,6 +76,9 @@
                     </label>
                     <div class="hint" data-border-pass-note hidden style="margin-top:0">
                         {{ __('ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านล่าง วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย — ด่านขอรูปบัตรประชาชนด้านหน้าและด้านหลังเป็นหลักฐาน') }}
+                        @if (($fee = $trip->borderPassFee()) > 0)
+                            <br><strong>{{ __('ค่าทำ Border Pass :fee บาทต่อคน เพิ่มในยอดการจอง — หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน', ['fee' => number_format($fee)]) }}</strong>
+                        @endif
                         @include('partials.border-pass-id-upload', [
                             'frontName' => 'border_pass_front',
                             'backName' => 'border_pass_back',

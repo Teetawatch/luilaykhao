@@ -43,6 +43,7 @@ class AdminSettingsController extends Controller
             // nullable: ฟอร์มรุ่นก่อนไม่มีช่องนี้ — Setting::put เขียนทับทั้งก้อน
             // 1 วัน = สั่งได้ถึงวันก่อนออก, เกิน 14 วันก็เท่ากับปิดรับตั้งแต่จองเสร็จ
             'rental_cutoff_days' => ['nullable', 'integer', 'min:1', 'max:14'],
+            'border_pass_lock_days' => ['nullable', 'integer', 'min:0', 'max:30'],
             'quiet_hours_enabled' => ['required', 'boolean'],
             'quiet_start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'quiet_end_hour' => ['required', 'integer', 'min:0', 'max:23'],
@@ -107,6 +108,7 @@ class AdminSettingsController extends Controller
         }
 
         $data['rental_cutoff_days'] = (int) ($data['rental_cutoff_days'] ?? SiteSettings::int('rental_cutoff_days'));
+        $data['border_pass_lock_days'] = (int) ($data['border_pass_lock_days'] ?? SiteSettings::int('border_pass_lock_days'));
 
         $data['finance_close_grace_days'] = (int) ($data['finance_close_grace_days'] ?? SiteSettings::financeCloseGraceDays());
 

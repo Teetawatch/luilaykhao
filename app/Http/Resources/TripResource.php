@@ -95,6 +95,8 @@ class TripResource extends JsonResource
             // เอกสารเดินทางที่ฟอร์มจองต้องถาม: passport | passport_or_border_pass |
             // on_site (null = ทริปในประเทศ) — ทุกฟอร์มอ่านค่านี้ ไม่ต้องเดาจาก is_international
             'travel_document_mode' => $this->travelDocumentMode(),
+            // ค่าทำ Border Pass ต่อคน (null = ไม่เก็บ) — ฟอร์มจองบวกเข้ายอดเมื่อเลือก Border Pass
+            'border_pass_fee' => $this->border_pass_fee !== null ? (float) $this->border_pass_fee : null,
             'country_code' => $this->country_code,
             'country_label' => $this->countryLabel(),
             'destination_timezone' => $this->destinationTimezone(),

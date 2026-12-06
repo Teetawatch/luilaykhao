@@ -247,6 +247,7 @@ class ReceiptService
         $total = (float) $booking->total_amount;
         $addonsTotal = (float) $booking->addons_total;
         $rentalsTotal = (float) $booking->rentals_total;
+        $borderPassTotal = (float) $booking->border_pass_total;
         $flexi = (float) $booking->flexi_surcharge;
         $discount = (float) $booking->discount_amount;
         // บัตรของขวัญไม่ใช่ส่วนลด — เป็นเงินที่จ่ายมาก่อนแล้ว total_amount ถูกหักไปแล้ว
@@ -255,7 +256,7 @@ class ReceiptService
         $paxCount = $booking->passengers->count() ?: 1;
 
         // ยอดค่าทริปก่อนรวมของเสริม/เช่า/ส่วนลด (แกะกลับจากยอดรวมสุทธิ)
-        $ticketsGross = round($total + $voucher - $addonsTotal - $rentalsTotal - $flexi + $discount, 2);
+        $ticketsGross = round($total + $voucher - $addonsTotal - $rentalsTotal - $borderPassTotal - $flexi + $discount, 2);
 
         $items = [];
         $items[] = [
@@ -282,6 +283,10 @@ class ReceiptService
                 'unit' => 'ชิ้น',
                 'amount' => (float) ($r['total_price'] ?? 0),
             ];
+        }
+        if ($borderPassTotal > 0) {
+            $borderPassPeople = $booking->passengers->filter(fn ($p) => (float) $p->border_pass_fee > 0)->count();
+            $items[] = ['label' => 'ค่าทำ Border Pass', 'detail' => null, 'qty' => max(1, $borderPassPeople), 'unit' => 'ท่าน', 'amount' => $borderPassTotal];
         }
         if ($flexi > 0) {
             $items[] = ['label' => 'ค่าส่วนต่างเพื่อการันตีออกเดินทาง', 'detail' => null, 'qty' => 1, 'unit' => '', 'amount' => $flexi];
@@ -312,7 +317,7 @@ class ReceiptService
             ],
             'items' => $items,
             'summary' => [
-                'subtotal' => round($ticketsGross + $addonsTotal + $rentalsTotal + $flexi, 2),
+                'subtotal' => round($ticketsGross + $addonsTotal + $rentalsTotal + $borderPassTotal + $flexi, 2),
                 'discount' => $discount,
                 'total' => round($total + $voucher, 2),
                 'gift_voucher' => $voucher,

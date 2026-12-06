@@ -3,13 +3,13 @@
 namespace App\Models;
 
 use App\Services\ForceMajeureService;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -76,7 +76,7 @@ class Booking extends Model
         'pickup_status', 'pickup_status_at', 'pickup_status_eta_minutes',
         'pickup_note', 'pickup_note_at', 'pickup_mates_hidden',
         'terms_accepted_at', 'terms_version',
-        'total_amount', 'selected_addons', 'addons_total', 'selected_rentals', 'rentals_total', 'paid_amount', 'waived_amount', 'payment_method',
+        'total_amount', 'selected_addons', 'addons_total', 'selected_rentals', 'rentals_total', 'border_pass_total', 'paid_amount', 'waived_amount', 'payment_method',
         'payment_type', 'installment_count', 'installment_interval_days',
         'deposit_amount', 'balance_amount', 'balance_due_at', 'balance_paid_at',
         'balance_payment_ref', 'balance_slip_path', 'balance_transfer_datetime',
@@ -163,6 +163,7 @@ class Booking extends Model
             'selected_addons' => 'array',
             'selected_rentals' => 'array',
             'rentals_total' => 'decimal:2',
+            'border_pass_total' => 'decimal:2',
             'deposit_amount' => 'decimal:2',
             'balance_amount' => 'decimal:2',
             'balance_due_at' => 'datetime',

@@ -42,6 +42,7 @@ use App\Observers\TripScheduleObserver;
 use App\Services\AccountClaimService;
 use App\Services\BookingDocumentService;
 use App\Services\BookingService;
+use App\Services\BorderPassFeeService;
 use App\Services\BroadcastNotificationService;
 use App\Services\CharterRequestService;
 use App\Services\CustomerAccountService;
@@ -2912,6 +2913,17 @@ class AdminController extends Controller
 
         $rentalsTotal = round(array_sum(array_column($selectedRentals, 'total_price')), 2);
         $totalAmount += $rentalsTotal;
+
+        // ค่าทำ Border Pass ต่อคน — สูตรเดียวกับลูกค้าจองเอง (BorderPassFeeService)
+        $borderPassFees = app(BorderPassFeeService::class)->feesForNewPassengers(
+            $schedule->trip,
+            $passengers->map(fn ($passenger) => [
+                'travel_document' => $passenger['travel_document'] ?? null,
+                'nationality' => filled($passenger['nationality'] ?? null) ? strtoupper($passenger['nationality']) : 'TH',
+            ])->all(),
+        );
+        $borderPassTotal = round(array_sum($borderPassFees), 2);
+        $totalAmount += $borderPassTotal;
         $installmentCount = null;
         $installmentIntervalDays = null;
         $installmentDueDates = [];
@@ -2962,7 +2974,8 @@ class AdminController extends Controller
                 $paidAmount, $paymentType, $installmentCount, $installmentIntervalDays,
                 $depositAmount, $balanceAmount, $balanceDueAt,
                 $isPaid, $paymentRef, $slipPath, $transferDt, $isJoinTrip, $passengers, $seatIds,
-                $holdUntil, $passengerPickups, $vehicleOption, $selectedRentals, $rentalsTotal
+                $holdUntil, $passengerPickups, $vehicleOption, $selectedRentals, $rentalsTotal,
+                $borderPassFees, $borderPassTotal
             ) {
                 // ล็อกรอบเดินทางแล้วตรวจที่นั่งซ้ำใต้ lock — ทำให้ check-แล้ว-insert เป็น atomic
                 // กัน race กับการจองอื่น (ของลูกค้า/แอดมินคนอื่น) ที่ทำให้ชน unique constraint
@@ -3012,12 +3025,13 @@ class AdminController extends Controller
                     // หน้างานอ่านคอลัมน์นี้ ไม่ได้อ่านว่าใบนี้เปิดมาจากทางไหน
                     'selected_rentals' => $selectedRentals ?: null,
                     'rentals_total' => $rentalsTotal,
+                    'border_pass_total' => $borderPassTotal,
                     'hold_until' => $holdUntil,
                     'hold_note' => $holdUntil ? $request->input('hold_note') : null,
                     'hold_by_id' => $holdUntil ? $request->user()?->id : null,
                 ]);
 
-                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $schedule) {
+                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $schedule, $borderPassFees) {
                     // Border Pass / ฉบับจริงหน้างาน — ทริปตัดสินว่าเก็บช่องพาสปอร์ตไหม
                     $documents = $schedule->trip->applyTravelDocument([
                         'nationality' => filled($passenger['nationality'] ?? null) ? strtoupper($passenger['nationality']) : 'TH',
@@ -3027,7 +3041,7 @@ class AdminController extends Controller
                         'travel_document' => $passenger['travel_document'] ?? null,
                     ]);
 
-                    return BookingPassenger::create([
+                    $model = new BookingPassenger([
                         ...$documents,
                         'booking_id' => $booking->id,
                         // แถวรายคนคือสิ่งที่หน้าสตาฟและแอปคนขับอ่านก่อนหัวการจอง
@@ -3050,6 +3064,11 @@ class AdminController extends Controller
                         'weight' => $passenger['weight'] ?? null,
                         'halal_food' => (bool) ($passenger['halal_food'] ?? false),
                     ]);
+                    // คิดไว้ใน total_amount แล้ว — ใส่ยอดก่อนบันทึก ตัวคิดเงินจะได้ไม่บวกซ้ำ
+                    $model->border_pass_fee = ($borderPassFees[$index] ?? 0) > 0 ? $borderPassFees[$index] : null;
+                    $model->save();
+
+                    return $model;
                 });
 
                 if (! $isJoinTrip && $seatIds->isNotEmpty()) {

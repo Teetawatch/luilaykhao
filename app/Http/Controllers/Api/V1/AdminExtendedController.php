@@ -21,6 +21,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Rules\ThaiName;
 use App\Services\BookingDocumentService;
+use App\Services\BorderPassFeeService;
 use App\Services\CoinService;
 use App\Services\FormFillExportService;
 use App\Services\PassengerCheckInService;
@@ -172,6 +173,8 @@ class AdminExtendedController extends Controller
                             'id_card' => $passenger->id_card,
                             // ทริปที่ให้เลือก Border Pass — ทีมงานยื่นทำให้คนที่เป็น border_pass
                             'travel_document' => $s->trip->resolveTravelDocument($passenger->travel_document, $passenger->nationality),
+                            'border_pass_fee' => (float) $passenger->border_pass_fee,
+                            'border_pass_submitted' => $passenger->border_pass_submitted_at !== null,
                             'name_en' => $passenger->name_en,
                             'passport_no' => $passenger->passport_no,
                             'passport_expires_at' => $passenger->passport_expires_at?->format('Y-m-d'),
@@ -208,6 +211,7 @@ class AdminExtendedController extends Controller
                             'paid_amount' => (float) $booking->paid_amount,
                             'addons_total' => (float) $booking->addons_total,
                             'rentals_total' => (float) $booking->rentals_total,
+                            'border_pass_total' => (float) $booking->border_pass_total,
                             'trip_amount' => self::tripOnlyAmount($booking),
                         ];
                     });
@@ -310,7 +314,8 @@ class AdminExtendedController extends Controller
         return round(
             (float) $booking->total_amount
                 - (float) $booking->addons_total
-                - (float) $booking->rentals_total,
+                - (float) $booking->rentals_total
+                - (float) $booking->border_pass_total,
             2,
         );
     }
@@ -371,6 +376,7 @@ class AdminExtendedController extends Controller
                 'outstanding_amount' => max(0, round($total - $paid, 2)),
                 'addons_total' => (float) $booking->addons_total,
                 'rentals_total' => (float) $booking->rentals_total,
+                'border_pass_total' => (float) $booking->border_pass_total,
                 'trip_amount' => self::tripOnlyAmount($booking),
                 'rentals' => collect($booking->selected_rentals ?? [])->map(fn ($rental) => [
                     'name' => (string) ($rental['name'] ?? '-'),
@@ -544,8 +550,12 @@ class AdminExtendedController extends Controller
 
         $rows = $schedule->bookings->flatMap(function (Booking $booking) use ($schedule, $documents) {
             return $booking->passengers
-                ->filter(fn ($passenger) => $schedule->trip->resolveTravelDocument($passenger->travel_document, $passenger->nationality) === Trip::DOC_BORDER_PASS)
-                ->map(function ($passenger) use ($booking, $documents) {
+                // คนที่เลิกใช้ Border Pass ไปแล้วแต่ทีมงานยื่นทำไว้/ถูกคิดค่าทำไว้ ยังต้องอยู่ในรายการ
+                // (เคสที่มาของฟีเจอร์นี้: ยื่นทำให้แล้ว ถึงวันลูกค้าบอกว่ามีพาสปอร์ต)
+                ->filter(fn ($passenger) => $schedule->trip->resolveTravelDocument($passenger->travel_document, $passenger->nationality) === Trip::DOC_BORDER_PASS
+                    || $passenger->border_pass_submitted_at !== null
+                    || (float) $passenger->border_pass_fee > 0)
+                ->map(function ($passenger) use ($booking, $documents, $schedule) {
                     $file = fn (string $key) => ($doc = $booking->documents
                         ->where('booking_passenger_id', $passenger->id)
                         ->where('requirement_key', $key)
@@ -563,18 +573,99 @@ class AdminExtendedController extends Controller
                         'phone' => $passenger->phone,
                         'front' => $file(TripDocumentRequirements::BORDER_PASS_FRONT),
                         'back' => $file(TripDocumentRequirements::BORDER_PASS_BACK),
+                        // เปลี่ยนเป็นพาสปอร์ตไปแล้ว (รูปบัตรถูกลบทิ้งตามนโยบาย)
+                        'switched_to_passport' => $schedule->trip->resolveTravelDocument($passenger->travel_document, $passenger->nationality) !== Trip::DOC_BORDER_PASS,
+                        'fee' => (float) $passenger->border_pass_fee,
+                        'submitted_at' => $passenger->border_pass_submitted_at?->toIso8601String(),
+                        // ยอดค้างของทั้งใบ (รวมค่าทำ) — 0 = จ่ายครบแล้ว
+                        'booking_extra_due' => $booking->extraDueAmount(),
+                        'booking_status' => $booking->status,
                     ];
                 });
         })->values();
+
+        $active = $rows->where('switched_to_passport', false);
 
         return $this->success([
             'schedule_id' => $schedule->id,
             'trip_title' => $schedule->trip->title,
             'departure_date' => $schedule->departure_date?->format('Y-m-d'),
             'retention_days' => PurgeBorderPassDocumentsJob::RETENTION_DAYS,
+            'fee' => $schedule->trip->borderPassFee(),
+            'lock_days' => BorderPassFeeService::lockDays(),
             'passengers' => $rows,
-            'missing_count' => $rows->filter(fn ($row) => ! $row['front'] || ! $row['back'])->count(),
+            'missing_count' => $active->filter(fn ($row) => ! $row['front'] || ! $row['back'])->count(),
+            'submitted_count' => $active->whereNotNull('submitted_at')->count(),
         ]);
+    }
+
+    /**
+     * ทีมงานยื่นทำ Border Pass ของคนเหล่านี้แล้ว — ล็อกไม่ให้ลูกค้าเปลี่ยนเป็นพาสปอร์ตเอง
+     * และค่าทำไม่คืน (`submitted: false` = เอาเครื่องหมายออก กรณีกดผิด)
+     */
+    public function markBorderPassSubmitted(Request $request, int $id, BorderPassFeeService $fees): JsonResponse
+    {
+        $data = $request->validate([
+            'passenger_ids' => ['required', 'array', 'min:1'],
+            'passenger_ids.*' => ['integer'],
+            'submitted' => ['required', 'boolean'],
+        ]);
+
+        $schedule = TripSchedule::findOrFail($id);
+        $passengers = BookingPassenger::whereIn('id', $data['passenger_ids'])
+            ->whereHas('booking', fn ($q) => $q->where('schedule_id', $schedule->id))
+            ->get();
+
+        $changed = $fees->markSubmitted($passengers, (bool) $data['submitted'], $request->user()?->id);
+
+        return $this->success(['changed' => $changed], $data['submitted'] ? 'บันทึกว่ายื่นทำ Border Pass แล้ว' : 'เอาเครื่องหมายยื่นทำออกแล้ว');
+    }
+
+    /**
+     * เรียกเก็บค่าทำ Border Pass ย้อนหลัง — ใบจองที่ทีมงานยื่นทำให้ไปแล้วแต่ยอดยังไม่มีค่าทำ
+     * (รวมคนที่เปลี่ยนเป็นพาสปอร์ตทีหลัง) ยอดเข้า total_amount → ลูกค้าเห็นเป็นยอดเพิ่มเติม
+     * จ่ายในแอปได้ + ได้ push แจ้ง · ไม่ส่ง amount = ราคาที่ตั้งไว้ในทริป
+     */
+    public function chargeBorderPassFee(Request $request, string $ref, BorderPassFeeService $fees): JsonResponse
+    {
+        $data = $request->validate([
+            'passenger_ids' => ['required', 'array', 'min:1'],
+            'passenger_ids.*' => ['integer'],
+            'amount' => ['nullable', 'numeric', 'min:1', 'max:100000'],
+            'notify' => ['nullable', 'boolean'],
+        ]);
+
+        $booking = Booking::with('schedule.trip')->where('booking_ref', $ref)->firstOrFail();
+        $amount = (float) ($data['amount'] ?? 0) ?: (float) ($booking->schedule?->trip?->border_pass_fee ?? 0);
+
+        if ($amount <= 0) {
+            return $this->error('ทริปนี้ยังไม่ได้ตั้งค่าทำ Border Pass กรุณาระบุจำนวนเงิน', 422);
+        }
+
+        try {
+            $charged = $fees->chargeManually(
+                $booking,
+                $data['passenger_ids'],
+                $amount,
+                $request->user()?->id,
+                $request->boolean('notify', true),
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        if ($charged->isEmpty()) {
+            return $this->error('คนที่เลือกมีค่าทำ Border Pass ในยอดจองอยู่แล้ว', 422);
+        }
+
+        $booking->refresh();
+
+        return $this->success([
+            'charged' => $charged->count(),
+            'amount' => round($amount * $charged->count(), 2),
+            'total_amount' => (float) $booking->total_amount,
+            'extra_due' => $booking->extraDueAmount(),
+        ], 'เพิ่มค่าทำ Border Pass เข้ายอดจองแล้ว');
     }
 
     /**

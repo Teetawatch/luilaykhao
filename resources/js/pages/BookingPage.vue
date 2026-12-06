@@ -977,6 +977,9 @@
                     <p v-else-if="p.travel_document === 'border_pass'" class="text-xs text-gray-600 mt-2">
                       {{ $t('ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย') }}
                     </p>
+                    <p v-if="p.travel_document === 'border_pass' && borderPassFee > 0" class="text-xs font-bold text-amber-700 mt-1">
+                      {{ $t('ค่าทำ Border Pass ฿{fee} ต่อคน บวกในยอดจองแล้ว · หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน', { fee: borderPassFee.toLocaleString() }) }}
+                    </p>
                   </div>
 
                   <template v-if="needsPassport(p) && (!canChooseBorderPass(p) || p.travel_document === 'passport')">
@@ -1418,6 +1421,14 @@
                       </span>
                       <span class="font-bold shrink-0">{{ $t('+฿{rentalLineTotal}', { rentalLineTotal: rentalLineTotal(item).toLocaleString() }) }}</span>
                     </div>
+                    <div v-if="borderPassTotal > 0" class="flex justify-between items-center text-sm text-amber-700">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-rounded text-[16px] shrink-0">badge</span>
+                        <span class="truncate">{{ $t('ค่าทำ Border Pass') }}</span>
+                        <span class="shrink-0 text-amber-500 font-bold">×{{ borderPassCount }}</span>
+                      </span>
+                      <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: borderPassTotal.toLocaleString() }) }}</span>
+                    </div>
                     <div v-if="selectedVehicleOption && vehicleAdjustment !== 0" class="flex justify-between items-center text-sm text-accent">
                       <span class="font-bold flex items-center gap-2 min-w-0">
                         <span class="material-symbols-rounded text-[16px] shrink-0">directions_bus</span>
@@ -1578,6 +1589,15 @@
                   <span class="shrink-0 text-sky-500 font-bold">×{{ item.quantity }}</span>
                 </span>
                 <span class="font-bold shrink-0">{{ $t('+฿{rentalLineTotal}', { rentalLineTotal: rentalLineTotal(item).toLocaleString() }) }}</span>
+              </div>
+
+              <div v-if="borderPassTotal > 0" class="flex justify-between items-center text-sm text-amber-700">
+                <span class="font-bold flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-rounded text-[16px] shrink-0">badge</span>
+                  <span class="truncate">{{ $t('ค่าทำ Border Pass') }}</span>
+                  <span class="shrink-0 text-amber-500 font-bold">×{{ borderPassCount }}</span>
+                </span>
+                <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: borderPassTotal.toLocaleString() }) }}</span>
               </div>
 
               <div v-if="promotionData" class="flex justify-between items-center text-sm text-accent">
@@ -2995,7 +3015,15 @@ const discountAmount = computed(() => {
   return Math.min(Math.max(raw || 0, 0), subtotalAmount.value);
 });
 
-const totalAmount = computed(() => Math.max(0, subtotalAmount.value - discountAmount.value));
+// ค่าทำ Border Pass ต่อคน — บวกหลังส่วนลด (ไม่ร่วมส่วนลด) เหมือน BookingService
+const borderPassFee = computed(() => (travelDocumentMode.value === 'passport_or_border_pass'
+  ? Math.max(0, Number(schedule.value?.trip?.border_pass_fee) || 0)
+  : 0));
+const borderPassCount = computed(() => passengers.value
+  .filter(p => canChooseBorderPass(p) && p.travel_document === 'border_pass').length);
+const borderPassTotal = computed(() => borderPassFee.value * borderPassCount.value);
+
+const totalAmount = computed(() => Math.max(0, subtotalAmount.value - discountAmount.value) + borderPassTotal.value);
 
 async function applyPromotion() {
   if (!promotionInput.value.trim()) return;

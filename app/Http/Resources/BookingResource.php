@@ -295,6 +295,8 @@ class BookingResource extends JsonResource
             'addons_total' => $this->addons_total,
             'selected_rentals' => $this->tripText('rental_items', $this->selected_rentals ?? []),
             'rentals_total' => $this->rentals_total,
+            // ค่าทำ Border Pass รวมทั้งใบ (อยู่ใน total_amount แล้ว)
+            'border_pass_total' => (float) $this->border_pass_total,
             // เช่าอุปกรณ์เพิ่มเองหลังจอง — แอปโชว์ปุ่มเมื่อ open (null = ทริปไม่มีของให้เช่า)
             'rental_ordering' => $this->when(
                 $this->relationLoaded('schedule') && $this->schedule?->relationLoaded('trip'),
