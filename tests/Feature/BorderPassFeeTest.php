@@ -327,6 +327,38 @@ class BorderPassFeeTest extends TestCase
         $this->assertSame('border_pass', $booking->passengers->first()->fresh()->travel_document);
     }
 
+    /* ── หน้าลิงก์ให้ลูกค้ากรอกเอง: เห็น "ค่าเอกสาร +100 บาท" ข้างตัวเลือกเลย ── */
+
+    public function test_the_friend_fill_link_shows_the_document_fee_beside_the_choice(): void
+    {
+        $this->confirmedBooking($this->makeSchedule(100), [
+            'travel_document' => null, 'name_en' => null, 'passport_no' => null, 'passport_expires_at' => null,
+            'self_fill_token' => 'fee-friend', 'self_fill_expires_at' => now()->addDay(),
+        ]);
+
+        $this->get('/p/fee-friend')->assertOk()->assertSee('ค่าเอกสาร +100 บาท');
+    }
+
+    public function test_the_passport_follow_up_link_shows_the_document_fee_beside_the_choice(): void
+    {
+        $booking = $this->confirmedBooking($this->makeSchedule(100), [
+            'travel_document' => null, 'name_en' => null, 'passport_no' => null, 'passport_expires_at' => null,
+        ]);
+
+        $this->get('/booking-passport/'.$booking->ensurePassportToken())->assertOk()->assertSee('ค่าเอกสาร +100 บาท');
+    }
+
+    public function test_no_fee_means_no_document_fee_badge(): void
+    {
+        $booking = $this->confirmedBooking($this->makeSchedule(null), [
+            'travel_document' => null, 'name_en' => null, 'passport_no' => null, 'passport_expires_at' => null,
+            'self_fill_token' => 'free-friend', 'self_fill_expires_at' => now()->addDay(),
+        ]);
+
+        $this->get('/p/free-friend')->assertOk()->assertDontSee('ค่าเอกสาร');
+        $this->get('/booking-passport/'.$booking->ensurePassportToken())->assertOk()->assertDontSee('ค่าเอกสาร');
+    }
+
     /* ── แอดมินเรียกเก็บย้อนหลัง (เคสลูกค้าบอกวันเดินทางว่ามีพาสปอร์ตแล้ว) ── */
 
     public function test_admin_can_charge_the_fee_after_the_fact_even_for_a_passport_holder(): void

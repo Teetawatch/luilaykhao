@@ -73,6 +73,7 @@
                     <label class="check">
                         <input type="radio" name="travel_document" data-doc-choice value="border_pass" required @checked($docChoice === 'border_pass')>
                         {{ __('ไม่มี ให้ทีมงานทำ Border Pass ให้') }}
+                        @include('partials.border-pass-fee-badge', ['fee' => $trip->borderPassFee()])
                     </label>
                     <div class="hint" data-border-pass-note hidden style="margin-top:0">
                         {{ __('ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านล่าง วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย — ด่านขอรูปบัตรประชาชนด้านหน้าและด้านหลังเป็นหลักฐาน') }}

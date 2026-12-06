@@ -158,7 +158,7 @@ console.log('\n▶ คนรับเปิดลิงก์ ?handover=');
 console.log('\n▶ รับที่นั่งทริปลาวใต้ (พาสปอร์ต หรือ Border Pass)');
 {
   const world = makeWorld(base({
-    'GET /seat-handovers/tok123': { data: { ...PREVIEW, trip: { ...PREVIEW.trip, is_international: true, travel_document_mode: 'passport_or_border_pass' } } },
+    'GET /seat-handovers/tok123': { data: { ...PREVIEW, trip: { ...PREVIEW.trip, is_international: true, travel_document_mode: 'passport_or_border_pass', border_pass_fee: 100 } } },
     'POST /seat-handovers/tok123/claim': { data: { booking_ref: REF, schedule_id: 50, trip_title: 'ลาวใต้' } },
     [`GET /bookings/${REF}`]: { data: booking(null) },
   }), { quiet: true, search: '?handover=tok123' });
@@ -167,6 +167,10 @@ console.log('\n▶ รับที่นั่งทริปลาวใต้ 
   step('ถามก่อนว่ามีพาสปอร์ตไหม ยังไม่มีช่องพาสปอร์ต', () => {
     assert(world.$('select[name="travel_document"]'), 'ไม่มีตัวเลือกเอกสาร');
     assert(!world.$('input[name="passport_no"]'), 'ยังไม่ควรมีช่องพาสปอร์ต');
+  });
+  step('เห็นค่าเอกสาร +฿100 ข้างตัวเลือก Border Pass ตั้งแต่ยังไม่เลือก', () => {
+    assert(world.$('[data-role="border-pass-fee"]'), 'ไม่มีป้ายค่าเอกสาร');
+    assert(world.$('select[name="travel_document"] option[value="border_pass"]').textContent.includes('ค่าเอกสาร +฿100'), 'ตัวเลือกไม่บอกค่าเอกสาร');
   });
 
   world.$('input[name="nickname"]').value = 'นะ';

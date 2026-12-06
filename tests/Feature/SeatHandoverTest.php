@@ -214,6 +214,23 @@ class SeatHandoverTest extends TestCase
         $this->assertTrue(SmartNotification::where('user_id', $this->friend->id)->where('type', 'seat_handover_removed')->exists());
     }
 
+    public function test_the_claim_form_learns_the_border_pass_document_fee(): void
+    {
+        $this->friendSeat->booking->schedule->trip->update([
+            'destination_type' => 'international',
+            'country_code' => 'LA',
+            'travel_document_mode' => Trip::DOCS_PASSPORT_OR_BORDER_PASS,
+            'border_pass_fee' => 100,
+        ]);
+        $token = $this->createLink($this->owner, $this->friendSeat);
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->getJson("/api/v1/seat-handovers/{$token}")
+            ->assertOk()
+            ->assertJsonPath('data.trip.travel_document_mode', Trip::DOCS_PASSPORT_OR_BORDER_PASS)
+            ->assertJsonPath('data.trip.border_pass_fee', 100);
+    }
+
     public function test_claim_takes_first_and_last_name_in_separate_boxes(): void
     {
         $recipient = User::factory()->create(['first_name' => 'มานะ', 'last_name' => 'ขยันดี']);

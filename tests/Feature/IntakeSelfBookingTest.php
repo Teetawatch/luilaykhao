@@ -218,6 +218,61 @@ class IntakeSelfBookingTest extends TestCase
         $this->assertSame([], app(BookingDocumentService::class)->missingRequirements(Booking::firstOrFail()));
     }
 
+    public function test_the_border_pass_document_fee_shows_on_the_link_and_in_the_estimate(): void
+    {
+        $schedule = $this->makeSchedule();
+        $schedule->trip->update([
+            'destination_type' => 'international',
+            'country_code' => 'LA',
+            'travel_document_mode' => Trip::DOCS_PASSPORT_OR_BORDER_PASS,
+            'border_pass_fee' => 100,
+        ]);
+        $link = $this->makeLink($schedule);
+
+        // เห็นค่าเอกสารข้างตัวเลือกตั้งแต่ยังไม่เลือก
+        $this->get("/r/{$link->token}")->assertOk()->assertSee('ค่าเอกสาร +100 บาท');
+
+        $this->post("/r/{$link->token}", $this->person([
+            'party_size' => 2,
+            'travel_document' => 'border_pass',
+            'border_pass_front' => UploadedFile::fake()->image('front.jpg'),
+            'border_pass_back' => UploadedFile::fake()->image('back.jpg'),
+        ]))->assertSessionHasNoErrors();
+        $intake = CustomerIntake::firstOrFail();
+
+        $this->post("/g/{$intake->token}", $this->person([
+            'name' => 'มานี รักเรียน', 'nickname' => 'มานี', 'phone' => '0899999999',
+            'email' => 'manee@example.com', 'seat_id' => 'A2',
+            'travel_document' => 'passport', 'name_en' => 'MANEE RAKRIAN',
+            'passport_no' => 'AA7654321', 'passport_expires_at' => now()->addYears(3)->toDateString(),
+        ]))->assertSessionHasNoErrors();
+
+        // ยอดประมาณรวมค่าทำของคนที่เลือก Border Pass คนเดียว — ตรงกับที่ใบจองคิดจริง
+        $this->get("/g/{$intake->token}")
+            ->assertOk()
+            ->assertSee('ค่าเอกสาร Border Pass')
+            ->assertSee('฿7,100');
+
+        $this->book($intake->fresh())->assertRedirect("/g/{$intake->token}/pay");
+        $this->assertEquals(7100, (float) Booking::firstOrFail()->total_amount);
+    }
+
+    public function test_a_border_pass_trip_without_a_fee_shows_no_document_fee(): void
+    {
+        $schedule = $this->makeSchedule();
+        $schedule->trip->update([
+            'destination_type' => 'international',
+            'country_code' => 'LA',
+            'travel_document_mode' => Trip::DOCS_PASSPORT_OR_BORDER_PASS,
+            'border_pass_fee' => null,
+        ]);
+
+        $this->get('/r/'.$this->makeLink($schedule)->token)
+            ->assertOk()
+            ->assertSee('ไม่มี ให้ทีมงานทำ Border Pass')
+            ->assertDontSee('ค่าเอกสาร');
+    }
+
     public function test_a_complete_group_is_offered_to_book_and_pay_right_away(): void
     {
         $intake = $this->completeGroup();

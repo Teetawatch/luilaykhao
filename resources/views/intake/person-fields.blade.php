@@ -3,6 +3,7 @@
 @php($pickupPoints = $pickupPoints ?? collect())
 @php($seatMap = $seatMap ?? null)
 @php($rentalItems = $rentalItems ?? [])
+@php($borderPassFee = (float) ($borderPassFee ?? 0))
 
 <div class="step">
     <span class="n">@include('intake.icon', ['name' => 'user'])</span>
@@ -71,12 +72,15 @@
                     <label class="pill">
                         <input type="radio" name="travel_document" data-doc-choice value="{{ $value }}" required
                                @checked(old('travel_document') === $value)>
-                        <span>{{ $label }}</span>
+                        <span>{{ __($label) }}@if ($value === 'border_pass')@include('partials.border-pass-fee-badge', ['fee' => $borderPassFee])@endif</span>
                     </label>
                 @endforeach
             </div>
             <div class="hint" data-border-pass-note hidden>
                 {{ __('ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนของคุณ วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย — ด่านขอรูปบัตรประชาชนด้านหน้าและด้านหลังเป็นหลักฐาน') }}
+                @if ($borderPassFee > 0)
+                    <br><strong>{{ __('ค่าทำ Border Pass :fee บาทต่อคน เพิ่มในยอดการจอง — หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน', ['fee' => number_format($borderPassFee)]) }}</strong>
+                @endif
                 @include('partials.border-pass-id-upload', [
                     'frontName' => 'border_pass_front',
                     'backName' => 'border_pass_back',

@@ -220,8 +220,8 @@
               </p>
             </div>
 
-            <!-- รอบคนไม่ครบ — ขอคืนเงินแล้ว/โอนคืนแล้ว -->
-            <div v-else-if="refundState(b)" class="mb-5 rounded-[16px] bg-[#F0FAFA] border border-[#BCDFDF] p-4 text-[13px] text-[#0F3D3E]">
+            <!-- รอบคนไม่ครบ — ขอคืนเงินแล้ว/โอนคืนแล้ว (ใบที่มีตัวติดตามคืนเงินใช้การ์ดด้านล่างแทน) -->
+            <div v-else-if="refundState(b) && !b.refund" class="mb-5 rounded-[16px] bg-[#F0FAFA] border border-[#BCDFDF] p-4 text-[13px] text-[#0F3D3E]">
               <p class="font-bold text-sm flex items-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">currency_exchange</span>
                 {{ refundState(b) === 'refunded' ? $t('โอนเงินคืนแล้ว') : $t('รับเรื่องคืนเงินแล้ว') }}
@@ -232,6 +232,12 @@
                 <template v-else>{{ $t('ทีมงานจะติดต่อขอเลขบัญชีรับเงินคืนครับ') }}</template>
               </p>
             </div>
+
+            <!-- ติดตามการคืนเงิน + กรอกบัญชีรับเงินคืน -->
+            <RefundTracker v-if="b.refund" :booking="b" class="mb-5" @updated="onBookingUpdated" />
+
+            <!-- ยอดเพิ่มเติม (เช่น ค่าทำ Border Pass) + เช่าอุปกรณ์เพิ่ม -->
+            <BookingExtrasBar v-if="b.status === 'confirmed'" :booking="b" class="mb-5" />
 
             <!-- Actions -->
             <div class="mt-auto flex gap-2.5 flex-wrap sm:flex-nowrap">
@@ -578,6 +584,8 @@ import SplitPaymentPanel from '../components/SplitPaymentPanel.vue';
 import InstallmentPlanPanel from '../components/InstallmentPlanPanel.vue';
 import RescheduleModal from '../components/RescheduleModal.vue';
 import PostponementRefundModal from '../components/PostponementRefundModal.vue';
+import RefundTracker from '../components/RefundTracker.vue';
+import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import SeatHandoverModal from '../components/SeatHandoverModal.vue';
 import PermitSignModal from '../components/PermitSignModal.vue';
 import StayBookingRow from '../components/StayBookingRow.vue';
@@ -1065,6 +1073,14 @@ function openRefund(b) {
 function switchToRefund() {
   refundTarget.value = rescheduleTarget.value;
   rescheduleTarget.value = null;
+}
+
+/** แจ้งบัญชีรับเงินคืนแล้ว — แทนใบเดิมในรายการด้วยใบที่เซิร์ฟเวอร์ส่งกลับ ไม่ต้องโหลดทั้งหน้า */
+function onBookingUpdated(updated) {
+  if (!updated?.booking_ref) return;
+  entries.value = entries.value.map((entry) =>
+    entry.type !== 'stay' && entry.booking?.booking_ref === updated.booking_ref ? { ...entry, booking: updated } : entry);
+  toast.success($t('บันทึกบัญชีรับเงินคืนแล้ว'));
 }
 
 async function onRefundRequested(updated) {

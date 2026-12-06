@@ -549,6 +549,8 @@ class SeatHandoverService
                 'is_international' => $trip->isInternational(),
                 // passport | passport_or_border_pass | on_site — null = ในประเทศ
                 'travel_document_mode' => $trip->travelDocumentMode(),
+                // ค่าทำ Border Pass ต่อคน (0 = ทำให้ฟรี) — ฟอร์มรับที่นั่งแสดง "ค่าเอกสาร +100 บาท"
+                'border_pass_fee' => $trip->borderPassFee(),
                 'is_women_only' => (bool) $trip->is_women_only,
             ] : null,
             'schedule' => $schedule ? [

@@ -116,7 +116,13 @@
             <div class="grid grid-cols-2 gap-2">
               <button v-for="opt in docOptions" :key="opt.value" type="button"
                 class="inp text-left font-bold" :class="{ 'doc-picked': form.travel_document === opt.value, err: errors.travel_document }"
-                @click="form.travel_document = opt.value">{{ opt.label }}</button>
+                @click="form.travel_document = opt.value">
+                {{ opt.label }}
+                <span v-if="opt.value === 'border_pass' && borderPassFee > 0" data-testid="border-pass-fee-badge"
+                  class="mt-1 inline-block rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 whitespace-nowrap">
+                  {{ $t('ค่าเอกสาร +{fee} บาท', { fee: borderPassFee.toLocaleString() }) }}
+                </span>
+              </button>
             </div>
             <p v-if="errors.travel_document" class="msg">{{ errors.travel_document }}</p>
             <p v-else-if="form.travel_document === 'border_pass'" class="text-xs text-[#889696] mt-1.5"> {{ $t('ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย') }} </p>
@@ -276,6 +282,7 @@ const docMode = computed(() => preview.value?.trip?.travel_document_mode
 const canChooseBorderPass = computed(() => docMode.value === 'passport_or_border_pass' && isThai.value);
 const showPassportFields = computed(() => ['passport', 'passport_or_border_pass'].includes(docMode.value)
   && (!canChooseBorderPass.value || form.travel_document === 'passport'));
+const borderPassFee = computed(() => Number(preview.value?.trip?.border_pass_fee || 0));
 const docOptions = [
   { value: 'passport', label: $t('มีพาสปอร์ต') },
   { value: 'border_pass', label: $t('ไม่มี ให้ทำ Border Pass') },

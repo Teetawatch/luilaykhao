@@ -65,7 +65,7 @@
                             @php($choice = old("travel_document.$passenger->id", $passenger->travel_document ?: ($complete ? 'passport' : null)))
                             <div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 12px;font-size:14px;">
                                 <label><input type="radio" data-doc-choice name="travel_document[{{ $passenger->id }}]" value="passport" @checked($choice === 'passport')> มีพาสปอร์ต</label>
-                                <label><input type="radio" data-doc-choice name="travel_document[{{ $passenger->id }}]" value="border_pass" @checked($choice === 'border_pass')> ไม่มี ให้ทีมงานทำ Border Pass</label>
+                                <label><input type="radio" data-doc-choice name="travel_document[{{ $passenger->id }}]" value="border_pass" @checked($choice === 'border_pass')> ไม่มี ให้ทีมงานทำ Border Pass @include('partials.border-pass-fee-badge', ['fee' => $trip?->borderPassFee() ?? 0])</label>
                             </div>
                             <div class="hint" data-border-pass-note hidden>
                                 ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนที่ให้ไว้ตอนจอง วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย

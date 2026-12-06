@@ -90,7 +90,7 @@ class IntakeBookingService
      * ยอดจริงคิดใหม่ทั้งหมดใน BookingService ตอนกดจอง (แคมเปญ ส่วนต่างรถ ฯลฯ) หน้านี้
      * จึงเรียกมันว่า "ประมาณ" เสมอ และหน้าชำระเงินอ่านยอดจาก PaymentQuote เท่านั้น
      *
-     * @return array{people: int, total: float, deposit_enabled: bool}|null
+     * @return array{people: int, total: float, border_pass_total: float, deposit_enabled: bool}|null
      */
     public function estimate(CustomerIntake $intake): ?array
     {
@@ -128,9 +128,19 @@ class IntakeBookingService
             'total_price',
         ));
 
+        // ค่าทำ Border Pass — BookingService บวกให้จริงตอนกดจอง ยอดประมาณต้องรวมไว้ด้วย
+        // ไม่งั้นลูกค้าเห็นยอดหน้านี้ต่ำกว่าหน้าชำระเงิน
+        $borderPass = $schedule->trip
+            ? array_sum(app(BorderPassFeeService::class)->feesForNewPassengers(
+                $schedule->trip,
+                $people->map(fn (CustomerIntakePerson $person) => $person->toPassengerPayload())->all(),
+            ))
+            : 0.0;
+
         return [
             'people' => $people->count(),
-            'total' => round($fares + $rentals, 2),
+            'total' => round($fares + $rentals + $borderPass, 2),
+            'border_pass_total' => round($borderPass, 2),
             'deposit_enabled' => (bool) $schedule->deposit_enabled,
         ];
     }

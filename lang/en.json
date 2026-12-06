@@ -1733,5 +1733,9 @@
     "มีข้อความจากแขก 💬": "New message from a guest 💬",
     "ทีมงานยื่นทำ Border Pass ให้แล้ว จึงเปลี่ยนเป็นพาสปอร์ตเองไม่ได้ และค่าทำ Border Pass ไม่คืน หากมีเหตุจำเป็นกรุณาติดต่อทีมงาน": "Our team has already submitted your Border Pass, so you can no longer switch to a passport yourself, and the Border Pass fee is non-refundable. Please contact our team if you need help.",
     "ใกล้วันเดินทางแล้ว เปลี่ยนเอกสารเดินทางเองไม่ได้ กรุณาติดต่อทีมงาน": "It is too close to departure to change your travel document yourself. Please contact our team.",
-    "ค่าทำ Border Pass :fee บาทต่อคน เพิ่มในยอดการจอง — หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน": "Border Pass fee :fee THB per person, added to your booking — once our team has submitted it you can no longer switch to a passport, and the fee is non-refundable"
+    "ค่าทำ Border Pass :fee บาทต่อคน เพิ่มในยอดการจอง — หลังทีมงานยื่นทำแล้วเปลี่ยนเป็นพาสปอร์ตไม่ได้ และค่าทำไม่คืน": "Border Pass fee :fee THB per person, added to your booking — once our team has submitted it you can no longer switch to a passport, and the fee is non-refundable",
+    "ค่าเอกสาร +:fee บาท": "Document fee +:fee THB",
+    "ค่าเอกสาร Border Pass": "Border Pass document fee",
+    "มีพาสปอร์ต": "I have a passport",
+    "ไม่มี ให้ทีมงานทำ Border Pass": "No, have the team make a Border Pass"
 }

@@ -63,6 +63,12 @@
           <!-- Left Column: Summary & Travelers -->
           <div class="lg:col-span-7 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-left-8 duration-700 delay-300 fill-mode-both">
 
+            <!-- ติดตามการคืนเงิน + กรอกบัญชีรับเงินคืน -->
+            <RefundTracker v-if="booking.refund" :booking="booking" @updated="(updated) => (booking = updated)" />
+
+            <!-- ยอดเพิ่มเติม (เช่น ค่าทำ Border Pass ที่เพิ่มทีหลัง) + เช่าอุปกรณ์เพิ่ม -->
+            <BookingExtrasBar v-if="booking.status === 'confirmed'" :booking="booking" />
+
             <!-- ช่วยกันเปิดรอบ — ขึ้นบนสุดเมื่อรอบยังไม่ครบขั้นต่ำและใกล้ถึงวันเดินทาง
                  การ์ดซ่อนตัวเองเมื่อไม่เข้าเงื่อนไข -->
             <RallyCard
@@ -262,6 +268,14 @@
                       </div>
                     </div>
                     <p class="mt-3 text-[11px] font-bold text-sky-600">{{ $t('รับอุปกรณ์จากทีมงานในวันเดินทาง') }}</p>
+                  </div>
+
+                  <!-- ค่าทำ Border Pass (รวมอยู่ในยอดรวมแล้ว) -->
+                  <div v-if="Number(booking.border_pass_total) > 0" class="p-5 bg-amber-50/70 rounded-3xl border border-amber-100 flex justify-between gap-3 text-sm" data-testid="border-pass-line">
+                    <span class="font-bold text-gray-800 flex items-center gap-2">
+                      <span class="material-symbols-rounded text-amber-600">badge</span>{{ $t('ค่าทำ Border Pass') }}
+                    </span>
+                    <span class="font-black text-amber-700">{{ $t('+฿{Number}', { Number: Number(booking.border_pass_total).toLocaleString() }) }}</span>
                   </div>
 
                   <!-- Footer: Paid Timestamp -->
@@ -553,6 +567,8 @@ import QRCode from 'qrcode';
 import { purchase } from '../lib/analytics';
 import BookingDocuments from '../components/BookingDocuments.vue';
 import InstallmentPlanPanel from '../components/InstallmentPlanPanel.vue';
+import RefundTracker from '../components/RefundTracker.vue';
+import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
 

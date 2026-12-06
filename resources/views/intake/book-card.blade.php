@@ -69,6 +69,9 @@
             @if ($estimate)
                 <dl class="book-sum">
                     <div><dt>{{ __('ผู้เดินทาง') }}</dt><dd>{{ __(':estimate คน', ['estimate' => $estimate['people']]) }}</dd></div>
+                    @if (($estimate['border_pass_total'] ?? 0) > 0)
+                        <div><dt>{{ __('ค่าเอกสาร Border Pass') }}</dt><dd>+฿{{ number_format($estimate['border_pass_total']) }}</dd></div>
+                    @endif
                     <div><dt>{{ __('ยอดรวมโดยประมาณ') }}</dt><dd>฿{{ number_format($estimate['total']) }}</dd></div>
                     <div>
                         <dt>{{ __('วิธีชำระ') }}</dt>

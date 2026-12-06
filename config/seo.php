@@ -52,6 +52,8 @@ return [
         '/payment/',
         '/confirmation/',
         '/installment-payment/',
+        '/extra-payment/',
+        '/booking-rentals/',
         '/chat/',
         '/recap/',
         '/group/',

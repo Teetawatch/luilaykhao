@@ -2040,6 +2040,8 @@ async function showHandoverClaim(token, errors = {}, values = null) {
   // Border Pass ออกจากบัตรประชาชนไทย — คนต่างชาติไม่มีตัวเลือกนี้
   const canBorderPass = docMode === 'passport_or_border_pass' && isThai;
   const showPassport = collectsPassport && (!canBorderPass || v.travel_document === 'passport');
+  // ค่าทำ Border Pass ต่อคน — โชว์ข้างตัวเลือกตั้งแต่ยังไม่เลือก (0 = ทำให้ฟรี)
+  const bpFee = Number(trip.border_pass_fee || 0);
 
   const node = el(`<div></div>`);
   node.appendChild(appbar('รับที่นั่งต่อ', () => showTrips()));
@@ -2085,8 +2087,8 @@ async function showHandoverClaim(token, errors = {}, values = null) {
     ${canBorderPass ? field('ทริปนี้ใช้พาสปอร์ต หรือ Border Pass ก็ได้ — มีพาสปอร์ตไหม', `<select name="travel_document">
       <option value="">เลือก</option>
       <option value="passport" ${v.travel_document === 'passport' ? 'selected' : ''}>มีพาสปอร์ต</option>
-      <option value="border_pass" ${v.travel_document === 'border_pass' ? 'selected' : ''}>ไม่มี · ให้ทีมงานทำ Border Pass</option>
-    </select>${v.travel_document === 'border_pass' ? '<small class="field-hint">ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย</small>' : ''}`, err('travel_document')) : ''}
+      <option value="border_pass" ${v.travel_document === 'border_pass' ? 'selected' : ''}>ไม่มี · ให้ทีมงานทำ Border Pass${bpFee > 0 ? ` (ค่าเอกสาร +${baht(bpFee)})` : ''}</option>
+    </select>${bpFee > 0 ? `<small class="field-hint" data-role="border-pass-fee"><strong>ค่าเอกสาร +${baht(bpFee)}</strong> ถ้าให้ทีมงานทำ Border Pass</small>` : ''}${v.travel_document === 'border_pass' ? '<small class="field-hint">ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนด้านบน วันเดินทางพกบัตรประชาชนตัวจริงมาด้วย</small>' : ''}`, err('travel_document')) : ''}
     ${showPassport ? field('ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต)', input('name_en'), err('name_en')) : ''}
     ${showPassport ? field('เลขที่พาสปอร์ต', input('passport_no'), err('passport_no')) : ''}
     ${showPassport ? field('วันหมดอายุพาสปอร์ต', input('passport_expires_at', 'date'), err('passport_expires_at')) : ''}

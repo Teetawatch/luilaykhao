@@ -146,6 +146,7 @@
 
         @include('intake.person-fields', [
                 'docMode' => $trip?->travelDocumentMode(),
+                'borderPassFee' => $trip?->borderPassFee() ?? 0,
                 'pickupPoints' => $pickupPoints ?? collect(),
                 'seatMap' => $seatMap ?? null,
             ])
