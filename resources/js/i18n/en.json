@@ -3114,5 +3114,15 @@
   "(รวมค่าทำ Border Pass)": "(includes Border Pass fee)",
   "สั่งเพิ่มได้ถึง {date}": "Order by {date}",
   "บันทึกบัญชีรับเงินคืนแล้ว": "Refund account saved",
-  "ค่าเอกสาร +{fee} บาท": "Document fee +{fee} THB"
+  "ค่าเอกสาร +{fee} บาท": "Document fee +{fee} THB",
+  "ค้นหา “{term}”": "Search “{term}”",
+  "฿{money}": "฿{money}",
+  "ยังไม่เจอทริปที่ตรงกับ “{term}” — กดค้นหาเพื่อดูผลทั้งหมด": "No trips match “{term}” yet — press Search to see all results",
+  "ประวัติการค้นหา": "Search history",
+  "ล้างประวัติการค้นหา": "Clear search history",
+  "สิ่งที่คนอื่น ๆ ค้นหา": "What others are searching",
+  "ย่อ": "Show less",
+  "ถูกค้นหามากที่สุด": "Most searched",
+  "ปลายทางที่กำลังมาแรง": "Trending destinations",
+  "{count} ทริป": "{count} trips"
 }

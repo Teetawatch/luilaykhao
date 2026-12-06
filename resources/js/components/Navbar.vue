@@ -14,18 +14,30 @@
           <img src="/images/logo.png?v=2" :alt="$t('ลุยเลเขา')" class="w-11 h-11 lg:w-14 lg:h-14 object-contain" />
         </router-link>
 
-        <!-- ช่องค้นหาทริป (เดสก์ท็อป) -->
-        <form class="brand-search hidden lg:flex" role="search" @submit.prevent="doSearch">
-          <span class="material-symbols-rounded icon-22 text-text-muted shrink-0">search</span>
-          <input
-            v-model="searchQuery"
-            type="search"
-            :aria-label="$t('ค้นหาทริป')"
-            :placeholder="$t('ค้นหาทริป ชื่อดอย จังหวัด หรือกิจกรรม…')"
-            class="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-text-dark placeholder:text-text-muted outline-none"
-          />
-          <button type="submit" class="brand-search-btn">{{ $t('ค้นหา') }}</button>
-        </form>
+        <!-- ช่องค้นหาทริป (เดสก์ท็อป) — คลิกแล้วกางแผงแนะนำแบบ Klook (SearchDiscoverPanel) -->
+        <div ref="headerSearchRef" class="header-search hidden lg:block">
+          <form class="brand-search flex" role="search" @submit.prevent="doSearch()">
+            <span class="material-symbols-rounded icon-22 text-text-muted shrink-0">search</span>
+            <input
+              v-model="searchQuery"
+              type="search"
+              autocomplete="off"
+              :aria-label="$t('ค้นหาทริป')"
+              :aria-expanded="headerSearchOpen"
+              :placeholder="$t('ค้นหาทริป ชื่อดอย จังหวัด หรือกิจกรรม…')"
+              class="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-text-dark placeholder:text-text-muted outline-none"
+              @focus="headerSearchOpen = true"
+              @click="headerSearchOpen = true"
+            />
+            <button type="submit" class="brand-search-btn">{{ $t('ค้นหา') }}</button>
+          </form>
+
+          <div v-if="headerSearchOpen && !isScrolled" class="search-drop">
+            <div class="search-drop-card animation-fade-slide">
+              <SearchDiscoverPanel :query="searchQuery" @search="doSearch" @navigate="closeSearchPanels" />
+            </div>
+          </div>
+        </div>
 
         <!-- ติดต่อ (เดสก์ท็อป) -->
         <div class="hidden lg:flex items-center gap-3 shrink-0">
@@ -192,9 +204,9 @@
                 <span class="material-symbols-rounded text-[21px]">{{ desktopSearchExpanded ? 'close' : 'search' }}</span>
               </button>
 
-              <div v-if="desktopSearchExpanded" class="absolute top-full right-0 w-[320px] pt-3 z-[60] animation-fade-slide">
-                <div class="bg-white/95 supports-[backdrop-filter]:backdrop-blur-xl rounded-2xl ring-1 ring-primary/5 border border-sand-dark/40 p-2.5">
-                  <div class="relative flex items-center">
+              <div v-if="desktopSearchExpanded" class="absolute top-full right-0 w-[min(860px,calc(100vw-2rem))] pt-3 z-[60] animation-fade-slide">
+                <div class="search-drop-card">
+                  <div class="relative flex items-center mb-5">
                     <span class="material-symbols-rounded absolute left-3 text-[18px] text-primary">search</span>
                     <input
                       ref="desktopSearchInput"
@@ -202,7 +214,7 @@
                       type="text"
                       :placeholder="$t('ค้นหาทริป...')"
                       class="w-full bg-sand rounded-full py-2.5 pl-10 pr-9 text-[14px] font-semibold text-text-dark outline-none ring-1 ring-transparent focus:ring-accent/40 transition"
-                      @keyup.enter="doSearch(); desktopSearchExpanded = false"
+                      @keyup.enter="doSearch()"
                     />
                     <button
                       v-if="searchQuery"
@@ -214,6 +226,7 @@
                       <span class="material-symbols-rounded text-[14px]">close</span>
                     </button>
                   </div>
+                  <SearchDiscoverPanel :query="searchQuery" @search="doSearch" @navigate="closeSearchPanels" />
                 </div>
               </div>
             </div>
@@ -531,18 +544,39 @@
             </div>
 
             <div class="flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-              <div class="sheet-item relative mb-5" :style="{ '--i': 0 }">
-                <span class="material-symbols-rounded absolute left-4 top-1/2 -translate-y-1/2 text-[20px] text-text-muted">search</span>
-                <input
-                  v-model="searchQuery"
-                  type="text"
-                  :placeholder="$t('ค้นหาทริปที่คุณต้องการ...')"
-                  class="w-full rounded-2xl bg-sand py-3.5 pl-12 pr-4 text-[15px] font-semibold text-text-dark placeholder:text-text-muted outline-none ring-1 ring-transparent focus:bg-white focus:ring-accent/40 transition"
-                  @keyup.enter="doSearch"
-                />
+              <div class="sheet-item mb-5 flex items-center gap-2" :style="{ '--i': 0 }">
+                <div class="relative flex-1 min-w-0">
+                  <span class="material-symbols-rounded absolute left-4 top-1/2 -translate-y-1/2 text-[20px] text-text-muted">search</span>
+                  <input
+                    v-model="searchQuery"
+                    type="search"
+                    enterkeyhint="search"
+                    autocomplete="off"
+                    :placeholder="$t('ค้นหาทริปที่คุณต้องการ...')"
+                    class="w-full rounded-2xl bg-sand py-3.5 pl-12 pr-4 text-[15px] font-semibold text-text-dark placeholder:text-text-muted outline-none ring-1 ring-transparent focus:bg-white focus:ring-accent/40 transition"
+                    @focus="mobileSearchActive = true"
+                    @keyup.enter="doSearch()"
+                  />
+                </div>
+                <button
+                  v-if="mobileSearchActive"
+                  type="button"
+                  class="shrink-0 px-2 py-2 text-[15px] font-bold text-accent"
+                  @click="mobileSearchActive = false; searchQuery = ''"
+                >
+                  {{ $t('ยกเลิก') }}
+                </button>
               </div>
 
-              <nav class="space-y-1">
+              <SearchDiscoverPanel
+                v-if="mobileSearchActive"
+                stacked
+                :query="searchQuery"
+                @search="doSearch"
+                @navigate="closeSearchPanels(); closeSheets()"
+              />
+
+              <nav v-else class="space-y-1">
                 <template v-for="(link, i) in sheetLinks" :key="link.label">
                   <div v-if="link.children" class="sheet-item" :style="{ '--i': i + 1 }">
                     <button
@@ -838,6 +872,8 @@ import { useAuthStore } from '../stores/auth';
 import { useWishlistStore } from '../stores/wishlist';
 import api from '../lib/axios';
 import { licenceNo } from '../lib/licence';
+import { addSearchHistory } from '../lib/searchHistory';
+import SearchDiscoverPanel from './search/SearchDiscoverPanel.vue';
 import { SOCIAL_LINKS, supportHours, supportPhone, supportPhoneHref, supportLineUrl } from '../lib/contact';
 
 // อ่านครั้งเดียวตอนสร้างคอมโพเนนต์ — ค่ามากับ shell แล้ว ไม่เปลี่ยนระหว่างหน้า
@@ -871,6 +907,9 @@ const notificationDropdownRef = ref(null);
 const desktopSearchInput = ref(null);
 const desktopSearchRef = ref(null);
 const desktopSearchExpanded = ref(false);
+const headerSearchRef = ref(null);
+const headerSearchOpen = ref(false);
+const mobileSearchActive = ref(false);
 const wishlistFilledStyle = { fontVariationSettings: "'FILL' 1" };
 
 /* รายการโปรดเก็บอ็อบเจ็กต์ทริปทั้งก้อนลง localStorage แต่ของที่บันทึกไว้ตั้งแต่
@@ -1087,6 +1126,11 @@ function closeSheets() {
   openSheet(null);
 }
 
+// ปิดเมนูมือถือแล้วเปิดใหม่ = กลับมาที่รายการเมนู ไม่ใช่แผงค้นหาค้างไว้
+watch(mobileOpen, (isOpen) => {
+  if (!isOpen) mobileSearchActive.value = false;
+});
+
 // A full-screen sheet must not let the page behind it scroll.
 watch([mobileOpen, mobileAccountOpen, mobileWishlistOpen], (sheets) => {
   document.body.style.overflow = sheets.some(Boolean) ? 'hidden' : '';
@@ -1098,7 +1142,13 @@ function closeAllOverlays() {
   userDropdownOpen.value = false;
   wishlistDropdownOpen.value = false;
   notificationDropdownOpen.value = false;
+  closeSearchPanels();
+}
+
+function closeSearchPanels() {
   desktopSearchExpanded.value = false;
+  headerSearchOpen.value = false;
+  mobileSearchActive.value = false;
 }
 
 function handleKeydown(e) {
@@ -1142,13 +1192,21 @@ function handleClickOutside(e) {
   if (outside(wishlistDropdownRef)) wishlistDropdownOpen.value = false;
   if (outside(notificationDropdownRef)) notificationDropdownOpen.value = false;
   if (outside(desktopSearchRef)) desktopSearchExpanded.value = false;
+  if (outside(headerSearchRef)) headerSearchOpen.value = false;
 }
 
-function doSearch() {
-  if (!searchQuery.value.trim()) return;
-  router.push(`/trips?search=${encodeURIComponent(searchQuery.value.trim())}`);
+/** ค้นหา — จากช่องพิมพ์ หรือคำที่แตะในแผง (ประวัติ/คำยอดนิยม/ปลายทาง) */
+function doSearch(picked) {
+  const term = String(typeof picked === 'string' ? picked : searchQuery.value).trim();
+  if (!term) return;
+  addSearchHistory(term);
+  // นับเข้า "สิ่งที่คนอื่น ๆ ค้นหา" — ไม่รอ ไม่สนผล
+  api.post('/search/log', { q: term }).catch(() => {});
+  router.push({ path: '/trips', query: { search: term } });
+  closeSearchPanels();
   closeSheets();
   searchQuery.value = '';
+  document.activeElement?.blur?.();
 }
 
 async function fetchUnreadCount() {
@@ -1440,6 +1498,34 @@ async function handleLogout() {
 /* ── ชั้นบน (ขาว) ─────────────────────────────────────────────────── */
 .brand-bar {
   transition: height 0.3s ease, opacity 0.2s ease;
+}
+/* กล่องหุ้มช่องค้นหา — รับบทจัดวางแทนฟอร์ม (flex/max-width/กึ่งกลาง) เพื่อเป็นจุดยึดแผง */
+.header-search {
+  position: relative;
+  flex: 1;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.header-search .brand-search {
+  max-width: none;
+}
+/* แผงแนะนำกว้างกว่าช่องค้นหา (แบบ Klook) จัดกึ่งกลางใต้ช่อง */
+.search-drop {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(860px, calc(100vw - 2rem));
+  z-index: 70;
+}
+.search-drop-card {
+  max-height: min(72vh, 46rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1.75rem 1.75rem;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(0 0 0 / 0.07);
+  background: #fff;
 }
 .brand-search {
   flex: 1;

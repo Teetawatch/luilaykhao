@@ -113,6 +113,7 @@ use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\ScheduleItineraryController;
 use App\Http\Controllers\Api\V1\ScheduleRallyController;
 use App\Http\Controllers\Api\V1\ScheduleRoomController;
+use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SeatController;
 use App\Http\Controllers\Api\V1\SeatHandoverController;
 use App\Http\Controllers\Api\V1\SharedExpenseController;
@@ -240,6 +241,10 @@ Route::prefix('v1')->group(function () {
         Route::get('trips/{slug}/posts', [TripPostController::class, 'tripIndex']);
         Route::get('trip-posts/{postId}/comments', [TripPostController::class, 'comments']);
     });
+
+    // แผงค้นหาบนหัวเว็บ — คำที่คนอื่นค้น / ทริปที่ถูกค้นมากสุด / ปลายทางมาแรง + นับคำค้น
+    Route::get('search/discover', [SearchController::class, 'discover'])->middleware('throttle:api');
+    Route::post('search/log', [SearchController::class, 'log'])->middleware('throttle:30,1');
 
     // สถานที่ + ปฏิทินฤดูกาล (public read) — ข้อมูลของ "ที่นั่น" ไม่ผูกกับรอบที่เปิดขาย
     Route::get('places', [PlaceController::class, 'index']);
