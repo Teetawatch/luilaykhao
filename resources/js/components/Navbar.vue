@@ -204,9 +204,9 @@
                 <span class="material-symbols-rounded text-[21px]">{{ desktopSearchExpanded ? 'close' : 'search' }}</span>
               </button>
 
-              <div v-if="desktopSearchExpanded" class="absolute top-full right-0 w-[min(860px,calc(100vw-2rem))] pt-3 z-[60] animation-fade-slide">
+              <div v-if="desktopSearchExpanded" class="absolute top-full right-0 w-[min(700px,calc(100vw-2rem))] pt-3 z-[60] animation-fade-slide">
                 <div class="search-drop-card">
-                  <div class="relative flex items-center mb-5">
+                  <div class="relative flex items-center mb-4">
                     <span class="material-symbols-rounded absolute left-3 text-[18px] text-primary">search</span>
                     <input
                       ref="desktopSearchInput"
@@ -1515,15 +1515,15 @@ async function handleLogout() {
   top: calc(100% + 0.6rem);
   left: 50%;
   transform: translateX(-50%);
-  width: min(860px, calc(100vw - 2rem));
+  width: min(700px, calc(100vw - 2rem));
   z-index: 70;
 }
 .search-drop-card {
-  max-height: min(72vh, 46rem);
+  max-height: min(70vh, 38rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem 1.75rem 1.75rem;
-  border-radius: 1.5rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  border-radius: 1.25rem;
   border: 1px solid rgb(0 0 0 / 0.07);
   background: #fff;
 }

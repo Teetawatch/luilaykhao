@@ -34,14 +34,14 @@
         <img v-if="tripCardImage(trip)" :src="tripCardImage(trip)" :alt="trip.title" loading="lazy" class="sdp-thumb sdp-thumb--sm" />
         <span v-else class="sdp-thumb sdp-thumb--sm sdp-thumb--empty"><span class="material-symbols-rounded icon-20">image</span></span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-bold text-text-dark" v-html="highlight(trip.title)"></span>
-          <span class="block truncate text-[13px] text-text-muted">{{ trip.is_international ? trip.country_label || trip.location : trip.location }}</span>
+          <span class="block truncate text-[14px] font-bold text-text-dark" v-html="highlight(trip.title)"></span>
+          <span class="block truncate text-[12.5px] text-text-muted">{{ trip.is_international ? trip.country_label || trip.location : trip.location }}</span>
         </span>
         <span v-if="trip.min_price || trip.price_per_person" class="sdp-price">
           {{ $t('฿{money}', { money: money(trip.min_price || trip.price_per_person) }) }}
         </span>
       </router-link>
-      <p v-if="!liveLoading && liveDone && !liveResults.length" class="px-4 py-5 text-center text-[14px] text-text-muted">
+      <p v-if="!liveLoading && liveDone && !liveResults.length" class="px-4 py-4 text-center text-[13px] text-text-muted">
         {{ $t('ยังไม่เจอทริปที่ตรงกับ “{term}” — กดค้นหาเพื่อดูผลทั้งหมด', { term }) }}
       </p>
     </template>
@@ -52,7 +52,7 @@
         <div class="sdp-head">
           <h3 class="sdp-title">{{ $t('ประวัติการค้นหา') }}</h3>
           <button type="button" class="sdp-icon-btn" :aria-label="$t('ล้างประวัติการค้นหา')" @click="clearHistory">
-            <span class="material-symbols-rounded icon-22">delete</span>
+            <span class="material-symbols-rounded icon-20">delete</span>
           </button>
         </div>
         <div class="sdp-chips">
@@ -71,18 +71,18 @@
           <button
             v-if="chipsOverflow || chipsOpen"
             type="button"
-            class="sdp-icon-btn mt-1"
+            class="sdp-icon-btn"
             :aria-label="chipsOpen ? $t('ย่อ') : $t('ดูทั้งหมด')"
             :aria-expanded="chipsOpen"
             @click="chipsOpen = !chipsOpen"
           >
-            <span class="material-symbols-rounded icon-28 transition-transform" :class="{ 'rotate-180': chipsOpen }">expand_more</span>
+            <span class="material-symbols-rounded icon-22 transition-transform" :class="{ 'rotate-180': chipsOpen }">expand_more</span>
           </button>
         </div>
       </section>
 
       <div v-if="loading && !loaded" class="grid gap-4 md:grid-cols-2 mt-2">
-        <span v-for="n in 2" :key="n" class="block h-72 rounded-2xl bg-sand animate-pulse"></span>
+        <span v-for="n in 2" :key="n" class="block h-56 rounded-2xl bg-sand animate-pulse"></span>
       </div>
 
       <div v-else-if="mostSearched.length || trending.length" class="sdp-boards" :class="{ 'sdp-boards--two': mostSearched.length && trending.length && !stacked }">
@@ -101,8 +101,8 @@
             </span>
             <span class="min-w-0 flex-1">
               <span class="sdp-rank-title">{{ trip.title }}</span>
-              <span class="mt-1 flex items-baseline gap-3">
-                <span class="min-w-0 flex-1 truncate text-[14px] text-text-muted">{{ trip.location }}</span>
+              <span class="mt-0.5 flex items-baseline gap-3">
+                <span class="min-w-0 flex-1 truncate text-[12.5px] text-text-muted">{{ trip.location }}</span>
                 <span v-if="trip.price" class="sdp-price">{{ $t('฿{money}', { money: money(trip.price) }) }}</span>
               </span>
             </span>
@@ -124,7 +124,7 @@
             </span>
             <span class="min-w-0 flex-1">
               <span class="sdp-rank-title">{{ place.name }}</span>
-              <span class="mt-1 block truncate text-[14px] text-text-muted">
+              <span class="mt-0.5 block truncate text-[12.5px] text-text-muted">
                 {{ place.from_price
                   ? $t('{count} ทริป · เริ่มต้น ฿{from}', { count: place.trips, from: money(place.from_price) })
                   : $t('{count} ทริป', { count: place.trips }) }}
@@ -289,24 +289,24 @@ onBeforeUnmount(() => {
 }
 
 .sdp-section + .sdp-section {
-  margin-top: 1.75rem;
+  margin-top: 1.25rem;
 }
 .sdp-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 0.875rem;
+  margin-bottom: 0.625rem;
 }
 .sdp-title {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--color-text-dark);
 }
 .sdp-icon-btn {
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -323,21 +323,21 @@ onBeforeUnmount(() => {
 .sdp-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
-/* แถวเดียว: ความสูงชิป (2.5rem) — ที่เหลือซ่อนไว้จนกดลูกศร */
+/* แถวเดียว: ความสูงชิป (2rem) — ที่เหลือซ่อนไว้จนกดลูกศร */
 .sdp-chips--clamped {
-  max-height: 2.5rem;
+  max-height: 2rem;
   overflow: hidden;
 }
 .sdp-chip {
-  height: 2.5rem;
-  max-width: 16rem;
-  padding: 0 1rem;
+  height: 2rem;
+  max-width: 14rem;
+  padding: 0 0.8rem;
   border-radius: 9999px;
   background: rgb(0 0 0 / 0.045);
   color: var(--color-text-dark);
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -352,39 +352,39 @@ onBeforeUnmount(() => {
 /* ── การ์ดอันดับ ── */
 .sdp-boards {
   display: grid;
-  gap: 1rem;
-  margin-top: 1.75rem;
+  gap: 0.875rem;
+  margin-top: 1.25rem;
 }
 @media (min-width: 768px) {
   .sdp-boards--two {
     grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
+    gap: 1rem;
   }
 }
 .sdp-board {
   border: 1px solid rgb(0 0 0 / 0.07);
-  border-radius: 1.25rem;
-  padding: 1.1rem 1rem 0.5rem;
+  border-radius: 1rem;
+  padding: 0.8rem 0.75rem 0.4rem;
   /* หัวการ์ดไล่จากเสจของแบรนด์ลงขาว (แบบ Klook แต่สีเรา) */
-  background: linear-gradient(180deg, var(--color-accent-tint) 0, #fff 5.5rem);
+  background: linear-gradient(180deg, var(--color-accent-tint) 0, #fff 4.5rem);
 }
 .sdp-board-title {
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
   font-weight: 800;
   color: var(--color-text-dark);
-  padding: 0 0.25rem 0.75rem;
+  padding: 0 0.25rem 0.5rem;
 }
 
 .sdp-rank {
   display: flex;
   align-items: flex-start;
-  gap: 0.875rem;
-  padding: 0.5rem 0.25rem;
+  gap: 0.7rem;
+  padding: 0.375rem 0.25rem;
   border-radius: 0.875rem;
   transition: background-color 0.15s ease;
 }
 .sdp-rank + .sdp-rank {
-  margin-top: 0.25rem;
+  margin-top: 0.125rem;
 }
 .sdp-rank:hover {
   background: rgb(0 0 0 / 0.03);
@@ -397,9 +397,9 @@ onBeforeUnmount(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--color-text-dark);
   transition: color 0.15s ease;
 }
@@ -407,22 +407,22 @@ onBeforeUnmount(() => {
 .sdp-thumb-wrap {
   position: relative;
   flex-shrink: 0;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 0.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.625rem;
   overflow: hidden;
   background: var(--color-sand);
 }
 .sdp-thumb {
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   object-fit: cover;
   flex-shrink: 0;
-  border-radius: 0.75rem;
+  border-radius: 0.625rem;
 }
 .sdp-thumb--sm {
-  width: 3rem;
-  height: 3rem;
+  width: 2.5rem;
+  height: 2.5rem;
   background: var(--color-sand);
 }
 .sdp-thumb--empty {
@@ -435,23 +435,23 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 0;
   left: 0;
-  min-width: 1.375rem;
-  height: 1.5rem;
-  padding: 0 0.3rem;
+  min-width: 1.125rem;
+  height: 1.2rem;
+  padding: 0 0.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-bottom-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.4rem;
   background: var(--color-accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
 
 .sdp-price {
   flex-shrink: 0;
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--color-accent);
   font-variant-numeric: tabular-nums;
@@ -461,9 +461,9 @@ onBeforeUnmount(() => {
 .sdp-row {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.7rem;
   width: 100%;
-  padding: 0.5rem 0.75rem;
+  padding: 0.4rem 0.6rem;
   border-radius: 0.875rem;
   text-align: left;
   transition: background-color 0.15s ease;
@@ -472,13 +472,13 @@ onBeforeUnmount(() => {
   background: rgb(0 0 0 / 0.04);
 }
 .sdp-row--query {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-text-dark);
 }
 .sdp-row-ico {
-  width: 3rem;
-  height: 2.5rem;
+  width: 2.5rem;
+  height: 2.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
