@@ -20,7 +20,7 @@
         <button
           type="button"
           class="relative block w-full aspect-[4/3] overflow-hidden group"
-          @click="openLightbox(post)"
+          @click="openPost(post)"
         >
           <img
             :src="firstPhoto(post)"
@@ -66,8 +66,17 @@
             </div>
           </div>
 
+          <router-link
+            v-if="post.kind === 'story'"
+            :to="`/feed/${post.id}`"
+            class="flex-1 space-y-1"
+          >
+            <span class="text-[11px] font-bold text-[var(--color-primary)]">{{ $t('เรื่องเล่า') }}</span>
+            <p class="font-extrabold text-sm text-[var(--color-text-dark)] line-clamp-2">{{ post.title }}</p>
+            <p class="text-sm text-[var(--color-text-muted)] leading-relaxed line-clamp-2">{{ post.excerpt }}</p>
+          </router-link>
           <p
-            v-if="post.caption"
+            v-else-if="post.caption"
             class="text-sm text-[var(--color-text-dark)] leading-relaxed line-clamp-3 flex-1"
           >
             {{ post.caption }}
@@ -145,6 +154,7 @@
 import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { computed, ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import api from '../lib/axios';
 import TierBadge from './TierBadge.vue';
 
@@ -158,11 +168,12 @@ const page = ref(1);
 const lastPage = ref(1);
 const loadingMore = ref(false);
 const lightboxPost = ref(null);
+const router = useRouter();
 
 const hasMore = computed(() => page.value < lastPage.value);
 
 function firstPhoto(post) {
-  return post.photos?.[0]?.url || '';
+  return post.cover?.url || post.photos?.[0]?.url || '';
 }
 
 function timeAgo(value) {
@@ -178,6 +189,15 @@ function timeAgo(value) {
   const days = Math.floor(hours / 24);
   if (days < 7) return $t('{days} วันที่แล้ว', { days });
   return date.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** เรื่องเล่าเปิดหน้าเต็มของมัน โพสต์รูปเปิด lightbox แบบเดิม */
+function openPost(post) {
+  if (post.kind === 'story') {
+    router.push(`/feed/${post.id}`);
+    return;
+  }
+  openLightbox(post);
 }
 
 function openLightbox(post) {

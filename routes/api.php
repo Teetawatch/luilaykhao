@@ -240,6 +240,7 @@ Route::prefix('v1')->group(function () {
     // Trip posts / ฟีดรูปหลังทริป (public read — ฟีดรวม + ฟีดต่อทริป + คอมเมนต์)
     Route::middleware('throttle:api')->group(function () {
         Route::get('trip-posts', [TripPostController::class, 'index']);
+        Route::get('trip-posts/{postId}', [TripPostController::class, 'show'])->whereNumber('postId');
         Route::get('trips/{slug}/posts', [TripPostController::class, 'tripIndex']);
         Route::get('trip-posts/{postId}/comments', [TripPostController::class, 'comments']);
     });

@@ -8,10 +8,12 @@ use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Services\TripPostService;
 use App\Support\MediaDisk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -441,5 +443,170 @@ class TripPostTest extends TestCase
             ->assertJsonPath('meta.counts.hidden', 0);
 
         $this->assertNotNull($clean);
+    }
+
+    // ── เรื่องเล่า (story) ──────────────────────────────────────
+
+    private function storyText(): string
+    {
+        return 'เดินขึ้นยอดตอนตีสี่ ลมแรงมาก แต่พอพระอาทิตย์ขึ้นคือคุ้มทุกก้าว ทะเลหมอกเต็มหุบเลย';
+    }
+
+    private function postStory(User $user, Trip $trip, array $overrides = []): TestResponse
+    {
+        return $this->actingAs($user, 'sanctum')
+            ->post("/api/v1/trips/{$trip->slug}/posts", array_merge([
+                'kind' => 'story',
+                'title' => 'ทะเลหมอกที่รอคอย',
+                'images' => [
+                    UploadedFile::fake()->image('a.jpg', 1200, 800),
+                    UploadedFile::fake()->image('b.jpg', 800, 1200),
+                    UploadedFile::fake()->image('c.jpg', 800, 800),
+                ],
+                'cover_index' => 1,
+                'place_name' => '  จุดชมวิว   ผาหล่มสัก ',
+                'blocks' => json_encode([
+                    ['type' => 'photo', 'photo' => 1],
+                    ['type' => 'text', 'text' => "  {$this->storyText()}\r\n\r\n\r\n\r\nวันที่สองฝนตก  "],
+                    ['type' => 'photo', 'photo' => 0, 'caption' => 'เต็นท์ของเรา'],
+                    ['type' => 'text', 'text' => '   '],
+                    ['type' => 'photo', 'photo' => 0],
+                    ['type' => 'photo', 'photo' => 9],
+                ]),
+            ], $overrides), ['Accept' => 'application/json']);
+    }
+
+    public function test_traveler_publishes_a_story_with_cleaned_blocks(): void
+    {
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+
+        $response = $this->postStory($user, $trip)->assertCreated()
+            ->assertJsonPath('data.kind', 'story')
+            ->assertJsonPath('data.title', 'ทะเลหมอกที่รอคอย')
+            ->assertJsonPath('data.place_name', 'จุดชมวิว ผาหล่มสัก')
+            ->assertJsonCount(3, 'data.photos');
+
+        $post = TripPost::findOrFail($response->json('data.id'));
+        $this->assertSame(1, $post->cover_index);
+        // ว่าง/ซ้ำ/เกินจำนวนรูปถูกทิ้ง ขึ้นบรรทัดเกินถูกยุบ รูปที่ไม่ได้วางต่อท้ายให้
+        $this->assertSame([
+            ['type' => 'photo', 'photo' => 1],
+            ['type' => 'text', 'text' => $this->storyText()."\n\nวันที่สองฝนตก"],
+            ['type' => 'photo', 'photo' => 0, 'caption' => 'เต็นท์ของเรา'],
+            ['type' => 'photo', 'photo' => 2],
+        ], $post->blocks);
+
+        // รูปปกเป็นบล็อกแรก → หน้าเรื่องเล่าไม่โชว์ซ้ำใต้รูปหัว
+        $blocks = $response->json('data.blocks');
+        $this->assertSame('text', $blocks[0]['type']);
+        $this->assertSame('เต็นท์ของเรา', $blocks[1]['caption']);
+        $this->assertNotEmpty($blocks[1]['url']);
+        $this->assertSame($response->json('data.photos.1.url'), $response->json('data.cover.url'));
+        $this->assertStringEndsWith('/feed/'.$post->id, $response->json('data.share_url'));
+    }
+
+    public function test_story_needs_a_title_and_enough_text(): void
+    {
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+
+        $this->postStory($user, $trip, ['title' => ''])->assertStatus(422);
+        $this->postStory($user, $trip, ['title' => 'สั้น'])->assertCreated();
+        $this->postStory($user, $trip, [
+            'blocks' => json_encode([['type' => 'text', 'text' => 'สนุกมาก']]),
+        ])->assertStatus(422)->assertJsonPath('message', 'เล่าเรื่องอย่างน้อย 50 ตัวอักษร');
+        $this->postStory($user, $trip, ['blocks' => 'not json'])->assertStatus(422);
+        $this->assertSame(1, TripPost::count());
+    }
+
+    public function test_story_allows_more_photos_than_a_moment(): void
+    {
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+        $images = array_map(fn ($i) => UploadedFile::fake()->image("p{$i}.jpg", 400, 300), range(1, 8));
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/v1/trips/{$trip->slug}/posts", ['images' => $images])
+            ->assertStatus(422);
+
+        $this->postStory($user, $trip, ['images' => $images])
+            ->assertCreated()
+            ->assertJsonCount(8, 'data.photos');
+    }
+
+    public function test_story_text_goes_through_the_content_filter(): void
+    {
+        config()->set('moderation.blocked_words.th', ['คำต้องห้ามทดสอบ']);
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+
+        $this->postStory($user, $trip, [
+            'blocks' => json_encode([['type' => 'text', 'text' => $this->storyText().' คำต้องห้ามทดสอบ']]),
+        ])->assertStatus(422);
+        $this->assertSame(0, TripPost::count());
+    }
+
+    public function test_single_post_is_public_and_hidden_posts_only_reach_their_owner(): void
+    {
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+        $id = $this->postStory($user, $trip)->json('data.id');
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/trip-posts/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.title', 'ทะเลหมอกที่รอคอย')
+            ->assertJsonPath('data.liked_by_me', false);
+
+        app(TripPostService::class)->hide(TripPost::findOrFail($id));
+
+        $this->getJson("/api/v1/trip-posts/{$id}")->assertNotFound();
+        $this->actingAs($user, 'sanctum')
+            ->getJson("/api/v1/trip-posts/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'hidden');
+    }
+
+    public function test_feed_filters_by_kind_province_and_excludes_a_post(): void
+    {
+        $trip = $this->makeTrip();
+        $trip->update(['province' => 'loei']);
+        $other = $this->makeTrip('other-trip');
+        $other->update(['province' => 'tak']);
+        [$user] = $this->makeTraveler($trip);
+        [$otherUser] = $this->makeTraveler($other);
+
+        $moment = $this->makePost($user, $trip);
+        $story = $this->postStory($user, $trip)->json('data.id');
+        $this->makePost($otherUser, $other);
+
+        $this->getJson('/api/v1/trip-posts?kind=story')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $story)
+            // ฟีดส่งแค่คำโปรย ไม่ส่งเนื้อหาทั้งเรื่อง
+            ->assertJsonMissingPath('data.0.blocks');
+
+        $this->getJson('/api/v1/trip-posts?province=loei')
+            ->assertOk()->assertJsonCount(2, 'data');
+
+        $this->getJson("/api/v1/trips/{$trip->slug}/posts?exclude={$story}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $moment->id);
+    }
+
+    public function test_shared_story_link_unfurls_with_its_own_title_and_text(): void
+    {
+        $trip = $this->makeTrip();
+        [$user] = $this->makeTraveler($trip);
+        $id = $this->postStory($user, $trip)->json('data.id');
+        $this->app['auth']->forgetGuards();
+
+        $html = $this->get("/feed/{$id}")->assertOk()->getContent();
+        $this->assertStringContainsString('<meta property="og:title" content="ทะเลหมอกที่รอคอย', $html);
+        $this->assertStringContainsString('BlogPosting', $html);
+        $this->assertStringContainsString('ทะเลหมอกเต็มหุบเลย', $html);
+
+        app(TripPostService::class)->hide(TripPost::findOrFail($id));
+        $html = $this->get("/feed/{$id}")->assertOk()->getContent();
+        $this->assertStringNotContainsString('ทะเลหมอกที่รอคอย', $html);
     }
 }

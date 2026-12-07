@@ -16,6 +16,9 @@
              the links below are the whole point of the shell there, while here
              they are the footer under something worth reading. --}}
         @include('partials.boot-trip', ['shell' => \App\Support\TripShell::for($shellTrip)])
+    @elseif (isset($shellPost))
+        {{-- เรื่องเล่า/โพสต์ที่ถูกแชร์ — พิมพ์เนื้อหาจริงให้ crawler ที่ไม่รัน JS --}}
+        @include('partials.boot-post', ['post' => $shellPost])
     @elseif (isset($shellCalendar))
         {{-- หน้าปฏิทินพิมพ์รอบของเดือนนั้นออกมาเลย ด้วยเหตุผลเดียวกับหน้าทริป --}}
         @include('partials.boot-calendar', ['shell' => \App\Support\CalendarShell::present($shellCalendar)])

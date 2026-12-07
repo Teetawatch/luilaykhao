@@ -22,7 +22,27 @@ use Illuminate\Support\Facades\Log;
  */
 class TripPostService
 {
+    /** โพสต์สั้น (moment) */
     public const MAX_PHOTOS = 6;
+
+    /** เรื่องเล่า (story) */
+    public const MAX_STORY_PHOTOS = 20;
+
+    public const TITLE_MIN_CHARS = 4;
+
+    public const TITLE_MAX_CHARS = 150;
+
+    public const STORY_MAX_BLOCKS = 80;
+
+    public const STORY_BLOCK_MAX_CHARS = 4000;
+
+    public const STORY_MIN_CHARS = 50;
+
+    public const STORY_MAX_CHARS = 20000;
+
+    public const PHOTO_CAPTION_MAX_CHARS = 200;
+
+    public const PLACE_MAX_CHARS = 120;
 
     /**
      * โพสต์ได้เฉพาะคนที่เคยเดินทางทริปนี้จริง: มี booking confirmed
@@ -47,12 +67,18 @@ class TripPostService
     }
 
     /**
-     * สร้างโพสต์ใหม่ — เก็บรูปขึ้น storage (R2) แล้วขึ้นฟีดทันที
+     * สร้างโพสต์สั้น (รูป + แคปชัน) — เก็บรูปขึ้น storage (R2) แล้วขึ้นฟีดทันที
      *
      * @param  list<UploadedFile>  $images
      */
-    public function create(User $user, Trip $trip, array $images, ?string $caption, ?int $scheduleId = null): TripPost
-    {
+    public function create(
+        User $user,
+        Trip $trip,
+        array $images,
+        ?string $caption,
+        ?int $scheduleId = null,
+        ?string $placeName = null,
+    ): TripPost {
         if (! $this->canPost($user, $trip)) {
             throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้เท่านั้น');
         }
@@ -61,33 +87,135 @@ class TripPostService
             throw new \Exception('กรุณาแนบรูป 1-'.self::MAX_PHOTOS.' รูป');
         }
 
-        $disk = MediaDisk::name();
-        $photos = [];
+        return TripPost::create([
+            'trip_id' => $trip->id,
+            // ผูกกับรอบที่เดินทางล่าสุดของผู้โพสต์ ถ้าไม่ได้ระบุมา
+            'schedule_id' => $scheduleId ?? $this->latestTraveledScheduleId($user, $trip),
+            'user_id' => $user->id,
+            'kind' => TripPost::KIND_MOMENT,
+            'caption' => $caption !== null && trim($caption) !== '' ? trim($caption) : null,
+            'photos' => $this->storePhotos($images),
+            'place_name' => $this->cleanPlace($placeName),
+            'status' => TripPost::STATUS_PUBLISHED,
+        ]);
+    }
 
-        foreach ($images as $image) {
-            $path = $image->store('trip-posts/'.date('Y/m'), $disk);
-            [$width, $height] = $this->imageSize($image);
-
-            $photos[] = [
-                'disk' => $disk,
-                'path' => $path,
-                'url' => MediaDisk::url($path),
-                'width' => $width,
-                'height' => $height,
-            ];
+    /**
+     * สร้างเรื่องเล่า — หัวข้อ + บล็อกข้อความ/รูปเรียงตามที่ผู้เขียนจัด
+     * ตรวจทุกอย่างก่อนอัปโหลดรูป จะได้ไม่มีไฟล์ค้างบน storage เมื่อข้อมูลไม่ผ่าน
+     *
+     * @param  list<UploadedFile>  $images
+     * @param  array<int, mixed>  $blocks  [{type: text, text} | {type: photo, photo: index, caption?}]
+     */
+    public function createStory(
+        User $user,
+        Trip $trip,
+        array $images,
+        string $title,
+        array $blocks,
+        ?int $coverIndex = null,
+        ?string $placeName = null,
+        ?int $scheduleId = null,
+    ): TripPost {
+        if (! $this->canPost($user, $trip)) {
+            throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้เท่านั้น');
         }
 
-        // ผูกกับรอบที่เดินทางล่าสุดของผู้โพสต์ ถ้าไม่ได้ระบุมา
-        $scheduleId ??= $this->latestTraveledScheduleId($user, $trip);
+        if ($images === [] || count($images) > self::MAX_STORY_PHOTOS) {
+            throw new \Exception('กรุณาแนบรูป 1-'.self::MAX_STORY_PHOTOS.' รูป');
+        }
+
+        $title = trim((string) preg_replace('/\s+/u', ' ', $title));
+        if (mb_strlen($title) < self::TITLE_MIN_CHARS) {
+            throw new \Exception('กรุณาตั้งหัวข้อเรื่องเล่าอย่างน้อย '.self::TITLE_MIN_CHARS.' ตัวอักษร');
+        }
+        if (mb_strlen($title) > self::TITLE_MAX_CHARS) {
+            throw new \Exception('หัวข้อยาวเกิน '.self::TITLE_MAX_CHARS.' ตัวอักษร');
+        }
+
+        $clean = $this->normalizeBlocks($blocks, count($images));
+        $cover = $coverIndex !== null && $coverIndex >= 0 && $coverIndex < count($images) ? $coverIndex : 0;
 
         return TripPost::create([
             'trip_id' => $trip->id,
-            'schedule_id' => $scheduleId,
+            'schedule_id' => $scheduleId ?? $this->latestTraveledScheduleId($user, $trip),
             'user_id' => $user->id,
-            'caption' => $caption !== null ? trim($caption) : null,
-            'photos' => $photos,
+            'kind' => TripPost::KIND_STORY,
+            'title' => $title,
+            'blocks' => $clean,
+            'photos' => $this->storePhotos($images),
+            'cover_index' => $cover,
+            'place_name' => $this->cleanPlace($placeName),
             'status' => TripPost::STATUS_PUBLISHED,
         ]);
+    }
+
+    /**
+     * ทำความสะอาดบล็อกเรื่องเล่า — ตัดช่องว่าง ทิ้งบล็อกว่าง ตรวจความยาว
+     * รูปที่อัปโหลดมาแต่ไม่ได้วางในเนื้อหาจะต่อท้ายให้ (ยกเว้นรูปที่ซ้ำ) จะได้ไม่มีรูปหาย
+     *
+     * @param  array<int, mixed>  $blocks
+     * @return list<array<string, mixed>>
+     */
+    public function normalizeBlocks(array $blocks, int $photoCount): array
+    {
+        if (count($blocks) > self::STORY_MAX_BLOCKS) {
+            throw new \Exception('เรื่องเล่ามีได้ไม่เกิน '.self::STORY_MAX_BLOCKS.' ช่วง');
+        }
+
+        $clean = [];
+        $used = [];
+        $totalChars = 0;
+
+        foreach ($blocks as $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+
+            if (($block['type'] ?? null) === 'text') {
+                $text = str_replace(["\r\n", "\r"], "\n", (string) ($block['text'] ?? ''));
+                $text = trim((string) preg_replace("/\n{3,}/u", "\n\n", $text));
+                if ($text === '') {
+                    continue;
+                }
+                if (mb_strlen($text) > self::STORY_BLOCK_MAX_CHARS) {
+                    throw new \Exception('ย่อหน้ายาวเกิน '.number_format(self::STORY_BLOCK_MAX_CHARS).' ตัวอักษร ลองแบ่งเป็นหลายย่อหน้า');
+                }
+                $totalChars += mb_strlen($text);
+                $clean[] = ['type' => 'text', 'text' => $text];
+
+                continue;
+            }
+
+            if (($block['type'] ?? null) === 'photo') {
+                $index = filter_var($block['photo'] ?? null, FILTER_VALIDATE_INT);
+                if ($index === false || $index < 0 || $index >= $photoCount || isset($used[$index])) {
+                    continue;
+                }
+                $used[$index] = true;
+                $caption = trim((string) ($block['caption'] ?? ''));
+                $clean[] = array_filter([
+                    'type' => 'photo',
+                    'photo' => $index,
+                    'caption' => $caption !== '' ? mb_substr($caption, 0, self::PHOTO_CAPTION_MAX_CHARS) : null,
+                ], fn ($value) => $value !== null);
+            }
+        }
+
+        if ($totalChars < self::STORY_MIN_CHARS) {
+            throw new \Exception('เล่าเรื่องอย่างน้อย '.self::STORY_MIN_CHARS.' ตัวอักษร');
+        }
+        if ($totalChars > self::STORY_MAX_CHARS) {
+            throw new \Exception('เรื่องเล่ายาวเกิน '.number_format(self::STORY_MAX_CHARS).' ตัวอักษร');
+        }
+
+        for ($i = 0; $i < $photoCount; $i++) {
+            if (! isset($used[$i])) {
+                $clean[] = ['type' => 'photo', 'photo' => $i];
+            }
+        }
+
+        return $clean;
     }
 
     /**
@@ -240,24 +368,33 @@ class TripPostService
     /**
      * payload โพสต์สำหรับ API — ข้อมูลผู้โพสต์ รูป ยอดไลก์/คอมเมนต์
      * และสถานะของผู้ที่กำลังดู (ไลก์แล้วหรือยัง / ลบได้ไหม)
+     * $detail = true แนบเนื้อหาเรื่องเล่าทั้งเรื่อง (blocks) — ฟีดส่งแค่คำโปรย
      */
-    public function present(TripPost $post, ?int $viewerId = null): array
+    public function present(TripPost $post, ?int $viewerId = null, bool $detail = false): array
     {
         $user = $post->relationLoaded('user') ? $post->user : $post->user()->first();
         $trip = $post->relationLoaded('trip') ? $post->trip : $post->trip()->first();
+        $photos = collect($post->photos ?? [])->values()->map(fn ($p) => [
+            'url' => $p['url'] ?? null,
+            'width' => $p['width'] ?? null,
+            'height' => $p['height'] ?? null,
+        ]);
+        $cover = $photos->get($post->cover_index) ?? $photos->first();
 
-        return [
+        $payload = [
             'id' => $post->id,
+            'kind' => $post->kind ?: TripPost::KIND_MOMENT,
+            'title' => $post->title,
             'caption' => $post->caption,
-            'photos' => collect($post->photos ?? [])->map(fn ($p) => [
-                'url' => $p['url'] ?? null,
-                'width' => $p['width'] ?? null,
-                'height' => $p['height'] ?? null,
-            ])->values()->all(),
+            'excerpt' => $post->excerpt(),
+            'place_name' => $post->place_name,
+            'cover' => $cover,
+            'photos' => $photos->all(),
             'likes_count' => $post->likes_count,
             'comments_count' => $post->comments_count,
             'status' => $post->status,
             'created_at' => $post->created_at?->toISOString(),
+            'share_url' => url('/feed/'.$post->id),
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->nickname ?: $user->name,
@@ -267,13 +404,56 @@ class TripPostService
             'trip' => $trip ? [
                 'id' => $trip->id,
                 'slug' => $trip->slug,
-                'title' => $trip->title,
+                'title' => $trip->tr('title'),
+                'province' => $trip->province,
             ] : null,
             'liked_by_me' => $viewerId !== null && $post->relationLoaded('likes')
                 ? $post->likes->contains('user_id', $viewerId)
                 : false,
             'is_mine' => $viewerId !== null && $post->user_id === $viewerId,
         ];
+
+        if ($detail) {
+            $payload['blocks'] = $this->presentBlocks($post, $photos->all());
+        }
+
+        return $payload;
+    }
+
+    /**
+     * บล็อกเรื่องเล่าพร้อม URL รูป — รูปปกที่ผู้เขียนวางไว้เป็นบล็อกแรกถูกตัดออก
+     * เพราะหน้าเรื่องเล่าโชว์รูปปกเต็มหัวอยู่แล้ว (จะได้ไม่เห็นรูปเดียวกันซ้ำติดกัน)
+     *
+     * @param  list<array<string, mixed>>  $photos
+     * @return list<array<string, mixed>>
+     */
+    private function presentBlocks(TripPost $post, array $photos): array
+    {
+        if (! $post->isStory()) {
+            return [];
+        }
+
+        $blocks = array_values($post->blocks ?? []);
+        $first = $blocks[0] ?? null;
+        if (is_array($first) && ($first['type'] ?? null) === 'photo' && (int) ($first['photo'] ?? -1) === (int) $post->cover_index) {
+            array_shift($blocks);
+        }
+
+        $out = [];
+        foreach ($blocks as $block) {
+            if (($block['type'] ?? null) === 'text') {
+                $out[] = ['type' => 'text', 'text' => (string) ($block['text'] ?? '')];
+            } elseif (($block['type'] ?? null) === 'photo' && isset($photos[(int) $block['photo']])) {
+                $out[] = [
+                    'type' => 'photo',
+                    'photo' => (int) $block['photo'],
+                    ...$photos[(int) $block['photo']],
+                    'caption' => $block['caption'] ?? null,
+                ];
+            }
+        }
+
+        return $out;
     }
 
     public function presentComment(TripPostComment $comment, ?int $viewerId = null, ?TripPost $post = null): array
@@ -376,6 +556,40 @@ class TripPostService
         $trip = $post->relationLoaded('trip') ? $post->trip : $post->trip()->first();
 
         return $trip?->title ?? 'ทริป';
+    }
+
+    /**
+     * อัปโหลดรูปขึ้น media disk ตามลำดับที่ส่งมา (ลำดับนี้คือ index ที่บล็อกอ้างถึง)
+     *
+     * @param  list<UploadedFile>  $images
+     * @return list<array<string, mixed>>
+     */
+    private function storePhotos(array $images): array
+    {
+        $disk = MediaDisk::name();
+        $photos = [];
+
+        foreach (array_values($images) as $image) {
+            $path = $image->store('trip-posts/'.date('Y/m'), $disk);
+            [$width, $height] = $this->imageSize($image);
+
+            $photos[] = [
+                'disk' => $disk,
+                'path' => $path,
+                'url' => MediaDisk::url($path),
+                'width' => $width,
+                'height' => $height,
+            ];
+        }
+
+        return $photos;
+    }
+
+    private function cleanPlace(?string $place): ?string
+    {
+        $place = trim((string) preg_replace('/\s+/u', ' ', (string) $place));
+
+        return $place === '' ? null : mb_substr($place, 0, self::PLACE_MAX_CHARS);
     }
 
     /**

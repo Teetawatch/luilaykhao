@@ -278,7 +278,7 @@ class ModerationService
             ],
             'trip_post' => [
                 'exists' => true,
-                'excerpt' => (string) $target->caption,
+                'excerpt' => $target->isStory() ? trim($target->title.' — '.$target->excerpt(120)) : (string) $target->caption,
                 'image_url' => collect($target->photos ?? [])->first()['url'] ?? null,
                 'hidden' => ! $target->isPublished(),
                 'trip_id' => $target->trip_id,

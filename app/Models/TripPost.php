@@ -18,11 +18,20 @@ class TripPost extends Model
 
     public const STATUS_HIDDEN = 'hidden';
 
+    /** โพสต์สั้น — รูป + แคปชัน */
+    public const KIND_MOMENT = 'moment';
+
+    /** เรื่องเล่า — หัวข้อ + เนื้อหายาวสลับข้อความกับรูป */
+    public const KIND_STORY = 'story';
+
+    public const KINDS = [self::KIND_MOMENT, self::KIND_STORY];
+
     /** จำนวน report ที่ทำให้โพสต์ถูกซ่อนอัตโนมัติระหว่างรอแอดมินตรวจ */
     public const AUTO_HIDE_REPORTS = 5;
 
     protected $fillable = [
-        'trip_id', 'schedule_id', 'user_id', 'caption', 'photos',
+        'trip_id', 'schedule_id', 'user_id', 'kind', 'title', 'caption', 'blocks',
+        'photos', 'cover_index', 'place_name',
         'likes_count', 'comments_count', 'reports_count',
         'status', 'hidden_at', 'hidden_by',
     ];
@@ -31,6 +40,8 @@ class TripPost extends Model
     {
         return [
             'photos' => 'array',
+            'blocks' => 'array',
+            'cover_index' => 'integer',
             'likes_count' => 'integer',
             'comments_count' => 'integer',
             'reports_count' => 'integer',
@@ -90,5 +101,45 @@ class TripPost extends Model
     public function isPublished(): bool
     {
         return $this->status === self::STATUS_PUBLISHED;
+    }
+
+    public function isStory(): bool
+    {
+        return $this->kind === self::KIND_STORY;
+    }
+
+    /**
+     * รูปปก — เรื่องเล่าเลือกได้ โพสต์สั้นใช้รูปแรก
+     *
+     * @return array<string, mixed>|null
+     */
+    public function coverPhoto(): ?array
+    {
+        $photos = array_values($this->photos ?? []);
+
+        return $photos[$this->cover_index] ?? $photos[0] ?? null;
+    }
+
+    /** ข้อความทั้งหมดของโพสต์ (เรื่องเล่า = ทุกบล็อกข้อความต่อกัน) */
+    public function plainText(): string
+    {
+        if (! $this->isStory()) {
+            return trim((string) $this->caption);
+        }
+
+        return collect($this->blocks ?? [])
+            ->where('type', 'text')
+            ->pluck('text')
+            ->map(fn ($text) => trim((string) $text))
+            ->filter()
+            ->implode("\n\n");
+    }
+
+    /** ย่อหน้าแรก ๆ ไว้โชว์ในการ์ดฟีด / คำโปรยตอนแชร์ */
+    public function excerpt(int $length = 160): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $this->plainText()));
+
+        return mb_strlen($text) > $length ? rtrim(mb_substr($text, 0, $length - 1)).'…' : $text;
     }
 }

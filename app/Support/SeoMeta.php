@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Place;
 use App\Models\Stay;
 use App\Models\Trip;
+use App\Models\TripPost;
 use App\Models\TripSchedule;
 use Illuminate\Support\Str;
 
@@ -52,9 +53,14 @@ class SeoMeta
      *     extra: array<string, string>, json_ld: array<int, array<string, mixed>>
      * }
      */
-    public static function for(string $path, ?Trip $trip = null, ?array $calendar = null): array
+    public static function for(string $path, ?Trip $trip = null, ?array $calendar = null, ?TripPost $post = null): array
     {
         $path = '/'.trim($path, '/');
+
+        // โพสต์/เรื่องเล่าในฟีดนักเดินทาง — route หาโพสต์มาให้แล้ว (body ใช้ตัวเดียวกัน)
+        if ($post !== null) {
+            return self::post($post, $path);
+        }
 
         // ปฏิทินทริป — หน้าที่ถูกแปะในไลน์มากที่สุดรองจากหน้าทริป และเนื้อหาของมัน
         // เปลี่ยนทุกเดือน คำโปรยจึงต้องมาจากข้อมูลจริง ไม่ใช่ประโยคคงที่ใน config
@@ -180,6 +186,51 @@ class SeoMeta
                     'หน้าแรก' => url('/'),
                     'สถานที่ธรรมชาติในไทย' => url('/places'),
                     $place->name => $canonical,
+                ]),
+            ],
+        ]);
+    }
+
+    /**
+     * โพสต์ในฟีดนักเดินทาง — เรื่องเล่าที่ถูกแชร์ต้องขึ้นรูปปก หัวข้อ และคำโปรยจริง
+     */
+    private static function post(TripPost $post, string $path): array
+    {
+        $canonical = SiteLocale::url($path);
+        $heading = PostShell::heading($post);
+        $image = $post->coverPhoto()['url'] ?? null;
+        $tripTitle = (string) $post->trip?->tr('title');
+        $description = $post->excerpt(155)
+            ?: SiteLocale::text('รูปจริงจากทริป {trip} โดยคนที่ไปมาแล้ว', ['trip' => $tripTitle]);
+
+        return self::assemble([
+            'title' => $heading,
+            'description' => $description,
+            'canonical' => $canonical,
+            'image' => $image ?: self::fallbackImage(),
+            'image_alt' => $heading,
+            'type' => 'article',
+            'json_ld' => [
+                array_filter([
+                    '@context' => 'https://schema.org',
+                    '@type' => $post->isStory() ? 'BlogPosting' : 'SocialMediaPosting',
+                    'headline' => mb_substr($heading, 0, 110),
+                    'description' => $description,
+                    'image' => $image,
+                    'url' => $canonical,
+                    'datePublished' => $post->created_at?->toIso8601String(),
+                    'dateModified' => $post->updated_at?->toIso8601String(),
+                    'author' => ['@type' => 'Person', 'name' => PostShell::authorName($post)],
+                    'about' => $post->trip ? [
+                        '@type' => 'TouristTrip',
+                        'name' => $tripTitle,
+                        'url' => SiteLocale::url('/trips/'.$post->trip->slug),
+                    ] : null,
+                ]),
+                self::breadcrumbJsonLd([
+                    SiteLocale::text('หน้าแรก') => SiteLocale::url('/'),
+                    SiteLocale::text('ฟีดจากนักเดินทาง') => SiteLocale::url('/feed'),
+                    $heading => $canonical,
                 ]),
             ],
         ]);

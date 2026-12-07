@@ -313,6 +313,15 @@ const routes = [
       ogType: 'website'
     }
   },
+  {
+    // โพสต์/เรื่องเล่าเดี่ยว — ปลายทางของลิงก์ที่แชร์ (og ทำฝั่งเซิร์ฟเวอร์ใน SeoMeta)
+    path: '/feed/:id(\\d+)',
+    name: 'feed-post',
+    component: () => import('../pages/FeedPostPage.vue'),
+    meta: {
+      ogType: 'article'
+    }
+  },
 
   // ── ของสะสม/สถิติส่วนตัว ──
   { path: '/passport', name: 'passport', component: () => import('../pages/PassportPage.vue'), meta: { requiresAuth: true, title: 'สมุดสะสมการเดินทาง', robots: 'noindex, nofollow' } },

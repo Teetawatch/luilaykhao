@@ -3124,5 +3124,18 @@
   "ย่อ": "Show less",
   "ถูกค้นหามากที่สุด": "Most searched",
   "ปลายทางที่กำลังมาแรง": "Trending destinations",
-  "{count} ทริป": "{count} trips"
+  "{count} ทริป": "{count} trips",
+  "{name} เล่าทริป {trip}": "{name} on {trip}",
+  "กลับไปที่ฟีด": "Back to the feed",
+  "คัดลอกลิงก์ไม่สำเร็จ": "Couldn't copy the link",
+  "ดูทริปนี้": "See this trip",
+  "รูปจริงจากทริป {trip} โดยคนที่ไปมาแล้ว": "Real photos from {trip}, by people who went",
+  "รูปและเรื่องเล่าจากคนที่ไปมาแล้วจริง ไม่ได้ผ่านการคัดของทีมงาน": "Photos and stories from people who actually went, not picked by our team",
+  "เข้าสู่ระบบเพื่อกดถูกใจ": "Sign in to like posts",
+  "เรื่องเล่า": "Story",
+  "เลื่อนดูรูปถัดไป": "Swipe for more",
+  "เล่าจากทริป": "Told from the trip",
+  "เล่าจากทริปเดียวกัน": "More from this trip",
+  "โพสต์อาจถูกลบหรือซ่อนไปแล้ว": "It may have been deleted or hidden.",
+  "ไม่พบโพสต์นี้": "Post not found"
 }

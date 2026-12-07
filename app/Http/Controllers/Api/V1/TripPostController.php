@@ -45,40 +45,106 @@ class TripPostController extends Controller
     }
 
     /**
-     * โพสต์รูปเข้าฟีดของทริป (multipart: images[] 1-6 รูป + caption)
+     * โพสต์เข้าฟีดของทริป (multipart)
+     * - kind=moment (ค่าเริ่มต้น): images[] 1-6 รูป + caption
+     * - kind=story: images[] 1-20 รูป + title + blocks (JSON string) + cover_index
+     * ทั้งสองแบบแนบ place_name ได้
      */
     public function store(Request $request, string $slug): JsonResponse
     {
+        $isStory = $request->input('kind') === TripPost::KIND_STORY;
+
         $request->validate([
-            'images' => ['required', 'array', 'min:1', 'max:'.TripPostService::MAX_PHOTOS],
+            'kind' => ['nullable', 'in:'.implode(',', TripPost::KINDS)],
+            'images' => ['required', 'array', 'min:1', 'max:'.($isStory ? TripPostService::MAX_STORY_PHOTOS : TripPostService::MAX_PHOTOS)],
             'images.*' => ['image', 'max:8192'],
             'caption' => ['nullable', 'string', 'max:1000'],
+            'title' => [$isStory ? 'required' : 'nullable', 'string', 'max:'.TripPostService::TITLE_MAX_CHARS],
+            // multipart ส่ง array ซ้อนไม่สะดวก แอปจึงส่ง blocks เป็น JSON string
+            'blocks' => [$isStory ? 'required' : 'nullable', 'string', 'max:200000'],
+            'cover_index' => ['nullable', 'integer', 'min:0'],
+            'place_name' => ['nullable', 'string', 'max:'.TripPostService::PLACE_MAX_CHARS],
         ]);
 
-        if ($blocked = $this->filter->check($request->input('caption'))) {
-            return $this->error($blocked, 422);
+        $blocks = [];
+        if ($isStory) {
+            $decoded = json_decode((string) $request->input('blocks'), true);
+            if (! is_array($decoded)) {
+                return $this->error('รูปแบบเนื้อหาเรื่องเล่าไม่ถูกต้อง', 422);
+            }
+            $blocks = array_values($decoded);
+        }
+
+        $texts = [
+            $request->input('caption'),
+            $request->input('title'),
+            $request->input('place_name'),
+            ...collect($blocks)->map(fn ($b) => is_array($b) ? ($b['text'] ?? $b['caption'] ?? null) : null)->all(),
+        ];
+        foreach ($texts as $text) {
+            if ($blocked = $this->filter->check(is_string($text) ? $text : null)) {
+                return $this->error($blocked, 422);
+            }
         }
 
         $trip = Trip::where('slug', $slug)->firstOrFail();
 
         try {
-            $post = $this->posts->create(
-                $request->user(),
-                $trip,
-                $request->file('images', []),
-                $request->input('caption'),
-            );
+            $post = $isStory
+                ? $this->posts->createStory(
+                    $request->user(),
+                    $trip,
+                    $request->file('images', []),
+                    (string) $request->input('title'),
+                    $blocks,
+                    $request->filled('cover_index') ? (int) $request->input('cover_index') : null,
+                    $request->input('place_name'),
+                )
+                : $this->posts->create(
+                    $request->user(),
+                    $trip,
+                    $request->file('images', []),
+                    $request->input('caption'),
+                    null,
+                    $request->input('place_name'),
+                );
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }
 
-        $post->load(['user:id,name,nickname,avatar', 'trip:id,slug,title']);
+        $post->load(['user:id,name,nickname,avatar', 'trip:id,slug,title,province']);
 
         return $this->success(
-            $this->posts->present($post, $request->user()->id),
-            'โพสต์รูปขึ้นฟีดแล้ว',
+            $this->posts->present($post, $request->user()->id, true),
+            $isStory ? 'เผยแพร่เรื่องเล่าแล้ว' : 'โพสต์รูปขึ้นฟีดแล้ว',
             201,
         );
+    }
+
+    /**
+     * โพสต์เดียว (หน้าเรื่องเล่า / ลิงก์ที่แชร์) — สาธารณะ
+     * เจ้าของยังเปิดโพสต์ตัวเองที่ถูกซ่อนได้ คนอื่นเห็นเฉพาะที่เผยแพร่อยู่
+     */
+    public function show(Request $request, int $postId): JsonResponse
+    {
+        $viewer = auth('sanctum')->user();
+
+        $post = TripPost::query()
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
+            ->when($viewer, fn ($q) => $q->with(['likes' => fn ($l) => $l->where('user_id', $viewer->id)]))
+            ->findOrFail($postId);
+
+        $isMine = $viewer !== null && $post->user_id === $viewer->id;
+        if (! $post->isPublished() && ! $isMine) {
+            return $this->error('ไม่พบโพสต์นี้', 404);
+        }
+
+        // บล็อกกันแล้ว = มองไม่เห็นกันทั้งสองทาง เหมือนในฟีด
+        if (in_array($post->user_id, $this->moderation->hiddenAuthorIds($viewer), true)) {
+            return $this->error('ไม่พบโพสต์นี้', 404);
+        }
+
+        return $this->success($this->posts->present($post, $viewer?->id, true));
     }
 
     /**
@@ -211,7 +277,7 @@ class TripPostController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         $query = TripPost::query()
-            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title'])
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
             ->when($request->input('status'), fn ($q, $status) => $q->where('status', $status));
 
         // โฟกัสงาน moderation: เฉพาะที่ถูกรายงาน เรียงตามจำนวนรายงานมากสุดก่อน
@@ -275,9 +341,19 @@ class TripPostController extends Controller
         $blocked = $this->moderation->hiddenAuthorIds($viewer);
 
         $query = TripPost::published()
-            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title'])
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
             ->when($trip, fn ($q) => $q->where('trip_id', $trip->id))
             ->when($blocked, fn ($q) => $q->whereNotIn('user_id', $blocked))
+            ->when(
+                in_array($request->input('kind'), TripPost::KINDS, true),
+                fn ($q) => $q->where('kind', $request->input('kind')),
+            )
+            ->when(
+                is_string($request->input('province')) && $request->input('province') !== '',
+                fn ($q) => $q->whereHas('trip', fn ($t) => $t->where('province', $request->input('province'))),
+            )
+            // หน้าโพสต์เดี่ยวโชว์ "เรื่องอื่นจากทริปนี้" — ไม่เอาตัวเองซ้ำ
+            ->when($request->integer('exclude') > 0, fn ($q) => $q->whereKeyNot($request->integer('exclude')))
             ->latest('id');
 
         if ($viewer) {

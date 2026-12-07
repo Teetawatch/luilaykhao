@@ -37,6 +37,7 @@ use App\Support\CalendarShell;
 use App\Support\HomeFeaturedShell;
 use App\Support\MediaDisk;
 use App\Support\PageTrip;
+use App\Support\PostShell;
 use App\Support\SeoMeta;
 use App\Support\SiteLocale;
 use Illuminate\Support\Facades\Route;
@@ -216,6 +217,8 @@ Route::get('/.well-known/apple-app-site-association', function () {
                     '/gift/*', '/reset-password*', '/handover/*', '/voucher/*', '/join/*',
                     // /qr-login/*: QR เข้าสู่ระบบบนคอมพิวเตอร์ — สแกนด้วยกล้องแล้วเปิดหน้ายืนยันในแอป
                     '/qr-login/*',
+                    // /feed/*: โพสต์/เรื่องเล่าในฟีดนักเดินทางที่ถูกแชร์ — มีแอปก็อ่านในแอป
+                    '/feed/*',
                     config('app.claim_opens_app') ? '/claim/*' : null,
                 ])),
             ]],
@@ -494,8 +497,10 @@ Route::get('/{any?}', function (?string $any = null) {
     // ปฏิทินทริปก็เป็นหน้าที่ body ไม่เหมือนหน้าอื่นเช่นกัน และเนื้อหาของมันเปลี่ยน
     // ทุกเดือน จึงประกอบที่นี่ครั้งเดียวแล้วส่งให้ทั้ง <head> และ body ใช้ร่วมกัน
     $calendar = $trip ? null : CalendarShell::forPath($path);
+    // โพสต์เดี่ยวในฟีดนักเดินทาง (/feed/{id}) — ลิงก์เรื่องเล่าที่ถูกแชร์ต่อ
+    $post = $trip || $calendar ? null : PostShell::forPath($path);
 
-    $seo = SeoMeta::for($path, $trip, $calendar);
+    $seo = SeoMeta::for($path, $trip, $calendar, $post);
     $seo['canonical'] = SiteLocale::url($path);
 
     return view('app', array_filter([
@@ -504,9 +509,10 @@ Route::get('/{any?}', function (?string $any = null) {
         // Absent rather than null: the shell switches on @isset.
         'shellTrip' => $trip,
         'shellCalendar' => $calendar,
+        'shellPost' => $post,
     ]) + array_filter([
         // ทริปแนะนำบนสไลด์หน้าแรก — [] = ไม่มีทริปแนะนำ (ต้องส่ง), null = นอกหน้าแรก
         // หรือหาไม่ได้ ให้เว็บไปถาม API เอง จึงกรองแค่ null
-        'homeFeatured' => $trip || $calendar ? null : HomeFeaturedShell::forPath($path),
+        'homeFeatured' => $trip || $calendar || $post ? null : HomeFeaturedShell::forPath($path),
     ], fn ($value) => $value !== null));
 })->where('any', '.*');
