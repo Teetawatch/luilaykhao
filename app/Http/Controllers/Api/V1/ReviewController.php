@@ -9,6 +9,7 @@ use App\Services\CoinService;
 use App\Services\ContentFilterService;
 use App\Services\ContentTranslationService;
 use App\Services\ModerationService;
+use App\Services\ReviewApprovalService;
 use App\Support\ContentLocale;
 use App\Support\MediaDisk;
 use App\Support\ThaiDate;
@@ -29,6 +30,7 @@ class ReviewController extends Controller
         private ModerationService $moderation,
         private ContentFilterService $filter,
         private CoinService $coins,
+        private ReviewApprovalService $approval,
     ) {}
 
     /**
@@ -76,7 +78,30 @@ class ReviewController extends Controller
             'coins_awarded' => (int) $review->coins_awarded,
             'coin_breakdown' => $this->coins->reviewBreakdown($review),
             'coin_balance' => $this->coins->balance($review->user_id),
+            // รีวิวรอทีมงานตรวจ — Coin ที่จะได้ตอนอนุมัติ (หน้าจอบอก "รออนุมัติ +N Coin")
+            'coins_pending' => $review->awaiting_approval ? $this->pendingCoins($review) : 0,
         ];
+    }
+
+    private function pendingCoins(Review $review): int
+    {
+        $asApproved = (clone $review)->forceFill(['is_approved' => true]);
+
+        return max(0, $this->coins->reviewBreakdown($asApproved)['total'] - (int) $review->coins_awarded);
+    }
+
+    /** ข้อความตอบกลับหลังส่ง/แก้รีวิว */
+    private function savedMessage(Review $review, int $earned, bool $created): string
+    {
+        if ($review->awaiting_approval) {
+            return 'ส่งรีวิวแล้ว ทีมงานจะตรวจก่อนแสดงบนหน้าทริป';
+        }
+
+        if ($created) {
+            return $earned > 0 ? 'รีวิวสำเร็จแล้ว ได้รับ '.$earned.' Coin' : 'รีวิวสำเร็จแล้ว';
+        }
+
+        return $earned > 0 ? 'อัปเดตรีวิวสำเร็จ ได้รับเพิ่ม '.$earned.' Coin' : 'อัปเดตรีวิวสำเร็จ';
     }
 
     /**
@@ -338,6 +363,8 @@ class ReviewController extends Controller
             'tags' => array_values(array_unique($validated['tags'] ?? [])),
             'images' => $validated['images'] ?? [],
             'videos' => $validated['videos'] ?? [],
+            // เปิดโหมดอนุมัติรีวิว = เก็บไว้ให้ทีมงานตรวจก่อน (ReviewApprovalService)
+            ...$this->approval->initialState($request->user()),
         ]);
 
         $review->load(['user', 'trip', 'booking']);
@@ -345,7 +372,7 @@ class ReviewController extends Controller
 
         return $this->success(
             [...$this->formatReview($review), ...$this->coinResult($review, $earned)],
-            $earned > 0 ? 'รีวิวสำเร็จแล้ว ได้รับ '.$earned.' Coin' : 'รีวิวสำเร็จแล้ว',
+            $this->savedMessage($review, $earned, true),
             201,
         );
     }
@@ -378,7 +405,14 @@ class ReviewController extends Controller
             $validated['tags'] = array_values(array_unique($validated['tags'] ?? []));
         }
 
-        $review->update($validated);
+        $review->fill($validated);
+        $contentChanged = $review->isDirty(['comment', 'images', 'videos']);
+        $review->save();
+
+        // เปิดโหมดอนุมัติ: แก้ข้อความ/รูปแล้วต้องให้ทีมงานดูใหม่ก่อนแสดง
+        if ($contentChanged) {
+            $this->approval->requeueAfterEdit($review, $request->user());
+        }
 
         // เพิ่มรูป/วิดีโอ/ข้อความทีหลังได้ Coin ส่วนที่ยังขาด — ลดเนื้อหาลงไม่ถูกหักคืน
         $review = $review->fresh(['user', 'trip', 'booking']);
@@ -386,7 +420,7 @@ class ReviewController extends Controller
 
         return $this->success(
             [...$this->formatReview($review), ...$this->coinResult($review, $earned)],
-            $earned > 0 ? 'อัปเดตรีวิวสำเร็จ ได้รับเพิ่ม '.$earned.' Coin' : 'อัปเดตรีวิวสำเร็จ',
+            $this->savedMessage($review, $earned, false),
         );
     }
 
@@ -462,6 +496,8 @@ class ReviewController extends Controller
             'admin_replied_by' => $r->repliedBy?->name,
             'admin_replied_at' => $r->admin_replied_at?->toISOString(),
             'is_approved' => $r->is_approved,
+            // รอทีมงานอนุมัติก่อนแสดง — ผู้รีวิวเห็นป้าย "รอตรวจ" บนรีวิวตัวเอง
+            'awaiting_approval' => (bool) $r->awaiting_approval,
             'coins_awarded' => (int) $r->coins_awarded,
             'created_at' => $r->created_at?->toISOString(),
         ];

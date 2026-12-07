@@ -1737,5 +1737,9 @@
     "ค่าเอกสาร +:fee บาท": "Document fee +:fee THB",
     "ค่าเอกสาร Border Pass": "Border Pass document fee",
     "มีพาสปอร์ต": "I have a passport",
-    "ไม่มี ให้ทีมงานทำ Border Pass": "No, have the team make a Border Pass"
+    "ไม่มี ให้ทีมงานทำ Border Pass": "No, have the team make a Border Pass",
+    "ส่งรีวิวแล้ว ทีมงานจะตรวจก่อนแสดงบนหน้าทริป": "Review sent. Our team will check it before it appears on the trip page",
+    "รีวิวของคุณขึ้นแสดงแล้ว ⭐": "Your review is now live ⭐",
+    "อนุมัติรีวิวแล้ว": "Review approved",
+    "ไม่แสดงรีวิวนี้แล้ว": "Review hidden"
 }

@@ -52,6 +52,7 @@
               <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm">{{ staffApplicationCount }}</span>
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm">{{ staffPayCount }}</span>
+              <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm">{{ reviewPendingCount }}</span>
             </router-link>
           </div>
 
@@ -74,6 +75,7 @@
               <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm collapsed-badge">{{ staffApplicationCount }}</span>
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm collapsed-badge">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm collapsed-badge">{{ staffPayCount }}</span>
+              <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm collapsed-badge">{{ reviewPendingCount }}</span>
             </router-link>
           </div>
         </div>
@@ -197,18 +199,22 @@ const staffApplicationCount = ref(0);
 const staffJobCount = ref(0);
 // ค่าตอบแทนสตาฟ: รายการรออนุมัติ + คนที่ถึงกำหนดจ่าย
 const staffPayCount = ref(0);
+// รีวิวที่รอแอดมินอนุมัติก่อนแสดง (โหมดอนุมัติรีวิวใน /admin/settings) — ถามพร้อมกันทุก 5 นาที
+const reviewPendingCount = ref(0);
 let staffApplicationTimer = null;
 
 const loadStaffApplicationCount = async () => {
-  const [apps, jobs, pay] = await Promise.allSettled([
+  const [apps, jobs, pay, reviews] = await Promise.allSettled([
     api.get('/admin/staff-applications/summary'),
     api.get('/admin/staff-jobs/summary'),
     api.get('/admin/staff-pay/summary'),
+    api.get('/admin/reviews/summary'),
   ]);
   // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
   if (apps.status === 'fulfilled') staffApplicationCount.value = apps.value.data.data.pending || 0;
   if (jobs.status === 'fulfilled') staffJobCount.value = jobs.value.data.data.pending || 0;
   if (pay.status === 'fulfilled') staffPayCount.value = pay.value.data.data.attention || 0;
+  if (reviews.status === 'fulfilled') reviewPendingCount.value = reviews.value.data.data.pending || 0;
 };
 
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ
@@ -315,7 +321,7 @@ const menuGroups = ref([
       { to: '/admin/customers', icon: 'fas fa-user-friends', label: 'จัดการลูกค้า' },
       { to: '/admin/birthdate-followup', icon: 'fas fa-birthday-cake', label: 'ตามเก็บวันเกิด' },
       { to: '/admin/passport-followup', icon: 'fas fa-passport', label: 'ตามเก็บพาสปอร์ต' },
-      { to: '/admin/reviews', icon: 'fas fa-star', label: 'รีวิวจากลูกค้า' },
+      { to: '/admin/reviews', icon: 'fas fa-star', label: 'รีวิวจากลูกค้า', badge: 'reviews' },
       { to: '/admin/trip-posts', icon: 'fas fa-images', label: 'ฟีดนักเดินทาง' },
       { to: '/admin/content-reports', icon: 'fas fa-flag', label: 'เนื้อหาที่ถูกรายงาน' },
       { to: '/admin/inquiries', icon: 'fas fa-envelope', label: 'ข้อความติดต่อ' },

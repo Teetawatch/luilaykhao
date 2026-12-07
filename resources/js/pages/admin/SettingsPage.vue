@@ -441,6 +441,30 @@
         </span>
       </section>
 
+      <!-- ── รีวิวจากลูกค้า ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">reviews</span>
+          <div>
+            <h2>รีวิวจากลูกค้า</h2>
+            <p>เลือกเองว่ารีวิวไหนจะขึ้นแสดงบนหน้าทริป</p>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <input type="checkbox" v-model="form.review_requires_approval" />
+          <span class="switch"></span>
+          <span>รีวิวต้องให้แอดมินอนุมัติก่อนแสดง</span>
+        </label>
+
+        <span class="help">
+          เปิดไว้: ลูกค้าส่งรีวิวได้ตามปกติ (รวมรีวิวที่ส่งจากข้อความชวนรีวิวหลังจบทริป)
+          แต่รีวิวจะยังไม่ขึ้นหน้าทริปและไม่นับในคะแนนเฉลี่ย จนกว่าแอดมินกดอนุมัติที่หน้า
+          "รีวิวจากลูกค้า" — ลูกค้าได้ Coin และได้รับแจ้งเตือนตอนอนุมัติ
+          ปิดไว้: รีวิวแสดงทันทีแบบเดิม (รีวิวที่ค้างรออยู่ยังอนุมัติ/ไม่อนุมัติได้ตามปกติ)
+        </span>
+      </section>
+
       <!-- ── บัญชีทริป ── -->
       <section class="setting-card">
         <div class="card-head">
@@ -715,6 +739,7 @@ const form = reactive({
   quiet_end_hour: 8,
   sos_sms_enabled: true,
   chat_auto_answer_enabled: true,
+  review_requires_approval: false,
   finance_strict_mode: true,
   finance_slip_required_above: 1000,
   finance_require_category: true,

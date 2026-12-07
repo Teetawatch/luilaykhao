@@ -3195,5 +3195,6 @@
   "โอนเมื่อยอดรอโอนครบ {amount}": "Paid out once your balance reaches {amount}",
   "โอนแล้ว": "Paid",
   "ไปเล่าทริปในฟีด": "Share in the feed",
-  "ไม่ได้": "Not earned"
+  "ไม่ได้": "Not earned",
+  "รอทีมงานตรวจก่อนแสดงบนหน้าทริป": "Waiting for our team to check before it shows on the trip page"
 }

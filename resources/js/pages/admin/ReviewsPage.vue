@@ -7,6 +7,27 @@
       </div>
     </div>
 
+    <!-- โหมดอนุมัติรีวิว (ตั้งค่าที่ /admin/settings) + รีวิวที่ค้างรอ -->
+    <div v-if="meta" class="approval-banner" :class="{ 'approval-banner--on': meta.requires_approval }">
+      <span class="material-symbols-rounded">{{ meta.requires_approval ? 'fact_check' : 'public' }}</span>
+      <div class="approval-text">
+        <strong>{{ meta.requires_approval ? 'เปิดโหมดอนุมัติรีวิวอยู่' : 'รีวิวแสดงทันทีโดยไม่ต้องอนุมัติ' }}</strong>
+        <span>
+          {{ meta.requires_approval
+            ? 'รีวิวใหม่จะขึ้นหน้าทริปหลังแอดมินกดอนุมัติเท่านั้น'
+            : 'เปิดโหมดอนุมัติได้ที่ ตั้งค่าระบบ → รีวิวจากลูกค้า' }}
+          <template v-if="meta.pending_count"> · รออนุมัติ {{ meta.pending_count }} รายการ</template>
+        </span>
+      </div>
+      <button v-if="meta.pending_count && filters.status !== 'pending'" class="btn-secondary btn-sm" @click="showPending">
+        ดูที่รออนุมัติ
+      </button>
+      <button v-if="meta.pending_count" class="btn-primary btn-sm" :disabled="bulkApproving" @click="approveAllPending">
+        <span class="material-symbols-rounded" style="font-size:16px;">done_all</span>
+        อนุมัติทั้งหมด ({{ meta.pending_count }})
+      </button>
+    </div>
+
     <!-- Filters -->
     <div class="filter-bar">
       <input
@@ -19,10 +40,11 @@
         <option value="">ทุกคะแนน</option>
         <option v-for="s in [5,4,3,2,1]" :key="s" :value="s">{{ s }} ดาว</option>
       </select>
-      <select v-model="filters.is_approved" class="filter-select" @change="loadReviews">
+      <select v-model="filters.status" class="filter-select" @change="loadReviews()">
         <option value="">ทุกสถานะ</option>
-        <option value="1">เผยแพร่</option>
-        <option value="0">ซ่อน</option>
+        <option value="pending">รออนุมัติ</option>
+        <option value="approved">แสดงอยู่</option>
+        <option value="hidden">ซ่อน / ไม่อนุมัติ</option>
       </select>
     </div>
 
@@ -40,6 +62,10 @@
         <span class="rs-val">{{ stats.approved }}</span>
         <span class="rs-lbl">เผยแพร่</span>
       </div>
+      <div v-if="meta?.pending_count" class="rs-card rs-amber">
+        <span class="rs-val">{{ meta.pending_count }}</span>
+        <span class="rs-lbl">รออนุมัติ</span>
+      </div>
       <div class="rs-card rs-gray">
         <span class="rs-val">{{ stats.pending_reply }}</span>
         <span class="rs-lbl">รอตอบกลับ</span>
@@ -54,7 +80,16 @@
           v-for="r in reviews"
           :key="r.id"
           class="review-card"
-          :class="{ 'review-hidden': !r.is_approved }">
+          :class="{ 'review-hidden': !r.is_approved && !r.awaiting_approval, 'review-pending': r.awaiting_approval }">
+
+          <div v-if="r.awaiting_approval" class="pending-tag">
+            <span class="material-symbols-rounded" style="font-size:15px;">schedule</span>
+            รออนุมัติ — ยังไม่แสดงบนหน้าทริป
+          </div>
+          <div v-else-if="!r.is_approved" class="hidden-tag">
+            <span class="material-symbols-rounded" style="font-size:15px;">visibility_off</span>
+            ไม่แสดง
+          </div>
 
           <!-- Header -->
           <div class="review-header">
@@ -113,6 +148,14 @@
 
           <!-- Actions -->
           <div class="review-actions">
+            <template v-if="r.awaiting_approval">
+              <button class="action-btn action-approve" @click="approve(r)">
+                <span class="material-symbols-rounded" style="font-size:16px;">check_circle</span> อนุมัติให้แสดง
+              </button>
+              <button class="action-btn" @click="reject(r)">
+                <span class="material-symbols-rounded" style="font-size:16px;">block</span> ไม่อนุมัติ
+              </button>
+            </template>
             <button
               class="action-btn"
               @click="toggleReply(r.id)"
@@ -120,7 +163,7 @@
               <span class="material-symbols-rounded" style="font-size:16px;">reply</span>
               {{ r.admin_reply ? 'แก้ไขคำตอบ' : 'ตอบกลับ' }}
             </button>
-            <button class="action-btn" @click="toggleApproval(r)">
+            <button v-if="!r.awaiting_approval" class="action-btn" @click="toggleApproval(r)">
               <span class="material-symbols-rounded" style="font-size:16px;">{{ r.is_approved ? 'visibility_off' : 'visibility' }}</span>
               {{ r.is_approved ? 'ซ่อน' : 'เผยแพร่' }}
             </button>
@@ -168,7 +211,8 @@ const replyText = ref('');
 const submitting = ref(false);
 const previewImage = ref(null);
 
-const filters = reactive({ search: '', rating: '', is_approved: '' });
+const filters = reactive({ search: '', rating: '', status: '' });
+const bulkApproving = ref(false);
 
 let debounceTimer = null;
 function debouncedLoad() {
@@ -182,7 +226,7 @@ async function loadReviews(page = 1) {
     const params = { page, per_page: 10 };
     if (filters.search) params.search = filters.search;
     if (filters.rating) params.rating = filters.rating;
-    if (filters.is_approved !== '') params.is_approved = filters.is_approved;
+    if (filters.status) params.status = filters.status;
 
     const res = await api.get('/admin/reviews', { params });
     reviews.value = res.data.data;
@@ -233,10 +277,47 @@ async function toggleApproval(r) {
   try {
     const res = await api.put(`/admin/reviews/${r.id}/toggle-approval`);
     r.is_approved = res.data.data.is_approved;
+    r.awaiting_approval = false;
     computeStats();
   } catch {
     alert('เกิดข้อผิดพลาด');
   }
+}
+
+// รีวิวที่รออนุมัติ — อนุมัติ = ขึ้นหน้าทริป + ลูกค้าได้ Coin และแจ้งเตือน
+async function decide(r, action) {
+  const wasPending = r.awaiting_approval;
+  try {
+    const res = await api.post(`/admin/reviews/${r.id}/${action}`);
+    r.is_approved = res.data.data.is_approved;
+    r.awaiting_approval = false;
+    if (wasPending && meta.value?.pending_count) meta.value.pending_count -= 1;
+    if (filters.status === 'pending') reviews.value = reviews.value.filter(x => x.id !== r.id);
+    computeStats();
+  } catch (e) {
+    alert(e?.response?.data?.message || 'เกิดข้อผิดพลาด');
+  }
+}
+
+const approve = (r) => decide(r, 'approve');
+const reject = (r) => decide(r, 'reject');
+
+async function approveAllPending() {
+  if (!confirm(`อนุมัติรีวิวที่รออยู่ทั้งหมด ${meta.value?.pending_count || 0} รายการ ให้ขึ้นแสดงบนหน้าทริป?`)) return;
+  bulkApproving.value = true;
+  try {
+    await api.post('/admin/reviews/approve-pending');
+    await loadReviews(meta.value?.current_page || 1);
+  } catch (e) {
+    alert(e?.response?.data?.message || 'อนุมัติไม่สำเร็จ');
+  } finally {
+    bulkApproving.value = false;
+  }
+}
+
+function showPending() {
+  filters.status = 'pending';
+  loadReviews();
 }
 
 async function deleteReview(id) {
@@ -353,6 +434,56 @@ onMounted(() => loadReviews());
   opacity: 0.55;
   border-style: dashed;
 }
+
+.review-pending {
+  border-color: #f5c46b;
+  background: #fffbf2;
+}
+
+.pending-tag,
+.hidden-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pending-tag { background: #fdecc8; color: #8a5a00; }
+.hidden-tag { background: var(--color-sand); color: var(--color-text-muted); }
+
+.rs-amber .rs-val { color: #b7791f; }
+
+.approval-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-sand-dark);
+  border-radius: 10px;
+  background: var(--color-white);
+  color: var(--color-text-muted);
+}
+
+.approval-banner--on { border-color: #f5c46b; background: #fffbf2; }
+.approval-banner > .material-symbols-rounded { font-size: 22px; color: var(--color-accent); }
+.approval-banner--on > .material-symbols-rounded { color: #b7791f; }
+
+.approval-text {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.approval-text strong { color: var(--color-text-dark); font-size: 14px; }
 
 .review-header {
   display: flex;
@@ -535,6 +666,18 @@ onMounted(() => loadReviews());
   border-color: var(--color-accent);
   color: var(--color-accent);
   background: rgba(45, 122, 79, 0.05);
+}
+
+.action-approve {
+  color: #fff;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.action-approve:hover {
+  color: #fff;
+  background: var(--color-accent);
+  filter: brightness(0.95);
 }
 
 .action-danger {

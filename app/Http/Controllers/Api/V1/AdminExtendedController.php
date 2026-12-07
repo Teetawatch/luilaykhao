@@ -26,6 +26,7 @@ use App\Services\CoinService;
 use App\Services\FormFillExportService;
 use App\Services\PassengerCheckInService;
 use App\Services\PermitFormService;
+use App\Services\ReviewApprovalService;
 use App\Services\ScheduleDocumentService;
 use App\Support\Countries;
 use App\Support\MediaDisk;
@@ -1317,13 +1318,26 @@ class AdminExtendedController extends Controller
         if ($request->filled('is_approved')) {
             $query->where('is_approved', $request->boolean('is_approved'));
         }
+        // pending = รอแอดมินอนุมัติ, approved = แสดงอยู่, hidden = ซ่อน/ไม่อนุมัติ
+        match ($request->input('status')) {
+            'pending' => $query->where('awaiting_approval', true),
+            'approved' => $query->where('is_approved', true),
+            'hidden' => $query->where('is_approved', false)->where('awaiting_approval', false),
+            default => null,
+        };
         if ($request->filled('search')) {
-            $query->whereHas('user', fn ($q) => $q->whereLike('name', "%{$request->search}%"))
-                ->orWhereLike('reviewer_name', "%{$request->search}%")
-                ->orWhereLike('comment', "%{$request->search}%");
+            $search = $request->search;
+            // ครอบด้วย where() — orWhere ลอย ๆ จะหลุดตัวกรองอื่นทั้งหมด
+            $query->where(fn ($q) => $q
+                ->whereHas('user', fn ($u) => $u->whereLike('name', "%{$search}%"))
+                ->orWhereLike('reviewer_name', "%{$search}%")
+                ->orWhereLike('comment', "%{$search}%"));
         }
 
-        $reviews = $query->orderByDesc('created_at')->paginate($request->get('per_page', 15));
+        $reviews = $query->orderByDesc('awaiting_approval')
+            ->orderByDesc('created_at')
+            ->paginate($request->get('per_page', 15));
+        $approval = app(ReviewApprovalService::class);
 
         return $this->paginated($reviews->through(fn ($r) => [
             'id' => $r->id,
@@ -1341,8 +1355,44 @@ class AdminExtendedController extends Controller
             'admin_replied_by' => $r->repliedBy?->name,
             'admin_replied_at' => $r->admin_replied_at?->toISOString(),
             'is_approved' => $r->is_approved,
+            'awaiting_approval' => (bool) $r->awaiting_approval,
             'created_at' => $r->created_at?->toISOString(),
-        ]));
+        ]), meta: [
+            'pending_count' => $approval->pendingCount(),
+            'requires_approval' => $approval->required(),
+        ]);
+    }
+
+    /** ป้ายบนเมนูแอดมิน — รีวิวที่รออนุมัติ */
+    public function adminReviewSummary(ReviewApprovalService $approval): JsonResponse
+    {
+        return $this->success([
+            'pending' => $approval->pendingCount(),
+            'requires_approval' => $approval->required(),
+        ]);
+    }
+
+    public function adminApproveReview(int $id, ReviewApprovalService $approval): JsonResponse
+    {
+        $review = Review::with(['trip', 'booking'])->findOrFail($id);
+        $approval->approve($review);
+
+        return $this->success(['is_approved' => true, 'awaiting_approval' => false], 'อนุมัติรีวิวแล้ว');
+    }
+
+    public function adminRejectReview(int $id, ReviewApprovalService $approval): JsonResponse
+    {
+        $review = Review::findOrFail($id);
+        $approval->reject($review);
+
+        return $this->success(['is_approved' => false, 'awaiting_approval' => false], 'ไม่แสดงรีวิวนี้แล้ว');
+    }
+
+    public function adminApprovePendingReviews(ReviewApprovalService $approval): JsonResponse
+    {
+        $count = $approval->approveAllPending();
+
+        return $this->success(['approved' => $count], 'อนุมัติรีวิวแล้ว '.$count.' รายการ');
     }
 
     public function adminReplyReview(Request $request, int $id): JsonResponse
@@ -1364,14 +1414,11 @@ class AdminExtendedController extends Controller
 
     public function adminToggleReviewApproval(int $id): JsonResponse
     {
-        $review = Review::findOrFail($id);
-        $review->update(['is_approved' => ! $review->is_approved]);
+        $review = Review::with(['trip', 'booking'])->findOrFail($id);
 
-        // ซ่อนรีวิว = ถอน Coin ที่ได้ไป, เปิดกลับ = ให้คืนตามเนื้อหา
-        $coins = app(CoinService::class);
-        $review->is_approved
-            ? $coins->syncReviewReward($review)
-            : $coins->revokeReviewReward($review, 'ทีมงานซ่อนรีวิวที่ไม่ตรงตามเงื่อนไข — ถอน Coin คืน');
+        // ซ่อนรีวิว = ถอน Coin ที่ได้ไป, เปิดกลับ/อนุมัติ = ให้ตามเนื้อหา (+ แจ้งลูกค้าถ้ารออยู่)
+        $approval = app(ReviewApprovalService::class);
+        $review->is_approved ? $approval->reject($review) : $approval->approve($review);
 
         $msg = $review->is_approved ? 'อนุมัติรีวิวแล้ว' : 'ซ่อนรีวิวแล้ว';
 

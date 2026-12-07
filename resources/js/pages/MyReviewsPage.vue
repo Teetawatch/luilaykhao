@@ -165,6 +165,13 @@
                   <div class="flex gap-1 items-center">
                     <span v-for="s in 5" :key="s" class="material-symbols-rounded text-[20px]" :class="s <= r.rating ? 'text-[#F59E0B]' : 'text-[#D1D5DB]'" :style="s <= r.rating ? 'font-variation-settings:\'FILL\' 1;' : 'font-variation-settings:\'FILL\' 0;'">star</span>
                   </div>
+                  <!-- โหมดอนุมัติรีวิว: ส่งแล้วแต่ยังไม่ขึ้นหน้าทริป -->
+                  <span v-if="r.awaiting_approval"
+                    class="inline-flex items-center gap-1 mt-2 px-2.5 py-1 rounded-full bg-[#FDF3DC] text-[#8A5A00] text-[13px] font-semibold"
+                    style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                    <span class="material-symbols-rounded text-[16px]">schedule</span>
+                    {{ $t('รอทีมงานตรวจก่อนแสดงบนหน้าทริป') }}
+                  </span>
                 </div>
                 <div class="flex gap-2 shrink-0 bg-[#F4F7F6] p-1 rounded-[12px] border border-[#E8EEEF]">
                   <button @click="openEditReview(r)" class="flex items-center justify-center p-1.5 text-[var(--color-accent)] hover:bg-white rounded-[8px] transition-colors" :title="$t('แก้ไข')">

@@ -199,7 +199,7 @@ class ModerationService
 
         match ($type) {
             'chat_message' => $target->forceFill(['hidden_at' => now()])->save(),
-            'review' => $target->forceFill(['is_approved' => false])->save(),
+            'review' => $target->forceFill(['is_approved' => false, 'awaiting_approval' => false])->save(),
             'trip_post' => app(TripPostService::class)->hide($target, $adminId),
             'trip_post_comment' => $target->delete(),
             // ผู้ใช้ไม่ถูก "ซ่อน" — การจัดการคนเป็นเรื่องที่แอดมินต้องทำนอกระบบ
@@ -217,7 +217,7 @@ class ModerationService
 
         match ($type) {
             'chat_message' => $target->forceFill(['hidden_at' => null])->save(),
-            'review' => $target->forceFill(['is_approved' => true])->save(),
+            'review' => $target->forceFill(['is_approved' => true, 'awaiting_approval' => false])->save(),
             'trip_post' => app(TripPostService::class)->unhide($target),
             default => null,
         };

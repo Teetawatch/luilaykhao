@@ -76,6 +76,7 @@ class AdminSettingsController extends Controller
             'finance_close_grace_days' => ['nullable', 'integer', 'min:1', 'max:90'],
             'finance_block_new_rounds' => ['nullable', 'boolean'],
             'chat_auto_answer_enabled' => ['nullable', 'boolean'],
+            'review_requires_approval' => ['nullable', 'boolean'],
             // กระดานงานสตาฟ — nullable เพราะฟอร์มรุ่นก่อนไม่มีช่องเหล่านี้ (เติมค่าเดิมกลับด้านล่าง)
             'staff_trusted_min_jobs' => ['nullable', 'integer', 'min:0', 'max:50'],
             'staff_trusted_min_rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
@@ -119,7 +120,7 @@ class AdminSettingsController extends Controller
 
         $data['finance_close_grace_days'] = (int) ($data['finance_close_grace_days'] ?? SiteSettings::financeCloseGraceDays());
 
-        foreach (['finance_strict_mode', 'finance_require_category', 'finance_close_requires_expense', 'finance_close_requires_settled', 'finance_block_new_rounds', 'chat_auto_answer_enabled'] as $flag) {
+        foreach (['finance_strict_mode', 'finance_require_category', 'finance_close_requires_expense', 'finance_close_requires_settled', 'finance_block_new_rounds', 'chat_auto_answer_enabled', 'review_requires_approval'] as $flag) {
             $data[$flag] = (bool) ($data[$flag] ?? SiteSettings::bool($flag));
         }
 

@@ -371,7 +371,8 @@ class AdminActionQueueController extends Controller
 
     private function reviewGroup(): array
     {
-        $query = Review::where('is_approved', false);
+        // รอตัดสินใจเท่านั้น — รีวิวที่แอดมินซ่อนไปแล้วไม่ใช่งานค้าง
+        $query = Review::where('awaiting_approval', true);
         $recent = (clone $query)->with(['user', 'trip'])->latest('id')->limit(5)->get();
 
         return $this->group(
@@ -379,7 +380,7 @@ class AdminActionQueueController extends Controller
             $query->count(),
             '/admin/reviews',
             $recent->map(fn (Review $r) => [
-                'title' => $r->user?->name ?? 'ลูกค้า',
+                'title' => $r->authorName('ลูกค้า'),
                 'detail' => $r->trip?->title ?? '',
                 'at' => $r->created_at?->toISOString(),
             ])->values(),

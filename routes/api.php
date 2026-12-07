@@ -1540,8 +1540,12 @@ Route::prefix('v1')->group(function () {
 
         // Admin Reviews management
         Route::get('reviews', [AdminExtendedController::class, 'adminReviews']);
+        Route::get('reviews/summary', [AdminExtendedController::class, 'adminReviewSummary']);
+        Route::post('reviews/approve-pending', [AdminExtendedController::class, 'adminApprovePendingReviews']);
         Route::post('reviews/{id}/reply', [AdminExtendedController::class, 'adminReplyReview']);
         Route::put('reviews/{id}/toggle-approval', [AdminExtendedController::class, 'adminToggleReviewApproval']);
+        Route::post('reviews/{id}/approve', [AdminExtendedController::class, 'adminApproveReview'])->whereNumber('id');
+        Route::post('reviews/{id}/reject', [AdminExtendedController::class, 'adminRejectReview'])->whereNumber('id');
         Route::delete('reviews/{id}', [AdminExtendedController::class, 'adminDeleteReview']);
 
         // Admin Loyalty Rewards
