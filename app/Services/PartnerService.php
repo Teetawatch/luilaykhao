@@ -244,7 +244,8 @@ class PartnerService
         }
 
         [$rateType, $rate, $cap] = $this->rateFor($partner);
-        $snapshot = $this->snapshot($booking, $rateType, $rate, $cap);
+        $snapshot = $this->snapshot($booking, $rateType, $rate, $cap)
+            + ['review_flag' => $this->reviewFlagFor($booking, $partner)];
 
         if ($existing) {
             $existing->update($snapshot + [
@@ -341,6 +342,8 @@ class PartnerService
         PartnerCommission::where('type', PartnerCommission::TYPE_COMMISSION)
             ->where('status', PartnerCommission::STATUS_PENDING)
             ->whereNotNull('booking_id')
+            // ใบที่ดูเหมือนจองเอง/คนในบ้าน รอทีมงานตรวจก่อน (clearReviewFlag หรือตัดทิ้ง)
+            ->whereNull('review_flag')
             ->with(['booking.schedule.trip', 'partner'])
             ->chunkById(200, function ($rows) use ($today, &$approved) {
                 foreach ($rows as $commission) {
@@ -375,6 +378,91 @@ class PartnerService
             });
 
         return $approved;
+    }
+
+    /**
+     * ครีเอเตอร์จองเอง/ให้คนในบ้านจองเพื่อเอาคอม? — เทียบข้อมูลบัญชีครีเอเตอร์กับผู้จอง
+     * และผู้เดินทาง เจอ = คืนเหตุผล (คอมนั้นรอทีมงานตรวจ ไม่อนุมัติเอง) ไม่เจอ = null
+     *
+     * ใช้กับครีเอเตอร์เท่านั้น — พาร์ทเนอร์ตามสัญญาทีมงานรู้จักตัวและตกลงกันเองแล้ว
+     */
+    public function reviewFlagFor(Booking $booking, Partner $partner): ?string
+    {
+        if (! $partner->isCreator()) {
+            return null;
+        }
+
+        $creator = $partner->user;
+        if (! $creator) {
+            return null;
+        }
+
+        $phone = self::phoneKey($creator->phone);
+        $idCard = preg_replace('/\D/', '', (string) $creator->id_card);
+        $name = self::nameKey($creator->name);
+        $lastName = self::nameKey($creator->last_name);
+
+        $reasons = [];
+        $booker = $booking->user;
+
+        if ($phone && $booker && self::phoneKey($booker->phone) === $phone) {
+            $reasons[] = 'เบอร์ของผู้จองตรงกับเบอร์ครีเอเตอร์';
+        }
+        if ($lastName && $booker && self::nameKey($booker->last_name) === $lastName) {
+            $reasons[] = 'ผู้จองนามสกุลเดียวกับครีเอเตอร์';
+        }
+
+        foreach ($booking->passengers()->get() as $passenger) {
+            $who = trim((string) $passenger->name) ?: 'ผู้เดินทาง';
+
+            if ($idCard !== '' && preg_replace('/\D/', '', (string) $passenger->id_card) === $idCard) {
+                $reasons[] = $who.' ใช้เลขบัตรเดียวกับครีเอเตอร์ (ครีเอเตอร์ไปเอง)';
+            } elseif ($name && self::nameKey($passenger->name) === $name) {
+                $reasons[] = $who.' ชื่อตรงกับครีเอเตอร์';
+            } elseif ($lastName && self::nameKey($passenger->last_name ?: self::lastWord($passenger->name)) === $lastName) {
+                $reasons[] = $who.' นามสกุลเดียวกับครีเอเตอร์';
+            }
+
+            if ($phone && self::phoneKey($passenger->phone) === $phone) {
+                $reasons[] = $who.' ใช้เบอร์ของครีเอเตอร์';
+            } elseif ($phone && self::phoneKey($passenger->emergency_phone) === $phone) {
+                $reasons[] = $who.' ใส่เบอร์ครีเอเตอร์เป็นผู้ติดต่อฉุกเฉิน';
+            }
+        }
+
+        $reasons = array_values(array_unique($reasons));
+
+        return $reasons ? mb_substr(implode(' · ', $reasons), 0, 500) : null;
+    }
+
+    /** ทีมงานตรวจแล้วไม่ใช่การโกง — ปลดป้าย ให้คอมเดินตามปกติ (อนุมัติรอบถัดไปถ้าถึงเวลา) */
+    public function clearReviewFlag(PartnerCommission $commission): PartnerCommission
+    {
+        $commission->update(['review_flag' => null]);
+
+        return $commission;
+    }
+
+    /** 9 หลักท้าย — 0812345678 กับ +66812345678 เป็นเบอร์เดียวกัน */
+    private static function phoneKey(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+
+        return strlen($digits) >= 9 ? substr($digits, -9) : null;
+    }
+
+    private static function nameKey(?string $name): ?string
+    {
+        $key = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $name)));
+
+        return mb_strlen($key) >= 2 ? $key : null;
+    }
+
+    private static function lastWord(?string $name): ?string
+    {
+        $parts = preg_split('/\s+/u', trim((string) $name));
+
+        return count($parts) >= 2 ? end($parts) : null;
     }
 
     /** ทีมงานตัดคอมทิ้งเอง (เช่น พาร์ทเนอร์ให้คนในบ้านจองเพื่อเอาคอม) */

@@ -12,6 +12,7 @@ use App\Services\TripPostService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * ฟีดรูปหลังทริป — อ่านได้สาธารณะ (ทั้งฟีดรวมและฟีดต่อทริป)
@@ -146,7 +147,38 @@ class TripPostController extends Controller
             return $this->error('ไม่พบโพสต์นี้', 404);
         }
 
+        if (! $isMine && $post->isPublished()) {
+            $this->countOnce($post, 'views_count', $request, $viewer?->id);
+        }
+
         return $this->success($this->posts->present($post, $viewer?->id, true));
+    }
+
+    /**
+     * คนอ่านกด "ดูทริปนี้" จากโพสต์ — สถิติให้ผู้เขียน/ทีมงานรู้ว่าโพสต์ไหนพาคนไปดูทริป
+     * สาธารณะ (คนไม่ล็อกอินก็กดได้) นับซ้ำคนเดิมไม่เกิน 1 ครั้งต่อ 30 นาที
+     */
+    public function tripClick(Request $request, int $postId): JsonResponse
+    {
+        $post = TripPost::published()->findOrFail($postId);
+        $viewer = auth('sanctum')->user();
+
+        if ($viewer?->id !== $post->user_id) {
+            $this->countOnce($post, 'trip_clicks_count', $request, $viewer?->id);
+        }
+
+        return $this->success(null);
+    }
+
+    /** คนเดิม (บัญชี หรือ IP+เบราว์เซอร์) นับครั้งเดียวต่อ 30 นาที — รีเฟรชไม่ทำให้เลขพอง */
+    private function countOnce(TripPost $post, string $column, Request $request, ?int $viewerId): void
+    {
+        $who = $viewerId ? 'u'.$viewerId : sha1($request->ip().'|'.$request->userAgent());
+
+        if (Cache::add("post_{$column}:{$post->id}:{$who}", true, now()->addMinutes(30))) {
+            // query builder — ไม่ยิง event ของโมเดล (ไม่ต้องล้างแคช/ไม่แตะ updated_at)
+            TripPost::whereKey($post->id)->increment($column);
+        }
     }
 
     /**
@@ -301,6 +333,10 @@ class TripPostController extends Controller
             $row['reports_count'] = $post->reports_count;
             $row['hidden_at'] = $post->hidden_at?->toISOString();
             $row['featured_at'] = $post->featured_at?->toISOString();
+            $row['stats'] = [
+                'views' => (int) $post->views_count,
+                'trip_clicks' => (int) $post->trip_clicks_count,
+            ];
             $bonus = $post->bonuses->first();
             $row['bonus'] = $bonus ? [
                 'status' => $bonus->status,

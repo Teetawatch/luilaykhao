@@ -84,13 +84,22 @@
       <div class="tabs">
         <button v-for="t in tabs" :key="t.key ?? 'all'" class="tab" :class="{ active: status === t.key }" @click="setStatus(t.key)">
           {{ t.label }}
+          <span v-if="t.key === 'due' && dueCount" class="tab-count">{{ dueCount }}</span>
         </button>
       </div>
       <input v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
     </div>
 
+    <p v-if="status === 'due' && items.length" class="due-banner">
+      <i class="fas fa-money-bill-transfer"></i>
+      รอบนี้ต้องโอน {{ items.length }} คน รวม ฿{{ money(summary.due_amount) }} — โอนเงินจริงก่อน แล้วกดที่ชื่อเพื่อบันทึกการโอน
+      (ครีเอเตอร์ที่ยอดยังไม่ถึงขั้นต่ำไม่อยู่ในรายการนี้)
+    </p>
+
     <div v-if="loading" class="empty-hint">กำลังโหลด...</div>
-    <div v-else-if="!items.length" class="empty-hint">ยังไม่มีพาร์ทเนอร์ — กด "เปิดบัญชีพาร์ทเนอร์" เพื่อเริ่ม</div>
+    <div v-else-if="!items.length" class="empty-hint">
+      {{ status === 'due' ? 'ยังไม่มีใครถึงยอดโอนรอบนี้' : status === 'creator' ? 'ยังไม่มีครีเอเตอร์ — ลูกค้าสมัครเองได้ในแอป/เว็บ' : 'ยังไม่มีพาร์ทเนอร์ — กด "เปิดบัญชีพาร์ทเนอร์" เพื่อเริ่ม' }}
+    </div>
 
     <div v-else class="list">
       <button v-for="p in items" :key="p.id" class="row" :class="{ selected: detail?.id === p.id }" @click="open(p)">
@@ -101,6 +110,10 @@
           <span class="badge" :class="p.status">{{ p.status === 'active' ? 'เปิดอยู่' : 'หยุดชั่วคราว' }}</span>
           <span class="badge rate">{{ p.rate_label }}</span>
           <span v-if="!p.has_payout_account" class="badge warn">ยังไม่มีบัญชีรับเงิน</span>
+          <span v-if="p.flagged" class="badge warn"><i class="fas fa-triangle-exclamation"></i> รอตรวจ {{ p.flagged }}</span>
+        </div>
+        <div v-if="status === 'due' && p.payout_account_summary" class="row-sub account-line">
+          <i class="fas fa-building-columns"></i> {{ p.payout_account_summary }}
         </div>
         <div class="row-sub">{{ p.user?.name }} · {{ p.user?.phone || p.user?.email }} · {{ p.summary.bookings }} ใบจอง / {{ p.summary.seats }} ที่นั่ง</div>
         <div class="row-amount">
@@ -212,6 +225,11 @@
                   </div>
                 </template>
                 <div v-if="c.void_reason" class="note">{{ c.void_reason }}</div>
+                <div v-if="c.review_flag && ['pending', 'approved'].includes(c.status)" class="flag-note">
+                  <i class="fas fa-triangle-exclamation"></i> ระบบสงสัยว่าจองเอง/คนในบ้าน: {{ c.review_flag }}
+                  <span class="flag-hint">— ไม่อนุมัติเองจนกว่าจะตรวจ</span>
+                  <button class="ghost-btn xs" :disabled="busy" @click="clearFlag(c)">ตรวจแล้ว ไม่ใช่</button>
+                </div>
               </td>
               <td><span class="badge" :class="c.status">{{ statusLabel(c) }}</span></td>
               <td class="num" :class="c.amount < 0 ? 'neg' : ''">{{ money(c.amount) }}</td>
@@ -253,13 +271,17 @@ import { useSwal } from '../../lib/swal';
 const toast = useToast();
 const swal = useSwal();
 
+// มุมมองรายการ: สถานะ / เฉพาะครีเอเตอร์ / ใครถึงยอดโอนรอบนี้ (ครีเอเตอร์ต้องถึงขั้นต่ำ)
 const tabs = [
   { key: null, label: 'ทั้งหมด' },
   { key: 'active', label: 'เปิดอยู่' },
   { key: 'paused', label: 'หยุดชั่วคราว' },
+  { key: 'creator', label: 'ครีเอเตอร์' },
+  { key: 'due', label: 'ถึงยอดโอน' },
 ];
 
 const status = ref(null);
+const dueCount = computed(() => summary.value?.due_count || 0);
 const q = ref('');
 const items = ref([]);
 const summary = ref({});
@@ -368,7 +390,9 @@ async function load() {
   loading.value = true;
   try {
     const params = {};
-    if (status.value) params.status = status.value;
+    if (['active', 'paused'].includes(status.value)) params.status = status.value;
+    if (status.value === 'creator') params.kind = 'creator';
+    if (status.value === 'due') params.due = 1;
     if (q.value.trim()) params.q = q.value.trim();
     const res = await api.get('/admin/partners', { params });
     items.value = res.data.data?.partners || [];
@@ -519,6 +543,21 @@ async function payout() {
   }
 }
 
+async function clearFlag(c) {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    const res = await api.post(`/admin/partner-commissions/${c.id}/clear-flag`);
+    toast.success(res.data.message || 'ยืนยันแล้ว');
+    await open(detail.value);
+    await load();
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function voidCommission(c) {
   const res = await swal.confirm({
     input: 'text',
@@ -616,6 +655,11 @@ b.due { color: #2D7A4F; }
 .badge.rate { background: #f5f3ff; color: #6d28d9; }
 .badge.warn { background: #fef2f2; color: #b91c1c; }
 .badge.creator { background: #fffbeb; color: #a16207; }
+.tab-count { margin-left: 4px; background: #dc2626; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.due-banner { background: #ecfdf5; color: #065f46; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+.account-line { color: #065f46; font-weight: 600; }
+.flag-note { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 12px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.flag-hint { font-weight: 400; }
 .warn-text { color: #b91c1c; }
 
 .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 60; display: flex; justify-content: flex-end; }

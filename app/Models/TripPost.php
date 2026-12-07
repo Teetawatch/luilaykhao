@@ -33,7 +33,7 @@ class TripPost extends Model
     protected $fillable = [
         'trip_id', 'schedule_id', 'user_id', 'kind', 'title', 'caption', 'blocks',
         'photos', 'cover_index', 'place_name',
-        'likes_count', 'comments_count', 'reports_count',
+        'likes_count', 'comments_count', 'reports_count', 'views_count', 'trip_clicks_count',
         'status', 'hidden_at', 'hidden_by', 'featured_at', 'featured_by',
     ];
 

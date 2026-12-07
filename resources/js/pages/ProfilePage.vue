@@ -581,6 +581,7 @@ const quickLinks = [
   { to: '/my-bookings', icon: 'confirmation_number', label: $t('การจองของฉัน') },
   { to: '/loyalty',     icon: 'stars',               label: $t('แต้มสะสม') },
   { to: '/passport',    icon: 'hiking',              label: $t('สมุดสะสมการเดินทาง') },
+  { to: '/creator',     icon: 'edit_note',           label: $t('ครีเอเตอร์ เล่าทริป') },
 ];
 
 // แท็บอยู่ใน ?tab= เพื่อให้ลิงก์ตรงเข้าแท็บได้ และกดย้อนกลับไม่หลุดออกจากหน้า

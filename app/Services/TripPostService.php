@@ -385,6 +385,8 @@ class TripPostService
             'height' => $p['height'] ?? null,
         ]);
         $cover = $photos->get($post->cover_index) ?? $photos->first();
+        $creatorCode = $this->creatorCode($user);
+        $isMine = $viewerId !== null && $post->user_id === $viewerId;
 
         $payload = [
             'id' => $post->id,
@@ -405,6 +407,8 @@ class TripPostService
                 'name' => $user->nickname ?: $user->name,
                 'avatar_url' => $user->avatar_url,
                 ...$user->tierBadge(),
+                // ป้าย "ครีเอเตอร์" ข้างชื่อ — เฉพาะครีเอเตอร์ที่ยังเปิดอยู่ (พาร์ทเนอร์ตามสัญญาไม่ขึ้น)
+                'is_creator' => $creatorCode !== null && $user->partner?->isCreator() === true,
             ] : null,
             'trip' => $trip ? [
                 'id' => $trip->id,
@@ -415,11 +419,19 @@ class TripPostService
             'liked_by_me' => $viewerId !== null && $post->relationLoaded('likes')
                 ? $post->likes->contains('user_id', $viewerId)
                 : false,
-            'is_mine' => $viewerId !== null && $post->user_id === $viewerId,
+            'is_mine' => $isMine,
             'featured' => $post->featured_at !== null,
             // โค้ดของผู้เขียน — แอป/เว็บจำไว้ตอนกด "ดูทริปนี้" เพื่อให้คอมจากการจอง
-            'creator_code' => $this->creatorCode($user),
+            'creator_code' => $creatorCode,
         ];
+
+        // ผู้เขียนเห็นสถิติโพสต์ตัวเอง (คนอื่นไม่เห็น)
+        if ($isMine) {
+            $payload['stats'] = [
+                'views' => (int) $post->views_count,
+                'trip_clicks' => (int) $post->trip_clicks_count,
+            ];
+        }
 
         if ($detail) {
             $payload['blocks'] = $this->presentBlocks($post, $photos->all());

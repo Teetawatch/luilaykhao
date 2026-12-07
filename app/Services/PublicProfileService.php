@@ -6,6 +6,7 @@ use App\Models\Review;
 use App\Models\TripMedal;
 use App\Models\User;
 use App\Support\MediaDisk;
+use App\Support\SiteSettings;
 use App\Support\ThaiDate;
 
 /**
@@ -37,7 +38,7 @@ class PublicProfileService
      */
     public function forHandle(string $handle): ?array
     {
-        $user = User::with('loyaltyAccount')
+        $user = User::with('loyaltyAccount', 'partner')
             ->where('public_handle', $handle)
             ->where('public_profile_enabled', true)
             ->first();
@@ -57,6 +58,10 @@ class PublicProfileService
             'bio' => $user->public_bio,
             'avatar_url' => $user->avatar_url,
             ...$user->tierBadge(),
+            // ป้าย "ครีเอเตอร์ เล่าทริป" — ครีเอเตอร์ที่เปิดอยู่ ขณะโครงการเปิด
+            'is_creator' => $user->partner?->isCreator() === true
+                && $user->partner->isActive()
+                && SiteSettings::bool('creator_program_enabled'),
             'stats' => $passport['stats'],
             'highlights' => $passport['highlights'],
             'badges' => $earned->all(),

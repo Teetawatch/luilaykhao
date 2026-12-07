@@ -12,6 +12,7 @@ use App\Models\TripPost;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\PartnerService;
+use App\Services\PublicProfileService;
 use App\Support\MediaDisk;
 use App\Support\SiteSettings;
 use Carbon\Carbon;
@@ -371,5 +372,142 @@ class CreatorProgramTest extends TestCase
         // ไม่ได้ส่งมา = คงค่าเดิม
         $this->assertEquals(20, SiteSettings::get('creator_bonus_moment'));
         $this->assertTrue(SiteSettings::bool('creator_program_enabled'));
+    }
+
+    // ── สถิติรายโพสต์ ──────────────────────────────────────────────
+
+    public function test_opening_a_post_and_tapping_its_trip_are_counted_once_per_reader(): void
+    {
+        $author = $this->traveller();
+        $post = $this->makePost($author);
+        $reader = User::factory()->create();
+
+        $this->actingAs($reader, 'sanctum')->getJson("/api/v1/trip-posts/{$post->id}")->assertOk();
+        $this->actingAs($reader, 'sanctum')->getJson("/api/v1/trip-posts/{$post->id}")->assertOk();
+        $this->actingAs($reader, 'sanctum')->postJson("/api/v1/trip-posts/{$post->id}/trip-click")->assertOk();
+        $this->actingAs($reader, 'sanctum')->postJson("/api/v1/trip-posts/{$post->id}/trip-click")->assertOk();
+        // ผู้เขียนเปิดโพสต์ตัวเองไม่นับ
+        $this->actingAs($author, 'sanctum')->getJson("/api/v1/trip-posts/{$post->id}")
+            ->assertJsonPath('data.stats.views', 1)
+            ->assertJsonPath('data.stats.trip_clicks', 1);
+
+        // คนอื่นไม่เห็นสถิติ
+        $this->actingAs($reader, 'sanctum')->getJson("/api/v1/trip-posts/{$post->id}")
+            ->assertJsonMissingPath('data.stats');
+    }
+
+    public function test_creators_see_reads_clicks_bookings_and_earnings_per_post(): void
+    {
+        $user = $this->traveller();
+        $partner = $this->join($user);
+        $post = $this->makePost($user, TripPost::KIND_STORY);
+        $quiet = $this->makePost($user);
+        $this->feature($post)->assertOk();
+        $post->update(['views_count' => 40, 'trip_clicks_count' => 6]);
+
+        $booking = $this->bookFromPost($post, $partner->code);
+        $booking->update(['status' => 'confirmed', 'paid_amount' => $booking->total_amount, 'paid_at' => now()]);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/creator/posts')
+            ->assertOk()
+            ->assertJsonPath('data.totals.posts', 2)
+            ->assertJsonPath('data.totals.views', 40)
+            ->assertJsonPath('data.totals.bookings', 1)
+            ->assertJsonPath('data.totals.earned', 280)
+            ->assertJsonPath('data.posts.1.id', $post->id)
+            ->assertJsonPath('data.posts.1.trip_clicks', 6)
+            ->assertJsonPath('data.posts.1.featured', true)
+            ->assertJsonPath('data.posts.1.earned', 280)
+            ->assertJsonPath('data.posts.0.id', $quiet->id)
+            ->assertJsonPath('data.posts.0.bookings', 0);
+    }
+
+    // ── ป้ายครีเอเตอร์ ─────────────────────────────────────────────
+
+    public function test_creators_get_a_badge_on_their_posts_and_public_profile(): void
+    {
+        $user = $this->traveller();
+        $user->update(['public_handle' => 'mayd', 'public_profile_enabled' => true]);
+        $post = $this->makePost($user);
+
+        $this->getJson("/api/v1/trip-posts/{$post->id}")->assertJsonPath('data.user.is_creator', false);
+        $this->assertFalse(app(PublicProfileService::class)->forHandle('mayd')['is_creator']);
+
+        $this->join($user);
+
+        $this->getJson("/api/v1/trip-posts/{$post->id}")->assertJsonPath('data.user.is_creator', true);
+        $this->assertTrue(app(PublicProfileService::class)->forHandle('mayd')['is_creator']);
+        $this->get('/u/mayd')->assertOk()->assertSee('ครีเอเตอร์ เล่าทริป');
+    }
+
+    // ── กันจองเอง / คนในบ้าน ───────────────────────────────────────
+
+    public function test_bookings_that_look_like_the_creator_or_family_wait_for_a_human_check(): void
+    {
+        $user = $this->traveller();
+        $user->update(['phone' => '081-234-5678', 'name' => 'มายด์ ใจดี', 'last_name' => 'ใจดี']);
+        $partner = $this->join($user);
+        $post = $this->makePost($user);
+
+        // ผู้เดินทางใช้เบอร์ครีเอเตอร์ (bookFromPost ใส่ 0812345678)
+        $booking = $this->bookFromPost($post, $partner->code, people: 1);
+        $booking->update(['status' => 'confirmed', 'paid_amount' => $booking->total_amount, 'paid_at' => now()]);
+
+        $commission = PartnerCommission::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertStringContainsString('ใช้เบอร์ของครีเอเตอร์', $commission->review_flag);
+
+        // ทริปจบแล้วก็ยังไม่อนุมัติเอง
+        app(PartnerService::class)->approveDue(Carbon::now('Asia/Bangkok')->addDays(40));
+        $this->assertSame(PartnerCommission::STATUS_PENDING, $commission->fresh()->status);
+
+        $admin = $this->admin();
+        $this->actingAs($admin, 'sanctum')->getJson("/api/v1/admin/partners/{$partner->id}")
+            ->assertJsonPath('data.flagged', 1)
+            ->assertJsonPath('data.commissions.0.review_flag', $commission->review_flag);
+        // ครีเอเตอร์ไม่เห็นว่าโดนสงสัย
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/partner/commissions')
+            ->assertJsonMissingPath('data.0.review_flag');
+
+        $this->actingAs($admin, 'sanctum')->postJson("/api/v1/admin/partner-commissions/{$commission->id}/clear-flag")->assertOk();
+        app(PartnerService::class)->approveDue(Carbon::now('Asia/Bangkok')->addDays(40));
+        $this->assertSame(PartnerCommission::STATUS_APPROVED, $commission->fresh()->status);
+    }
+
+    public function test_ordinary_customers_are_not_flagged(): void
+    {
+        $user = $this->traveller();
+        $user->update(['phone' => '0899999999', 'last_name' => 'ใจดี']);
+        $partner = $this->join($user);
+
+        $booking = $this->bookFromPost($this->makePost($user), $partner->code, people: 1);
+        $booking->update(['status' => 'confirmed', 'paid_amount' => $booking->total_amount, 'paid_at' => now()]);
+
+        $this->assertNull(PartnerCommission::where('booking_id', $booking->id)->value('review_flag'));
+    }
+
+    // ── หลังบ้าน: ใครถึงยอดโอนรอบนี้ ───────────────────────────────
+
+    public function test_admin_lists_only_creators_who_reached_the_payout_minimum(): void
+    {
+        $admin = $this->admin();
+        $ready = $this->traveller();
+        $readyPartner = $this->join($ready);
+        foreach (range(1, 4) as $_) {
+            $this->feature($this->makePost($ready, TripPost::KIND_STORY), $admin)->assertOk(); // 320
+        }
+        $notYet = $this->traveller();
+        $this->join($notYet);
+        $this->feature($this->makePost($notYet, TripPost::KIND_STORY), $admin)->assertOk(); // 80
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/partners?kind=creator&due=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.partners')
+            ->assertJsonPath('data.partners.0.id', $readyPartner->id)
+            ->assertJsonPath('data.partners.0.due', true)
+            ->assertJsonPath('data.summary.due_count', 1)
+            ->assertJsonPath('data.summary.due_amount', 320);
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/partners?kind=creator')
+            ->assertJsonCount(2, 'data.partners');
     }
 }

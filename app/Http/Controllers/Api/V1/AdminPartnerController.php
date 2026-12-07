@@ -29,10 +29,14 @@ class AdminPartnerController extends Controller
         $data = $request->validate([
             'status' => ['nullable', 'string', 'in:active,paused'],
             'q' => ['nullable', 'string', 'max:100'],
+            'kind' => ['nullable', 'string', 'in:partner,creator'],
+            // ครบยอดโอนแล้ว (ครีเอเตอร์ถึงขั้นต่ำ / พาร์ทเนอร์มียอดรอโอน)
+            'due' => ['nullable', 'boolean'],
         ]);
 
         $partners = Partner::with('user:id,name,email,phone')
             ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($data['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
             ->when($data['q'] ?? null, function ($q, $term) {
                 $q->where(function ($inner) use ($term) {
                     $inner->where('code', 'like', '%'.Partner::normalizeCode($term).'%')
@@ -45,11 +49,16 @@ class AdminPartnerController extends Controller
             ->orderBy('display_name')
             ->get();
 
-        $rows = $partners->map(fn (Partner $p) => $this->row($p))->values();
+        $all = $partners->map(fn (Partner $p) => $this->row($p))->values();
+        $rows = ($data['due'] ?? false) ? $all->where('due', true)->values() : $all;
 
         return $this->success([
             'partners' => $rows,
             'summary' => [
+                // รอบนี้ต้องโอนกี่คน รวมเท่าไร (ชี้ไปแท็บ "ถึงยอดโอน")
+                'due_count' => $all->where('due', true)->count(),
+                'due_amount' => round((float) $all->where('due', true)->sum('summary.approved'), 2),
+                'flagged' => (int) $all->sum('flagged'),
                 'partners' => $partners->count(),
                 'pending' => round((float) $rows->sum('summary.pending'), 2),
                 'approved' => round((float) $rows->sum('summary.approved'), 2),
@@ -163,6 +172,17 @@ class AdminPartnerController extends Controller
         return $this->success(PartnerController::commissionRow($model), 'ตัดคอมรายการนี้แล้ว');
     }
 
+    /** ตรวจแล้วไม่ใช่การจองเอง/คนในบ้าน — ปล่อยคอมให้อนุมัติตามปกติ */
+    public function clearFlag(int $commission): JsonResponse
+    {
+        $model = $this->partners->clearReviewFlag(PartnerCommission::findOrFail($commission));
+
+        return $this->success(
+            PartnerController::commissionRow($model) + ['review_flag' => null],
+            'ยืนยันแล้ว คอมรายการนี้จะอนุมัติตามปกติหลังทริปจบ',
+        );
+    }
+
     /** ผูก/เปลี่ยน/ถอดพาร์ทเนอร์ของใบจอง (partner_id = null คือถอด) */
     public function assignBooking(Request $request, string $ref): JsonResponse
     {
@@ -228,7 +248,14 @@ class AdminPartnerController extends Controller
                 'phone' => $partner->user->phone,
             ] : null,
             'has_payout_account' => $partner->payoutAccountSummary() !== null,
-            'summary' => $this->partners->summary($partner),
+            'summary' => $summary = $this->partners->summary($partner),
+            // ถึงรอบโอน: มียอดรอโอน และถึงขั้นต่ำ (ครีเอเตอร์) — แท็บ "ถึงยอดโอน"
+            'due' => $summary['approved'] > 0 && $summary['approved'] >= $summary['min_payout'],
+            // บัญชีรับเงินแบบเต็ม (ทีมงานใช้โอน) — แสดงในแท็บถึงยอดโอนโดยไม่ต้องเปิดทีละคน
+            'payout_account_summary' => $partner->payoutAccountSummary(),
+            // คอมที่ยังไม่ปิดซึ่งระบบสงสัยว่าจองเอง/คนในบ้าน รอทีมงานตรวจ
+            'flagged' => $partner->commissions()->whereNotNull('review_flag')
+                ->whereIn('status', [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED])->count(),
             'created_at' => $partner->created_at?->toISOString(),
         ];
 
@@ -242,7 +269,7 @@ class AdminPartnerController extends Controller
             'note' => $partner->note,
             'payout_account' => $partner->payout_account,
             'commissions' => $partner->commissions()->latest('id')->limit(300)->get()
-                ->map(fn (PartnerCommission $c) => PartnerController::commissionRow($c))->values(),
+                ->map(fn (PartnerCommission $c) => PartnerController::commissionRow($c) + ['review_flag' => $c->review_flag])->values(),
             'payouts' => $partner->payouts()->with('paidBy:id,name')->latest('paid_at')->get()
                 ->map(fn (PartnerPayout $p) => $this->payoutRow($p))->values(),
         ];

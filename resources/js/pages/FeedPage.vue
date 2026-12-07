@@ -7,6 +7,14 @@
       container="max-w-5xl px-4 sm:px-6"
     />
     <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
+      <router-link
+        to="/creator"
+        class="mb-5 flex items-center gap-3 rounded-[18px] border border-[#F3E3BF] bg-[#FFF7E6] px-4 py-3 hover:border-[#B45309] transition-colors"
+      >
+        <span class="material-symbols-rounded text-[24px] text-[#B45309]">edit_note</span>
+        <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[#505E5E]">· {{ $t('เล่าทริปที่ไปมา ได้โบนัสและค่าคอมจริง') }}</span></span>
+        <span class="material-symbols-rounded text-[20px] text-[#B45309]">chevron_right</span>
+      </router-link>
       <!-- ทั้งหมด / เรื่องเล่า / รูปจากทริป -->
       <div class="flex gap-2 mb-5 overflow-x-auto">
         <button
@@ -92,6 +100,11 @@
                   class="w-5 h-5 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[10px] font-bold flex items-center justify-center"
                 >{{ (post.user?.name || $t('น'))[0] }}</span>
                 <span class="text-[11px] text-[#505E5E] truncate flex-1">{{ post.user?.name || $t('นักเดินทาง') }}</span>
+                <span
+                  v-if="post.user?.is_creator"
+                  class="material-symbols-rounded text-[14px] text-[#B45309] shrink-0"
+                  :title="$t('ครีเอเตอร์')"
+                >edit_note</span>
                 <span
                   class="flex items-center gap-0.5 text-[11px] font-bold"
                   :class="post.liked_by_me ? 'text-rose-500' : 'text-[#8A9A9A]'"

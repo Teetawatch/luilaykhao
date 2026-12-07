@@ -32,7 +32,7 @@ class PartnerCommission extends Model
     protected $fillable = [
         'partner_id', 'booking_id', 'trip_post_id', 'booking_ref', 'trip_title', 'departure_date',
         'type', 'status', 'seats', 'base_amount', 'rate_type', 'rate', 'rate_cap', 'amount',
-        'approved_at', 'voided_at', 'void_reason', 'payout_id',
+        'approved_at', 'voided_at', 'void_reason', 'review_flag', 'payout_id',
     ];
 
     protected function casts(): array

@@ -242,7 +242,11 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:api')->group(function () {
         Route::get('trip-posts', [TripPostController::class, 'index']);
         Route::get('trip-posts/{postId}', [TripPostController::class, 'show'])->whereNumber('postId');
+        Route::post('trip-posts/{postId}/trip-click', [TripPostController::class, 'tripClick'])
+            ->whereNumber('postId')->middleware('throttle:60,1');
         Route::get('trips/{slug}/posts', [TripPostController::class, 'tripIndex']);
+        // ตัวเลขโครงการครีเอเตอร์ — หน้าชวนสมัครอ่านได้โดยไม่ต้องล็อกอิน
+        Route::get('creator/terms', [CreatorController::class, 'terms']);
         Route::get('trip-posts/{postId}/comments', [TripPostController::class, 'comments']);
     });
 
@@ -924,6 +928,7 @@ Route::prefix('v1')->group(function () {
         // ครีเอเตอร์ "เล่าทริป" — สมัครเองได้ (เคยเดินทางแล้ว) ใช้แถวพาร์ทเนอร์ชนิด creator
         Route::get('me/creator', [CreatorController::class, 'show']);
         Route::post('me/creator', [CreatorController::class, 'join'])->middleware('throttle:promotion');
+        Route::get('me/creator/posts', [CreatorController::class, 'posts']);
 
         // Smart notifications
         Route::get('notifications', [NotificationController::class, 'index']);
@@ -1342,6 +1347,7 @@ Route::prefix('v1')->group(function () {
         Route::get('partners/{partner}', [AdminPartnerController::class, 'show'])->whereNumber('partner');
         Route::put('partners/{partner}', [AdminPartnerController::class, 'update'])->whereNumber('partner');
         Route::post('partner-commissions/{commission}/void', [AdminPartnerController::class, 'voidCommission'])->whereNumber('commission');
+        Route::post('partner-commissions/{commission}/clear-flag', [AdminPartnerController::class, 'clearFlag'])->whereNumber('commission');
         Route::put('bookings/{ref}/partner', [AdminPartnerController::class, 'assignBooking']);
         // การโอนเงินจริง — operator ต้องมีบทบาท finance ด้วย (กติกาเดียวกับหน้างบ)
         Route::post('partners/{partner}/payouts', [AdminPartnerController::class, 'payout'])

@@ -59,6 +59,68 @@ class CreatorService
         return $post->isStory() ? $terms['bonus_story'] : $terms['bonus_moment'];
     }
 
+    /**
+     * สถิติรายโพสต์ของครีเอเตอร์ — เปิดอ่าน / กด "ดูทริปนี้" / จอง / รายได้
+     * (รวมโพสต์ที่ถูกซ่อน ให้ผู้เขียนเห็นว่าทำไมโบนัสหาย) ใหม่สุดก่อน
+     *
+     * @return array{totals: array<string, int|float>, posts: list<array<string, mixed>>}
+     */
+    public function postStats(User $user, int $limit = 100): array
+    {
+        $posts = TripPost::where('user_id', $user->id)
+            ->with('trip:id,slug,title')
+            ->latest('id')
+            ->limit($limit)
+            ->get();
+        $ids = $posts->pluck('id');
+
+        // นับเฉพาะใบจองที่ยังไม่ถูกยกเลิก/คืนเงิน
+        $bookings = Booking::whereIn('partner_post_id', $ids)
+            ->whereNotIn('status', PartnerService::ENDED_STATUSES)
+            ->selectRaw('partner_post_id, COUNT(*) as n')
+            ->groupBy('partner_post_id')
+            ->pluck('n', 'partner_post_id');
+
+        $earned = PartnerCommission::whereIn('trip_post_id', $ids)
+            ->where('status', '!=', PartnerCommission::STATUS_VOID)
+            ->selectRaw('trip_post_id, SUM(amount) as total')
+            ->groupBy('trip_post_id')
+            ->pluck('total', 'trip_post_id');
+
+        $rows = $posts->map(function (TripPost $post) use ($bookings, $earned) {
+            $photos = collect($post->photos ?? [])->values();
+            $cover = $photos->get($post->cover_index) ?? $photos->first();
+
+            return [
+                'id' => $post->id,
+                'kind' => $post->kind ?: TripPost::KIND_MOMENT,
+                'title' => $post->title,
+                'excerpt' => $post->excerpt(80),
+                'cover_url' => $cover['url'] ?? null,
+                'status' => $post->status,
+                'featured' => $post->featured_at !== null,
+                'trip_title' => $post->trip?->tr('title'),
+                'created_at' => $post->created_at?->toISOString(),
+                'views' => (int) $post->views_count,
+                'trip_clicks' => (int) $post->trip_clicks_count,
+                'likes' => (int) $post->likes_count,
+                'bookings' => (int) ($bookings[$post->id] ?? 0),
+                'earned' => round((float) ($earned[$post->id] ?? 0), 2),
+            ];
+        })->values();
+
+        return [
+            'totals' => [
+                'posts' => $rows->count(),
+                'views' => (int) $rows->sum('views'),
+                'trip_clicks' => (int) $rows->sum('trip_clicks'),
+                'bookings' => (int) $rows->sum('bookings'),
+                'earned' => round((float) $rows->sum('earned'), 2),
+            ],
+            'posts' => $rows->all(),
+        ];
+    }
+
     /** เคยเดินทางกับเราจริง (เจ้าของใบจอง หรือสมาชิกในใบจอง) บนรอบที่ออกไปแล้ว */
     public function hasTravelled(User $user): bool
     {

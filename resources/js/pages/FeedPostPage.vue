@@ -69,6 +69,10 @@
           <p class="font-bold text-[14px] text-[#1a1c1c] truncate">
             {{ post.user?.name || $t('นักเดินทาง') }}
             <TierBadge :tier="post.user?.tier" :label="post.user?.tier_label" size="sm" class="ml-1" />
+            <span
+              v-if="post.user?.is_creator"
+              class="ml-1 inline-flex items-center gap-0.5 rounded-full bg-[#FFF4D6] px-2 py-0.5 align-middle text-[11px] font-bold text-[#8A5A00]"
+            ><span class="material-symbols-rounded text-[13px]">edit_note</span>{{ $t('ครีเอเตอร์') }}</span>
           </p>
           <p class="text-[12px] text-[#8A9A9A] truncate">
             {{ dateLabel(post.created_at) }}<template v-if="post.place_name"> · {{ post.place_name }}</template>
@@ -225,9 +229,10 @@ const isStory = computed(() => post.value?.kind === 'story');
 
 // ครีเอเตอร์ได้คอมเมื่อคนอ่านไปจองทริปจากโพสต์ — ไม่นับโพสต์ของตัวเอง
 function rememberCreator() {
-  if (post.value?.creator_code && !post.value.is_mine) {
-    rememberFromPost(post.value.creator_code, post.value.id);
-  }
+  if (!post.value || post.value.is_mine) return;
+  if (post.value.creator_code) rememberFromPost(post.value.creator_code, post.value.id);
+  // สถิติ "กดดูทริป" ให้ผู้เขียน — ไม่รอผล ไม่ขวางการเปิดหน้าทริป
+  api.post(`/trip-posts/${post.value.id}/trip-click`).catch(() => {});
 }
 
 useHead({

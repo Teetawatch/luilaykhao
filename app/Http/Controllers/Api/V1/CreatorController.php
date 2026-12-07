@@ -19,9 +19,20 @@ class CreatorController extends Controller
 
     public function __construct(private CreatorService $creators) {}
 
+    public function terms(): JsonResponse
+    {
+        return $this->success($this->creators->terms());
+    }
+
     public function show(Request $request): JsonResponse
     {
         return $this->success($this->payload($request));
+    }
+
+    /** สถิติรายโพสต์ของตัวเอง — ใช้ได้ทั้งคนที่สมัครแล้วและยังไม่สมัคร (เห็นยอดอ่านก่อนตัดสินใจ) */
+    public function posts(Request $request): JsonResponse
+    {
+        return $this->success($this->creators->postStats($request->user()));
     }
 
     public function join(Request $request): JsonResponse

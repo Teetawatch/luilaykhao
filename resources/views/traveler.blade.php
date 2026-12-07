@@ -98,6 +98,7 @@
         .name { font-size: 26px; font-weight: 800; line-height: 1.25; }
 
         /* ป้ายระดับสมาชิก — สีเดียวกับ TierBadge.vue ฝั่ง SPA */
+        .tier--creator { background: #fef3c7; color: #92400e; }
         .tier {
             display: inline-flex;
             align-items: center;
@@ -274,6 +275,9 @@
                     <div class="name">{{ $profile['name'] }}</div>
                     @if (($profile['tier'] ?? 'friend') !== 'friend')
                         <span class="tier tier--{{ $profile['tier'] }}">🧭 {{ $profile['tier_label'] }}</span>
+                    @endif
+                    @if (! empty($profile['is_creator']))
+                        <span class="tier tier--creator">✍️ ครีเอเตอร์ เล่าทริป</span>
                     @endif
                     @if ($profile['bio'])
                         <div class="bio">{{ $profile['bio'] }}</div>
