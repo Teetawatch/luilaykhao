@@ -93,7 +93,12 @@ class BookingController extends Controller
             );
 
             if ($request->filled('partner_code')) {
-                $this->partnerService->attributeFromCode($booking, $request->partner_code, $request->input('partner_source', 'link'));
+                $this->partnerService->attributeFromCode(
+                    $booking,
+                    $request->partner_code,
+                    $request->input('partner_source', 'link'),
+                    $request->filled('partner_post_id') ? (int) $request->input('partner_post_id') : null,
+                );
             }
 
             return $this->success(

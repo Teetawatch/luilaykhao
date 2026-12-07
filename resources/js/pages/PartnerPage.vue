@@ -27,7 +27,7 @@
         <!-- โค้ดและลิงก์ -->
         <div class="bg-gradient-to-br from-[#4c1d95] to-[#7c3aed] rounded-[24px] p-7 text-white mb-5 relative overflow-hidden">
           <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>
-          <p class="text-white/80 text-xs font-bold uppercase tracking-wider mb-2">โค้ดพาร์ทเนอร์ · คอม {{ data.rate_label }}</p>
+          <p class="text-white/80 text-xs font-bold uppercase tracking-wider mb-2">{{ data.kind === 'creator' ? 'โค้ดครีเอเตอร์' : 'โค้ดพาร์ทเนอร์' }} · คอม {{ data.rate_label }}</p>
           <div class="flex items-center gap-3 mb-5">
             <span class="text-3xl font-black tracking-widest">{{ data.code }}</span>
             <button class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition" @click="copy(data.code, 'code')">
@@ -114,7 +114,10 @@
           <div v-for="c in rows" :key="c.id" class="flex items-start justify-between gap-3 border-b border-[#F1F4F4] py-3 last:border-0">
             <div class="min-w-0">
               <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ c.trip_title || 'ทริป' }}</p>
-              <p class="text-xs text-[#889696]">{{ thaiDate(c.departure_date) }} · {{ c.seats }} ที่นั่ง · {{ c.booking_ref }}</p>
+              <p v-if="c.type === 'bonus'" class="text-xs text-[#889696]">
+                โบนัสโพสต์ที่ทีมงานคัดเลือก · <router-link :to="`/feed/${c.trip_post_id}`" v-if="c.trip_post_id" class="font-bold text-[#7c3aed]">ดูโพสต์</router-link>
+              </p>
+              <p v-else class="text-xs text-[#889696]">{{ thaiDate(c.departure_date) }} · {{ c.seats }} ที่นั่ง · {{ c.booking_ref }}<template v-if="c.trip_post_id"> · จองจากโพสต์</template></p>
               <p v-if="c.void_reason" class="text-xs text-[#889696]">{{ c.void_reason }}</p>
             </div>
             <div class="shrink-0 text-right">

@@ -302,7 +302,9 @@ class CreateBookingRequest extends FormRequest
             'points_to_use' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             // โค้ดพาร์ทเนอร์จากลิงก์ที่ลูกค้าเปิดเข้ามา/พิมพ์เอง — ผิดก็แค่ไม่ผูก ไม่ทำให้จองไม่ผ่าน
             'partner_code' => ['nullable', 'string', 'max:30'],
-            'partner_source' => ['nullable', 'string', 'in:link,code'],
+            'partner_source' => ['nullable', 'string', 'in:link,code,post'],
+            // โพสต์ของครีเอเตอร์ที่พาลูกค้ามา (กด "ดูทริปนี้" จากโพสต์)
+            'partner_post_id' => ['nullable', 'integer', 'min:1'],
             'is_join_trip' => ['nullable', 'boolean'],
             // ประเภทรถที่เลือก (รอบที่วิ่งทั้งบัสและตู้) — ความเป็นเจ้าของของรอบ
             // ตรวจใน BookingService ที่เดียว เพราะต้องอ่านโควตาที่นั่งพร้อมกัน

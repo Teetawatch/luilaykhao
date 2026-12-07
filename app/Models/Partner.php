@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PartnerService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,11 @@ use Illuminate\Support\Str;
  */
 class Partner extends Model
 {
+    public const KIND_PARTNER = 'partner';
+
+    /** ลูกค้าที่สมัครครีเอเตอร์ "เล่าทริป" เอง — อัตราคอมมาจาก SiteSettings ไม่ใช่แถวนี้ */
+    public const KIND_CREATOR = 'creator';
+
     public const TYPE_PERCENT = 'percent';
 
     public const TYPE_PER_SEAT = 'per_seat';
@@ -22,8 +28,8 @@ class Partner extends Model
     public const STATUS_PAUSED = 'paused';
 
     protected $fillable = [
-        'user_id', 'code', 'display_name', 'commission_type', 'commission_rate',
-        'status', 'payout_account', 'note', 'created_by_id',
+        'user_id', 'kind', 'code', 'display_name', 'commission_type', 'commission_rate',
+        'status', 'payout_account', 'note', 'terms_accepted_at', 'created_by_id',
     ];
 
     /** บัญชีรับเงินอ่านผ่าน payoutAccountSummary() / หน้าทีมงานเท่านั้น */
@@ -34,6 +40,7 @@ class Partner extends Model
         return [
             'commission_rate' => 'decimal:2',
             'payout_account' => 'encrypted:array',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 
@@ -50,6 +57,11 @@ class Partner extends Model
     public function payouts(): HasMany
     {
         return $this->hasMany(PartnerPayout::class);
+    }
+
+    public function isCreator(): bool
+    {
+        return $this->kind === self::KIND_CREATOR;
     }
 
     public function isActive(): bool
@@ -72,6 +84,12 @@ class Partner extends Model
     /** "฿200/ที่นั่ง" หรือ "10%" — ใช้ทั้งหน้าพาร์ทเนอร์และหลังบ้าน */
     public function rateLabel(): string
     {
+        if ($this->isCreator()) {
+            [$type, $rate, $cap] = app(PartnerService::class)->rateFor($this);
+
+            return self::formatRate($type, $rate).($cap ? ' (สูงสุด ฿'.number_format($cap).'/ใบ)' : '');
+        }
+
         return self::formatRate($this->commission_type, (float) $this->commission_rate);
     }
 

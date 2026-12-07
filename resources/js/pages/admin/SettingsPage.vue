@@ -285,6 +285,84 @@
         </div>
       </section>
 
+      <!-- ── ครีเอเตอร์ เล่าทริป ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">edit_note</span>
+          <div>
+            <h2>ครีเอเตอร์ เล่าทริป</h2>
+            <p>รายได้ของคนที่โพสต์ในฟีด — ทีมงานโอนเองที่หน้าพาร์ทเนอร์ (ป้ายครีเอเตอร์)</p>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <input type="checkbox" v-model="form.creator_program_enabled" />
+          <span class="switch"></span>
+          <span>เปิดโครงการครีเอเตอร์</span>
+        </label>
+        <span class="help">ปิด = ไม่รับสมัครใหม่ คัดเลือกโพสต์ได้แต่ไม่มีโบนัส และการจองจากโพสต์ไม่นับคอม (ยอดที่ได้ไปแล้วยังโอนได้ตามปกติ)</span>
+
+        <div class="field" :class="{ disabled: !form.creator_program_enabled }">
+          <label>โบนัสโพสต์รูปที่ถูกคัดเลือก</label>
+          <div class="input-row">
+            <input v-model.number="form.creator_bonus_moment" type="number" min="0" max="5000" step="5" />
+            <span class="unit">บาท</span>
+            <button v-if="isChanged('creator_bonus_moment')" class="reset-link" @click="reset('creator_bonus_moment')">
+              คืนค่าเดิม ({{ defaults.creator_bonus_moment }})
+            </button>
+          </div>
+          <span class="help">ได้ทันทีที่กด "คัดเลือก" ในหน้าดูแลฟีด · ซ่อน/ลบ/เลิกคัดเลือกก่อนโอน = ตัดโบนัส</span>
+        </div>
+
+        <div class="field" :class="{ disabled: !form.creator_program_enabled }">
+          <label>โบนัสเรื่องเล่าที่ถูกคัดเลือก</label>
+          <div class="input-row">
+            <input v-model.number="form.creator_bonus_story" type="number" min="0" max="5000" step="5" />
+            <span class="unit">บาท</span>
+            <button v-if="isChanged('creator_bonus_story')" class="reset-link" @click="reset('creator_bonus_story')">
+              คืนค่าเดิม ({{ defaults.creator_bonus_story }})
+            </button>
+          </div>
+          <span class="help">เรื่องเล่ายาวมีรูปหลายรูป ใช้เวลาเขียนมากกว่า จึงได้มากกว่าโพสต์รูป</span>
+        </div>
+
+        <div class="field" :class="{ disabled: !form.creator_program_enabled }">
+          <label>ค่าคอมเมื่อมีคนจองจากโพสต์</label>
+          <div class="input-row">
+            <input v-model.number="form.creator_commission_percent" type="number" min="0" max="30" step="0.5" />
+            <span class="unit">%</span>
+            <button v-if="isChanged('creator_commission_percent')" class="reset-link" @click="reset('creator_commission_percent')">
+              คืนค่าเดิม ({{ defaults.creator_commission_percent }})
+            </button>
+          </div>
+          <span class="help">คิดจากค่าทริปหลังส่วนลด (ไม่รวมบริการเสริม/ค่าเช่า) · อนุมัติหลังเดินทางกลับและลูกค้าชำระครบ</span>
+        </div>
+
+        <div class="field" :class="{ disabled: !form.creator_program_enabled }">
+          <label>ค่าคอมสูงสุดต่อใบจอง</label>
+          <div class="input-row">
+            <input v-model.number="form.creator_commission_cap" type="number" min="0" max="10000" step="10" />
+            <span class="unit">บาท</span>
+            <button v-if="isChanged('creator_commission_cap')" class="reset-link" @click="reset('creator_commission_cap')">
+              คืนค่าเดิม ({{ defaults.creator_commission_cap }})
+            </button>
+          </div>
+          <span class="help">0 = ไม่จำกัด · เปลี่ยนแล้วมีผลกับใบจองที่ยืนยันหลังจากนี้</span>
+        </div>
+
+        <div class="field" :class="{ disabled: !form.creator_program_enabled }">
+          <label>ยอดขั้นต่ำก่อนโอน</label>
+          <div class="input-row">
+            <input v-model.number="form.creator_min_payout" type="number" min="0" max="10000" step="50" />
+            <span class="unit">บาท</span>
+            <button v-if="isChanged('creator_min_payout')" class="reset-link" @click="reset('creator_min_payout')">
+              คืนค่าเดิม ({{ defaults.creator_min_payout }})
+            </button>
+          </div>
+          <span class="help">ยอดรอโอนต้องถึงเท่านี้ก่อนจึงบันทึกการโอนได้ ลดค่าธรรมเนียม/เวลาโอนทีละน้อย</span>
+        </div>
+      </section>
+
       <!-- ── ช่วงเวลางดรบกวน ── -->
       <section class="setting-card">
         <div class="card-head">
@@ -626,6 +704,12 @@ const form = reactive({
   staff_payout_mode: 'per_trip',
   staff_withholding_percent: 0,
   company_tax_id: '',
+  creator_program_enabled: true,
+  creator_bonus_moment: 20,
+  creator_bonus_story: 80,
+  creator_commission_percent: 2,
+  creator_commission_cap: 200,
+  creator_min_payout: 300,
   quiet_hours_enabled: true,
   quiet_start_hour: 21,
   quiet_end_hour: 8,

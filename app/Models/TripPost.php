@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CreatorService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,7 +34,7 @@ class TripPost extends Model
         'trip_id', 'schedule_id', 'user_id', 'kind', 'title', 'caption', 'blocks',
         'photos', 'cover_index', 'place_name',
         'likes_count', 'comments_count', 'reports_count',
-        'status', 'hidden_at', 'hidden_by',
+        'status', 'hidden_at', 'hidden_by', 'featured_at', 'featured_by',
     ];
 
     protected function casts(): array
@@ -46,6 +47,7 @@ class TripPost extends Model
             'comments_count' => 'integer',
             'reports_count' => 'integer',
             'hidden_at' => 'datetime',
+            'featured_at' => 'datetime',
         ];
     }
 
@@ -53,6 +55,9 @@ class TripPost extends Model
     {
         // ลบไฟล์รูปบน storage เมื่อโพสต์ถูกลบจริง
         static::deleting(function (TripPost $post) {
+            // โบนัสครีเอเตอร์ที่ยังไม่โอนของโพสต์ที่ถูกลบ — ตัดทิ้งก่อน FK จะปล่อยเป็น null
+            app(CreatorService::class)->postRemoved($post, 'โพสต์ถูกลบ');
+
             foreach ($post->photos ?? [] as $photo) {
                 $path = is_array($photo) ? ($photo['path'] ?? null) : null;
                 $disk = is_array($photo) ? ($photo['disk'] ?? null) : null;
@@ -86,6 +91,13 @@ class TripPost extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(TripPostComment::class, 'post_id')->orderBy('id');
+    }
+
+    /** โบนัสครีเอเตอร์ของโพสต์นี้ (แถว partner_commissions type=bonus) */
+    public function bonuses(): HasMany
+    {
+        return $this->hasMany(PartnerCommission::class, 'trip_post_id')
+            ->where('type', PartnerCommission::TYPE_BONUS);
     }
 
     public function reports(): HasMany

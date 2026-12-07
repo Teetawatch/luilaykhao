@@ -7,7 +7,9 @@ use App\Models\Partner;
 use App\Models\PartnerCommission;
 use App\Models\PartnerPayout;
 use App\Models\SmartNotification;
+use App\Models\TripPost;
 use App\Models\User;
+use App\Support\SiteSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +34,8 @@ class PartnerService
 
     public const ENDED_STATUSES = ['cancelled', 'refunded'];
 
-    public const SOURCES = ['link', 'code', 'admin'];
+    /** post = กด "ดูทริปนี้" จากโพสต์ของครีเอเตอร์ */
+    public const SOURCES = ['link', 'code', 'admin', 'post'];
 
     private const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -138,7 +141,7 @@ class PartnerService
      *
      * ไม่เคยทำให้การจองล้ม — โค้ดผิด/หยุดใช้/จองให้ตัวเอง แค่ไม่ผูก
      */
-    public function attributeFromCode(Booking $booking, ?string $code, string $source = 'link'): bool
+    public function attributeFromCode(Booking $booking, ?string $code, string $source = 'link', ?int $postId = null): bool
     {
         if ($booking->partner_id || blank($code)) {
             return false;
@@ -150,9 +153,23 @@ class PartnerService
             return false;
         }
 
+        // ปิดโครงการครีเอเตอร์แล้ว = ไม่มีคอมจากโพสต์ใหม่ (พาร์ทเนอร์ตามสัญญาไม่เกี่ยว)
+        if ($partner->isCreator() && ! SiteSettings::bool('creator_program_enabled')) {
+            return false;
+        }
+
+        // โพสต์ที่พามา ต้องเป็นโพสต์ที่แสดงอยู่ของเจ้าของโค้ดเอง — ไม่งั้นนับเป็นลิงก์ธรรมดา
+        $post = $postId
+            ? TripPost::published()->whereKey($postId)->where('user_id', $partner->user_id)->first()
+            : null;
+        if ($source === 'post' && ! $post) {
+            $source = 'link';
+        }
+
         $booking->forceFill([
             'partner_id' => $partner->id,
-            'partner_source' => in_array($source, self::SOURCES, true) ? $source : 'link',
+            'partner_source' => $post ? 'post' : (in_array($source, self::SOURCES, true) ? $source : 'link'),
+            'partner_post_id' => $post?->id,
         ])->saveQuietly();
 
         // บัตรของขวัญจ่ายครบ = ใบยืนยันไปแล้วก่อนมาถึงตรงนี้ ไม่มีการเปลี่ยนสถานะให้จับอีก
@@ -192,6 +209,7 @@ class PartnerService
             $booking->forceFill([
                 'partner_id' => $partner?->id,
                 'partner_source' => $partner ? 'admin' : null,
+                'partner_post_id' => null,
             ])->saveQuietly();
 
             $this->ensureCommission($booking, notify: false);
@@ -225,10 +243,14 @@ class PartnerService
             return $existing;
         }
 
-        $snapshot = $this->snapshot($booking, $partner->commission_type, (float) $partner->commission_rate);
+        [$rateType, $rate, $cap] = $this->rateFor($partner);
+        $snapshot = $this->snapshot($booking, $rateType, $rate, $cap);
 
         if ($existing) {
             $existing->update($snapshot + [
+                'rate_type' => $rateType,
+                'rate' => $rate,
+                'rate_cap' => $cap,
                 'status' => PartnerCommission::STATUS_PENDING,
                 'voided_at' => null,
                 'void_reason' => null,
@@ -241,10 +263,12 @@ class PartnerService
         $commission = PartnerCommission::create($snapshot + [
             'partner_id' => $partner->id,
             'booking_id' => $booking->id,
+            'trip_post_id' => $booking->partner_post_id,
             'type' => PartnerCommission::TYPE_COMMISSION,
             'status' => PartnerCommission::STATUS_PENDING,
-            'rate_type' => $partner->commission_type,
-            'rate' => $partner->commission_rate,
+            'rate_type' => $rateType,
+            'rate' => $rate,
+            'rate_cap' => $cap,
         ]);
 
         // ใบที่แอดมินแยกออกมาตอนย้ายรอบ (replicate พา partner_id มาด้วย) ถูกสร้างก่อน
@@ -341,7 +365,8 @@ class PartnerService
                         continue;
                     }
 
-                    $commission->update($this->snapshot($booking, $commission->rate_type, (float) $commission->rate) + [
+                    $cap = $commission->rate_cap !== null ? (float) $commission->rate_cap : null;
+                    $commission->update($this->snapshot($booking, $commission->rate_type, (float) $commission->rate, $cap) + [
                         'status' => PartnerCommission::STATUS_APPROVED,
                         'approved_at' => now(),
                     ]);
@@ -386,10 +411,15 @@ class PartnerService
                 throw new \Exception('ยังไม่มียอดคอมที่อนุมัติแล้วให้จ่าย');
             }
 
+            $minimum = $this->minimumPayout($partner);
+            if ($total < $minimum) {
+                throw new \Exception('ยอดรอโอน ฿'.number_format($total, 2).' ยังไม่ถึงขั้นต่ำ ฿'.number_format($minimum));
+            }
+
             $payout = PartnerPayout::create([
                 'partner_id' => $partner->id,
                 'amount' => $total,
-                'commission_count' => $rows->where('type', PartnerCommission::TYPE_COMMISSION)->count(),
+                'commission_count' => $rows->whereIn('type', [PartnerCommission::TYPE_COMMISSION, PartnerCommission::TYPE_BONUS])->count(),
                 'paid_at' => now(),
                 'reference' => $data['reference'] ?? null,
                 'slip_path' => $data['slip_path'] ?? null,
@@ -408,9 +438,11 @@ class PartnerService
         $this->safeNotify(
             $partner->user_id,
             'partner_payout',
-            'โอนค่าคอมมิชชันแล้ว ฿'.number_format((float) $payout->amount, 2),
-            'ค่าคอมมิชชันจาก '.$payout->commission_count.' การจอง โอนเข้าบัญชีของคุณเรียบร้อยแล้ว ขอบคุณที่ร่วมเป็นพาร์ทเนอร์กับเราครับ',
-            ['route' => 'partner', 'payout_id' => $payout->id],
+            ($partner->isCreator() ? 'โอนรายได้ครีเอเตอร์แล้ว ฿' : 'โอนค่าคอมมิชชันแล้ว ฿').number_format((float) $payout->amount, 2),
+            $partner->isCreator()
+                ? 'รายได้จาก '.$payout->commission_count.' รายการ โอนเข้าบัญชีของคุณเรียบร้อยแล้ว ขอบคุณที่เล่าทริปให้คนอื่นได้อ่านครับ'
+                : 'ค่าคอมมิชชันจาก '.$payout->commission_count.' การจอง โอนเข้าบัญชีของคุณเรียบร้อยแล้ว ขอบคุณที่ร่วมเป็นพาร์ทเนอร์กับเราครับ',
+            ['route' => $partner->isCreator() ? 'creator' : 'partner', 'payout_id' => $payout->id],
         );
 
         return $payout;
@@ -434,7 +466,30 @@ class PartnerService
         return round(max(0.0, $base), 2);
     }
 
-    public function commissionFor(Booking $booking, string $type, float $rate): array
+    /**
+     * อัตราที่ใช้กับใบจองใหม่ของพาร์ทเนอร์คนนี้: [rate_type, rate, เพดานต่อใบ|null]
+     * ครีเอเตอร์ใช้ตัวเลขกลางจาก SiteSettings (แก้ที่ /admin/settings แล้วมีผลกับใบใหม่)
+     *
+     * @return array{0: string, 1: float, 2: float|null}
+     */
+    public function rateFor(Partner $partner): array
+    {
+        if ($partner->isCreator()) {
+            $cap = (float) SiteSettings::get('creator_commission_cap');
+
+            return [Partner::TYPE_PERCENT, (float) SiteSettings::get('creator_commission_percent'), $cap > 0 ? $cap : null];
+        }
+
+        return [$partner->commission_type, (float) $partner->commission_rate, null];
+    }
+
+    /** ยอดรอโอนขั้นต่ำ — ครีเอเตอร์ตาม SiteSettings, พาร์ทเนอร์ตามสัญญาไม่มีขั้นต่ำ */
+    public function minimumPayout(Partner $partner): float
+    {
+        return $partner->isCreator() ? max(0.0, (float) SiteSettings::get('creator_min_payout')) : 0.0;
+    }
+
+    public function commissionFor(Booking $booking, string $type, float $rate, ?float $cap = null): array
     {
         $seats = $booking->passengers()->count();
         $base = $this->baseAmount($booking);
@@ -444,14 +499,18 @@ class PartnerService
             ? min($seats * $rate, $base)
             : $base * $rate / 100;
 
+        if ($cap !== null && $cap > 0) {
+            $amount = min($amount, $cap);
+        }
+
         return ['seats' => $seats, 'base_amount' => $base, 'amount' => round(max(0.0, $amount), 2)];
     }
 
-    private function snapshot(Booking $booking, string $type, float $rate): array
+    private function snapshot(Booking $booking, string $type, float $rate, ?float $cap = null): array
     {
         $booking->loadMissing('schedule.trip');
 
-        return $this->commissionFor($booking, $type, $rate) + [
+        return $this->commissionFor($booking, $type, $rate, $cap) + [
             'booking_ref' => $booking->booking_ref,
             'trip_title' => $booking->schedule?->trip?->title,
             'departure_date' => $booking->schedule?->departure_date,
@@ -471,6 +530,7 @@ class PartnerService
 
         $sum = fn (string $status) => round((float) $rows->where('status', $status)->sum('total'), 2);
         $commissions = $rows->where('type', PartnerCommission::TYPE_COMMISSION);
+        $bonuses = $rows->where('type', PartnerCommission::TYPE_BONUS);
 
         return [
             'pending' => $sum(PartnerCommission::STATUS_PENDING),
@@ -479,6 +539,10 @@ class PartnerService
             'paid' => round((float) PartnerPayout::where('partner_id', $partner->id)->sum('amount'), 2),
             'bookings' => (int) $commissions->sum('n'),
             'seats' => (int) $commissions->sum('seats'),
+            'bonuses' => (int) $bonuses->sum('n'),
+            'bonus_total' => round((float) $bonuses->sum('total'), 2),
+            // ยอดรอโอนต้องถึงเท่านี้ก่อน (ครีเอเตอร์) — 0 = ไม่มีขั้นต่ำ
+            'min_payout' => $this->minimumPayout($partner),
         ];
     }
 
@@ -489,10 +553,10 @@ class PartnerService
         $this->safeNotify(
             $partner->user_id,
             'partner_sale',
-            'มีคนจองผ่านลิงก์ของคุณ 🎉',
+            $commission->trip_post_id ? 'มีคนจองทริปจากโพสต์ของคุณ 🎉' : 'มีคนจองผ่านลิงก์ของคุณ 🎉',
             trim(($commission->trip_title ?? 'ทริป').' · '.$commission->seats.' ที่นั่ง · ค่าคอมมิชชันโดยประมาณ ฿'
                 .number_format((float) $commission->amount, 2).' (ได้หลังเดินทาง)'),
-            ['route' => 'partner', 'commission_id' => $commission->id],
+            ['route' => $partner->isCreator() ? 'creator' : 'partner', 'commission_id' => $commission->id],
         );
     }
 

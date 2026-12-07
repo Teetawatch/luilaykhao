@@ -12,6 +12,12 @@ class PartnerCommission extends Model
     /** ใบที่จ่ายคอมไปแล้วถูกคืนเงินทีหลัง — ยอดติดลบ หักจากรอบจ่ายถัดไป */
     public const TYPE_CLAWBACK = 'clawback';
 
+    /** โบนัสโพสต์ที่ทีมงานคัดเลือก (ครีเอเตอร์) — ไม่มีใบจอง อนุมัติทันที */
+    public const TYPE_BONUS = 'bonus';
+
+    /** rate_type ของโบนัส — ยอดคงที่ต่อโพสต์ */
+    public const RATE_FIXED = 'fixed';
+
     /** ใบจองยืนยันแล้ว รอเดินทาง */
     public const STATUS_PENDING = 'pending';
 
@@ -24,8 +30,8 @@ class PartnerCommission extends Model
     public const STATUS_VOID = 'void';
 
     protected $fillable = [
-        'partner_id', 'booking_id', 'booking_ref', 'trip_title', 'departure_date',
-        'type', 'status', 'seats', 'base_amount', 'rate_type', 'rate', 'amount',
+        'partner_id', 'booking_id', 'trip_post_id', 'booking_ref', 'trip_title', 'departure_date',
+        'type', 'status', 'seats', 'base_amount', 'rate_type', 'rate', 'rate_cap', 'amount',
         'approved_at', 'voided_at', 'void_reason', 'payout_id',
     ];
 
@@ -36,6 +42,7 @@ class PartnerCommission extends Model
             'seats' => 'integer',
             'base_amount' => 'decimal:2',
             'rate' => 'decimal:2',
+            'rate_cap' => 'decimal:2',
             'amount' => 'decimal:2',
             'approved_at' => 'datetime',
             'voided_at' => 'datetime',
@@ -50,6 +57,11 @@ class PartnerCommission extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    public function tripPost(): BelongsTo
+    {
+        return $this->belongsTo(TripPost::class);
     }
 
     public function payout(): BelongsTo

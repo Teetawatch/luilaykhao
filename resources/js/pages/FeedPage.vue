@@ -66,6 +66,10 @@
                 v-else-if="post.photos.length > 1"
                 class="absolute top-2.5 right-2.5 bg-black/55 text-white text-[11px] font-bold px-2 py-0.5 rounded-full"
               >{{ $t('{photosCount} รูป', { photosCount: post.photos.length }) }}</span>
+              <span
+                v-if="post.featured"
+                class="absolute bottom-2.5 left-2.5 bg-[#FFF4D6] text-[#8A5A00] text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"
+              ><span class="material-symbols-rounded text-[14px]">workspace_premium</span>{{ $t('ทีมงานคัดเลือก') }}</span>
             </div>
 
             <div class="p-3 space-y-2">

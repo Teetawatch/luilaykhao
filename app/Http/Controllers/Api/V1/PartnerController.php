@@ -34,6 +34,7 @@ class PartnerController extends Controller
 
         return $this->success([
             'id' => $partner->id,
+            'kind' => $partner->kind,
             'code' => $partner->code,
             'display_name' => $partner->display_name,
             'status' => $partner->status,
@@ -46,7 +47,7 @@ class PartnerController extends Controller
             'summary' => $this->partners->summary($partner),
             'recent_commissions' => $partner->commissions()->latest('id')->limit(10)->get()
                 ->map(fn (PartnerCommission $c) => self::commissionRow($c))->values(),
-            'rules' => [
+            'rules' => $partner->isCreator() ? self::creatorRules($this->partners->minimumPayout($partner)) : [
                 'ลูกค้าจ่ายเงินเข้าบริษัทโดยตรงเสมอ คุณไม่ต้องรับเงินแทน',
                 'คอมคิดจากค่าทริปหลังส่วนลด ไม่รวมค่าบริการเสริมและค่าเช่าอุปกรณ์',
                 'คอมอนุมัติหลังวันเดินทางกลับ เมื่อลูกค้าชำระครบแล้ว แล้วโอนรวมเป็นรอบ',
@@ -121,10 +122,24 @@ class PartnerController extends Controller
         ]);
     }
 
+    /** @return list<string> */
+    public static function creatorRules(float $minPayout): array
+    {
+        return [
+            'โบนัสได้เมื่อทีมงานคัดเลือกโพสต์ของคุณ · โพสต์ที่ถูกซ่อนหรือลบก่อนโอนจะไม่ได้โบนัส',
+            'คอมได้เมื่อมีคนกด "ดูทริปนี้" จากโพสต์ของคุณแล้วจองและเดินทางจริง',
+            'คอมอนุมัติหลังวันเดินทางกลับ เมื่อลูกค้าชำระครบแล้ว · ยกเลิกหรือคืนเงินไม่มีคอม',
+            $minPayout > 0
+                ? 'โอนเมื่อยอดรอโอนครบ ฿'.number_format($minPayout).' ขึ้นไป · ยอดที่ยังไม่ครบสะสมไว้รอบถัดไป'
+                : 'โอนรวมเป็นรอบ',
+        ];
+    }
+
     public static function commissionRow(PartnerCommission $c): array
     {
         return [
             'id' => $c->id,
+            'trip_post_id' => $c->trip_post_id,
             'booking_ref' => $c->booking_ref,
             'trip_title' => $c->trip_title,
             'departure_date' => $c->departure_date?->toDateString(),
@@ -132,7 +147,9 @@ class PartnerController extends Controller
             'status' => $c->status,
             'seats' => $c->seats,
             'base_amount' => (float) $c->base_amount,
-            'rate_label' => Partner::formatRate($c->rate_type, (float) $c->rate),
+            'rate_label' => $c->rate_type === PartnerCommission::RATE_FIXED
+                ? 'โบนัส'
+                : Partner::formatRate($c->rate_type, (float) $c->rate).($c->rate_cap !== null ? ' (สูงสุด ฿'.number_format((float) $c->rate_cap).')' : ''),
             'amount' => (float) $c->amount,
             'approved_at' => $c->approved_at?->toISOString(),
             'void_reason' => $c->void_reason,
@@ -141,7 +158,7 @@ class PartnerController extends Controller
         ];
     }
 
-    private static function maskedAccount(Partner $partner): ?array
+    public static function maskedAccount(Partner $partner): ?array
     {
         $account = $partner->payout_account;
 

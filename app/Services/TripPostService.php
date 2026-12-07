@@ -11,6 +11,7 @@ use App\Models\TripPostLike;
 use App\Models\TripPostReport;
 use App\Models\User;
 use App\Support\MediaDisk;
+use App\Support\SiteSettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -354,6 +355,8 @@ class TripPostService
             'hidden_at' => now(),
             'hidden_by' => $adminId,
         ]);
+
+        app(CreatorService::class)->postRemoved($post, 'โพสต์ถูกซ่อน');
     }
 
     public function unhide(TripPost $post): void
@@ -363,6 +366,8 @@ class TripPostService
             'hidden_at' => null,
             'hidden_by' => null,
         ]);
+
+        app(CreatorService::class)->postRestored($post);
     }
 
     /**
@@ -411,6 +416,9 @@ class TripPostService
                 ? $post->likes->contains('user_id', $viewerId)
                 : false,
             'is_mine' => $viewerId !== null && $post->user_id === $viewerId,
+            'featured' => $post->featured_at !== null,
+            // โค้ดของผู้เขียน — แอป/เว็บจำไว้ตอนกด "ดูทริปนี้" เพื่อให้คอมจากการจอง
+            'creator_code' => $this->creatorCode($user),
         ];
 
         if ($detail) {
@@ -418,6 +426,25 @@ class TripPostService
         }
 
         return $payload;
+    }
+
+    private function creatorCode(?User $user): ?string
+    {
+        if (! $user) {
+            return null;
+        }
+
+        $partner = $user->relationLoaded('partner') ? $user->partner : $user->partner()->first();
+
+        if (! $partner || ! $partner->isActive()) {
+            return null;
+        }
+
+        if ($partner->isCreator() && ! SiteSettings::bool('creator_program_enabled')) {
+            return null;
+        }
+
+        return $partner->code;
     }
 
     /**

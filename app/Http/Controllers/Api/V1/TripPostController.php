@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Services\ContentFilterService;
+use App\Services\CreatorService;
 use App\Services\ModerationService;
 use App\Services\TripPostService;
 use App\Traits\ApiResponse;
@@ -24,6 +25,7 @@ class TripPostController extends Controller
         private TripPostService $posts,
         private ModerationService $moderation,
         private ContentFilterService $filter,
+        private CreatorService $creators,
     ) {}
 
     /**
@@ -130,7 +132,7 @@ class TripPostController extends Controller
         $viewer = auth('sanctum')->user();
 
         $post = TripPost::query()
-            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'user.partner:id,user_id,kind,code,status', 'trip:id,slug,title,province'])
             ->when($viewer, fn ($q) => $q->with(['likes' => fn ($l) => $l->where('user_id', $viewer->id)]))
             ->findOrFail($postId);
 
@@ -277,13 +279,19 @@ class TripPostController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         $query = TripPost::query()
-            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'user.partner:id,user_id,kind,code,status', 'trip:id,slug,title,province'])
             ->when($request->input('status'), fn ($q, $status) => $q->where('status', $status));
 
         // โฟกัสงาน moderation: เฉพาะที่ถูกรายงาน เรียงตามจำนวนรายงานมากสุดก่อน
         if ($request->boolean('reported')) {
             $query->where('reports_count', '>', 0)->orderByDesc('reports_count');
         }
+
+        if ($request->boolean('featured')) {
+            $query->whereNotNull('featured_at');
+        }
+
+        $query->with(['bonuses:id,trip_post_id,status,amount,payout_id']);
 
         $posts = $query->latest('id')
             ->paginate(min((int) $request->input('per_page', 20), 50));
@@ -292,6 +300,13 @@ class TripPostController extends Controller
             $row = $this->posts->present($post);
             $row['reports_count'] = $post->reports_count;
             $row['hidden_at'] = $post->hidden_at?->toISOString();
+            $row['featured_at'] = $post->featured_at?->toISOString();
+            $bonus = $post->bonuses->first();
+            $row['bonus'] = $bonus ? [
+                'status' => $bonus->status,
+                'amount' => (float) $bonus->amount,
+                'paid' => $bonus->payout_id !== null,
+            ] : null;
 
             return $row;
         });
@@ -302,7 +317,9 @@ class TripPostController extends Controller
             'total' => TripPost::count(),
             'reported' => TripPost::where('reports_count', '>', 0)->count(),
             'hidden' => TripPost::where('status', TripPost::STATUS_HIDDEN)->count(),
+            'featured' => TripPost::whereNotNull('featured_at')->count(),
         ];
+        $data['meta']['creator_terms'] = $this->creators->terms();
 
         return response()->json($data);
     }
@@ -323,6 +340,32 @@ class TripPostController extends Controller
         return $this->success(null, 'แสดงโพสต์อีกครั้งแล้ว');
     }
 
+    /**
+     * คัดเลือกโพสต์ — ขึ้นป้ายในฟีด + โบนัสให้ผู้เขียน (ถ้าเป็นครีเอเตอร์แล้ว)
+     */
+    public function adminFeature(Request $request, int $postId): JsonResponse
+    {
+        $post = TripPost::findOrFail($postId);
+
+        try {
+            $bonus = $this->creators->feature($post, $request->user());
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success([
+            'featured_at' => $post->fresh()->featured_at?->toISOString(),
+            'bonus' => $bonus ? ['status' => $bonus->status, 'amount' => (float) $bonus->amount, 'paid' => false] : null,
+        ], $bonus ? 'คัดเลือกแล้ว · โบนัส ฿'.number_format((float) $bonus->amount).' รอโอน' : 'คัดเลือกโพสต์แล้ว');
+    }
+
+    public function adminUnfeature(int $postId): JsonResponse
+    {
+        $this->creators->unfeature(TripPost::findOrFail($postId));
+
+        return $this->success(null, 'ยกเลิกการคัดเลือกแล้ว · โบนัสที่ยังไม่โอนถูกตัด');
+    }
+
     public function adminDestroy(int $postId): JsonResponse
     {
         TripPost::findOrFail($postId)->delete();
@@ -341,7 +384,7 @@ class TripPostController extends Controller
         $blocked = $this->moderation->hiddenAuthorIds($viewer);
 
         $query = TripPost::published()
-            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'trip:id,slug,title,province'])
+            ->with(['user:id,name,nickname,avatar', 'user.loyaltyAccount:id,user_id,tier', 'user.partner:id,user_id,kind,code,status', 'trip:id,slug,title,province'])
             ->when($trip, fn ($q) => $q->where('trip_id', $trip->id))
             ->when($blocked, fn ($q) => $q->whereNotIn('user_id', $blocked))
             ->when(

@@ -97,6 +97,7 @@
         <div class="row-main">
           <span class="code">{{ p.code }}</span>
           <b class="name">{{ p.display_name }}</b>
+          <span v-if="p.kind === 'creator'" class="badge creator">ครีเอเตอร์</span>
           <span class="badge" :class="p.status">{{ p.status === 'active' ? 'เปิดอยู่' : 'หยุดชั่วคราว' }}</span>
           <span class="badge rate">{{ p.rate_label }}</span>
           <span v-if="!p.has_payout_account" class="badge warn">ยังไม่มีบัญชีรับเงิน</span>
@@ -117,6 +118,7 @@
           <div>
             <h3>{{ detail.display_name }}</h3>
             <span class="code">{{ detail.code }}</span>
+            <span v-if="detail.kind === 'creator'" class="badge creator">ครีเอเตอร์</span>
             <span class="badge" :class="detail.status">{{ detail.status === 'active' ? 'เปิดอยู่' : 'หยุดชั่วคราว' }}</span>
           </div>
           <button class="ghost-btn sm" @click="detail = null"><i class="fas fa-times"></i></button>
@@ -146,11 +148,14 @@
         <div v-if="detail.summary.approved > 0" class="pay-box">
           <b>โอนคอม ฿{{ money(detail.summary.approved) }}</b>
           <span class="hint">รวมทุกใบที่อนุมัติแล้ว (หักยอดคืนจากใบที่คืนเงินหลังจ่ายแล้ว) — โอนเงินจริงก่อน แล้วบันทึกที่นี่ พาร์ทเนอร์จะได้รับแจ้งเตือน</span>
+          <span v-if="belowMinimum" class="hint warn-text">
+            ยอดยังไม่ถึงขั้นต่ำการโอนครีเอเตอร์ ฿{{ money(detail.summary.min_payout) }} — สะสมไว้โอนรอบถัดไป (แก้ขั้นต่ำได้ที่หน้าตั้งค่า)
+          </span>
           <div class="field-row">
             <input v-model="payForm.reference" class="input" placeholder="เลขอ้างอิง/วันที่โอน (ไม่บังคับ)" maxlength="100" />
             <input ref="slipInput" type="file" accept="image/*" class="input" @change="payForm.slip = $event.target.files[0] || null" />
           </div>
-          <button class="primary-btn sm" :disabled="busy" @click="payout">
+          <button class="primary-btn sm" :disabled="busy || belowMinimum" @click="payout">
             <i class="fas" :class="busy ? 'fa-spinner fa-spin' : 'fa-money-bill-transfer'"></i> บันทึกว่าโอนแล้ว
           </button>
         </div>
@@ -191,15 +196,27 @@
           <tbody>
             <tr v-for="c in detail.commissions" :key="c.id">
               <td>
-                <b>{{ c.booking_ref }}</b>
-                <div class="note">{{ c.trip_title }} · {{ formatDate(c.departure_date) }} · {{ c.seats }} ที่นั่ง</div>
-                <div class="note">ฐาน ฿{{ money(c.base_amount) }} × {{ c.rate_label }}</div>
+                <template v-if="c.type === 'bonus'">
+                  <b>โบนัสโพสต์ที่คัดเลือก</b>
+                  <div class="note">
+                    <a :href="`/feed/${c.trip_post_id}`" v-if="c.trip_post_id" target="_blank" rel="noopener">ดูโพสต์</a>
+                    <template v-if="c.trip_title"> · {{ c.trip_title }}</template>
+                  </div>
+                </template>
+                <template v-else>
+                  <b>{{ c.booking_ref }}</b>
+                  <div class="note">{{ c.trip_title }} · {{ formatDate(c.departure_date) }} · {{ c.seats }} ที่นั่ง</div>
+                  <div class="note">
+                    ฐาน ฿{{ money(c.base_amount) }} × {{ c.rate_label }}
+                    <a v-if="c.trip_post_id" :href="`/feed/${c.trip_post_id}`" target="_blank" rel="noopener">· จองจากโพสต์</a>
+                  </div>
+                </template>
                 <div v-if="c.void_reason" class="note">{{ c.void_reason }}</div>
               </td>
               <td><span class="badge" :class="c.status">{{ statusLabel(c) }}</span></td>
               <td class="num" :class="c.amount < 0 ? 'neg' : ''">{{ money(c.amount) }}</td>
               <td class="num">
-                <button v-if="['pending', 'approved'].includes(c.status) && c.type === 'commission'" class="ghost-btn xs danger" :disabled="busy" @click="voidCommission(c)">ตัดทิ้ง</button>
+                <button v-if="['pending', 'approved'].includes(c.status) && ['commission', 'bonus'].includes(c.type)" class="ghost-btn xs danger" :disabled="busy" @click="voidCommission(c)">ตัดทิ้ง</button>
               </td>
             </tr>
           </tbody>
@@ -225,7 +242,7 @@
 </template>
 
 <script setup>
-import { defineComponent, h, onMounted, ref } from 'vue';
+import { computed, defineComponent, h, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
@@ -249,6 +266,11 @@ const summary = ref({});
 const loading = ref(false);
 const busy = ref(false);
 const detail = ref(null);
+// ครีเอเตอร์มียอดขั้นต่ำก่อนโอน (หน้าตั้งค่า) — พาร์ทเนอร์ตามสัญญาเป็น 0
+const belowMinimum = computed(() => {
+  const s = detail.value?.summary;
+  return !!s && s.min_payout > 0 && s.approved < s.min_payout;
+});
 const edit = ref({});
 const showCreate = ref(false);
 const userQuery = ref('');
@@ -593,6 +615,7 @@ b.due { color: #2D7A4F; }
 .badge.paid { background: #eff6ff; color: #2563eb; }
 .badge.rate { background: #f5f3ff; color: #6d28d9; }
 .badge.warn { background: #fef2f2; color: #b91c1c; }
+.badge.creator { background: #fffbeb; color: #a16207; }
 .warn-text { color: #b91c1c; }
 
 .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 60; display: flex; justify-content: flex-end; }

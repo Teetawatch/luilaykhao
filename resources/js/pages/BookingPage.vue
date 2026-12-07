@@ -3297,6 +3297,7 @@ async function createBooking() {
     if (partnerRef) {
       data.partner_code = partnerRef.code;
       data.partner_source = partnerRef.source;
+      if (partnerRef.post) data.partner_post_id = partnerRef.post;
     }
     if (isJoinTrip.value) {
       data.is_join_trip = true;

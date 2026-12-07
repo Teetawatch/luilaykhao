@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\V1\ConciergeController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ConvoyController;
 use App\Http\Controllers\Api\V1\CountryController;
+use App\Http\Controllers\Api\V1\CreatorController;
 use App\Http\Controllers\Api\V1\DistanceController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -920,6 +921,10 @@ Route::prefix('v1')->group(function () {
         Route::get('partner/payouts', [PartnerController::class, 'payouts']);
         Route::put('partner/payout-account', [PartnerController::class, 'updatePayoutAccount']);
 
+        // ครีเอเตอร์ "เล่าทริป" — สมัครเองได้ (เคยเดินทางแล้ว) ใช้แถวพาร์ทเนอร์ชนิด creator
+        Route::get('me/creator', [CreatorController::class, 'show']);
+        Route::post('me/creator', [CreatorController::class, 'join'])->middleware('throttle:promotion');
+
         // Smart notifications
         Route::get('notifications', [NotificationController::class, 'index']);
         Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -1020,6 +1025,8 @@ Route::prefix('v1')->group(function () {
         Route::post('trip-posts/{postId}/hide', [TripPostController::class, 'adminHide']);
         Route::post('trip-posts/{postId}/unhide', [TripPostController::class, 'adminUnhide']);
         Route::delete('trip-posts/{postId}', [TripPostController::class, 'adminDestroy']);
+        Route::post('trip-posts/{postId}/feature', [TripPostController::class, 'adminFeature'])->whereNumber('postId');
+        Route::delete('trip-posts/{postId}/feature', [TripPostController::class, 'adminUnfeature'])->whereNumber('postId');
 
         // วันหยุดราชการ (หน้าวันหยุดยาวของลูกค้า) — ส่วนใหญ่ดึงเองจากปฏิทิน Google
         Route::get('holidays', [AdminHolidayController::class, 'index']);

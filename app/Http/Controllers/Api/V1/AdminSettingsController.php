@@ -86,6 +86,13 @@ class AdminSettingsController extends Controller
             'staff_payout_mode' => ['nullable', 'in:per_trip,semi_monthly'],
             'staff_withholding_percent' => ['nullable', 'numeric', 'min:0', 'max:15'],
             'company_tax_id' => ['nullable', 'string', 'regex:/^[0-9]{13}$/'],
+            // ครีเอเตอร์ "เล่าทริป" — โบนัสโพสต์ที่คัดเลือก + คอมจากการจอง (เจ้าของโอนเอง)
+            'creator_program_enabled' => ['nullable', 'boolean'],
+            'creator_bonus_moment' => ['nullable', 'numeric', 'min:0', 'max:5000'],
+            'creator_bonus_story' => ['nullable', 'numeric', 'min:0', 'max:5000'],
+            'creator_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:30'],
+            'creator_commission_cap' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'creator_min_payout' => ['nullable', 'numeric', 'min:0', 'max:10000'],
         ]);
 
         if ($data['quiet_start_hour'] === $data['quiet_end_hour']) {
@@ -126,6 +133,11 @@ class AdminSettingsController extends Controller
             $data['company_tax_id'] = SiteSettings::get('company_tax_id') ?: null;
         }
         $data['staff_trusted_min_rating'] = round((float) ($data['staff_trusted_min_rating'] ?? SiteSettings::get('staff_trusted_min_rating')), 1);
+
+        $data['creator_program_enabled'] = (bool) ($data['creator_program_enabled'] ?? SiteSettings::bool('creator_program_enabled'));
+        foreach (['creator_bonus_moment', 'creator_bonus_story', 'creator_commission_percent', 'creator_commission_cap', 'creator_min_payout'] as $key) {
+            $data[$key] = round((float) ($data[$key] ?? SiteSettings::get($key)), 2);
+        }
 
         $data['finance_slip_required_above'] = (float) ($data['finance_slip_required_above'] ?? SiteSettings::get('finance_slip_required_above'));
 

@@ -1006,6 +1006,8 @@ class AuthController extends Controller
             'has_staff_intro' => filled($user->staff_bio),
             // เมนู "พาร์ทเนอร์ช่วยขาย" โชว์เฉพาะบัญชีที่ทีมงานเปิดให้
             'is_partner' => $user->partner()->exists(),
+            // partner = พาร์ทเนอร์ตามสัญญา · creator = ครีเอเตอร์ "เล่าทริป" (สมัครเอง)
+            'partner_kind' => $user->partner()->value('kind'),
             'email_verified' => $user->hasVerifiedEmail(),
             // เคยเปิดแอปแล้วหรือยัง — เว็บใช้ค่านี้ตัดสินว่าจะชวนโหลดแอปไหม
             // คนที่มีแล้วต้องไม่เห็นคำชวน (ดู App\Support\AppLinks)

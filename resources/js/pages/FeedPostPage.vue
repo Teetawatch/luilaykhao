@@ -44,6 +44,13 @@
         {{ $t('{photosCount} รูป', { photosCount: post.photos.length }) }} · {{ $t('เลื่อนดูรูปถัดไป') }}
       </p>
 
+      <p
+        v-if="post.featured"
+        class="inline-flex items-center gap-1 mt-5 px-2.5 py-1 rounded-full bg-[#FFF4D6] text-[#8A5A00] text-[12px] font-bold"
+      >
+        <span class="material-symbols-rounded text-[15px]">workspace_premium</span>{{ $t('ทีมงานคัดเลือก') }}
+      </p>
+
       <h1 v-if="isStory" class="text-[24px] sm:text-[32px] font-bold text-[#1a1c1c] leading-tight mt-6">{{ post.title }}</h1>
 
       <!-- ผู้เขียน + ทริป -->
@@ -87,6 +94,7 @@
       <router-link
         v-if="post.trip?.slug"
         :to="`/trips/${post.trip.slug}`"
+        @click="rememberCreator"
         class="mt-8 flex items-center gap-3 bg-white rounded-[16px] border border-[#E8EEEF] p-4 hover:border-[var(--color-accent)] transition-colors"
       >
         <span class="material-symbols-rounded text-[26px] text-[var(--color-accent)]">hiking</span>
@@ -194,6 +202,7 @@ import api from '../lib/axios';
 import TierBadge from '../components/TierBadge.vue';
 import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
+import { rememberFromPost } from '../lib/partnerRef';
 
 /**
  * โพสต์เดี่ยวในฟีดนักเดินทาง (/feed/:id) — ทั้งเรื่องเล่าและโพสต์รูป
@@ -213,6 +222,13 @@ const more = ref([]);
 
 const isLoggedIn = computed(() => auth.isLoggedIn);
 const isStory = computed(() => post.value?.kind === 'story');
+
+// ครีเอเตอร์ได้คอมเมื่อคนอ่านไปจองทริปจากโพสต์ — ไม่นับโพสต์ของตัวเอง
+function rememberCreator() {
+  if (post.value?.creator_code && !post.value.is_mine) {
+    rememberFromPost(post.value.creator_code, post.value.id);
+  }
+}
 
 useHead({
   title: computed(() => {

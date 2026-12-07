@@ -214,6 +214,7 @@ class AdminPartnerController extends Controller
     {
         $row = [
             'id' => $partner->id,
+            'kind' => $partner->kind,
             'code' => $partner->code,
             'display_name' => $partner->display_name,
             'status' => $partner->status,

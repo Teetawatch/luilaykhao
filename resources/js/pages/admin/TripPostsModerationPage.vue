@@ -3,7 +3,10 @@
     <div class="page-header">
       <div>
         <h1 class="page-title"><span class="material-symbols-rounded heading-icon">dynamic_feed</span> ดูแลฟีดนักเดินทาง</h1>
-        <p class="page-subtitle">ตรวจและจัดการโพสต์รูปที่ลูกค้าแชร์เข้าฟีดสาธารณะ</p>
+        <p class="page-subtitle">
+          ตรวจและจัดการโพสต์ที่ลูกค้าแชร์เข้าฟีดสาธารณะ · กด "คัดเลือก" ให้ป้ายในฟีด
+          <template v-if="terms?.enabled">และโบนัสครีเอเตอร์ (รูป ฿{{ money(terms.bonus_moment) }} · เรื่องเล่า ฿{{ money(terms.bonus_story) }})</template>
+        </p>
       </div>
     </div>
 
@@ -20,6 +23,10 @@
       <div class="rs-card rs-gray">
         <span class="rs-val">{{ counts.hidden }}</span>
         <span class="rs-lbl">ซ่อนอยู่</span>
+      </div>
+      <div class="rs-card rs-gold">
+        <span class="rs-val">{{ counts.featured ?? 0 }}</span>
+        <span class="rs-lbl">คัดเลือกแล้ว</span>
       </div>
     </div>
 
@@ -57,6 +64,9 @@
             <span v-if="post.status === 'hidden'" class="hidden-tag">
               <span class="material-symbols-rounded" style="font-size:14px; vertical-align:text-bottom;">visibility_off</span> ซ่อนอยู่
             </span>
+            <span v-if="post.featured" class="featured-tag">
+              <span class="material-symbols-rounded" style="font-size:14px; vertical-align:text-bottom;">workspace_premium</span> คัดเลือก
+            </span>
             <span v-if="post.reports_count > 0" class="report-tag">
               <span class="material-symbols-rounded" style="font-size:14px; vertical-align:text-bottom;">flag</span> {{ post.reports_count }} รายงาน
             </span>
@@ -74,7 +84,20 @@
               <span v-if="post.trip?.title" class="trip-badge">{{ post.trip.title }}</span>
             </div>
 
-            <p v-if="post.caption" class="post-caption">{{ post.caption }}</p>
+            <p v-if="post.title" class="post-title">
+              <span class="kind-tag">เรื่องเล่า</span>
+              <a :href="`/feed/${post.id}`" target="_blank" rel="noopener">{{ post.title }}</a>
+            </p>
+            <p v-if="post.caption || post.excerpt" class="post-caption">{{ post.caption || post.excerpt }}</p>
+
+            <p v-if="post.bonus" class="bonus-line" :class="`bonus-${bonusState(post.bonus)}`">
+              <span class="material-symbols-rounded" style="font-size:15px;">payments</span>
+              โบนัส ฿{{ money(post.bonus.amount) }} · {{ bonusLabel(post.bonus) }}
+            </p>
+            <p v-else-if="post.featured" class="bonus-line bonus-none">
+              <span class="material-symbols-rounded" style="font-size:15px;">info</span>
+              ผู้เขียนยังไม่ได้สมัครครีเอเตอร์ — ได้โบนัสย้อนหลังเมื่อสมัคร
+            </p>
 
             <div class="post-engage">
               <span><span class="material-symbols-rounded eng-icon">favorite</span> {{ post.likes_count }}</span>
@@ -83,6 +106,20 @@
 
             <!-- Actions -->
             <div class="post-actions">
+              <button
+                v-if="post.status === 'published' && !post.featured"
+                class="action-btn action-gold"
+                :disabled="busyId === post.id"
+                @click="feature(post)">
+                <span class="material-symbols-rounded" style="font-size:16px;">workspace_premium</span> คัดเลือก
+              </button>
+              <button
+                v-else-if="post.featured"
+                class="action-btn"
+                :disabled="busyId === post.id"
+                @click="unfeature(post)">
+                <span class="material-symbols-rounded" style="font-size:16px;">remove_done</span> เลิกคัดเลือก
+              </button>
               <button
                 v-if="post.status === 'published'"
                 class="action-btn"
@@ -103,7 +140,7 @@
         </div>
 
         <div v-if="posts.length === 0" class="empty-state">
-          {{ activeTab === 'reported' ? 'ไม่มีโพสต์ที่ถูกรายงาน' : 'ยังไม่มีโพสต์ในฟีด' }}
+          {{ activeTab === 'reported' ? 'ไม่มีโพสต์ที่ถูกรายงาน' : activeTab === 'featured' ? 'ยังไม่มีโพสต์ที่คัดเลือก' : 'ยังไม่มีโพสต์ในฟีด' }}
         </div>
       </div>
 
@@ -137,12 +174,60 @@ const counts = ref(null);
 const loading = ref(false);
 const previewImage = ref(null);
 const activeTab = ref('all');
+const terms = ref(null);
+const busyId = ref(null);
 
 const tabs = [
   { value: 'all', label: 'ทั้งหมด' },
   { value: 'reported', label: 'ถูกรายงาน' },
   { value: 'hidden', label: 'ซ่อนอยู่' },
+  { value: 'featured', label: 'คัดเลือกแล้ว' },
 ];
+
+function money(n) {
+  return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+}
+
+function bonusState(bonus) {
+  if (bonus.paid) return 'paid';
+  return bonus.status === 'void' ? 'void' : 'due';
+}
+
+function bonusLabel(bonus) {
+  return { paid: 'โอนแล้ว', void: 'ถูกตัด', due: 'รอโอน' }[bonusState(bonus)];
+}
+
+async function feature(post) {
+  busyId.value = post.id;
+  try {
+    const res = await api.post(`/admin/trip-posts/${post.id}/feature`);
+    post.featured = true;
+    post.featured_at = res.data.data?.featured_at;
+    if (res.data.data?.bonus) post.bonus = res.data.data.bonus;
+    if (counts.value) counts.value.featured = (counts.value.featured ?? 0) + 1;
+  } catch (e) {
+    alert(e.response?.data?.message || 'คัดเลือกโพสต์ไม่สำเร็จ');
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function unfeature(post) {
+  if (post.bonus && !post.bonus.paid && post.bonus.status !== 'void'
+    && !confirm(`เลิกคัดเลือกแล้วโบนัส ฿${money(post.bonus.amount)} ที่ยังไม่โอนจะถูกตัด ต่อไหม?`)) return;
+  busyId.value = post.id;
+  try {
+    await api.delete(`/admin/trip-posts/${post.id}/feature`);
+    post.featured = false;
+    if (post.bonus && !post.bonus.paid) post.bonus = { ...post.bonus, status: 'void' };
+    if (counts.value && counts.value.featured > 0) counts.value.featured -= 1;
+    if (activeTab.value === 'featured') posts.value = posts.value.filter(p => p.id !== post.id);
+  } catch {
+    alert('เลิกคัดเลือกไม่สำเร็จ');
+  } finally {
+    busyId.value = null;
+  }
+}
 
 function setTab(value) {
   if (activeTab.value === value) return;
@@ -156,11 +241,13 @@ async function loadPosts(page = 1) {
     const params = { page, per_page: 12 };
     if (activeTab.value === 'reported') params.reported = 1;
     if (activeTab.value === 'hidden') params.status = 'hidden';
+    if (activeTab.value === 'featured') params.featured = 1;
 
     const res = await api.get('/admin/trip-posts', { params });
     posts.value = res.data.data;
     meta.value = res.data.meta;
     counts.value = res.data.meta?.counts ?? counts.value;
+    terms.value = res.data.meta?.creator_terms ?? terms.value;
   } finally {
     loading.value = false;
   }
@@ -170,6 +257,8 @@ async function hide(post) {
   try {
     await api.post(`/admin/trip-posts/${post.id}/hide`);
     post.status = 'hidden';
+    // โบนัสที่ยังไม่โอนถูกตัดตอนซ่อน (เซิร์ฟเวอร์ทำให้แล้ว)
+    if (post.bonus && !post.bonus.paid) post.bonus = { ...post.bonus, status: 'void' };
     if (counts.value) counts.value.hidden += 1;
   } catch {
     alert('ซ่อนโพสต์ไม่สำเร็จ');
@@ -180,6 +269,7 @@ async function unhide(post) {
   try {
     await api.post(`/admin/trip-posts/${post.id}/unhide`);
     post.status = 'published';
+    if (post.featured && post.bonus && !post.bonus.paid) post.bonus = { ...post.bonus, status: 'approved' };
     if (counts.value && counts.value.hidden > 0) counts.value.hidden -= 1;
   } catch {
     alert('แสดงโพสต์ไม่สำเร็จ');
@@ -235,6 +325,7 @@ onMounted(() => loadPosts());
 
 .rs-red .rs-val { color: #dc2626; }
 .rs-gray .rs-val { color: var(--color-text-muted); }
+.rs-gold .rs-val { color: #a16207; }
 
 .rs-lbl {
   font-size: 11px;
@@ -334,6 +425,28 @@ onMounted(() => loadPosts());
 
 .hidden-tag { left: 8px; background: rgba(17,24,39,0.75); }
 .report-tag { right: 8px; background: #dc2626; }
+.featured-tag {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #713f12;
+  background: #fde68a;
+  border-radius: 20px;
+  padding: 3px 9px;
+}
+
+.post-title { font-size: 14px; font-weight: 700; color: var(--color-text); display: flex; gap: 6px; align-items: baseline; }
+.post-title a { color: inherit; text-decoration: none; }
+.post-title a:hover { text-decoration: underline; }
+.kind-tag { flex-shrink: 0; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--color-sand); color: var(--color-text-muted); }
+
+.bonus-line { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; margin: 0; }
+.bonus-due { color: #a16207; }
+.bonus-paid { color: var(--color-accent); }
+.bonus-void { color: var(--color-text-muted); text-decoration: line-through; }
+.bonus-none { color: var(--color-text-muted); font-weight: 500; }
 
 .post-body {
   padding: 14px 16px 16px;
@@ -455,6 +568,8 @@ onMounted(() => loadPosts());
 }
 
 .action-danger { color: #dc2626; border-color: #fecaca; }
+.action-gold { color: #a16207; border-color: #fde68a; background: #fffbeb; }
+.action-btn:disabled { opacity: 0.6; cursor: default; }
 .action-danger:hover { background: #fef2f2; }
 
 .pagination {
