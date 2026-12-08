@@ -21,6 +21,7 @@ use App\Services\StaffDropoutService;
 use App\Services\StaffFeeService;
 use App\Services\StaffIntroService;
 use App\Services\StaffPermitService;
+use App\Services\StaffTodoService;
 use App\Services\VehicleLocationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +44,7 @@ class StaffController extends Controller
         private StaffPermitService $staffPermits,
         private StaffFeeService $staffFees,
         private ConvoyService $convoys,
+        private StaffTodoService $todos,
     ) {}
 
     /** @return array{position: int, total: int, role: ?string}|null */
@@ -252,6 +254,9 @@ class StaffController extends Controller
                     'permit_form' => $this->staffPermits->statusFor($s, $request->user()),
                     // ถอนตัวเองได้ถึงเมื่อไร / แจ้งไปไม่ได้ไว้แล้วหรือยัง — StaffDropoutService
                     'drop' => $dropouts->infoFor($s, $myAssignments->get($s->id)),
+                    // งานค้างต่อเมนู (ค้างชำระ / อุปกรณ์ / ซื้อของ / ต้องจ่าย) → วงแดงบนเมนูในแอป
+                    // null = รอบยังไกลเกิน StaffTodoService::WINDOW_DAYS หรือจบไปแล้ว
+                    'todo' => $this->todos->forSchedule($s),
                 ];
             })->values(),
             'photo_rounds' => $photoRounds->map(fn (TripSchedule $s) => [

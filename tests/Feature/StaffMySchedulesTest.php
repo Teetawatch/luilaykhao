@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\BookingPassenger;
+use App\Models\BookingRentalHandout;
 use App\Models\BookingSeat;
+use App\Models\ExpenseTemplate;
 use App\Models\SchedulePickupPoint;
 use App\Models\Trip;
 use App\Models\TripSchedule;
+use App\Models\TripShoppingItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -477,6 +480,87 @@ class StaffMySchedulesTest extends TestCase
         $entry = collect($data['bookings'])->firstWhere('booking_ref', $booking->booking_ref);
         $this->assertNull($entry['passengers'][0]['seat_label']);
         $this->assertNull($entry['contact_avatar_url']);
+    }
+
+    public function test_todo_counts_open_work_per_menu(): void
+    {
+        Role::create(['name' => 'staff']);
+        $staff = User::factory()->create();
+        $staff->assignRole('staff');
+
+        $schedule = $this->makeSchedule();
+        $schedule->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
+
+        // ค้างชำระ 1 ใบ (จ่ายมา 500 จาก 1,500) + ใบที่จ่ายครบแล้ว
+        $owing = $this->makeBooking($schedule);
+        $owing->forceFill(['paid_amount' => 500])->save();
+        $this->makeBooking($schedule);
+
+        // อุปกรณ์: ใบหนึ่งยังไม่แจก อีกใบแจกครบแล้ว (ยังไม่ถึงวันกลับ — ยังไม่นับรับคืน)
+        $rentals = [['name' => 'ไม้เท้า', 'quantity' => 2]];
+        $this->makeBooking($schedule)->forceFill(['selected_rentals' => $rentals])->save();
+        $handed = $this->makeBooking($schedule);
+        $handed->forceFill(['selected_rentals' => $rentals])->save();
+        BookingRentalHandout::create([
+            'booking_id' => $handed->id,
+            'item_name' => 'ไม้เท้า',
+            'quantity' => 2,
+            'handed_out_at' => now(),
+        ]);
+
+        // ซื้อของ: ยังไม่มีใครเปิดหน้า — นับจากแม่แบบของทริป
+        foreach (['น้ำดื่ม', 'น้ำแข็ง', 'ขนม'] as $i => $name) {
+            TripShoppingItem::create(['trip_id' => $schedule->trip_id, 'name' => $name, 'quantity' => 1, 'sort_order' => $i]);
+        }
+
+        // ต้องจ่าย: รายการที่สตาฟเห็น 2 รายการ (รายการที่ซ่อนจากสตาฟไม่นับ)
+        foreach (['ค่าผ่านด่าน', 'ค่าเข้าอุทยาน'] as $name) {
+            ExpenseTemplate::create([
+                'trip_id' => $schedule->trip_id, 'name' => $name, 'category' => 'other',
+                'default_amount' => 100, 'staff_visible' => true, 'is_active' => true,
+            ]);
+        }
+        ExpenseTemplate::create([
+            'trip_id' => $schedule->trip_id, 'name' => 'ค่ารถ', 'category' => 'other',
+            'default_amount' => 5000, 'staff_visible' => false, 'is_active' => true,
+        ]);
+
+        $todo = $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/staff/schedules/my')
+            ->assertOk()
+            ->json('data.schedules.0.todo');
+
+        $this->assertSame([
+            'outstanding' => 1,
+            'rentals' => 1,
+            'shopping' => 3,
+            'fees' => 2,
+            'total' => 7,
+        ], $todo);
+        // นับอย่างเดียว ไม่คัดลอกรายการซื้อของลงรอบ
+        $this->assertNull($schedule->fresh()->shopping_seeded_at);
+    }
+
+    public function test_todo_is_null_for_rounds_far_ahead(): void
+    {
+        Role::create(['name' => 'staff']);
+        $staff = User::factory()->create();
+        $staff->assignRole('staff');
+
+        $schedule = $this->makeSchedule();
+        $schedule->forceFill([
+            'departure_date' => now()->addDays(30)->toDateString(),
+            'return_date' => now()->addDays(31)->toDateString(),
+        ])->save();
+        $schedule->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
+        $this->makeBooking($schedule)->forceFill(['paid_amount' => 500])->save();
+
+        $payload = $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/staff/schedules/my')
+            ->json('data.schedules.0');
+
+        $this->assertArrayHasKey('todo', $payload);
+        $this->assertNull($payload['todo']);
     }
 
     private function makeSchedule(): TripSchedule
