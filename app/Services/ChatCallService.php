@@ -191,6 +191,47 @@ class ChatCallService
     }
 
     /**
+     * ปุ่มโทรในรายชื่อสมาชิกห้องแชทรวม — ทีมงานโทรหาลูกทริปได้ทุกคน, ลูกทริปโทรหาได้
+     * เฉพาะทีมงาน (ลูกทริปด้วยกันไม่ได้). คืน null เมื่อระบบโทรปิด (แอปไม่โชว์ปุ่มเลย)
+     *
+     * @param  array<int, array{id: int, role: string}>  $members
+     * @return array{available: bool, reason: ?string, message: ?string, callable: array<int, array{can_receive: bool}>}|null
+     */
+    public function roomCalling(User $viewer, TripSchedule $schedule, array $members): ?array
+    {
+        if (! self::configured()) {
+            return null;
+        }
+
+        $asStaff = $this->private->canAnswer($viewer, $schedule);
+        $teamIds = $asStaff ? [] : $this->private->team($schedule)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $ids = collect($members)
+            ->filter(fn (array $m) => $m['id'] !== $viewer->id && ($asStaff
+                ? $m['role'] === 'customer'
+                : in_array($m['id'], $teamIds, true)))
+            ->pluck('id')
+            ->values()
+            ->all();
+
+        $receivable = array_flip($this->receivableUserIds($ids));
+        $reason = match (true) {
+            $this->budgetReached() => 'budget',
+            ! $asStaff && ! $this->customerWindowOpen($schedule) => 'window',
+            default => null,
+        };
+
+        return [
+            'available' => $reason === null,
+            'reason' => $reason,
+            'message' => $reason ? __($this->reasonMessage($reason)) : null,
+            'callable' => collect($ids)
+                ->mapWithKeys(fn (int $id) => [$id => ['can_receive' => isset($receivable[$id])]])
+                ->all(),
+        ];
+    }
+
+    /**
      * จากรายชื่อนี้ ใครรับสายในแอปได้บ้าง — ถามทีเดียวทั้งรายชื่อ (หน้ารายชื่อผู้โดยสาร)
      *
      * @param  array<int, int>  $userIds

@@ -432,4 +432,59 @@ class ChatCallTest extends TestCase
 
         $this->assertNull($this->manifestPassengers($staff, $schedule)['มานี']['in_app_call']);
     }
+
+    /** @return array<string, array<string, mixed>> สมาชิกในห้องแชทรวม key = ชื่อเล่น */
+    private function roomMembers(User $viewer, TripSchedule $schedule): array
+    {
+        return collect($this->actingAs($viewer, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")
+            ->assertOk()
+            ->json('data.members'))->keyBy('nickname')->all();
+    }
+
+    public function test_room_members_show_who_can_be_called_in_the_app(): void
+    {
+        $schedule = $this->makeSchedule();
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+        $mani = $this->traveller($schedule, 'มานี');
+        $this->callDevice($mani);
+        $this->traveller($schedule, 'ปิติ'); // แอปเก่า
+
+        // ลูกทริปโทรได้เฉพาะทีมงาน — ลูกทริปด้วยกันไม่มีปุ่ม
+        $seenByMani = $this->roomMembers($mani, $schedule);
+        $this->assertSame(['can_receive' => true], $seenByMani['พี่ต้น']['in_app_call']);
+        $this->assertNull($seenByMani['ปิติ']['in_app_call']);
+        $this->assertNull($seenByMani['มานี']['in_app_call']);
+
+        // ทีมงานโทรหาลูกทริปได้ทุกคน
+        $seenByStaff = $this->roomMembers($staff, $schedule);
+        $this->assertSame(['can_receive' => true], $seenByStaff['มานี']['in_app_call']);
+        $this->assertSame(['can_receive' => false], $seenByStaff['ปิติ']['in_app_call']);
+
+        $room = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data.in_app_call');
+        $this->assertTrue($room['available']);
+    }
+
+    public function test_room_has_no_call_buttons_when_calling_is_off_and_tells_why_outside_the_window(): void
+    {
+        $schedule = $this->makeSchedule('+10 days');
+        $staff = $this->staff($schedule);
+        $mani = $this->traveller($schedule, 'มานี');
+
+        $room = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data');
+        $this->assertFalse($room['in_app_call']['available']);
+        $this->assertSame('window', $room['in_app_call']['reason']);
+        // ทีมงานไม่ติดช่วงเวลา
+        $this->assertTrue($this->actingAs($staff, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data.in_app_call.available'));
+
+        config(['chat_calls.agora.app_id' => null]);
+        $room = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data');
+        $this->assertNull($room['in_app_call']);
+        $this->assertNull(collect($room['members'])->firstWhere('nickname', 'พี่ต้น')['in_app_call']);
+    }
 }

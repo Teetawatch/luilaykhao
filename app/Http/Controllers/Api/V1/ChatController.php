@@ -23,6 +23,7 @@ use App\Models\Sticker;
 use App\Models\TripSchedule;
 use App\Services\ChatAutoAnswerService;
 use App\Services\ChatBirthdayService;
+use App\Services\ChatCallService;
 use App\Services\ChatPollService;
 use App\Services\ChatPrivateService;
 use App\Services\ChatRestStopService;
@@ -44,6 +45,7 @@ use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -802,6 +804,11 @@ class ChatController extends Controller
         $members = $this->chatService->members($schedule);
         $memberIds = $members->map(fn ($m) => $m['user']->id);
         $blockedIds = $this->moderation->blockedIds($user);
+        $calling = app(ChatCallService::class)->roomCalling(
+            $user,
+            $schedule,
+            $members->map(fn ($m) => ['id' => (int) $m['user']->id, 'role' => (string) $m['role']])->values()->all(),
+        );
 
         // last_read_message_id ของสมาชิกแต่ละคน → ใช้คำนวณ "อ่านแล้ว N คน" ฝั่ง client
         $reads = ChatRead::where('schedule_id', $scheduleId)
@@ -907,8 +914,10 @@ class ChatController extends Controller
                 'incoming' => app(TripContactService::class)->incomingCount($user, $schedule),
             ],
             'reaction_emojis' => ChatService::REACTION_EMOJIS,
+            // โทรในแอป (เสียง) — สถานะของคนดู; ปุ่มรายคนอยู่ที่ members[].in_app_call
+            'in_app_call' => $calling ? Arr::except($calling, 'callable') : null,
             'member_count' => $members->count(),
-            'members' => $members->map(function ($m) use ($reads, $user, $blockedIds) {
+            'members' => $members->map(function ($m) use ($reads, $user, $blockedIds, $calling) {
                 $u = $m['user'];
 
                 // เปิดเบอร์เฉพาะสตาฟ/ทีมงาน เพื่อให้ลูกค้าติดต่อไกด์ประจำรอบได้
@@ -928,6 +937,8 @@ class ChatController extends Controller
                     // ให้แอปขึ้นป้าย "บล็อกแล้ว" และสลับปุ่มเป็น "เลิกบล็อก" ได้
                     'is_blocked' => in_array($u->id, $blockedIds, true),
                     'last_read_message_id' => (int) ($reads[$u->id] ?? 0),
+                    // โทรหาคนนี้ในแอปได้ไหม — null = ไม่มีปุ่ม
+                    'in_app_call' => $calling['callable'][$u->id] ?? null,
                 ];
             })->values()->all(),
         ]);
