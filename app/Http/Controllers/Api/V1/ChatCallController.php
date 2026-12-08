@@ -21,12 +21,28 @@ class ChatCallController extends Controller
 
     public function __construct(private ChatCallService $calls) {}
 
-    /** เริ่มโทร — user_id = คนที่จะโทรหา (ลูกทริป: ทีมงานคนหนึ่ง / ทีมงาน: ลูกทริป) */
+    /**
+     * เริ่มโทร — user_id = คนที่จะโทรหา (ลูกทริป: ทีมงานคนหนึ่ง / ทีมงาน: ลูกทริป)
+     * หรือ team = true (ลูกทริปเท่านั้น): ดังทีมงานทุกคน ใครว่างรับก่อน
+     */
     public function store(Request $request, int $scheduleId): JsonResponse
     {
-        $validated = $request->validate(['user_id' => ['required', 'integer']]);
+        $validated = $request->validate([
+            'user_id' => ['required_without:team', 'nullable', 'integer'],
+            'team' => ['sometimes', 'boolean'],
+        ]);
 
         $schedule = TripSchedule::with('trip:id,title')->findOrFail($scheduleId);
+
+        if ($request->boolean('team')) {
+            if ($reason = $this->calls->denyTeamReason($request->user(), $schedule)) {
+                return $this->error($reason, 422);
+            }
+            $call = $this->calls->startTeam($request->user(), $schedule);
+
+            return $this->success($this->payload($call, $request->user(), withCredentials: true), 'กำลังโทร', 201);
+        }
+
         $callee = User::find($validated['user_id']);
         if (! $callee) {
             return $this->error('ไม่พบผู้รับสาย', 404);
@@ -82,6 +98,12 @@ class ChatCallController extends Controller
         $call = $this->calls->heartbeat($request->user(), $this->find($request, $uuid));
 
         return $this->success($this->payload($call, $request->user()));
+    }
+
+    /** แอดมิน: นาที/ค่าใช้จ่าย/สายที่ไม่ได้รับ เดือนนี้ — การ์ดบน /admin/support */
+    public function adminUsage(): JsonResponse
+    {
+        return $this->success($this->calls->usageSummary());
     }
 
     private function find(Request $request, string $uuid): ChatCall

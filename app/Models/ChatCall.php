@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * ringing → active → ended, หรือจบตอนยังดังอยู่: missed (ไม่มีใครรับ) /
  * declined (ปลายทางกดปฏิเสธ) / cancelled (คนโทรวางก่อน)
+ *
+ * สาย "โทรหาทีมงาน" ดังหลายคนพร้อมกัน ([ring_user_ids]) — callee_id ว่างจนมีคนรับ
  */
 class ChatCall extends Model
 {
@@ -29,7 +31,7 @@ class ChatCall extends Model
 
     protected $fillable = [
         'uuid', 'channel', 'schedule_id', 'customer_id', 'caller_id', 'callee_id',
-        'status', 'end_reason', 'answered_at', 'ended_at', 'last_seen_at', 'duration_seconds',
+        'ring_user_ids', 'declined_user_ids', 'status', 'end_reason', 'answered_at', 'ended_at', 'last_seen_at', 'duration_seconds',
     ];
 
     protected function casts(): array
@@ -39,6 +41,8 @@ class ChatCall extends Model
             'ended_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'duration_seconds' => 'integer',
+            'ring_user_ids' => 'array',
+            'declined_user_ids' => 'array',
         ];
     }
 
@@ -62,14 +66,48 @@ class ChatCall extends Model
         return in_array($this->status, self::OPEN_STATUSES, true);
     }
 
-    public function involves(User|int $user): bool
+    /** สายที่ดังหลายคนพร้อมกัน ("โทรหาทีมงาน") */
+    public function isTeamRing(): bool
     {
-        $id = $user instanceof User ? $user->id : $user;
-
-        return (int) $this->caller_id === (int) $id || (int) $this->callee_id === (int) $id;
+        return is_array($this->ring_user_ids) && count($this->ring_user_ids) > 0;
     }
 
-    /** อีกฝั่งของสายเมื่อมองจาก [$user] */
+    /**
+     * ทุกคนที่สายนี้ไปดัง
+     *
+     * @return array<int, int>
+     */
+    public function ringIds(): array
+    {
+        if ($this->isTeamRing()) {
+            return array_values(array_map('intval', $this->ring_user_ids));
+        }
+
+        return $this->callee_id ? [(int) $this->callee_id] : [];
+    }
+
+    /**
+     * คนที่ยังดังอยู่ (ยังไม่ปฏิเสธ)
+     *
+     * @return array<int, int>
+     */
+    public function stillRingingIds(): array
+    {
+        $declined = array_map('intval', $this->declined_user_ids ?? []);
+
+        return array_values(array_diff($this->ringIds(), $declined));
+    }
+
+    public function involves(User|int $user): bool
+    {
+        $id = (int) ($user instanceof User ? $user->id : $user);
+
+        return (int) $this->caller_id === $id
+            || (int) $this->callee_id === $id
+            || in_array($id, $this->ringIds(), true);
+    }
+
+    /** อีกฝั่งของสายเมื่อมองจาก [$user] — 0 = ยังไม่มีใครรับ (สายโทรหาทีมงาน) */
     public function peerId(User|int $user): int
     {
         $id = $user instanceof User ? $user->id : $user;

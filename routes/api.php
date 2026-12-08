@@ -1070,6 +1070,8 @@ Route::prefix('v1')->group(function () {
         Route::get('support/conversations/unread-count', [SupportController::class, 'adminUnreadTotal']);
         // งบค่าแปลแชทเดือนนี้ (ทุกแชท) — การ์ดบนหน้า /admin/support
         Route::get('support/translation-usage', [SupportController::class, 'adminTranslationUsage']);
+        // โทรในแอปเดือนนี้: นาที ค่าใช้จ่าย สายที่ไม่ได้รับ รอบที่โทรเยอะ — การ์ดบน /admin/support
+        Route::get('support/call-usage', [ChatCallController::class, 'adminUsage']);
         Route::get('support/conversations/{id}', [SupportController::class, 'adminShow']);
         Route::post('support/conversations/{id}/read', [SupportController::class, 'adminMarkRead']);
         Route::post('support/conversations/{id}/messages', [SupportController::class, 'adminReply'])->middleware('throttle:chat');

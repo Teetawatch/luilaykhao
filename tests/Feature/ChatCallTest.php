@@ -453,14 +453,14 @@ class ChatCallTest extends TestCase
 
         // ลูกทริปโทรได้เฉพาะทีมงาน — ลูกทริปด้วยกันไม่มีปุ่ม
         $seenByMani = $this->roomMembers($mani, $schedule);
-        $this->assertSame(['can_receive' => true], $seenByMani['พี่ต้น']['in_app_call']);
+        $this->assertTrue($seenByMani['พี่ต้น']['in_app_call']['can_receive']);
         $this->assertNull($seenByMani['ปิติ']['in_app_call']);
         $this->assertNull($seenByMani['มานี']['in_app_call']);
 
         // ทีมงานโทรหาลูกทริปได้ทุกคน
         $seenByStaff = $this->roomMembers($staff, $schedule);
-        $this->assertSame(['can_receive' => true], $seenByStaff['มานี']['in_app_call']);
-        $this->assertSame(['can_receive' => false], $seenByStaff['ปิติ']['in_app_call']);
+        $this->assertTrue($seenByStaff['มานี']['in_app_call']['can_receive']);
+        $this->assertFalse($seenByStaff['ปิติ']['in_app_call']['can_receive']);
 
         $room = $this->actingAs($mani, 'sanctum')
             ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data.in_app_call');
@@ -486,5 +486,167 @@ class ChatCallTest extends TestCase
             ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")->json('data');
         $this->assertNull($room['in_app_call']);
         $this->assertNull(collect($room['members'])->firstWhere('nickname', 'พี่ต้น')['in_app_call']);
+    }
+
+    private function ringTeam(User $from, TripSchedule $schedule)
+    {
+        return $this->actingAs($from, 'sanctum')
+            ->postJson("/api/v1/schedules/{$schedule->id}/chat/calls", ['team' => true]);
+    }
+
+    public function test_team_call_rings_every_staff_and_the_first_to_answer_takes_it(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $ton = $this->staff($schedule, 'พี่ต้น');
+        $fon = $this->staff($schedule, 'พี่ฝน');
+        $old = $this->staff($schedule, 'พี่เก่า'); // แอปเก่า — ไม่ดัง
+        $tonPhone = $this->callDevice($ton);
+        $fonPhone = $this->callDevice($fon);
+
+        $data = $this->ringTeam($mani, $schedule)->assertCreated()->json('data');
+        $this->assertTrue($data['call']['team']);
+        $this->assertSame('ทีมงานของรอบ', $data['call']['peer']['nickname']);
+        $id = $data['call']['id'];
+
+        $rings = collect($this->dataPushes)->where('data.type', 'call_incoming');
+        $this->assertEqualsCanonicalizing(
+            [$tonPhone->token, $fonPhone->token],
+            $rings->flatMap(fn ($p) => $p['tokens'])->all(),
+        );
+        $this->assertSame('1', $rings->first()['data']['team']);
+        $this->assertSame([$ton->id, $fon->id], ChatCall::sole()->ring_user_ids);
+
+        // พี่ฝนรับก่อน — พี่ต้นรับซ้ำไม่ได้ และเครื่องพี่ต้นถูกสั่งหยุดดัง
+        $this->actingAs($fon, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept")->assertOk();
+        $this->actingAs($ton, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept")
+            ->assertStatus(409)->assertJsonPath('message', 'ทีมงานคนอื่นรับสายนี้ไปแล้ว');
+
+        $stop = collect($this->dataPushes)->where('data.type', 'call_update')->last();
+        $this->assertSame([$tonPhone->token], $stop['tokens']);
+        $this->assertSame('answered_elsewhere', $stop['data']['status']);
+
+        $this->assertSame($fon->id, ChatCall::sole()->callee_id);
+        $seenByMani = $this->actingAs($mani, 'sanctum')->getJson("/api/v1/chat/calls/{$id}")->json('data.call');
+        $this->assertSame('พี่ฝน', $seenByMani['peer']['nickname']);
+        $this->assertTrue($this->actingAs($ton, 'sanctum')->getJson("/api/v1/chat/calls/{$id}")->json('data.call.answered_elsewhere'));
+
+        // พี่ต้นวางไม่ได้ (ไม่ได้อยู่ในสายแล้ว) — สายยังคุยต่อ
+        $this->actingAs($ton, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/hangup")->assertOk();
+        $this->assertSame('active', ChatCall::sole()->status);
+        $this->assertNotContains($old->id, ChatCall::sole()->ring_user_ids);
+    }
+
+    public function test_team_call_ends_as_declined_only_when_everyone_declines(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $ton = $this->staff($schedule, 'พี่ต้น');
+        $fon = $this->staff($schedule, 'พี่ฝน');
+        $this->callDevice($ton);
+        $this->callDevice($fon);
+
+        $id = $this->ringTeam($mani, $schedule)->json('data.call.id');
+
+        $this->actingAs($ton, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/hangup")->assertOk();
+        $this->assertSame('ringing', ChatCall::sole()->status);
+
+        $this->actingAs($fon, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/hangup")->assertOk();
+        $this->assertSame('declined', ChatCall::sole()->status);
+    }
+
+    public function test_unanswered_team_call_tells_every_staff_who_was_rung(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $ton = $this->staff($schedule, 'พี่ต้น');
+        $fon = $this->staff($schedule, 'พี่ฝน');
+        $this->callDevice($ton);
+        $this->callDevice($fon);
+
+        $this->ringTeam($mani, $schedule)->assertCreated();
+        $this->travel(60)->seconds();
+        app(ChatCallService::class)->expireStale();
+
+        $this->assertSame('missed', ChatCall::sole()->status);
+        $notified = SmartNotification::where('type', 'call_missed')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $this->assertEqualsCanonicalizing([$ton->id, $fon->id], $notified);
+        $this->assertStringContainsString('โทรหาทีมงาน', SmartNotification::where('type', 'call_missed')->first()->body);
+    }
+
+    public function test_who_may_ring_the_whole_team(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $ton = $this->staff($schedule, 'พี่ต้น');
+
+        // ทีมงานไม่มีใครรับสายในแอปได้
+        $this->ringTeam($mani, $schedule)->assertStatus(422);
+
+        $this->callDevice($ton);
+        // ทีมงานใช้ "โทรหาทีมงาน" ไม่ได้
+        $this->ringTeam($ton, $schedule)->assertStatus(422)
+            ->assertJsonPath('message', 'โทรหาทีมงานทั้งหมดได้เฉพาะลูกทริปของรอบนี้');
+        $this->ringTeam($mani, $schedule)->assertCreated();
+    }
+
+    public function test_private_chat_offers_team_call_and_fallback_phones(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $mani->forceFill(['phone' => '0899999999'])->save();
+        $ton = $this->staff($schedule, 'พี่ต้น');
+        $ton->forceFill(['phone' => '0811111111'])->save();
+        $fon = $this->staff($schedule, 'พี่ฝน');
+        $this->callDevice($ton);
+
+        $calling = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/private/messages")
+            ->json('data.calling');
+        $this->assertFalse($calling['team_call']); // รับได้คนเดียว — ไม่ต้องมีปุ่มรวม
+        $this->assertSame('0811111111', collect($calling['callees'])->firstWhere('id', $ton->id)['phone']);
+
+        $this->callDevice($fon);
+        $this->assertTrue($this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/private/messages")
+            ->json('data.calling.team_call'));
+
+        // ทีมงานเห็นเบอร์ลูกทริปเป็นเบอร์สำรองของสาย
+        $this->callDevice($mani);
+        $call = $this->ring($ton, $schedule, $mani)->json('data.call');
+        $this->assertSame('0899999999', $call['fallback_phone']);
+    }
+
+    public function test_admin_sees_this_months_call_usage(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $ton = $this->staff($schedule);
+        $this->callDevice($ton);
+
+        $id = $this->ring($mani, $schedule, $ton)->json('data.call.id');
+        $this->actingAs($ton, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept");
+        $this->travel(50)->seconds();
+        $this->actingAs($ton, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/heartbeat");
+        $this->travel(40)->seconds();
+        $this->actingAs($mani, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/hangup");
+        $this->ring($mani, $schedule, $ton); // สายที่สองไม่มีคนรับ
+        $this->travel(60)->seconds();
+        app(ChatCallService::class)->expireStale();
+
+        $usage = $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/support/call-usage')
+            ->assertOk()->json('data');
+
+        $this->assertSame(2, $usage['calls']);
+        $this->assertSame(1, $usage['answered']);
+        $this->assertSame(1, $usage['missed']);
+        $this->assertSame(4, $usage['billable_minutes']); // 90 วิ → 2 นาที × 2 คน
+        $this->assertSame($schedule->id, $usage['top_schedules'][0]['schedule_id']);
+        $this->assertCount(6, $usage['months']);
+
+        $this->actingAs($mani, 'sanctum')->getJson('/api/v1/admin/support/call-usage')->assertForbidden();
     }
 }

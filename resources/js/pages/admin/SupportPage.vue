@@ -27,6 +27,25 @@
         </div>
       </div>
 
+      <!-- โทรในแอป (เสียง) เดือนนี้ — แตะดูรายละเอียด -->
+      <button
+        v-if="callUsage && callUsage.configured"
+        type="button"
+        class="translate-usage call-usage"
+        :class="{ warn: callUsage.percent >= callUsage.alert_percent, paused: callUsage.paused }"
+        @click="callUsageOpen = true"
+      >
+        <div class="translate-usage-row">
+          <span><i class="fas fa-phone-alt"></i> ค่าโทรในแอปเดือนนี้</span>
+          <strong>฿{{ formatThb(callUsage.spent_thb) }} / {{ callUsage.cap_thb.toLocaleString() }}</strong>
+        </div>
+        <div class="translate-usage-bar"><span :style="{ width: Math.min(100, callUsage.percent) + '%' }"></span></div>
+        <div class="translate-usage-note">
+          <template v-if="callUsage.paused">ครบเพดานแล้ว — ปุ่มโทรในแอปพักไว้จนต้นเดือนหน้า</template>
+          <template v-else>{{ callUsage.calls.toLocaleString() }} สาย · คุย {{ callUsage.talk_minutes.toLocaleString() }} นาที · ไม่ได้รับ {{ callUsage.missed.toLocaleString() }}</template>
+        </div>
+      </button>
+
       <div class="sidebar-search">
         <i class="fas fa-search"></i>
         <input v-model="search" type="text" placeholder="ค้นหาชื่อลูกค้า..." />
@@ -188,6 +207,54 @@
       </template>
     </div>
 
+    <!-- ─── รายละเอียดค่าโทรในแอป ───────────────────── -->
+    <div v-if="callUsageOpen && callUsage" class="cu-overlay" @click.self="callUsageOpen = false">
+      <div class="cu-card" role="dialog" aria-label="ค่าโทรในแอป">
+        <div class="cu-head">
+          <div>
+            <h3><i class="fas fa-phone-alt"></i> โทรในแอปเดือนนี้</h3>
+            <p>ลูกทริป ↔ ทีมงาน · ประมาณจากนาทีที่ Agora คิด (นาทีต่อคน ปัดขึ้น)</p>
+          </div>
+          <button class="cu-close" @click="callUsageOpen = false" aria-label="ปิด"><i class="fas fa-times"></i></button>
+        </div>
+
+        <div class="cu-stats">
+          <div><strong>฿{{ formatThb(callUsage.spent_thb) }}</strong><span>ใช้ไป / เพดาน ฿{{ callUsage.cap_thb.toLocaleString() }}</span></div>
+          <div><strong>฿{{ formatThb(callUsage.today_thb) }}</strong><span>วันนี้</span></div>
+          <div><strong>{{ callUsage.calls.toLocaleString() }}</strong><span>สายทั้งหมด</span></div>
+          <div><strong>{{ callUsage.answered.toLocaleString() }}</strong><span>คุยกันได้</span></div>
+          <div :class="{ bad: callUsage.missed > 0 }"><strong>{{ callUsage.missed.toLocaleString() }}</strong><span>ไม่ได้รับ</span></div>
+          <div><strong>{{ callUsage.declined.toLocaleString() }}</strong><span>ปฏิเสธสาย</span></div>
+          <div><strong>{{ formatDuration(callUsage.avg_seconds) }}</strong><span>เฉลี่ยต่อสาย</span></div>
+          <div><strong>{{ callUsage.team_calls.toLocaleString() }}</strong><span>โทรหาทีมงาน (ดังทุกคน)</span></div>
+        </div>
+
+        <h4>รอบที่โทรเยอะ</h4>
+        <table v-if="callUsage.top_schedules.length" class="cu-table">
+          <thead><tr><th>ทริป</th><th>วันเดินทาง</th><th>สาย</th><th>นาที</th><th>ไม่ได้รับ</th></tr></thead>
+          <tbody>
+            <tr v-for="row in callUsage.top_schedules" :key="row.schedule_id">
+              <td>{{ row.trip_title || `รอบ #${row.schedule_id}` }}</td>
+              <td>{{ formatThaiDate(row.departure_date) }}</td>
+              <td>{{ row.calls }}</td>
+              <td>{{ row.minutes }}</td>
+              <td :class="{ bad: row.missed > 0 }">{{ row.missed }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="cu-empty">เดือนนี้ยังไม่มีการโทร</p>
+
+        <h4>6 เดือนล่าสุด</h4>
+        <div class="cu-months">
+          <div v-for="m in callUsage.months" :key="m.month" class="cu-month">
+            <div class="cu-month-bar"><span :style="{ height: monthBarHeight(m.thb) + '%' }"></span></div>
+            <strong>฿{{ formatThb(m.thb) }}</strong>
+            <span>{{ formatMonth(m.month) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ─── Image lightbox ──────────────────────────── -->
     <div v-if="lightbox" class="lightbox" @click="lightbox = null">
       <button class="lightbox-close"><i class="fas fa-times"></i></button>
@@ -238,6 +305,34 @@ async function loadTranslateUsage() {
   } catch {
     translateUsage.value = null; // ไม่สำคัญต่อการตอบลูกค้า — ไม่มีก็ไม่แสดง
   }
+}
+const callUsage = ref(null);
+const callUsageOpen = ref(false);
+async function loadCallUsage() {
+  try {
+    const res = await api.get('/admin/support/call-usage');
+    callUsage.value = res.data.data;
+  } catch {
+    callUsage.value = null; // การ์ดเสริม — โหลดไม่ได้ก็ไม่แสดง
+  }
+}
+const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function formatMonth(ym) {
+  const [y, m] = String(ym).split('-').map(Number);
+  return `${THAI_MONTHS[(m || 1) - 1]} ${String((y || 0) + 543).slice(-2)}`;
+}
+function formatThaiDate(ymd) {
+  if (!ymd) return '-';
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  return `${d} ${THAI_MONTHS[m - 1]} ${String(y + 543).slice(-2)}`;
+}
+function formatDuration(sec) {
+  const s = Number(sec || 0);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function monthBarHeight(thb) {
+  const max = Math.max(...(callUsage.value?.months || []).map((m) => m.thb), 0);
+  return max > 0 ? Math.max(4, Math.round((thb / max) * 100)) : 4;
 }
 function formatThb(n) {
   return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -464,6 +559,7 @@ function scrollToBottom() {
 onMounted(() => {
   loadConversations();
   loadTranslateUsage();
+  loadCallUsage();
   subscribeInbox();
 });
 onBeforeUnmount(() => {
@@ -507,6 +603,33 @@ onBeforeUnmount(() => {
 .translate-usage.warn .translate-usage-bar span { background: #d97706; }
 .translate-usage.paused .translate-usage-bar span { background: #dc2626; }
 .translate-usage-note { font-size: 11px; color: #6b7280; }
+button.call-usage { display: block; width: calc(100% - 24px); text-align: left; font: inherit; cursor: pointer; }
+button.call-usage:hover { border-color: #cfd8d3; }
+
+.cu-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 20, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cu-card { width: min(640px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 14px; padding: 18px 20px 20px; color: #1f2937; }
+.cu-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.cu-head h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.cu-head p { margin: 4px 0 0; font-size: 12px; color: #6b7280; }
+.cu-close { border: none; background: #f3f4f6; width: 32px; height: 32px; border-radius: 999px; cursor: pointer; color: #4b5563; flex-shrink: 0; }
+.cu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.cu-stats > div { border: 1px solid #eceff1; border-radius: 10px; padding: 9px 10px; background: #fafbfa; }
+.cu-stats strong { display: block; font-size: 16px; }
+.cu-stats span { font-size: 11px; color: #6b7280; }
+.cu-stats .bad strong, .cu-table .bad { color: #dc2626; }
+.cu-card h4 { font-size: 13px; margin: 6px 0 8px; color: #374151; }
+.cu-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 14px; }
+.cu-table th { text-align: left; color: #6b7280; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #eceff1; }
+.cu-table td { padding: 7px 6px; border-bottom: 1px solid #f3f4f6; }
+.cu-empty { font-size: 12.5px; color: #6b7280; margin: 0 0 14px; }
+.cu-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.cu-month { text-align: center; font-size: 11px; color: #6b7280; }
+.cu-month strong { display: block; color: #1f2937; font-size: 11.5px; margin-top: 4px; }
+.cu-month-bar { height: 70px; display: flex; align-items: flex-end; justify-content: center; }
+.cu-month-bar span { display: block; width: 60%; background: #2D7A4F; border-radius: 6px 6px 2px 2px; }
+@media (max-width: 520px) {
+  .cu-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .chat-sidebar-header h2 { font-size: 16px; font-weight: 800; margin: 0; color: #1f2937; }
 .refresh-btn { border: none; background: #f3f4f6; border-radius: 8px; padding: 8px 10px; cursor: pointer; color: #4b5563; }
 .refresh-btn:hover { background: #e5e7eb; }
