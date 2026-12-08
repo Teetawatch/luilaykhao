@@ -125,7 +125,7 @@ class ChatPrivateService
     public function messages(ChatPrivateThread $thread, ?int $viewerId, int $beforeId = 0, int $afterId = 0, int $perPage = 30): array
     {
         $query = ChatPrivateMessage::where('thread_id', $thread->id)
-            ->with(['user:id,name,nickname,avatar', 'translations']);
+            ->with(['user:id,name,nickname,avatar', 'translations', 'call']);
 
         if ($afterId > 0) {
             $rows = $query->where('id', '>', $afterId)->orderBy('id')->limit($perPage)->get();
@@ -225,7 +225,7 @@ class ChatPrivateService
             ->selectRaw('thread_id, MAX(id) as last_id')
             ->groupBy('thread_id')
             ->pluck('last_id', 'thread_id');
-        $last = ChatPrivateMessage::whereIn('id', $lastIds->values())->get()->keyBy('thread_id');
+        $last = ChatPrivateMessage::whereIn('id', $lastIds->values())->with('call')->get()->keyBy('thread_id');
         $unread = $this->unreadByThread($threads, asStaff: true);
 
         return $threads->map(fn (ChatPrivateThread $t) => [
@@ -343,6 +343,12 @@ class ChatPrivateService
             'image_url' => $deleted ? null : $message->image_url,
             'audio_url' => $deleted ? null : $message->audio_url,
             'audio_duration_ms' => $deleted ? null : $message->audio_duration_ms,
+            // บันทึกสายโทรในแอป — แอปวาดเป็นแถบสาย ไม่ใช่ฟองข้อความ
+            'call' => $message->call_id !== null && $message->relationLoaded('call') && $message->call ? [
+                'status' => $message->call->status,
+                'duration_seconds' => (int) $message->call->duration_seconds,
+                'caller_id' => (int) $message->call->caller_id,
+            ] : null,
             'sender_role' => $message->sender_role,
             'from_customer' => $message->fromCustomer(),
             'is_mine' => $viewerId !== null && (int) $message->user_id === $viewerId,

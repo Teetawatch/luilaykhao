@@ -11,6 +11,8 @@ class FcmToken extends Model
         'user_id',
         'token',
         'live_activity_start_token',
+        'voip_token',
+        'supports_calls',
         'platform',
         'device_id',
         'is_active',
@@ -21,6 +23,7 @@ class FcmToken extends Model
     {
         return [
             'is_active' => 'boolean',
+            'supports_calls' => 'boolean',
             'last_used_at' => 'datetime',
         ];
     }

@@ -1,0 +1,592 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\ChatCallSignal;
+use App\Events\ChatPrivateSignal;
+use App\Jobs\RingChatCallJob;
+use App\Models\ChatCall;
+use App\Models\ChatPrivateMessage;
+use App\Models\ChatPrivateThread;
+use App\Models\FcmToken;
+use App\Models\SmartNotification;
+use App\Models\TripSchedule;
+use App\Models\User;
+use App\Support\Agora\RtcToken;
+use App\Support\AppLocale;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * โทรในแอป (เสียงอย่างเดียว) ระหว่างลูกทริปกับทีมงานของรอบ
+ *
+ * ลูกทริปไม่ต้องรู้เบอร์ทีมงาน ลูกค้าต่างชาติที่ไม่มีซิมไทยก็โทรได้ เสียงวิ่งผ่าน Agora
+ * (จ่ายตามนาที — config/chat_calls.php) เซิร์ฟเวอร์ทำแค่ 3 อย่าง:
+ * - ตัดสินว่าใครโทรหาใครได้ แล้วออก token เข้าห้องเสียงของสายนั้น ([credentials])
+ * - ปลุกเครื่องปลายทาง: iOS = VoIP push (CallKit) / Android = FCM data (หน้าจอสายเรียกเข้า)
+ * - เก็บสถานะสาย + บันทึกลงแชทส่วนตัว ("โทรด้วยเสียง 3:12" / "สายที่ไม่ได้รับ")
+ *
+ * ใครโทรหาใครได้:
+ * - ลูกทริป (คนที่ถามทีมงานแบบส่วนตัวได้) → ทีมงานของรอบ ([ChatPrivateService::team])
+ *   เฉพาะช่วงใกล้/ระหว่างทริป ([customerWindowOpen]) — นอกช่วงนั้นพิมพ์แชทได้ตามปกติ
+ * - ทีมงาน (สตาฟของรอบ/แอดมิน) → ลูกทริปของรอบ ได้ตลอดที่ห้องแชทยังอยู่
+ * ไม่มีลูกค้าโทรหาลูกค้า (เจ้าของเลือกแบบนี้ 2026-12-08)
+ */
+class ChatCallService
+{
+    public function __construct(
+        private ChatPrivateService $private,
+        private FcmService $fcm,
+        private ApnsLiveActivityService $apns,
+    ) {}
+
+    // ───────────────────────── ตั้งค่า / งบ ─────────────────────────
+
+    public static function configured(): bool
+    {
+        return (bool) config('chat_calls.enabled')
+            && filled(config('chat_calls.agora.app_id'))
+            && filled(config('chat_calls.agora.app_certificate'));
+    }
+
+    /** นาทีที่ Agora คิดเดือนนี้ (ต่อคน) */
+    public function monthMinutes(): int
+    {
+        $start = now('Asia/Bangkok')->startOfMonth()->utc();
+
+        return (int) ChatCall::where('created_at', '>=', $start)
+            ->where('duration_seconds', '>', 0)
+            ->get(['duration_seconds'])
+            ->sum(fn (ChatCall $call) => $call->billableMinutes());
+    }
+
+    public function monthSpendThb(): float
+    {
+        $usd = $this->monthMinutes() / 1000 * (float) config('chat_calls.usd_per_1000_minutes', 0.99);
+
+        return round($usd * (float) config('chat_calls.usd_thb', 35), 2);
+    }
+
+    public function capThb(): float
+    {
+        return (float) config('chat_calls.monthly_cap_thb', 1000);
+    }
+
+    public function percentOfCap(): int
+    {
+        $cap = $this->capThb();
+
+        return $cap > 0 ? (int) floor($this->monthSpendThb() / $cap * 100) : 100;
+    }
+
+    public function budgetReached(): bool
+    {
+        return $this->monthSpendThb() >= $this->capThb();
+    }
+
+    // ───────────────────────── ใครโทรหาใครได้ ─────────────────────────
+
+    /**
+     * ข้อมูลปุ่มโทรของเธรดส่วนตัว (ส่งไปกับ chat/private/messages)
+     *
+     * @return array{available: bool, reason: ?string, message: ?string, callees: array<int, array<string, mixed>>}
+     */
+    public function availability(User $viewer, TripSchedule $schedule, User $customer): array
+    {
+        $asStaff = $this->private->canAnswer($viewer, $schedule);
+        $people = $asStaff
+            ? collect([$customer])
+            : $this->private->team($schedule)->reject(fn (User $u) => $u->id === $viewer->id);
+
+        $callees = $people->map(fn (User $u) => [
+            ...$this->private->person($u),
+            'can_receive' => $this->canReceive($u),
+        ])->values()->all();
+
+        $reason = match (true) {
+            ! self::configured() => 'off',
+            $this->budgetReached() => 'budget',
+            $callees === [] => 'no_team',
+            ! $asStaff && ! $this->customerWindowOpen($schedule) => 'window',
+            default => null,
+        };
+
+        return [
+            'available' => $reason === null,
+            'reason' => $reason,
+            'message' => $reason ? __($this->reasonMessage($reason)) : null,
+            'callees' => $callees,
+        ];
+    }
+
+    /**
+     * โทรหา [$callee] ได้ไหม — null = ได้, ไม่งั้นคือข้อความบอกเหตุผล (ไทย)
+     */
+    public function denyReason(User $caller, TripSchedule $schedule, User $callee): ?string
+    {
+        if (! self::configured()) {
+            return $this->reasonMessage('off');
+        }
+        if ($caller->id === $callee->id) {
+            return 'โทรหาตัวเองไม่ได้';
+        }
+
+        $callerIsTeam = $this->private->canAnswer($caller, $schedule);
+        if ($callerIsTeam) {
+            if (! $this->private->canAsk($callee, $schedule)) {
+                return 'ไม่พบลูกทริปคนนี้ในรอบนี้';
+            }
+        } else {
+            if (! $this->private->canAsk($caller, $schedule)) {
+                return 'คุณไม่มีสิทธิ์เข้าถึงห้องแชทนี้';
+            }
+            if (! $this->private->team($schedule)->contains('id', $callee->id)) {
+                return 'โทรได้เฉพาะทีมงานของรอบนี้';
+            }
+            if (! $this->customerWindowOpen($schedule)) {
+                return $this->reasonMessage('window');
+            }
+        }
+
+        if ($this->budgetReached()) {
+            return $this->reasonMessage('budget');
+        }
+        if (! $this->canReceive($callee)) {
+            return 'ปลายทางยังใช้แอปรุ่นที่รับสายในแอปไม่ได้ — ลองพิมพ์แชทหรือโทรเบอร์ปกติแทน';
+        }
+        if ($this->openCallOf($caller)) {
+            return 'คุณมีสายที่ยังคุยอยู่';
+        }
+        if ($this->openCallOf($callee)) {
+            return 'ปลายทางกำลังคุยสายอื่นอยู่ ลองใหม่อีกสักครู่';
+        }
+
+        return null;
+    }
+
+    /** ลูกทริปโทรหาทีมงานได้ตั้งแต่ N วันก่อนออกเดินทางจนวันกลับ + N วัน (เวลาไทย) */
+    public function customerWindowOpen(TripSchedule $schedule): bool
+    {
+        if (! $schedule->departure_date) {
+            return false;
+        }
+
+        $today = CarbonImmutable::now('Asia/Bangkok')->toDateString();
+        $from = CarbonImmutable::parse($schedule->departure_date->toDateString())
+            ->subDays((int) config('chat_calls.customer_window_days_before', 1))->toDateString();
+        $last = ($schedule->return_date ?? $schedule->departure_date)->toDateString();
+        $until = CarbonImmutable::parse($last)
+            ->addDays((int) config('chat_calls.customer_window_days_after', 1))->toDateString();
+
+        return $today >= $from && $today <= $until;
+    }
+
+    /** มีเครื่องที่รับสายในแอปได้ไหม (แอปรุ่นใหม่; iOS ต้องมี VoIP token ด้วย) */
+    public function canReceive(User $user): bool
+    {
+        return $this->callTokens($user->id)->isNotEmpty();
+    }
+
+    public function openCallOf(User $user): ?ChatCall
+    {
+        $this->expireStale();
+
+        return ChatCall::whereIn('status', ChatCall::OPEN_STATUSES)
+            ->where(fn ($q) => $q->where('caller_id', $user->id)->orWhere('callee_id', $user->id))
+            ->latest('id')
+            ->first();
+    }
+
+    // ───────────────────────── วงจรของสาย ─────────────────────────
+
+    public function start(User $caller, TripSchedule $schedule, User $callee): ChatCall
+    {
+        $customerId = $this->private->canAnswer($caller, $schedule) ? $callee->id : $caller->id;
+
+        $call = ChatCall::create([
+            'uuid' => (string) Str::uuid(),
+            'channel' => 'llk-call-'.Str::lower(Str::random(24)),
+            'schedule_id' => $schedule->id,
+            'customer_id' => $customerId,
+            'caller_id' => $caller->id,
+            'callee_id' => $callee->id,
+            'status' => ChatCall::RINGING,
+        ]);
+
+        // ปลุกเครื่องปลายทางหลังตอบคนโทรไปแล้ว — คนโทรเห็นหน้า "กำลังโทร…" ทันที
+        RingChatCallJob::dispatchAfterResponse($call->id);
+
+        return $call;
+    }
+
+    /** ส่งสายเรียกเข้าไปทุกเครื่องของปลายทางที่รับสายได้ */
+    public function ring(ChatCall $call): void
+    {
+        $call->loadMissing(['caller', 'schedule.trip']);
+        if ($call->status !== ChatCall::RINGING) {
+            return;
+        }
+
+        $caller = $call->caller;
+        $tripTitle = (string) ($call->schedule?->trip?->title ?? '');
+        $payload = [
+            'type' => 'call_incoming',
+            'call_id' => $call->uuid,
+            'schedule_id' => (string) $call->schedule_id,
+            'customer_id' => (string) $call->customer_id,
+            'caller_id' => (string) $caller->id,
+            'caller_name' => (string) ($caller->nickname ?: $caller->name),
+            'caller_avatar' => (string) ($caller->avatar_url ?? ''),
+            'trip_title' => $tripTitle,
+            'ring_seconds' => (string) config('chat_calls.ring_seconds', 45),
+        ];
+
+        foreach ($this->callTokens($call->callee_id) as $token) {
+            try {
+                if ($token->voip_token) {
+                    $this->apns->voip($token->voip_token, $payload, function () use ($token) {
+                        $token->forceFill(['voip_token' => null])->save();
+                    });
+                } else {
+                    $this->fcm->sendDataToTokens([$token->token], $payload, ttlSeconds: (int) config('chat_calls.ring_seconds', 45));
+                }
+            } catch (\Throwable $e) {
+                Log::warning('ChatCallService: ส่งสายเรียกเข้าไม่สำเร็จ', ['call' => $call->id, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
+    public function accept(User $user, ChatCall $call): ChatCall
+    {
+        $call = DB::transaction(function () use ($user, $call) {
+            $call = ChatCall::lockForUpdate()->findOrFail($call->id);
+            if ((int) $call->callee_id !== $user->id) {
+                throw new \RuntimeException('รับสายนี้ไม่ได้');
+            }
+            if ($call->status !== ChatCall::RINGING || $this->ringExpired($call)) {
+                throw new \RuntimeException('สายนี้วางไปแล้ว');
+            }
+
+            $call->forceFill([
+                'status' => ChatCall::ACTIVE,
+                'answered_at' => now(),
+                'last_seen_at' => now(),
+            ])->save();
+
+            return $call;
+        });
+
+        $this->signal($call);
+
+        return $call;
+    }
+
+    /**
+     * วางสาย — ความหมายขึ้นกับสถานะ: ยังดังอยู่ + คนโทรวาง = ยกเลิก (ปลายทางได้
+     * "สายที่ไม่ได้รับ"), ยังดังอยู่ + ปลายทางกด = ปฏิเสธ, คุยอยู่ = จบสาย
+     */
+    public function hangup(User $user, ChatCall $call): ChatCall
+    {
+        [$call, $closed] = DB::transaction(function () use ($user, $call) {
+            $call = ChatCall::lockForUpdate()->findOrFail($call->id);
+            if (! $call->involves($user) || ! $call->isOpen()) {
+                return [$call, false];
+            }
+
+            $isCaller = (int) $call->caller_id === $user->id;
+            if ($call->status === ChatCall::RINGING) {
+                return [$this->close($call, $isCaller ? ChatCall::CANCELLED : ChatCall::DECLINED, $isCaller ? 'caller_cancelled' : 'callee_declined'), true];
+            }
+
+            return [$this->close($call, ChatCall::ENDED, $isCaller ? 'caller_hangup' : 'callee_hangup'), true];
+        });
+
+        if ($closed) {
+            $this->afterClose($call);
+        }
+
+        return $call;
+    }
+
+    /** แอปยังคุยอยู่ — คืนสถานะล่าสุด (สายถูกวางจากอีกฝั่งแล้ว แอปจะรู้จากตรงนี้ด้วย) */
+    public function heartbeat(User $user, ChatCall $call): ChatCall
+    {
+        // บันทึกก่อนค่อยกวาดสายค้าง — heartbeat ที่มาช้า (เน็ตกระตุก) แปลว่าแอปยังอยู่
+        // ไม่ใช่เหตุให้ตัดสายที่ยังคุยกันได้ทิ้ง
+        $call->refresh();
+        if ($call->status === ChatCall::ACTIVE && $call->involves($user)) {
+            $call->forceFill(['last_seen_at' => now()])->save();
+        }
+
+        $this->expireStale();
+
+        return $call->refresh();
+    }
+
+    /**
+     * ปิดสายที่ค้าง — ดังเกินเวลาแล้วไม่มีใครรับ, แอปเงียบ (heartbeat หาย), หรือคุยเกินเวลาสูงสุด
+     * เรียกจาก scheduler ทุกนาที และก่อนตอบคำถามเรื่องสาย (ไม่ต้องรอ scheduler)
+     */
+    public function expireStale(): int
+    {
+        $ring = (int) config('chat_calls.ring_seconds', 45);
+        $grace = (int) config('chat_calls.heartbeat_grace_seconds', 90);
+        $max = (int) config('chat_calls.max_minutes', 60);
+
+        $stale = ChatCall::where(function ($q) use ($ring, $grace, $max) {
+            $q->where(fn ($r) => $r->where('status', ChatCall::RINGING)->where('created_at', '<', now()->subSeconds($ring + 5)))
+                ->orWhere(fn ($a) => $a->where('status', ChatCall::ACTIVE)->where(fn ($s) => $s
+                    ->where('last_seen_at', '<', now()->subSeconds($grace))
+                    ->orWhere('answered_at', '<', now()->subMinutes($max))));
+        })->pluck('id');
+
+        $closed = 0;
+        foreach ($stale as $id) {
+            $call = DB::transaction(function () use ($id, $grace, $max) {
+                $call = ChatCall::lockForUpdate()->find($id);
+                if (! $call || ! $call->isOpen()) {
+                    return null;
+                }
+
+                if ($call->status === ChatCall::RINGING) {
+                    return $this->close($call, ChatCall::MISSED, 'no_answer');
+                }
+
+                // จบ ณ ครั้งสุดท้ายที่แอปยังรายงานตัว — ไม่คิดนาทีที่สายตายไปแล้ว
+                $endAt = $call->answered_at->copy()->addMinutes($max);
+                if ($call->last_seen_at && $call->last_seen_at->lt($endAt)) {
+                    $endAt = $call->last_seen_at;
+                }
+
+                return $this->close($call, ChatCall::ENDED, $endAt->lt(now()->subSeconds($grace)) ? 'lost' : 'max_duration', $endAt);
+            });
+
+            if ($call) {
+                $this->afterClose($call);
+                $closed++;
+            }
+        }
+
+        return $closed;
+    }
+
+    // ───────────────────────── ส่งออก ─────────────────────────
+
+    /** @return array<string, mixed> */
+    public function present(ChatCall $call, User $viewer): array
+    {
+        $call->loadMissing(['caller', 'callee']);
+        $peer = (int) $call->caller_id === $viewer->id ? $call->callee : $call->caller;
+
+        return [
+            'id' => $call->uuid,
+            'status' => $call->status,
+            'end_reason' => $call->end_reason,
+            'direction' => (int) $call->caller_id === $viewer->id ? 'outgoing' : 'incoming',
+            'schedule_id' => (int) $call->schedule_id,
+            'customer_id' => (int) $call->customer_id,
+            'peer' => $this->private->person($peer),
+            'ring_seconds' => (int) config('chat_calls.ring_seconds', 45),
+            'max_minutes' => (int) config('chat_calls.max_minutes', 60),
+            'created_at' => $call->created_at?->toISOString(),
+            'answered_at' => $call->answered_at?->toISOString(),
+            'ended_at' => $call->ended_at?->toISOString(),
+            'duration_seconds' => (int) $call->duration_seconds,
+        ];
+    }
+
+    /**
+     * token เข้าห้องเสียงของสายนี้ — ออกให้เฉพาะคนในสาย ตอนสายยังไม่จบ
+     *
+     * @return array{app_id: string, channel: string, token: string, uid: int}
+     */
+    public function credentials(ChatCall $call, User $user): array
+    {
+        $expire = ((int) config('chat_calls.max_minutes', 60) + 5) * 60;
+
+        return [
+            'app_id' => (string) config('chat_calls.agora.app_id'),
+            'channel' => $call->channel,
+            'token' => RtcToken::build(
+                (string) config('chat_calls.agora.app_id'),
+                (string) config('chat_calls.agora.app_certificate'),
+                $call->channel,
+                $user->id,
+                $expire,
+            ),
+            'uid' => $user->id,
+        ];
+    }
+
+    // ───────────────────────── ภายใน ─────────────────────────
+
+    private function ringExpired(ChatCall $call): bool
+    {
+        return $call->created_at->lt(now()->subSeconds((int) config('chat_calls.ring_seconds', 45) + 5));
+    }
+
+    private function close(ChatCall $call, string $status, string $reason, $endedAt = null): ChatCall
+    {
+        $endedAt ??= now();
+        $duration = $status === ChatCall::ENDED && $call->answered_at
+            ? max(0, (int) round($call->answered_at->diffInSeconds($endedAt, false)))
+            : 0;
+
+        $call->forceFill([
+            'status' => $status,
+            'end_reason' => $reason,
+            'ended_at' => $endedAt,
+            'duration_seconds' => $duration,
+        ])->save();
+
+        return $call;
+    }
+
+    /** หลังสายจบ: แจ้งทั้งสองฝั่ง หยุดเสียงเรียกเข้าที่ยังดังอยู่ บันทึกในแชท แจ้งสายที่ไม่ได้รับ */
+    private function afterClose(ChatCall $call): void
+    {
+        $this->signal($call);
+
+        // เครื่องปลายทางที่ยังดังอยู่ (Reverb ไม่ถึงตอนแอปปิด) — สั่งหยุดผ่าน push
+        try {
+            $tokens = $this->callTokens($call->callee_id)->pluck('token')->all();
+            if ($tokens !== []) {
+                $this->fcm->sendDataToTokens($tokens, [
+                    'type' => 'call_update',
+                    'call_id' => $call->uuid,
+                    'status' => $call->status,
+                ], ttlSeconds: 60);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('ChatCallService: แจ้งปิดสายไม่สำเร็จ', ['call' => $call->id, 'error' => $e->getMessage()]);
+        }
+
+        try {
+            $this->logToThread($call);
+        } catch (\Throwable $e) {
+            Log::warning('ChatCallService: บันทึกสายลงแชทไม่สำเร็จ', ['call' => $call->id, 'error' => $e->getMessage()]);
+        }
+
+        if (in_array($call->status, [ChatCall::MISSED, ChatCall::CANCELLED], true)) {
+            $this->notifyMissed($call);
+        }
+    }
+
+    private function signal(ChatCall $call): void
+    {
+        $call->loadMissing(['caller', 'callee']);
+
+        try {
+            foreach ([$call->caller, $call->callee] as $viewer) {
+                if ($viewer) {
+                    broadcast(new ChatCallSignal([$viewer->id], ['call' => $this->present($call, $viewer)]));
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('ChatCallService: broadcast ไม่สำเร็จ', ['call' => $call->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /** บันทึกสายเป็นข้อความหนึ่งในแชทส่วนตัวของลูกทริปคนนั้น */
+    private function logToThread(ChatCall $call): void
+    {
+        $call->loadMissing(['caller', 'schedule']);
+        $schedule = $call->schedule;
+        if (! $schedule) {
+            return;
+        }
+
+        $fromCustomer = (int) $call->caller_id === (int) $call->customer_id;
+
+        [$thread, $message] = DB::transaction(function () use ($call, $schedule, $fromCustomer) {
+            $thread = ChatPrivateThread::firstOrCreate(
+                ['schedule_id' => $call->schedule_id, 'user_id' => $call->customer_id],
+            );
+
+            $message = ChatPrivateMessage::create([
+                'thread_id' => $thread->id,
+                'user_id' => $call->caller_id,
+                'sender_role' => $fromCustomer
+                    ? ChatPrivateMessage::ROLE_CUSTOMER
+                    : app(ChatService::class)->senderRole($call->caller, $schedule),
+                'call_id' => $call->id,
+            ]);
+
+            // คนโทรเห็นแล้วเสมอ; สายที่คุยกันแล้วอีกฝั่งก็รู้แล้ว — เหลือ "ยังไม่อ่าน"
+            // เฉพาะสายที่ปลายทางพลาดไป
+            $answered = $call->status === ChatCall::ENDED;
+            $thread->forceFill(array_filter([
+                'last_message_at' => $message->created_at,
+                $fromCustomer ? 'customer_read_id' : 'staff_read_id' => $message->id,
+                ($fromCustomer ? 'staff_read_id' : 'customer_read_id') => $answered ? $message->id : null,
+            ], fn ($value) => $value !== null))->save();
+
+            return [$thread, $message];
+        });
+
+        $message->setRelation('thread', $thread);
+        $message->setRelation('call', $call);
+        $message->load('user:id,name,nickname,avatar');
+
+        broadcast(new ChatPrivateSignal(
+            (int) $schedule->id,
+            (int) $call->customer_id,
+            ChatPrivateSignal::MESSAGE,
+            ['message' => $this->private->present($message), 'thread' => $this->private->threadState($thread)],
+        ));
+    }
+
+    private function notifyMissed(ChatCall $call): void
+    {
+        $call->loadMissing(['caller', 'callee', 'schedule.trip']);
+        $callee = $call->callee;
+        if (! $callee) {
+            return;
+        }
+
+        [$title, $body] = AppLocale::withUser($callee, function () use ($call) {
+            $name = $call->caller?->nickname ?: ($call->caller?->name ?: __('ทีมงาน'));
+            $trip = $call->schedule?->trip?->tr('title') ?? __('ทริปของคุณ');
+
+            return [__('📞 สายที่ไม่ได้รับ'), __(':name โทรหาคุณ · :trip', ['name' => $name, 'trip' => $trip])];
+        });
+
+        try {
+            SmartNotification::send($callee->id, 'call_missed', $title, $body, [
+                'type' => 'call_missed',
+                'route' => 'chat_private',
+                'schedule_id' => (string) $call->schedule_id,
+                'user_id' => (string) $call->customer_id,
+                'call_id' => $call->uuid,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('ChatCallService: แจ้งสายที่ไม่ได้รับไม่สำเร็จ', ['call' => $call->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /** @return Collection<int, FcmToken> */
+    private function callTokens(int $userId)
+    {
+        return FcmToken::where('user_id', $userId)
+            ->where('is_active', true)
+            ->where('supports_calls', true)
+            ->get()
+            ->filter(fn (FcmToken $t) => strtolower((string) $t->platform) !== 'ios' || filled($t->voip_token))
+            ->values();
+    }
+
+    private function reasonMessage(string $reason): string
+    {
+        // ส่งเป็นไทย — ApiResponse::error() / ตัวเรียก แปลด้วย __() ตามภาษาของคำขอ
+        return match ($reason) {
+            'off' => 'ยังไม่ได้เปิดใช้การโทรในแอป',
+            'budget' => 'การโทรในแอปพักชั่วคราว — พิมพ์แชทหรือโทรเบอร์ปกติแทนได้',
+            'no_team' => 'รอบนี้ยังไม่มีทีมงานประจำ',
+            'window' => 'โทรหาทีมงานได้ตั้งแต่ 1 วันก่อนเดินทางจนจบทริป ตอนนี้พิมพ์แชทได้เลย',
+            default => 'โทรไม่ได้ตอนนี้',
+        };
+    }
+}

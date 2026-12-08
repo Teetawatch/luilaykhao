@@ -141,6 +141,7 @@ class OpsHealthService
         $checks[] = $this->smsCheck();
         $checks[] = $this->mapsBudgetCheck();
         $checks[] = $this->chatTranslateBudgetCheck();
+        $checks[] = $this->chatCallBudgetCheck();
         $checks[] = $this->realtimeCheck();
         $checks[] = $this->heartbeatCheck();
         $checks[] = $this->alertingCheck();
@@ -426,6 +427,32 @@ class OpsHealthService
         }
 
         return $this->result('chat_translate_budget', $label, self::OK, $detail);
+    }
+
+    /** งบค่าโทรในแอป (Agora, config/chat_calls.php) — ครบเพดานปุ่มโทรในแอปพักจนขึ้นเดือนใหม่ */
+    private function chatCallBudgetCheck(): array
+    {
+        $label = 'งบค่าโทรในแอป (Agora)';
+
+        if (! ChatCallService::configured()) {
+            return $this->result('chat_call_budget', $label, self::OK, 'ไม่ได้ตั้งคีย์ Agora — ไม่มีการโทรในแอป ไม่มีค่าใช้จ่าย');
+        }
+
+        $calls = app(ChatCallService::class);
+        $percent = $calls->percentOfCap();
+        $detail = sprintf('ใช้ไป %s/%s บาท (%s%%, %s นาที) ของเดือนนี้', number_format($calls->monthSpendThb(), 2), number_format($calls->capThb()), $percent, number_format($calls->monthMinutes()));
+
+        if ($percent >= 100) {
+            return $this->result('chat_call_budget', $label, self::FAIL, $detail.' — ครบเพดานแล้ว ปุ่มโทรในแอปพักจนขึ้นเดือนใหม่ เพิ่มเพดานได้ที่ CHAT_CALL_MONTHLY_CAP_THB');
+        }
+        if ($percent >= (int) config('chat_calls.alert_percent', 80)) {
+            return $this->result('chat_call_budget', $label, self::FAIL, $detail.' — ใกล้ครบเพดาน');
+        }
+        if ($percent >= 50) {
+            return $this->result('chat_call_budget', $label, self::WARN, $detail);
+        }
+
+        return $this->result('chat_call_budget', $label, self::OK, $detail);
     }
 
     private function realtimeCheck(): array

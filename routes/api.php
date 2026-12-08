@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CharterRequestController;
 use App\Http\Controllers\Api\V1\ChatAckController;
 use App\Http\Controllers\Api\V1\ChatBrowseController;
+use App\Http\Controllers\Api\V1\ChatCallController;
 use App\Http\Controllers\Api\V1\ChatCollectionController;
 use App\Http\Controllers\Api\V1\ChatController;
 use App\Http\Controllers\Api\V1\ChatDropoffController;
@@ -626,6 +627,13 @@ Route::prefix('v1')->group(function () {
         Route::delete('schedules/{id}/chat/private/messages/{messageId}', [ChatPrivateController::class, 'destroy']);
         Route::post('schedules/{id}/chat/private/read', [ChatPrivateController::class, 'read'])->middleware('throttle:60,1');
         Route::post('schedules/{id}/chat/private/translations', [ChatPrivateController::class, 'translations'])->middleware('throttle:chat-translate-batch');
+        // โทรในแอป (เสียง) ลูกทริป ↔ ทีมงานของรอบ — ChatCallService
+        Route::post('schedules/{id}/chat/calls', [ChatCallController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('chat/calls/active', [ChatCallController::class, 'active']);
+        Route::get('chat/calls/{uuid}', [ChatCallController::class, 'show']);
+        Route::post('chat/calls/{uuid}/accept', [ChatCallController::class, 'accept'])->middleware('throttle:20,1');
+        Route::post('chat/calls/{uuid}/hangup', [ChatCallController::class, 'hangup'])->middleware('throttle:30,1');
+        Route::post('chat/calls/{uuid}/heartbeat', [ChatCallController::class, 'heartbeat'])->middleware('throttle:20,1');
 
         Route::get('schedules/{id}/chat/supplies', [ChatSupplyController::class, 'index']);
         Route::post('schedules/{id}/chat/supplies', [ChatSupplyController::class, 'store'])->middleware('throttle:20,1');

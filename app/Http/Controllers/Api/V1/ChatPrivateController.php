@@ -7,6 +7,7 @@ use App\Models\ChatMessage;
 use App\Models\ChatPrivateMessage;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Services\ChatCallService;
 use App\Services\ChatPrivateService;
 use App\Services\ChatTranslationService;
 use App\Services\ContentFilterService;
@@ -69,6 +70,8 @@ class ChatPrivateController extends Controller
             // ลูกทริปเห็นว่าใครจะได้อ่าน — ไม่มีสตาฟประจำรอบ แอปบอกให้ทักศูนย์ช่วยเหลือแทน
             'staff' => $this->private->teamContacts($schedule),
             'viewer_role' => $asStaff ? 'staff' : 'customer',
+            // ปุ่มโทรในแอป (เสียง) — ใครโทรหาได้ + เหตุผลถ้ายังโทรไม่ได้ (ChatCallService)
+            'calling' => app(ChatCallService::class)->availability($request->user(), $schedule, $customer),
             // แปลอัตโนมัติ: ภาษาที่ผู้ชมอ่าน (ค่าเดียวกับห้องรวม ตั้งที่ me/chat-translation)
             'auto_translate' => [
                 'available' => ChatTranslationService::autoEnabled(),

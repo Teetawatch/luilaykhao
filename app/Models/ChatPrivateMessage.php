@@ -16,7 +16,7 @@ class ChatPrivateMessage extends Model
 
     protected $fillable = [
         'thread_id', 'user_id', 'sender_role', 'body', 'image_path',
-        'audio_path', 'audio_duration_ms', 'is_deleted',
+        'audio_path', 'audio_duration_ms', 'is_deleted', 'call_id',
     ];
 
     protected function casts(): array
@@ -36,6 +36,12 @@ class ChatPrivateMessage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** สายโทรในแอปที่ข้อความนี้บันทึกไว้ ("โทรด้วยเสียง 3:12") — ไม่มีตัวอักษร/รูป/เสียง */
+    public function call(): BelongsTo
+    {
+        return $this->belongsTo(ChatCall::class, 'call_id');
     }
 
     /** คำแปลอัตโนมัติ ภาษาละแถว — ดู ChatTranslationService */
@@ -67,7 +73,21 @@ class ChatPrivateMessage extends Model
             filled($this->body) => (string) $this->body,
             $this->audio_path !== null => ChatMessage::audioPreview($this->audio_duration_ms),
             $this->image_path !== null => '📷 รูปภาพ',
+            $this->call_id !== null => $this->callPreview(),
             default => '',
         };
+    }
+
+    /** "📞 โทรด้วยเสียง 3:12" / "📞 สายที่ไม่ได้รับ" — ข้อความไทย แปลด้วย __() ตอนแสดง */
+    public function callPreview(): string
+    {
+        $call = $this->call;
+        if (! $call || $call->duration_seconds <= 0) {
+            return __('📞 สายที่ไม่ได้รับ');
+        }
+
+        $seconds = (int) $call->duration_seconds;
+
+        return __('📞 โทรด้วยเสียง :time', ['time' => sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60)]);
     }
 }

@@ -193,8 +193,29 @@ class ApnsLiveActivityService
         return $ok;
     }
 
-    private function post(string $deviceToken, array $aps, int $priority, ?callable $onDeadToken = null): bool
+    /**
+     * VoIP push (PushKit) — ปลุกหน้าจอสายเรียกเข้า (CallKit) ของสายโทรในแอป แม้แอปถูกปิด
+     * ใช้ auth key (.p8) ตัวเดียวกับ Live Activity แต่ topic `<bundle>.voip`
+     *
+     * iOS บังคับให้ทุก VoIP push ขึ้นหน้าจอสายเรียกเข้า (ไม่งั้นระบบเลิกส่งให้แอปนี้)
+     * จึงใช้กับ "มีสายเข้า" เท่านั้น — การวาง/ยกเลิกสายส่งทาง FCM data แทน
+     *
+     * @param  array<string, string>  $payload  อ่านตรง ๆ ใน AppDelegate (ไม่ได้อยู่ใต้ aps)
+     */
+    public function voip(string $deviceToken, array $payload, ?callable $onDeadToken = null): bool
     {
+        return $this->post($deviceToken, [], 10, $onDeadToken, pushType: 'voip', extra: $payload, expiresIn: (int) config('chat_calls.ring_seconds', 45));
+    }
+
+    private function post(
+        string $deviceToken,
+        array $aps,
+        int $priority,
+        ?callable $onDeadToken = null,
+        string $pushType = 'liveactivity',
+        array $extra = [],
+        int $expiresIn = 600,
+    ): bool {
         if (! $this->isConfigured()) {
             return false;
         }
@@ -210,17 +231,19 @@ class ApnsLiveActivityService
         try {
             $response = Http::withHeaders([
                 'authorization' => "bearer {$jwt}",
-                'apns-topic' => "{$bundleId}.push-type.liveactivity",
-                'apns-push-type' => 'liveactivity',
+                'apns-topic' => $pushType === 'voip' ? "{$bundleId}.voip" : "{$bundleId}.push-type.liveactivity",
+                'apns-push-type' => $pushType,
                 'apns-priority' => (string) $priority,
-                'apns-expiration' => (string) now()->addMinutes(10)->timestamp,
+                'apns-expiration' => (string) now()->addSeconds($expiresIn)->timestamp,
             ])
                 // APNs รับเฉพาะ HTTP/2 — ถ้า curl ในเครื่องไม่รองรับ คำขอจะถูกปฏิเสธ
                 // ที่ปลายทาง ไม่ใช่เงียบหาย
                 ->withOptions(['version' => 2.0])
                 ->timeout(10)
                 ->post("{$host}/3/device/{$deviceToken}", [
-                    'aps' => array_filter($aps, fn ($value) => $value !== null),
+                    // VoIP push ไม่มีอะไรใน aps — ต้องเป็น {} ไม่ใช่ []
+                    'aps' => $aps === [] ? new \stdClass : array_filter($aps, fn ($value) => $value !== null),
+                    ...$extra,
                 ]);
 
             if ($response->successful()) {
@@ -236,7 +259,7 @@ class ApnsLiveActivityService
                 return false;
             }
 
-            Log::warning('APNs live activity push failed', [
+            Log::warning("APNs {$pushType} push failed", [
                 'status' => $response->status(),
                 'reason' => $reason ?: $response->body(),
             ]);

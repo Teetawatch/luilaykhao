@@ -56,6 +56,7 @@ use App\Jobs\StartScheduledFlashSalesJob;
 use App\Jobs\SyncPublicHolidaysJob;
 use App\Jobs\SyncStaffEarningsJob;
 use App\Jobs\WarnExpiringLoyaltyPointsJob;
+use App\Services\ChatCallService;
 use App\Services\OpsHealthService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -68,6 +69,8 @@ Artisan::command('inspire', function () {
 // เฝ้าระบบเบื้องหลัง — ต้องอยู่บนสุด: scheduler รันงานตามลำดับ ตัวนับนี้จึงได้เวลา
 // ของนาทีที่ cron เรียกจริง ไม่ถูกงานช้า ๆ ข้างบนดันเลื่อนออกไป (ดู OpsHealthService)
 Schedule::call(fn () => app(OpsHealthService::class)->recordSchedulerTick())->everyMinute()->name('ops:scheduler-tick');
+// สายโทรในแอปที่ค้าง: ดังจนหมดเวลา = ไม่ได้รับ, แอปเงียบหาย = วางให้ (ไม่คิดนาทีที่ตายไปแล้ว)
+Schedule::call(fn () => app(ChatCallService::class)->expireStale())->everyMinute()->name('chat-calls:expire')->withoutOverlapping();
 // คิวค้าง / Horizon ตาย / งานสำคัญเงียบหาย → อีเมลหาแอดมิน (ส่งตรงไม่ผ่านคิว)
 Schedule::command('ops:alert')->everyTenMinutes()->environments(['production'])->withoutOverlapping(30)->runInBackground();
 // สัญญาณ "ยังอยู่" ไปบริการภายนอก ผ่านคิวจริง — ปิดอยู่จนกว่าจะตั้ง HEARTBEAT_URL

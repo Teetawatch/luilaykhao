@@ -99,7 +99,15 @@ class NotificationController extends Controller
             'token' => ['required', 'string', 'max:512'],
             'platform' => ['nullable', 'string', 'max:32'],
             'device_id' => ['nullable', 'string', 'max:128'],
+            // แอปรุ่นที่รับสายโทรในแอปได้ (ChatCallService) — iOS ส่ง PushKit token มาด้วย
+            'supports_calls' => ['nullable', 'boolean'],
         ]);
+
+        // PushKit token ของ iOS — ของแถมเหมือน start token: ค่าเพี้ยนทิ้งเฉพาะตัวมัน
+        $voipToken = $request->input('voip_token');
+        if ($voipToken !== null && (! is_string($voipToken) || ! preg_match('/^[0-9a-fA-F]{32,200}$/', $voipToken))) {
+            $voipToken = null;
+        }
 
         // iOS 17.2+ เท่านั้นที่มีค่านี้ — กุญแจที่ให้เซิร์ฟเวอร์เปิดการ์ด
         // "วันเดินทาง" บนหน้าจอล็อกได้เองโดยลูกค้าไม่ต้องเปิดแอป
@@ -125,7 +133,10 @@ class NotificationController extends Controller
                 'device_id' => $validated['device_id'] ?? null,
                 ...array_filter([
                     'live_activity_start_token' => $validated['live_activity_start_token'] ?? null,
+                    'voip_token' => $voipToken,
                 ]),
+                // แอปรุ่นเก่าไม่ส่งช่องนี้ = รับสายไม่ได้ (โทรหาแล้วเงียบดีกว่าดังไม่ได้)
+                'supports_calls' => (bool) ($validated['supports_calls'] ?? false),
                 'is_active' => true,
                 'last_used_at' => now(),
             ],

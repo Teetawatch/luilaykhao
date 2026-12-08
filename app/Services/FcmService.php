@@ -362,7 +362,21 @@ class FcmService
         }
     }
 
-    private function sendDataToToken(string $token, array $data): void
+    /**
+     * data message ล้วน ๆ ไปยัง token ที่เลือกเอง — ใช้กับสายโทรในแอป (ChatCallService)
+     * ซึ่งต้องไปเฉพาะเครื่องที่รับสายได้ และ [$ttlSeconds] ทำให้สายเรียกเข้าที่มาถึง
+     * ช้าเกิน (เครื่องเพิ่งเปิดเน็ต) ถูกทิ้งแทนที่จะดังทั้งที่สายวางไปนานแล้ว
+     *
+     * @param  iterable<int, string>  $tokens
+     */
+    public function sendDataToTokens(iterable $tokens, array $data, ?int $ttlSeconds = null): void
+    {
+        foreach ($tokens as $token) {
+            $this->sendDataToToken((string) $token, $data, $ttlSeconds);
+        }
+    }
+
+    private function sendDataToToken(string $token, array $data, ?int $ttlSeconds = null): void
     {
         $projectId = config('services.fcm.project_id');
         if (! $projectId) {
@@ -378,9 +392,16 @@ class FcmService
                     'message' => [
                         'token' => $token,
                         'data' => $this->stringData($data),
-                        'android' => ['priority' => 'HIGH'],
+                        'android' => array_filter([
+                            'priority' => 'HIGH',
+                            'ttl' => $ttlSeconds !== null ? $ttlSeconds.'s' : null,
+                        ]),
                         'apns' => [
-                            'headers' => ['apns-push-type' => 'background', 'apns-priority' => '5'],
+                            'headers' => array_filter([
+                                'apns-push-type' => 'background',
+                                'apns-priority' => '5',
+                                'apns-expiration' => $ttlSeconds !== null ? (string) (time() + $ttlSeconds) : null,
+                            ]),
                             'payload' => ['aps' => ['content-available' => 1]],
                         ],
                     ],

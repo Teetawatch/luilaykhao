@@ -1,0 +1,375 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\BookingPassenger;
+use App\Models\ChatCall;
+use App\Models\ChatPrivateMessage;
+use App\Models\FcmToken;
+use App\Models\SmartNotification;
+use App\Models\Trip;
+use App\Models\TripSchedule;
+use App\Models\User;
+use App\Services\ApnsLiveActivityService;
+use App\Services\ChatCallService;
+use App\Services\FcmService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery\MockInterface;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * โทรในแอป (เสียง) ลูกทริป ↔ ทีมงานของรอบ — ChatCallService
+ */
+class ChatCallTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @var array<int, array{tokens: array, data: array}> */
+    private array $dataPushes = [];
+
+    /** @var array<int, array{token: string, payload: array}> */
+    private array $voipPushes = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Role::findOrCreate('staff');
+
+        config([
+            'chat_calls.enabled' => true,
+            'chat_calls.agora.app_id' => '970CA35de60c44645bbae8a215061b33',
+            'chat_calls.agora.app_certificate' => '5CFd2fd1755d40ecb72977518be15d3b',
+            'chat_calls.monthly_cap_thb' => 1000,
+        ]);
+
+        $this->dataPushes = [];
+        $this->voipPushes = [];
+        $this->mock(FcmService::class, function (MockInterface $m) {
+            $m->shouldReceive('sendDataToTokens')->andReturnUsing(function ($tokens, $data) {
+                $this->dataPushes[] = ['tokens' => array_values((array) $tokens), 'data' => $data];
+            });
+            $m->shouldReceive('sendToUser', 'sendNotification', 'sendNotifications')->andReturnNull();
+        });
+        $this->mock(ApnsLiveActivityService::class, function (MockInterface $m) {
+            $m->shouldReceive('voip')->andReturnUsing(function ($token, $payload) {
+                $this->voipPushes[] = ['token' => $token, 'payload' => $payload];
+
+                return true;
+            });
+        });
+    }
+
+    private function makeSchedule(string $departure = '+1 day'): TripSchedule
+    {
+        $trip = Trip::create([
+            'title' => 'ดอยหลวงเชียงดาว',
+            'slug' => 'call-trip-'.uniqid(),
+            'type' => 'trekking',
+            'location' => 'เชียงใหม่',
+            'difficulty' => 'medium',
+            'duration_days' => 2,
+            'max_participants' => 10,
+            'price_per_person' => 2500,
+            'status' => 'active',
+        ]);
+
+        $date = now('Asia/Bangkok')->modify($departure);
+
+        return TripSchedule::create([
+            'trip_id' => $trip->id,
+            'departure_date' => $date->toDateString(),
+            'return_date' => $date->copy()->addDay()->toDateString(),
+            'total_seats' => 10,
+            'booked_seats' => 0,
+            'transport_type' => 'van',
+            'status' => 'open',
+        ]);
+    }
+
+    private function traveller(TripSchedule $schedule, string $nickname = 'มานี'): User
+    {
+        $user = User::factory()->create(['nickname' => $nickname]);
+        $booking = Booking::create([
+            'booking_ref' => Booking::generateRef(),
+            'user_id' => $user->id,
+            'schedule_id' => $schedule->id,
+            'qr_code' => Booking::generateQrCode(),
+            'status' => 'confirmed',
+            'total_amount' => 2500,
+        ]);
+        BookingPassenger::create(['booking_id' => $booking->id, 'name' => $nickname]);
+
+        return $user;
+    }
+
+    private function staff(TripSchedule $schedule, string $nickname = 'พี่ต้น'): User
+    {
+        $staff = User::factory()->create(['nickname' => $nickname]);
+        $staff->assignRole('staff');
+        $schedule->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
+
+        return $staff;
+    }
+
+    /** เครื่องที่รับสายในแอปได้ — Android (FCM) หรือ iOS (ต้องมี VoIP token) */
+    private function callDevice(User $user, string $platform = 'android'): FcmToken
+    {
+        return FcmToken::create([
+            'user_id' => $user->id,
+            'token' => 'fcm-'.uniqid(),
+            'platform' => $platform,
+            'voip_token' => $platform === 'iOS' ? str_repeat('ab', 32) : null,
+            'supports_calls' => true,
+            'is_active' => true,
+        ]);
+    }
+
+    private function ring(User $from, TripSchedule $schedule, User $to)
+    {
+        return $this->actingAs($from, 'sanctum')
+            ->postJson("/api/v1/schedules/{$schedule->id}/chat/calls", ['user_id' => $to->id]);
+    }
+
+    public function test_traveller_calls_staff_and_the_staff_phone_rings(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $android = $this->callDevice($staff);
+        $this->callDevice($staff, 'iOS');
+
+        $data = $this->ring($mani, $schedule, $staff)->assertCreated()->json('data');
+
+        $this->assertSame('ringing', $data['call']['status']);
+        $this->assertSame('outgoing', $data['call']['direction']);
+        $this->assertSame($staff->id, $data['call']['peer']['id']);
+        $this->assertStringStartsWith('007', $data['agora']['token']);
+        $this->assertSame($mani->id, $data['agora']['uid']);
+
+        // Android = FCM data, iOS = VoIP push (CallKit)
+        $ring = collect($this->dataPushes)->firstWhere('data.type', 'call_incoming');
+        $this->assertSame([$android->token], $ring['tokens']);
+        $this->assertSame($data['call']['id'], $ring['data']['call_id']);
+        $this->assertSame('มานี', $ring['data']['caller_name']);
+        $this->assertCount(1, $this->voipPushes);
+        $this->assertSame($data['call']['id'], $this->voipPushes[0]['payload']['call_id']);
+    }
+
+    public function test_answered_call_is_logged_in_the_private_chat_with_its_length(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+
+        $id = $this->ring($mani, $schedule, $staff)->json('data.call.id');
+
+        $accepted = $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept")
+            ->assertOk()->json('data');
+        $this->assertSame('active', $accepted['call']['status']);
+        $this->assertSame('incoming', $accepted['call']['direction']);
+        $this->assertSame($staff->id, $accepted['agora']['uid']);
+
+        // แอปรายงานตัวระหว่างคุย
+        foreach ([60, 60, 60] as $seconds) {
+            $this->travel($seconds)->seconds();
+            $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/heartbeat")
+                ->assertOk()->assertJsonPath('data.call.status', 'active');
+        }
+        $this->travel(12)->seconds();
+
+        $ended = $this->actingAs($mani, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/hangup")
+            ->assertOk()->json('data.call');
+        $this->assertSame('ended', $ended['status']);
+        $this->assertSame(192, $ended['duration_seconds']);
+
+        $log = ChatPrivateMessage::whereNotNull('call_id')->sole();
+        $this->assertSame('📞 โทรด้วยเสียง 3:12', $log->preview());
+
+        $messages = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/private/messages")
+            ->json('data.messages');
+        $this->assertSame('ended', $messages[0]['call']['status']);
+        $this->assertSame(192, $messages[0]['call']['duration_seconds']);
+
+        // 2 คน × 4 นาที (ปัดขึ้น) = 8 นาทีที่ Agora คิด
+        $this->assertSame(8, app(ChatCallService::class)->monthMinutes());
+    }
+
+    public function test_unanswered_call_becomes_missed_and_the_callee_is_told(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule, 'พี่ฝน');
+        $this->callDevice($staff);
+
+        $id = $this->ring($mani, $schedule, $staff)->json('data.call.id');
+
+        $this->travel(60)->seconds();
+        $this->assertSame(1, app(ChatCallService::class)->expireStale());
+
+        $call = ChatCall::where('uuid', $id)->sole();
+        $this->assertSame('missed', $call->status);
+        $this->assertSame(0, $call->duration_seconds);
+
+        $notice = SmartNotification::where('user_id', $staff->id)->where('type', 'call_missed')->sole();
+        $this->assertSame('📞 สายที่ไม่ได้รับ', $notice->title);
+        $this->assertStringContainsString('มานี โทรหาคุณ', $notice->body);
+
+        // เครื่องที่ยังดังอยู่ได้คำสั่งหยุด
+        $this->assertNotNull(collect($this->dataPushes)->firstWhere('data.type', 'call_update'));
+        $this->assertSame('📞 สายที่ไม่ได้รับ', ChatPrivateMessage::whereNotNull('call_id')->sole()->preview());
+
+        // รับสายที่หมดเวลาไปแล้วไม่ได้
+        $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept")->assertStatus(409);
+    }
+
+    public function test_callee_declines_and_caller_cancels(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+        $this->callDevice($mani);
+
+        $first = $this->ring($mani, $schedule, $staff)->json('data.call.id');
+        $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$first}/hangup")
+            ->assertOk()->assertJsonPath('data.call.status', 'declined');
+
+        // ทีมงานโทรหาลูกทริปได้ แล้ววางก่อนรับ = ยกเลิก (ลูกทริปได้แจ้งสายที่ไม่ได้รับ)
+        $second = $this->ring($staff, $schedule, $mani)->assertCreated()->json('data.call.id');
+        $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$second}/hangup")
+            ->assertOk()->assertJsonPath('data.call.status', 'cancelled');
+        $this->assertSame(1, SmartNotification::where('user_id', $mani->id)->where('type', 'call_missed')->count());
+        $this->assertSame(0, SmartNotification::where('user_id', $staff->id)->where('type', 'call_missed')->count());
+    }
+
+    public function test_silent_call_is_closed_at_the_last_heartbeat(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+
+        $id = $this->ring($mani, $schedule, $staff)->json('data.call.id');
+        $this->actingAs($staff, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/accept")->assertOk();
+
+        $this->travel(40)->seconds();
+        $this->actingAs($mani, 'sanctum')->postJson("/api/v1/chat/calls/{$id}/heartbeat")->assertOk();
+
+        // แอปทั้งสองฝั่งตายไป 10 นาที — ไม่คิดนาทีที่สายตายไปแล้ว
+        $this->travel(10)->minutes();
+        app(ChatCallService::class)->expireStale();
+
+        $call = ChatCall::where('uuid', $id)->sole();
+        $this->assertSame('ended', $call->status);
+        $this->assertSame('lost', $call->end_reason);
+        $this->assertSame(40, $call->duration_seconds);
+    }
+
+    public function test_who_may_call_whom(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule, 'มานี');
+        $piti = $this->traveller($schedule, 'ปิติ');
+        $staff = $this->staff($schedule);
+        $outsider = User::factory()->create();
+        $this->callDevice($staff);
+        $this->callDevice($piti);
+
+        // ลูกค้าโทรหาลูกค้าไม่ได้
+        $this->ring($mani, $schedule, $piti)->assertStatus(422)
+            ->assertJsonPath('message', 'โทรได้เฉพาะทีมงานของรอบนี้');
+        // คนนอกทริปโทรไม่ได้
+        $this->ring($outsider, $schedule, $staff)->assertStatus(422);
+        // คนนอกดูสายของคนอื่นไม่ได้
+        $id = $this->ring($mani, $schedule, $staff)->assertCreated()->json('data.call.id');
+        $this->actingAs($outsider, 'sanctum')->getJson("/api/v1/chat/calls/{$id}")->assertNotFound();
+        // ปลายทางติดสายอยู่
+        $this->ring($piti, $schedule, $staff)->assertStatus(422)
+            ->assertJsonPath('message', 'ปลายทางกำลังคุยสายอื่นอยู่ ลองใหม่อีกสักครู่');
+    }
+
+    public function test_old_app_cannot_receive_and_the_customer_window_is_enforced(): void
+    {
+        $farAway = $this->makeSchedule('+10 days');
+        $mani = $this->traveller($farAway);
+        $staff = $this->staff($farAway);
+
+        // ทีมงานยังไม่มีเครื่องที่รับสายได้
+        $this->callDevice($staff)->forceFill(['supports_calls' => false])->save();
+        $meta = $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$farAway->id}/chat/private/messages")
+            ->assertOk()->json('data.calling');
+        $this->assertFalse($meta['available']);
+        $this->assertSame('window', $meta['reason']);
+        $this->assertFalse($meta['callees'][0]['can_receive']);
+
+        // ยังไม่ถึงช่วงโทรของลูกค้า — แต่ทีมงานโทรหาลูกค้าได้
+        $this->callDevice($staff);
+        $this->ring($mani, $farAway, $staff)->assertStatus(422);
+        $this->callDevice($mani, 'iOS');
+        $this->ring($staff, $farAway, $mani)->assertCreated();
+    }
+
+    public function test_monthly_budget_pauses_calling(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+
+        // 1,000 บาท ≈ 28,860 นาที — สายเก่าเดือนนี้ใช้ไปเกินแล้ว
+        ChatCall::create([
+            'uuid' => 'old-call', 'channel' => 'x', 'schedule_id' => $schedule->id,
+            'customer_id' => $mani->id, 'caller_id' => $mani->id, 'callee_id' => $staff->id,
+            'status' => 'ended', 'duration_seconds' => 15000 * 60,
+        ]);
+
+        $this->assertTrue(app(ChatCallService::class)->budgetReached());
+        $this->ring($mani, $schedule, $staff)->assertStatus(422);
+        $this->assertSame('budget', $this->actingAs($mani, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/private/messages")
+            ->json('data.calling.reason'));
+    }
+
+    public function test_calling_is_off_without_agora_keys(): void
+    {
+        config(['chat_calls.agora.app_id' => null]);
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $this->callDevice($staff);
+
+        $this->ring($mani, $schedule, $staff)->assertStatus(422);
+        $this->assertSame(0, ChatCall::count());
+    }
+
+    public function test_push_token_records_call_support_and_voip_token(): void
+    {
+        $user = User::factory()->create();
+        $voip = str_repeat('cd', 32);
+
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/notifications/push-token', [
+            'token' => 'fcm-ios-1',
+            'platform' => 'iOS',
+            'supports_calls' => true,
+            'voip_token' => $voip,
+        ])->assertOk();
+
+        $token = FcmToken::where('token', 'fcm-ios-1')->sole();
+        $this->assertTrue($token->supports_calls);
+        $this->assertSame($voip, $token->voip_token);
+
+        // ค่าเพี้ยนทิ้งเฉพาะ VoIP token — FCM token ยังบันทึกได้
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/notifications/push-token', [
+            'token' => 'fcm-ios-2',
+            'platform' => 'iOS',
+            'voip_token' => 'not hex!',
+        ])->assertOk();
+        $this->assertNull(FcmToken::where('token', 'fcm-ios-2')->sole()->voip_token);
+        $this->assertFalse(FcmToken::where('token', 'fcm-ios-2')->sole()->supports_calls);
+    }
+}
