@@ -190,6 +190,30 @@ class ChatCallService
         return $this->callTokens($user->id)->isNotEmpty();
     }
 
+    /**
+     * จากรายชื่อนี้ ใครรับสายในแอปได้บ้าง — ถามทีเดียวทั้งรายชื่อ (หน้ารายชื่อผู้โดยสาร)
+     *
+     * @param  array<int, int>  $userIds
+     * @return array<int, int>
+     */
+    public function receivableUserIds(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return FcmToken::whereIn('user_id', $userIds)
+            ->where('is_active', true)
+            ->where('supports_calls', true)
+            ->get(['user_id', 'platform', 'voip_token'])
+            ->filter(fn (FcmToken $t) => strtolower((string) $t->platform) !== 'ios' || filled($t->voip_token))
+            ->pluck('user_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
     public function openCallOf(User $user): ?ChatCall
     {
         $this->expireStale();
@@ -430,9 +454,11 @@ class ChatCallService
 
     private function close(ChatCall $call, string $status, string $reason, $endedAt = null): ChatCall
     {
-        $endedAt ??= now();
+        // ตัดเศษวินาทีทั้งสองฝั่ง — answered_at ในฐานข้อมูลเก็บแค่วินาที ถ้าฝั่งจบมีเศษ
+        // ความยาวจะปัดเกินมา 1 วินาทีแบบสุ่ม
+        $endedAt = ($endedAt ?? now())->copy()->startOfSecond();
         $duration = $status === ChatCall::ENDED && $call->answered_at
-            ? max(0, (int) round($call->answered_at->diffInSeconds($endedAt, false)))
+            ? max(0, (int) $call->answered_at->copy()->startOfSecond()->diffInSeconds($endedAt, false))
             : 0;
 
         $call->forceFill([

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\BookingMember;
 use App\Models\BookingPassenger;
 use App\Models\ChatCall;
 use App\Models\ChatPrivateMessage;
@@ -159,6 +160,8 @@ class ChatCallTest extends TestCase
 
     public function test_answered_call_is_logged_in_the_private_chat_with_its_length(): void
     {
+        // ตรึงนาฬิกา — ไม่งั้นนาฬิกาจริงอาจข้ามวินาทีระหว่างรับสายกับ travel() แรก
+        $this->freezeSecond();
         $schedule = $this->makeSchedule();
         $mani = $this->traveller($schedule);
         $staff = $this->staff($schedule);
@@ -371,5 +374,62 @@ class ChatCallTest extends TestCase
         ])->assertOk();
         $this->assertNull(FcmToken::where('token', 'fcm-ios-2')->sole()->voip_token);
         $this->assertFalse(FcmToken::where('token', 'fcm-ios-2')->sole()->supports_calls);
+    }
+
+    /** ผู้โดยสารทุกคนในหน้ารายชื่อของสตาฟ (manifest แบบแยกจุดรับ) — key = ชื่อ */
+    private function manifestPassengers(User $viewer, TripSchedule $schedule): array
+    {
+        $groups = $this->actingAs($viewer, 'sanctum')
+            ->getJson("/api/v1/driver/schedules/{$schedule->id}/manifest")
+            ->assertOk()
+            ->json('data.pickup_groups');
+
+        return collect($groups)->flatMap(fn ($g) => $g['passengers'])->keyBy('name')->all();
+    }
+
+    public function test_staff_manifest_says_whom_to_call_in_the_app_for_each_passenger(): void
+    {
+        $schedule = $this->makeSchedule();
+        $staff = $this->staff($schedule);
+        $owner = $this->traveller($schedule, 'มานี');
+        $this->callDevice($owner);
+
+        // มานีจองให้ปิติด้วย ปิติรับที่นั่งเข้าบัญชีตัวเองแล้ว (แอปเก่า รับสายไม่ได้)
+        $booking = Booking::where('user_id', $owner->id)->first();
+        $piti = User::factory()->create(['nickname' => 'ปิติ']);
+        $pitiSeat = BookingPassenger::create(['booking_id' => $booking->id, 'name' => 'ปิติ']);
+        BookingMember::create([
+            'booking_id' => $booking->id,
+            'user_id' => $piti->id,
+            'passenger_id' => $pitiSeat->id,
+            'role' => 'member',
+            'status' => BookingMember::STATUS_ACTIVE,
+        ]);
+        // เพื่อนที่ไม่มีแอป — โทรหาคนจอง
+        BookingPassenger::create(['booking_id' => $booking->id, 'name' => 'ชูใจ']);
+
+        $rows = $this->manifestPassengers($staff, $schedule);
+
+        $this->assertSame(
+            ['user_id' => $owner->id, 'name' => 'มานี', 'is_owner' => true, 'can_receive' => true],
+            $rows['มานี']['in_app_call'],
+        );
+        $this->assertSame($piti->id, $rows['ปิติ']['in_app_call']['user_id']);
+        $this->assertFalse($rows['ปิติ']['in_app_call']['is_owner']);
+        $this->assertFalse($rows['ปิติ']['in_app_call']['can_receive']);
+        $this->assertSame($owner->id, $rows['ชูใจ']['in_app_call']['user_id']);
+
+        // สตาฟโทรหาลูกทริปที่ยังไม่เคยทักแชทส่วนตัวได้ — เธรดเกิดตอนบันทึกการโทร
+        $this->ring($staff, $schedule, $owner)->assertCreated();
+    }
+
+    public function test_manifest_has_no_in_app_call_when_calling_is_off(): void
+    {
+        config(['chat_calls.agora.app_id' => null]);
+        $schedule = $this->makeSchedule();
+        $staff = $this->staff($schedule);
+        $this->callDevice($this->traveller($schedule, 'มานี'));
+
+        $this->assertNull($this->manifestPassengers($staff, $schedule)['มานี']['in_app_call']);
     }
 }

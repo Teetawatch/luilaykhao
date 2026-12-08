@@ -13,6 +13,8 @@ use App\Models\SmartNotification;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VehicleInspection;
+use App\Services\ChatCallService;
+use App\Services\ChatPrivateService;
 use App\Services\ConvoyService;
 use App\Services\DriverLoginCodeService;
 use App\Services\PassengerCheckInService;
@@ -966,7 +968,10 @@ class DriverController extends Controller
                     ->filter(fn (Booking $booking) => filled($booking->selected_addons))
                     ->count(),
             ],
-            'pickup_groups' => $this->buildPickupGroups($bookings),
+            'pickup_groups' => $this->buildPickupGroups(
+                $bookings,
+                $this->callTargets($request->user(), $schedule, $bookings),
+            ),
             // รอบที่วิ่งหลายคันมีผังคนละใบ — seat_map คือใบแรกไว้ให้แอปรุ่นก่อนหน้า
             // ที่รู้จักผังเดียว ส่วน seat_maps คือครบทุกคัน
             'seat_map' => $seatMaps[0] ?? null,
@@ -1075,7 +1080,57 @@ class DriverController extends Controller
      * จัดผู้โดยสารทุกคนเป็นกลุ่มตามจุดรับ (ผู้โดยสารแต่ละคนอาจเลือกจุดรับเองได้
      * ไม่งั้นใช้จุดรับระดับการจอง) พร้อมข้อมูลครบ + สถานะเช็คอินรายคน
      */
-    private function buildPickupGroups(Collection $bookings): array
+    /**
+     * โทรในแอปจากรายชื่อผู้โดยสาร — ผู้โดยสารแต่ละคนโทรหาบัญชีไหน: สมาชิกที่ถือที่นั่งนั้น
+     * (BookingMember ที่ผูกกับผู้โดยสาร) ไม่งั้นเจ้าของใบจอง. ให้เฉพาะทีมงานของรอบ
+     * (คนขับไม่ได้) และเฉพาะตอนเปิดระบบโทรอยู่ — นอกนั้นคืน [] แล้วแอปไม่โชว์ปุ่ม
+     *
+     * @return array<int, array{user_id: int, name: string, is_owner: bool, can_receive: bool}> key = passenger id
+     */
+    private function callTargets(?User $viewer, TripSchedule $schedule, Collection $bookings): array
+    {
+        if (! $viewer || ! ChatCallService::configured()
+            || ! app(ChatPrivateService::class)->canAnswer($viewer, $schedule)) {
+            return [];
+        }
+
+        $members = BookingMember::with('user:id,name,nickname')
+            ->whereIn('booking_id', $bookings->pluck('id'))
+            ->where('status', BookingMember::STATUS_ACTIVE)
+            ->whereNotNull('passenger_id')
+            ->get()
+            ->keyBy('passenger_id');
+
+        $targets = [];
+        foreach ($bookings as $booking) {
+            foreach ($booking->passengers as $passenger) {
+                $member = $members->get($passenger->id)?->user;
+                $user = $member ?: $booking->user;
+                if (! $user || $user->id === $viewer->id) {
+                    continue;
+                }
+                $targets[$passenger->id] = [
+                    'user_id' => $user->id,
+                    'name' => (string) ($user->nickname ?: $user->name),
+                    'is_owner' => ! $member && $booking->user_id === $user->id,
+                ];
+            }
+        }
+
+        $receivable = array_flip(app(ChatCallService::class)->receivableUserIds(
+            array_values(array_unique(array_column($targets, 'user_id'))),
+        ));
+
+        return array_map(fn (array $t) => [
+            ...$t,
+            'can_receive' => isset($receivable[$t['user_id']]),
+        ], $targets);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $callTargets  จาก callTargets() — key = passenger id
+     */
+    private function buildPickupGroups(Collection $bookings, array $callTargets = []): array
     {
         $groups = [];
 
@@ -1198,6 +1253,8 @@ class DriverController extends Controller
                     'blood_group' => $passenger->blood_group,
                     'emergency_contact' => $passenger->emergency_contact,
                     'emergency_phone' => $passenger->emergency_phone,
+                    // โทรในแอป (ทีมงานเท่านั้น) — null = ไม่มีปุ่ม
+                    'in_app_call' => $callTargets[$passenger->id] ?? null,
                 ];
             }
         }
