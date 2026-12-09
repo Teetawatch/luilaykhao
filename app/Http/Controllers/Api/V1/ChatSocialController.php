@@ -7,6 +7,7 @@ use App\Models\ChatMemberIntro;
 use App\Models\TripSchedule;
 use App\Services\ChatBirthdayService;
 use App\Services\ChatIntroService;
+use App\Services\ChatMemberProfileService;
 use App\Services\ChatService;
 use App\Services\TripContactService;
 use App\Traits\ApiResponse;
@@ -73,6 +74,27 @@ class ChatSocialController extends Controller
             'intro' => $this->intros->present($intro),
             'message_id' => $intro->message_id,
         ], 'แนะนำตัวแล้ว');
+    }
+
+    // ── โปรไฟล์เพื่อนร่วมทริป ──────────────────────────────────────────────
+
+    /**
+     * GET schedules/{id}/chat/members/{userId} — หน้าโปรไฟล์ที่เปิดจากรูปคนในห้องแชท
+     * (ระดับ สถิติ ป่าที่เคยเดิน ตรา เหรียญ ทริปที่เคยไปด้วยกัน) — คนในห้องเดียวกันเท่านั้น
+     */
+    public function memberProfile(Request $request, int $scheduleId, int $userId): JsonResponse
+    {
+        $schedule = TripSchedule::findOrFail($scheduleId);
+        if (! $this->chat->canAccess($request->user(), $schedule)) {
+            return $this->error('คุณไม่มีสิทธิ์เข้าถึงห้องแชทนี้', 403);
+        }
+
+        $profile = app(ChatMemberProfileService::class)->forViewer($request->user(), $schedule, $userId);
+        if ($profile === null) {
+            return $this->error('ไม่พบสมาชิกคนนี้ในห้องแชท', 404);
+        }
+
+        return $this->success($profile);
     }
 
     // ── วันเกิดระหว่างทริป (ทีมงาน) ───────────────────────────────────────

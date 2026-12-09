@@ -272,6 +272,12 @@ class TripContactService
     /**
      * @param  Collection<int, TripContactExchange>  $exchanges
      */
+    /** สถานะการแลกคอนแทคระหว่างฉันกับอีกคนในรอบนี้ — none|requested|incoming|exchanged */
+    public function statusBetween(User $me, TripSchedule $schedule, int $otherId): string
+    {
+        return $this->statusFor($me, $otherId, $this->exchangesWith($me, $schedule));
+    }
+
     private function statusFor(User $me, int $otherId, Collection $exchanges): string
     {
         $mine = $exchanges->first(fn ($e) => (int) $e->requester_id === (int) $me->id && (int) $e->target_id === $otherId);

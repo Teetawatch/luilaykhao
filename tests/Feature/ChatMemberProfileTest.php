@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\ChatMemberIntro;
+use App\Models\Trip;
+use App\Models\TripSchedule;
+use App\Models\User;
+use App\Models\UserBlock;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Concerns\TripChatFixtures;
+use Tests\TestCase;
+
+class ChatMemberProfileTest extends TestCase
+{
+    use RefreshDatabase;
+    use TripChatFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeTripChatPushes();
+    }
+
+    /** ทริปที่เดินจบไปแล้วของ $user (รอบในอดีต) — คืนรอบนั้น */
+    private function pastTrip(User $user, string $title, string $difficulty = 'medium', string $date = '-40 days', ?TripSchedule $schedule = null): TripSchedule
+    {
+        if ($schedule === null) {
+            $trip = Trip::create([
+                'title' => $title,
+                'slug' => 'past-'.uniqid(),
+                'type' => 'trekking',
+                'location' => 'ตาก',
+                'difficulty' => $difficulty,
+                'duration_days' => 3,
+                'distance_km' => 24.5,
+                'elevation_gain_m' => 1200,
+                'max_participants' => 10,
+                'price_per_person' => 3500,
+                'status' => 'active',
+            ]);
+            $schedule = TripSchedule::create([
+                'trip_id' => $trip->id,
+                'departure_date' => now()->modify($date)->toDateString(),
+                'return_date' => now()->modify($date)->addDays(2)->toDateString(),
+                'total_seats' => 10,
+                'booked_seats' => 0,
+                'transport_type' => 'van',
+                'status' => 'open',
+            ]);
+        }
+
+        Booking::create([
+            'booking_ref' => Booking::generateRef(),
+            'user_id' => $user->id,
+            'schedule_id' => $schedule->id,
+            'qr_code' => Booking::generateQrCode(),
+            'status' => 'completed',
+            'total_amount' => 3500,
+        ]);
+
+        return $schedule;
+    }
+
+    public function test_room_member_sees_level_stats_places_and_trips_together(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$viewer] = $this->party($schedule, ['เอ']);
+        [$other] = $this->party($schedule, ['บี']);
+        $other->update(['nickname' => 'บี']);
+
+        $shared = $this->pastTrip($other, 'ป่าแม่วงก์', 'hard', '-90 days');
+        $this->pastTrip($viewer, 'ป่าแม่วงก์', schedule: $shared);
+        $this->pastTrip($other, 'ทีลอซู', 'medium', '-20 days');
+
+        ChatMemberIntro::create([
+            'schedule_id' => $schedule->id,
+            'user_id' => $other->id,
+            'hometown' => 'เชียงใหม่',
+            'experience' => 'lots',
+        ]);
+
+        $res = $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$other->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.name', 'บี')
+            ->assertJsonPath('data.role', 'customer')
+            ->assertJsonPath('data.is_me', false)
+            ->assertJsonPath('data.limited', false)
+            ->assertJsonPath('data.tier_level', 2)
+            ->assertJsonPath('data.stats.trips_count', 2)
+            ->assertJsonPath('data.places_total', 2)
+            ->assertJsonPath('data.hardest_difficulty', 'hard')
+            ->assertJsonPath('data.intro.hometown', 'เชียงใหม่')
+            ->assertJsonPath('data.intro.experience', 'lots')
+            ->assertJsonPath('data.together.0.title', 'ป่าแม่วงก์')
+            ->assertJsonPath('data.contact.status', 'none');
+
+        // ล่าสุดก่อน และบอกแค่ปี ไม่บอกวันเดินทาง
+        $this->assertSame('ทีลอซู', $res->json('data.places.0.title'));
+        $this->assertArrayHasKey('last_year', $res->json('data.places.0'));
+        $this->assertArrayNotHasKey('departure_date', $res->json('data.places.0'));
+        // ไม่มีข้อมูลติดต่อหลุดมา
+        $this->assertArrayNotHasKey('phone', $res->json('data'));
+        $this->assertArrayNotHasKey('email', $res->json('data'));
+        $this->assertContains('first_summit', array_column($res->json('data.badges'), 'key'));
+    }
+
+    public function test_outsider_and_non_member_targets_are_refused(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$member] = $this->party($schedule, ['เอ']);
+        $outsider = User::factory()->create();
+
+        $this->actingAs($outsider, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$member->id}"))
+            ->assertForbidden();
+
+        $this->actingAs($member, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$outsider->id}"))
+            ->assertNotFound();
+    }
+
+    public function test_block_between_members_hides_history(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$viewer] = $this->party($schedule, ['เอ']);
+        [$other] = $this->party($schedule, ['บี']);
+        $this->pastTrip($other, 'ป่าแม่วงก์');
+
+        UserBlock::create(['blocker_id' => $other->id, 'blocked_id' => $viewer->id]);
+
+        $res = $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$other->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.limited', true);
+
+        $this->assertArrayNotHasKey('places', $res->json('data'));
+        $this->assertArrayNotHasKey('stats', $res->json('data'));
+    }
+
+    public function test_staff_profile_carries_completed_rounds(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$viewer] = $this->party($schedule, ['เอ']);
+        $staff = $this->staffOf($schedule);
+
+        $past = $this->tripSchedule([
+            'departure_date' => now()->subDays(30)->toDateString(),
+            'return_date' => now()->subDays(29)->toDateString(),
+        ]);
+        $past->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
+
+        $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$staff->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.role', 'staff')
+            ->assertJsonPath('data.staff.completed_jobs', 1)
+            ->assertJsonPath('data.staff.rating_avg', null);
+    }
+
+    public function test_own_profile_has_no_contact_or_together_block(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$viewer] = $this->party($schedule, ['เอ']);
+
+        $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$viewer->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.is_me', true)
+            ->assertJsonPath('data.contact', null)
+            ->assertJsonPath('data.together', []);
+    }
+}

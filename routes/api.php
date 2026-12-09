@@ -569,6 +569,7 @@ Route::prefix('v1')->group(function () {
         Route::get('schedules/{id}/chat/media', [ChatBrowseController::class, 'media'])->middleware('throttle:60,1');
         Route::get('schedules/{id}/chat/intro', [ChatSocialController::class, 'myIntro']);
         Route::put('schedules/{id}/chat/intro', [ChatSocialController::class, 'saveIntro'])->middleware('throttle:20,1');
+        Route::get('schedules/{id}/chat/members/{userId}', [ChatSocialController::class, 'memberProfile'])->whereNumber('userId')->middleware('throttle:60,1');
         Route::get('schedules/{id}/chat/birthdays', [ChatSocialController::class, 'birthdays']);
         Route::post('schedules/{id}/chat/birthdays/{passengerId}/greet', [ChatSocialController::class, 'greet']);
         Route::get('schedules/{id}/contacts', [ChatSocialController::class, 'board']);

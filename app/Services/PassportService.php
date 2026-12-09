@@ -112,7 +112,7 @@ class PassportService
      * ทริปที่จบแล้วของผู้ใช้ — เปิดให้บริการอื่นใช้ได้ (เช่น TripReadinessService
      * ที่ต้องหาทริปหนักที่สุดที่เคยเดินจบ).
      *
-     * @return Collection<int, array{trip: Trip, departure: Carbon, month: int}>
+     * @return Collection<int, array{schedule_id: int, trip: Trip, departure: Carbon, month: int}>
      */
     public function completedTripsFor(int $userId): Collection
     {
@@ -163,6 +163,7 @@ class PassportService
             }
 
             $bySchedule[$schedule->id] = [
+                'schedule_id' => (int) $schedule->id,
                 'trip' => $trip,
                 'departure' => $departure,
                 'month' => (int) $departure->format('n'),
