@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Booking;
+use App\Models\BookingMember;
+use App\Models\BookingPassenger;
 use App\Models\ChatMemberIntro;
 use App\Models\Trip;
 use App\Models\TripMedal;
@@ -78,6 +81,10 @@ class ChatMemberProfileService
             'member_since' => $user->created_at?->year,
             // ห้องนี้ปิดประวัติไว้เพราะบล็อกกันอยู่ — แอปโชว์แค่หัวโปรไฟล์
             'limited' => $blocked,
+            // ทีมงานของรอบดูลูกทริป: เบอร์ จุดรับ สถานะขึ้นรถ — ลูกทริปด้วยกันไม่ได้ (null)
+            'team' => ! $isMe && $role === 'customer' && $this->chat->canModerate($viewer, $schedule)
+                ? $this->teamView($schedule, $user)
+                : null,
         ];
 
         if ($blocked) {
@@ -217,6 +224,89 @@ class ChatMemberProfileService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * ข้อมูลสำหรับทีมงาน — ข้อมูลชุดเดียวกับใบรายชื่อจุดรับที่สตาฟมีอยู่แล้ว ไม่ได้เปิดอะไรใหม่
+     *
+     * ที่นั่งของคนนี้ใช้กติกาเดียวกับการ์ดวันเดินทาง (TripActivityViewer::seatsOf): สมาชิก =
+     * ที่นั่งที่ตัวเองถือ, เจ้าของใบ = ที่นั่งที่สมาชิกคนอื่นไม่ได้ถือ (อาจรวมเพื่อนที่ไม่มีแอป)
+     * เบอร์: สมาชิกใช้เบอร์ที่กรอกให้ที่นั่งตอนจองก่อน (เบอร์ที่ใช้ในทริปนี้) — เจ้าของใบที่จอง
+     * ให้หลายคนแยกไม่ออกว่าที่นั่งไหนเป็นของตัวเอง จึงใช้เบอร์บัญชีก่อน
+     *
+     * @return array<string, mixed>
+     */
+    private function teamView(TripSchedule $schedule, User $user): array
+    {
+        $memberBookingIds = BookingMember::where('user_id', $user->id)
+            ->where('status', BookingMember::STATUS_ACTIVE)
+            ->pluck('booking_id');
+
+        $bookings = Booking::where('schedule_id', $schedule->id)
+            ->whereIn('status', TripSchedule::ACTIVE_BOOKING_STATUSES)
+            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhereIn('id', $memberBookingIds))
+            ->with(['passengers.pickupPoint', 'members', 'pickupPoint'])
+            ->orderBy('id')
+            ->get();
+
+        $accountPhone = $this->digits($user->phone);
+        $seats = collect();
+        $self = null;
+        $isOwner = false;
+
+        foreach ($bookings as $booking) {
+            $owner = (int) $booking->user_id === (int) $user->id;
+            $isOwner = $isOwner || $owner;
+            $mine = TripActivityViewer::seatsOf($booking, $user->id, fallback: false);
+
+            foreach ($mine as $passenger) {
+                $seats->push([$booking, $passenger]);
+            }
+
+            if ($self === null) {
+                $self = $owner
+                    // เจ้าของใบ: ที่นั่งที่เบอร์ตรงกับบัญชี ไม่งั้นถ้ามีที่นั่งเดียวก็คือที่นั่งนั้น
+                    ? ($mine->first(fn (BookingPassenger $p) => $accountPhone !== '' && $this->digits($p->phone) === $accountPhone)
+                        ?? ($mine->count() === 1 ? $mine->first() : null))
+                    : $mine->first();
+            }
+        }
+
+        $seatPhone = filled($self?->phone) ? (string) $self->phone : null;
+        $account = filled($user->phone) ? (string) $user->phone : null;
+
+        return [
+            'phone' => $isOwner ? ($account ?? $seatPhone) : ($seatPhone ?? $account),
+            'emergency_contact' => $self?->emergency_contact ?: null,
+            'emergency_phone' => $self?->emergency_phone ?: null,
+            'booking_refs' => $bookings->pluck('booking_ref')->values()->all(),
+            'seats' => $seats->map(function (array $pair) use ($self) {
+                /** @var Booking $booking */
+                /** @var BookingPassenger $passenger */
+                [$booking, $passenger] = $pair;
+                $point = $passenger->pickupPoint ?? $booking->pickupPoint;
+
+                return [
+                    'id' => $passenger->id,
+                    'name' => $passenger->displayName(),
+                    'is_self' => $self !== null && $passenger->id === $self->id,
+                    'pickup_label' => $point?->pickup_location
+                        ?: ($passenger->custom_pickup_label ?? null)
+                        ?: ($booking->pickupPin()['label'] ?? null),
+                    'pickup_time' => $point?->pickup_time ?: null,
+                    'status' => match (true) {
+                        $passenger->isCheckedIn() => 'checked_in',
+                        $passenger->isNotGoing() => 'not_going',
+                        default => 'waiting',
+                    },
+                ];
+            })->values()->all(),
+        ];
+    }
+
+    private function digits(?string $phone): string
+    {
+        return preg_replace('/\D+/', '', (string) $phone) ?? '';
     }
 
     /** @return array<string, mixed>|null */

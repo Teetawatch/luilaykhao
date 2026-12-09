@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\BookingMember;
 use App\Models\ChatMemberIntro;
+use App\Models\SchedulePickupPoint;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
@@ -171,5 +173,85 @@ class ChatMemberProfileTest extends TestCase
             ->assertJsonPath('data.is_me', true)
             ->assertJsonPath('data.contact', null)
             ->assertJsonPath('data.together', []);
+    }
+
+    // ── มุมมองทีมงาน ───────────────────────────────────────────────────────
+
+    public function test_staff_sees_owner_phone_pickup_and_boarding_of_each_seat(): void
+    {
+        $schedule = $this->tripSchedule();
+        $point = SchedulePickupPoint::create([
+            'schedule_id' => $schedule->id,
+            'region' => 'bangkok',
+            'region_label' => 'กรุงเทพฯ',
+            'pickup_location' => 'ปั๊ม ปตท. วิภาวดี',
+            'pickup_time' => '05:30',
+            'price' => 0,
+        ]);
+        [$owner, $booking, $passengers] = $this->party($schedule, ['เอ', 'เพื่อนเอ'], ['pickup_point_id' => $point->id]);
+        $passengers[0]->forceFill(['phone' => '089-999-9999', 'emergency_contact' => 'แม่', 'emergency_phone' => '0822222222'])->save();
+        $passengers[1]->forceFill(['checked_in_at' => now()])->save();
+        $staff = $this->staffOf($schedule);
+
+        $res = $this->actingAs($staff, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$owner->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.team.phone', '0899999999')
+            ->assertJsonPath('data.team.emergency_contact', 'แม่')
+            ->assertJsonPath('data.team.emergency_phone', '0822222222')
+            ->assertJsonPath('data.team.booking_refs.0', $booking->booking_ref)
+            ->assertJsonCount(2, 'data.team.seats');
+
+        $seats = collect($res->json('data.team.seats'))->keyBy('name');
+        $this->assertTrue($seats['เอ']['is_self']);
+        $this->assertSame('waiting', $seats['เอ']['status']);
+        $this->assertSame('ปั๊ม ปตท. วิภาวดี', $seats['เอ']['pickup_label']);
+        $this->assertSame('05:30', $seats['เอ']['pickup_time']);
+        $this->assertFalse($seats['เพื่อนเอ']['is_self']);
+        $this->assertSame('checked_in', $seats['เพื่อนเอ']['status']);
+    }
+
+    public function test_staff_gets_a_linked_members_own_seat_phone(): void
+    {
+        $schedule = $this->tripSchedule();
+        [, $booking, $passengers] = $this->party($schedule, ['เอ', 'ปิติ']);
+        $piti = User::factory()->create(['phone' => '0800000000']);
+        $passengers[1]->forceFill(['phone' => '0855555555', 'not_going_at' => now()])->save();
+        BookingMember::create([
+            'booking_id' => $booking->id,
+            'user_id' => $piti->id,
+            'passenger_id' => $passengers[1]->id,
+            'role' => 'member',
+            'status' => BookingMember::STATUS_ACTIVE,
+        ]);
+        $staff = $this->staffOf($schedule);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$piti->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.team.phone', '0855555555')
+            ->assertJsonCount(1, 'data.team.seats')
+            ->assertJsonPath('data.team.seats.0.name', 'ปิติ')
+            ->assertJsonPath('data.team.seats.0.is_self', true)
+            ->assertJsonPath('data.team.seats.0.status', 'not_going');
+    }
+
+    public function test_travellers_never_get_the_team_block(): void
+    {
+        $schedule = $this->tripSchedule();
+        [$viewer] = $this->party($schedule, ['เอ']);
+        [$other] = $this->party($schedule, ['บี']);
+        $staff = $this->staffOf($schedule);
+
+        $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$other->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.team', null);
+
+        // ทีมงานดูทีมงานด้วยกันก็ไม่มี (ไม่ใช่ลูกทริป)
+        $this->actingAs($viewer, 'sanctum')
+            ->getJson($this->chatUrl($schedule, "members/{$staff->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.team', null);
     }
 }
