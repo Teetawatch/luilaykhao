@@ -536,12 +536,13 @@ class StaffMySchedulesTest extends TestCase
             'shopping' => 3,
             'fees' => 2,
             'total' => 7,
+            'near' => true,
         ], $todo);
         // นับอย่างเดียว ไม่คัดลอกรายการซื้อของลงรอบ
         $this->assertNull($schedule->fresh()->shopping_seeded_at);
     }
 
-    public function test_todo_is_null_for_rounds_far_ahead(): void
+    public function test_far_round_still_flags_outstanding_and_fees_but_not_the_tab(): void
     {
         Role::create(['name' => 'staff']);
         $staff = User::factory()->create();
@@ -554,11 +555,48 @@ class StaffMySchedulesTest extends TestCase
         ])->save();
         $schedule->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
         $this->makeBooking($schedule)->forceFill(['paid_amount' => 500])->save();
+        $this->makeBooking($schedule)->forceFill(['selected_rentals' => [['name' => 'ไม้เท้า', 'quantity' => 1]]])->save();
+        TripShoppingItem::create(['trip_id' => $schedule->trip_id, 'name' => 'น้ำดื่ม', 'quantity' => 1, 'sort_order' => 0]);
+        ExpenseTemplate::create([
+            'trip_id' => $schedule->trip_id, 'name' => 'ค่าผ่านด่าน', 'category' => 'other',
+            'default_amount' => 100, 'staff_visible' => true, 'is_active' => true,
+        ]);
 
-        $payload = $this->actingAs($staff, 'sanctum')
+        $todo = $this->actingAs($staff, 'sanctum')
             ->getJson('/api/v1/staff/schedules/my')
-            ->json('data.schedules.0');
+            ->json('data.schedules.0.todo');
 
+        // ค้างชำระ/ต้องจ่ายขึ้นวงแดงบนเมนู แต่ของที่เตรียมช่วงใกล้วันเดินทางยังไม่นับ
+        // และไม่นับเข้าแท็บล่าง (total = 0) — แอปรุ่นเก่ารวม total ทุกรอบ
+        $this->assertSame([
+            'outstanding' => 1,
+            'rentals' => 0,
+            'shopping' => 0,
+            'fees' => 1,
+            'total' => 0,
+            'near' => false,
+        ], $todo);
+    }
+
+    public function test_todo_is_null_once_the_round_has_returned(): void
+    {
+        Role::create(['name' => 'staff']);
+        $staff = User::factory()->create();
+        $staff->assignRole('staff');
+
+        $schedule = $this->makeSchedule();
+        $schedule->forceFill([
+            'departure_date' => now()->subDays(3)->toDateString(),
+            'return_date' => now()->subDays(2)->toDateString(),
+        ])->save();
+        $schedule->staff()->attach($staff->id, ['assigned_by' => $staff->id]);
+        $this->makeBooking($schedule)->forceFill(['paid_amount' => 500])->save();
+
+        $payload = collect($this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/staff/schedules/my')
+            ->json('data.schedules'))->firstWhere('id', $schedule->id);
+
+        $this->assertNotNull($payload);
         $this->assertArrayHasKey('todo', $payload);
         $this->assertNull($payload['todo']);
     }

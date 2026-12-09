@@ -11,14 +11,18 @@ use Carbon\CarbonImmutable;
 /**
  * งานที่สตาฟยังค้างในรอบหนึ่ง — ตัวเลขวงแดงบนเมนูของแท็บ "งานสตาฟ" ในแอป
  *
- * นับเฉพาะรอบที่ใกล้ถึงหรือกำลังเดินทาง ([WINDOW_DAYS]) — ยอดผ่อนของรอบที่อีก
- * สองเดือนค่อยออกยังไม่ใช่งานของสตาฟวันนี้ ถ้านับด้วยวงแดงจะค้างทั้งเดือนจนไม่มีใครดู
- * ทุกตัวเลขใช้กติกาเดียวกับหน้าที่มันพาไป (ค้างชำระ / อุปกรณ์ / ซื้อของ / ต้องจ่าย)
- * เปิดหน้าไหนแล้วจะเห็นจำนวนแถวตรงกับวงแดง
+ * เมนู "ค้างชำระ" กับ "ต้องจ่าย" ขึ้นวงแดงทุกรอบที่ยังไม่จบ ไกลแค่ไหนก็ตาม
+ * (เจ้าของ 2026-12-10: เห็นคนค้างจ่ายอยู่แต่ไอคอนเงียบ — ต้องย้ำเตือนสตาฟ)
+ * ส่วน "อุปกรณ์" กับ "ซื้อของ" นับเฉพาะรอบที่ใกล้ออก ([WINDOW_DAYS]) เพราะของ
+ * เตรียมกันช่วงใกล้วันเดินทาง รอบอีกสองเดือนจะขึ้นเลขซื้อของเต็มแม่แบบค้างไว้ทั้งเดือน
+ *
+ * `total` = ยอดที่นับเข้าวงแดงบนแท็บ "งานสตาฟ" ที่แถบล่าง — นับเฉพาะรอบที่ใกล้ออก
+ * (`near`) รอบไกลเป็น 0 แอปรุ่นเก่าที่รวม `total` ทุกรอบจึงไม่ขึ้นเลขค้างทั้งเดือน
+ * ทุกตัวเลขใช้กติกาเดียวกับหน้าที่มันพาไป เปิดหน้าไหนแล้วจะเห็นจำนวนแถวตรงกับวงแดง
  */
 class StaffTodoService
 {
-    /** เริ่มนับงานค้างเมื่อรอบจะออกภายในกี่วัน */
+    /** รอบที่จะออกภายในกี่วันถึงนับ อุปกรณ์/ซื้อของ และนับเข้าวงแดงบนแท็บ */
     public const WINDOW_DAYS = 7;
 
     public function __construct(
@@ -27,6 +31,7 @@ class StaffTodoService
         private StaffFeeService $fees,
     ) {}
 
+    /** รอบที่ยังไม่จบ (ยังไม่เลยวันกลับ และไม่ได้ยกเลิก) */
     public function applies(TripSchedule $schedule, ?CarbonImmutable $today = null): bool
     {
         if ($schedule->status === 'cancelled' || ! $schedule->departure_date) {
@@ -34,17 +39,22 @@ class StaffTodoService
         }
 
         $today = ($today ?? CarbonImmutable::now('Asia/Bangkok'))->toDateString();
-        $departure = $schedule->departure_date->toDateString();
         $return = ($schedule->return_date ?? $schedule->departure_date)->toDateString();
 
-        return $return >= $today
-            && $departure <= CarbonImmutable::parse($today)->addDays(self::WINDOW_DAYS)->toDateString();
+        return $return >= $today;
+    }
+
+    /** รอบจะออกภายใน [WINDOW_DAYS] วัน หรือกำลังเดินทางอยู่ */
+    public function isNear(TripSchedule $schedule, CarbonImmutable $today): bool
+    {
+        return $schedule->departure_date->toDateString()
+            <= $today->addDays(self::WINDOW_DAYS)->toDateString();
     }
 
     /**
-     * null = รอบนี้ยังไกลหรือจบไปแล้ว ไม่ต้องขึ้นวงแดง
+     * null = รอบจบไปแล้วหรือยกเลิก ไม่ต้องขึ้นวงแดง
      *
-     * @return array{outstanding: int, rentals: int, shopping: int, fees: int, total: int}|null
+     * @return array{outstanding: int, rentals: int, shopping: int, fees: int, total: int, near: bool}|null
      */
     public function forSchedule(TripSchedule $schedule, ?CarbonImmutable $today = null): ?array
     {
@@ -54,14 +64,19 @@ class StaffTodoService
             return null;
         }
 
+        $near = $this->isNear($schedule, $today);
+
         $counts = [
             'outstanding' => $this->outstanding->rows($schedule->id)->count(),
-            'rentals' => $this->rentalCount($schedule, $today->toDateString()),
-            'shopping' => $this->shoppingCount($schedule),
+            'rentals' => $near ? $this->rentalCount($schedule, $today->toDateString()) : 0,
+            'shopping' => $near ? $this->shoppingCount($schedule) : 0,
             'fees' => $this->feeCount($schedule),
         ];
 
-        return $counts + ['total' => array_sum($counts)];
+        return $counts + [
+            'total' => $near ? array_sum($counts) : 0,
+            'near' => $near,
+        ];
     }
 
     /**

@@ -255,7 +255,7 @@ class StaffController extends Controller
                     // ถอนตัวเองได้ถึงเมื่อไร / แจ้งไปไม่ได้ไว้แล้วหรือยัง — StaffDropoutService
                     'drop' => $dropouts->infoFor($s, $myAssignments->get($s->id)),
                     // งานค้างต่อเมนู (ค้างชำระ / อุปกรณ์ / ซื้อของ / ต้องจ่าย) → วงแดงบนเมนูในแอป
-                    // null = รอบยังไกลเกิน StaffTodoService::WINDOW_DAYS หรือจบไปแล้ว
+                    // null = รอบจบไปแล้ว — รอบไกล: ขึ้นแค่ค้างชำระ/ต้องจ่าย, total = 0 (ดู StaffTodoService)
                     'todo' => $this->todos->forSchedule($s),
                 ];
             })->values(),
