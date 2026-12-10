@@ -1207,6 +1207,15 @@
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ tripDurationLabel(trip) }}</p>
                   </div>
                 </div>
+                <div v-if="trip.pickup_mode === 'hotel'" class="flex items-center gap-4 text-base">
+                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">hotel</span>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('การรับ-ส่ง') }}</p>
+                    <p class="font-extrabold text-[var(--color-text-dark)]">{{ $t('รับที่โรงแรม') }}</p>
+                  </div>
+                </div>
                 <div v-if="guideLanguages.length" class="flex items-center gap-4 text-base">
                   <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">translate</span>

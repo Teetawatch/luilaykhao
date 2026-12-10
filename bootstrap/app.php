@@ -125,6 +125,11 @@ return Application::configure(basePath: dirname(__DIR__))
             return Limit::perMinute(12)->by($request->user()?->id ?: $request->ip());
         });
 
+        // ค้นสถานที่ผ่าน Nominatim — คำค้นที่ไม่ซ้ำแคชออกไปหา OSM จริง กันพิมพ์รัว
+        RateLimiter::for('place-search', function (Request $request) {
+            return Limit::perMinute(20)->by($request->user()?->id ?: $request->ip());
+        });
+
         RateLimiter::for('contact', function (Request $request) {
             return Limit::perMinute(3)->by($request->ip());
         });

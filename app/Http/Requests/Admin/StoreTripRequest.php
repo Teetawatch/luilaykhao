@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Models\Trip;
 use App\Rules\KnownCountry;
 use App\Support\MedalDesign;
+use App\Support\PickupZone;
 use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripItinerary;
@@ -53,6 +54,13 @@ class StoreTripRequest extends FormRequest
                     $fail('ชั่วโมง "ถึง" ต้องไม่น้อยกว่า "ตั้งแต่"');
                 }
             }],
+            // รับที่โรงแรม: โซนรับฟรีวาดบนแผนที่ (รายการ [lat, lng]) + ค่ารับนอกโซนต่อการจอง
+            // (ว่าง = ไม่รับนอกโซน) — โซนที่ไม่ถึง 3 จุด Trip เก็บเป็น null = รับฟรีทุกที่
+            'pickup_mode' => ['nullable', Rule::in(Trip::PICKUP_MODES)],
+            'pickup_zone' => ['nullable', 'array', 'max:'.PickupZone::MAX_POINTS],
+            'pickup_zone.*' => ['array', 'size:2'],
+            'pickup_zone.*.*' => ['numeric'],
+            'pickup_outside_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'guide_languages' => ['nullable', 'array'],
             'guide_languages.*' => ['string', Rule::in(Trip::GUIDE_LANGUAGES)],
             'distance_km' => ['nullable', 'numeric', 'min:0', 'max:99999'],

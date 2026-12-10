@@ -1768,5 +1768,7 @@
     "ทีมงานของรอบ": "Trip team",
     ":name โทรหาทีมงาน · :trip": ":name called the team · :trip",
     ":hours ชม.": ":hours hr",
-    ":min–:max ชม.": ":min–:max hr"
+    ":min–:max ชม.": ":min–:max hr",
+    "กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ": "Please pin the hotel or place where we should pick you up.",
+    "ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน": "This place is outside the pickup area for this trip. Please choose a place inside the area shown on the map, or message our team."
 }

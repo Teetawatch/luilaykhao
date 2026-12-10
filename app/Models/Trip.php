@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasContentTranslations;
 use App\Support\Countries;
 use App\Support\MedalDesign;
+use App\Support\PickupZone;
 use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
@@ -34,6 +35,7 @@ class Trip extends Model
         'status' => 'active',
         'views_count' => 0,
         'destination_type' => 'domestic',
+        'pickup_mode' => 'points',
     ];
 
     protected $fillable = [
@@ -43,6 +45,7 @@ class Trip extends Model
         'distance_km', 'elevation_gain_m', 'max_participants',
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
         'price_per_person', 'departure_point', 'latitude', 'longitude',
+        'pickup_mode', 'pickup_zone', 'pickup_outside_fee',
         'status', 'cover_image', 'cover_video', 'thumbnail_image', 'gallery', 'videos', 'inclusions', 'exclusions', 'is_featured',
         'highlights', 'is_women_only', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items',
         'document_requirements', 'checkin_bring', 'meal_plan',
@@ -75,6 +78,8 @@ class Trip extends Model
             'duration_hours_min' => 'integer',
             'duration_hours_max' => 'integer',
             'guide_languages' => 'array',
+            'pickup_zone' => 'array',
+            'pickup_outside_fee' => 'decimal:2',
             'distance_km' => 'decimal:2',
             'elevation_gain_m' => 'integer',
             'route_track' => 'array',
@@ -203,6 +208,50 @@ class Trip extends Model
     public function isInternational(): bool
     {
         return $this->destination_type === 'international';
+    }
+
+    /** จุดรับแบบเดิม — ลูกค้าเลือกจากจุดรับที่ตั้งไว้ในแต่ละรอบ */
+    public const PICKUP_POINTS = 'points';
+
+    /** รับที่โรงแรม — ลูกค้าค้น/ปักหมุดโรงแรมเอง ทุกการจองต้องมีหมุด */
+    public const PICKUP_HOTEL = 'hotel';
+
+    public const PICKUP_MODES = [self::PICKUP_POINTS, self::PICKUP_HOTEL];
+
+    public function isHotelPickup(): bool
+    {
+        return $this->pickup_mode === self::PICKUP_HOTEL;
+    }
+
+    /** เก็บโซนเป็นรูปที่จัดแล้วเสมอ — วาดไม่ถึง 3 จุด = ไม่มีโซน (รับฟรีทุกที่) */
+    public function setPickupZoneAttribute(mixed $value): void
+    {
+        $zone = PickupZone::normalize($value);
+        $this->attributes['pickup_zone'] = $zone === null ? null : json_encode($zone);
+    }
+
+    /**
+     * หมุดนี้รับได้ไหม และต้องจ่ายค่ารับนอกโซนเท่าไหร่ (ต่อการจอง)
+     * — ไม่มีโซน = ในโซนเสมอ; นอกโซนแต่ไม่ได้ตั้งค่ารับนอกโซน = รับไม่ได้
+     *
+     * @return array{inside: bool, allowed: bool, fee: float}
+     */
+    public function pickupZoneCheck(float $lat, float $lng): array
+    {
+        $zone = PickupZone::normalize($this->pickup_zone);
+        $inside = $zone === null || PickupZone::contains($zone, $lat, $lng);
+
+        if ($inside) {
+            return ['inside' => true, 'allowed' => true, 'fee' => 0.0];
+        }
+
+        $fee = $this->pickup_outside_fee;
+
+        return [
+            'inside' => false,
+            'allowed' => $fee !== null,
+            'fee' => $fee !== null ? round((float) $fee, 2) : 0.0,
+        ];
     }
 
     /** ภาษาที่ไกด์พูดได้ — แอดมินติ๊กได้หลายภาษา ลูกค้าเห็นเป็นชิปบนหน้าทริป */

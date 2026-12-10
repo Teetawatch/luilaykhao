@@ -153,6 +153,33 @@
           </div>
         </div>
 
+        <!-- การรับผู้เดินทาง: จุดรับตามรอบ (เดิม) หรือรับที่โรงแรม + โซนรับฟรีที่วาดเอง -->
+        <div class="card section-card">
+          <h3 class="section-title"><span class="material-symbols-rounded">hail</span> การรับผู้เดินทาง</h3>
+          <div class="form-grid">
+            <div class="form-group full-width">
+              <label>รูปแบบการรับ</label>
+              <select v-model="form.pickup_mode">
+                <option value="points">จุดรับที่ตั้งไว้ในแต่ละรอบ (แบบเดิม)</option>
+                <option value="hotel">รับที่โรงแรม — ลูกค้าค้นหา/ปักหมุดที่พักเอง</option>
+              </select>
+              <p class="field-hint" v-if="form.pickup_mode === 'hotel'">ทุกการจองต้องมีหมุดที่พัก (จองแทนจากหลังบ้านไม่บังคับ) ทีมงานเห็นหมุดพร้อมลิงก์ Google Maps ในรายชื่อรับ</p>
+            </div>
+          </div>
+          <template v-if="form.pickup_mode === 'hotel'">
+            <div class="form-group mt-2">
+              <label>โซนรับฟรี</label>
+              <AdminPickupZoneEditor v-model="form.pickup_zone" :center="form.latitude && form.longitude ? [form.latitude, form.longitude] : null" />
+              <p class="field-hint">ไม่วาดโซน = รับฟรีทุกที่</p>
+            </div>
+            <div class="form-group mt-2">
+              <label>ค่ารับนอกโซน (บาท / การจอง)</label>
+              <input v-model.number="form.pickup_outside_fee" type="number" min="0" step="1" placeholder="เว้นว่าง = ไม่รับนอกโซน" />
+              <p class="field-hint">เว้นว่าง = ลูกค้าที่พักนอกโซนจองไม่ได้ (ระบบบอกให้เลือกที่พักในโซนหรือทักทีมงาน) · ใส่ 0 = รับนอกโซนฟรี</p>
+            </div>
+          </template>
+        </div>
+
         <!-- Highlights Section -->
         <div class="card section-card">
           <div class="section-header-flex">
@@ -1311,6 +1338,7 @@ import { uploadMedia } from '../../lib/mediaUpload';
 import MedalArt from '../../components/MedalArt.vue';
 import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
+import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -1380,6 +1408,7 @@ const form = reactive({
   title: '', type: 'trekking', location: '', region: '', province: '', description: '',
   destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
   difficulty: 'medium', duration_days: 1, duration_hours_min: null, duration_hours_max: null, guide_languages: [],
+  pickup_mode: 'points', pickup_zone: [], pickup_outside_fee: null,
   distance_km: null, elevation_gain_m: null, max_participants: 10,
   medal_name: '', medal_icon: '', medal_color: '', medal_image: '',
   price_per_person: 0, departure_point: '', status: 'active', cover_image: '', cover_video: '', thumbnail_image: '',
@@ -1637,6 +1666,12 @@ const buildTripPayload = () => {
     duration_hours_min: Number(form.duration_hours_min) > 0 ? Number(form.duration_hours_min) : null,
     duration_hours_max: Number(form.duration_hours_max) > 0 ? Number(form.duration_hours_max) : null,
     guide_languages: normalizeArray(form.guide_languages),
+    pickup_mode: form.pickup_mode === 'hotel' ? 'hotel' : 'points',
+    // โซนไม่ถึง 3 จุด = ไม่มีโซน (รับฟรีทุกที่) — ส่ง null แทนรายการครึ่ง ๆ กลาง ๆ
+    pickup_zone: normalizeArray(form.pickup_zone).length >= 3 ? normalizeArray(form.pickup_zone) : null,
+    pickup_outside_fee: form.pickup_outside_fee === '' || form.pickup_outside_fee === null || form.pickup_outside_fee === undefined
+      ? null
+      : Number(form.pickup_outside_fee),
     departure_point: String(form.departure_point || '').trim(),
     cover_image: form.cover_image || '',
     // ส่งเฉพาะคลิปที่ยังอยู่ในรายการ — ลบคลิปไปแล้วหน้าปกต้องกลับเป็นรูป
@@ -2584,6 +2619,9 @@ const initData = async () => {
       form.duration_hours_min = trip.duration_hours_min ?? null;
       form.duration_hours_max = trip.duration_hours_max ?? null;
       form.guide_languages = Array.isArray(trip.guide_languages) ? [...trip.guide_languages] : [];
+      form.pickup_mode = trip.pickup_mode || 'points';
+      form.pickup_zone = Array.isArray(trip.pickup_zone) ? trip.pickup_zone : [];
+      form.pickup_outside_fee = trip.pickup_outside_fee ?? null;
       form.latitude = trip.latitude || null;
       form.longitude = trip.longitude || null;
       form.gallery = normalizeArray(trip.gallery);

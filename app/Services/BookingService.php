@@ -78,6 +78,9 @@ class BookingService
         int $pointsToUse = 0,
         // ช่องทางที่จอง — ว่างไว้ = ให้ BookingObserver อ่านจาก request เอง
         ?string $source = null,
+        // ลูกค้าจองเอง (เว็บ/แอป/LIFF) — ทริปรับที่โรงแรมต้องมีหมุดที่พักในเขตที่รับได้
+        // ช่องทางอื่น (แอดมินจองแทน ฟอร์ม intake กลุ่ม) ทีมงานจัดจุดรับให้ภายหลัง
+        bool $requireHotelPickup = false,
     ): Booking {
         // Whether THIS booking is the one that sold out the schedule — drives
         // the "trip is now full" admin push sent after the transaction commits.
@@ -106,7 +109,7 @@ class BookingService
         // ทุกฐานข้อมูล ไม่ใช่แค่บน MySQL ที่เทียบแบบไม่สนตัวพิมพ์ให้
         $promotionCode = filled($promotionCode) ? Promotion::normalizeCode($promotionCode) : null;
 
-        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking) {
+        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, $requireHotelPickup, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking) {
             $schedule = TripSchedule::with('trip')->lockForUpdate()->findOrFail($scheduleId);
             $schedule->syncBookedSeats();
 
@@ -545,6 +548,26 @@ class BookingService
             $borderPassTotal = round(array_sum($borderPassFees), 2);
             $totalAmount = round((float) $totalAmount + $borderPassTotal, 2);
 
+            // รับที่โรงแรม — ทุกการจองต้องมีหมุดที่พัก (ยกเว้นเลือกจุดรับที่ตั้งไว้/จอยทริป)
+            // หมุดนอกโซนรับฟรี: ทริปที่ตั้งค่ารับนอกโซนไว้คิดเพิ่มต่อการจอง (ไม่ร่วมส่วนลด
+            // เหมือนค่า Border Pass) ที่ไม่ได้ตั้ง = รับไม่ได้ แอดมินจองแทนข้ามการบังคับได้
+            $hotelPickupFee = 0.0;
+            $trip = $schedule->trip;
+            if ($trip?->isHotelPickup() && ! $isJoinTrip && ! $schedule->isFlight() && ! $pickupPoint) {
+                if (! self::hasCustomPin($customPickup)) {
+                    if ($requireHotelPickup) {
+                        throw new \Exception(__('กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ'));
+                    }
+                } else {
+                    $zone = $trip->pickupZoneCheck((float) $customPickup['lat'], (float) $customPickup['lng']);
+                    if (! $zone['allowed'] && $requireHotelPickup) {
+                        throw new \Exception(__('ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน'));
+                    }
+                    $hotelPickupFee = $zone['fee'];
+                    $totalAmount = round((float) $totalAmount + $hotelPickupFee, 2);
+                }
+            }
+
             // บัตรของขวัญ — หักหลังส่วนลดทุกชนิด เพราะบัตรคือ "เงินที่จ่ายมาแล้ว" ไม่ใช่
             // ส่วนลด total_amount ที่เหลือคือยอดที่ยังต้องจ่ายเป็นเงิน PaymentQuote
             // (มัดจำ/งวด/แบ่งจ่าย) จึงคิดต่อจากยอดนี้ได้เองโดยไม่ต้องรู้จักบัตร
@@ -586,7 +609,8 @@ class BookingService
                 'custom_pickup_lng' => $useCustomPickup ? $customPickup['lng'] : null,
                 'custom_pickup_note' => $useCustomPickup ? ($customPickup['note'] ?? null) : null,
                 'custom_pickup_status' => $useCustomPickup ? Booking::CUSTOM_PICKUP_APPROVED : null,
-                'custom_pickup_price' => $useCustomPickup ? 0 : null,
+                // ค่ารับนอกโซนของทริปรับที่โรงแรม (รวมใน total_amount แล้ว) — 0 สำหรับหมุดทั่วไป
+                'custom_pickup_price' => $useCustomPickup ? $hotelPickupFee : null,
                 'custom_pickup_resolved_at' => $useCustomPickup ? now() : null,
                 'is_group' => $isGroup || $participantCount > 1,
                 'group_name' => $groupName,

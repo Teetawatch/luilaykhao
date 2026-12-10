@@ -3204,5 +3204,21 @@
   "ภาษาอังกฤษ": "English",
   "ภาษาจีน": "Chinese",
   "ภาษาญี่ปุ่น": "Japanese",
-  "ภาษาเกาหลี": "Korean"
+  "ภาษาเกาหลี": "Korean",
+  "ค้นชื่อโรงแรมหรือเลื่อนแผนที่ให้หมุดอยู่ตรงที่พักของคุณ": "Search for your hotel or move the map so the pin is on where you're staying.",
+  "ที่พักในเขตสีเขียวรับฟรี": "Pickup is free inside the green area.",
+  "อยู่ในเขตรับฟรี": "Inside the free pickup area",
+  "นอกเขตรับฟรี · ค่ารับเพิ่ม ฿{fee} ต่อการจอง": "Outside the free area · ฿{fee} pickup fee per booking",
+  "นอกเขตรับส่งของทริปนี้ — เลือกที่พักในเขตสีเขียว หรือทักทีมงาน": "Outside this trip's pickup area — choose a place inside the green area, or message our team.",
+  "ใช้ที่พักนี้": "Use this place",
+  "ชื่อโรงแรม / ที่พัก": "Hotel / place name",
+  "เช่น โรงแรมทามารินด์ วิลเลจ": "e.g. Tamarind Village",
+  "ปักหมุดโรงแรม / ที่พักของคุณ": "Pin your hotel or place",
+  "รับที่โรงแรมของคุณ": "We pick you up at your hotel",
+  "ค้นชื่อโรงแรมหรือปักหมุดที่พัก ทีมงานจะไปรับถึงหน้าที่พัก": "Search for your hotel or pin where you're staying — our team will pick you up there.",
+  "ที่พักที่ให้ไปรับ": "Pickup place",
+  "ค้นหา / ปักหมุดโรงแรม": "Find / pin your hotel",
+  "ค่ารับนอกเขต": "Out-of-area pickup",
+  "รับที่โรงแรม": "Hotel pickup",
+  "การรับ-ส่ง": "Pickup"
 }

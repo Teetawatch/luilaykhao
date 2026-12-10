@@ -123,13 +123,22 @@
             <div class="w-20 h-20 rounded-full bg-gray-50 flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-6xl text-gray-300" style="font-variation-settings:'FILL' 0,'wght' 300">map</span>
             </div>
-            <p class="text-lg font-bold text-gray-600">{{ $t('ยังไม่ได้กำหนดจุดรับผู้เดินทาง') }}</p>
-            <p class="text-sm text-gray-400 mt-1">{{ $t('ปักหมุดจุดที่สะดวก แล้วจองได้ทันที ไม่มีค่าบริการเพิ่ม') }}</p>
+            <template v-if="hotelTrip">
+              <p class="text-lg font-bold text-gray-600">{{ $t('รับที่โรงแรมของคุณ') }}</p>
+              <p class="text-sm text-gray-400 mt-1 text-center px-4">{{ $t('ค้นชื่อโรงแรมหรือปักหมุดที่พัก ทีมงานจะไปรับถึงหน้าที่พัก') }}</p>
+            </template>
+            <template v-else>
+              <p class="text-lg font-bold text-gray-600">{{ $t('ยังไม่ได้กำหนดจุดรับผู้เดินทาง') }}</p>
+              <p class="text-sm text-gray-400 mt-1">{{ $t('ปักหมุดจุดที่สะดวก แล้วจองได้ทันที ไม่มีค่าบริการเพิ่ม') }}</p>
+            </template>
 
             <div v-if="customPickup" class="mt-5 w-full max-w-sm p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/40 text-left">
-              <p class="text-[11px] font-bold text-amber-700 uppercase tracking-wider mb-0.5">{{ $t('จุดรับที่ปักหมุดเอง') }}</p>
+              <p class="text-[11px] font-bold text-amber-700 uppercase tracking-wider mb-0.5">{{ hotelTrip ? $t('ที่พักที่ให้ไปรับ') : $t('จุดรับที่ปักหมุดเอง') }}</p>
               <p class="font-bold text-gray-900 leading-tight">{{ customPickup.label }}</p>
               <p v-if="customPickup.note" class="text-sm text-gray-500 mt-0.5">{{ customPickup.note }}</p>
+              <p v-if="hotelZone" class="text-xs font-bold mt-1.5" :class="hotelZone.inside ? 'text-emerald-700' : 'text-amber-700'">
+                {{ hotelZone.inside ? $t('อยู่ในเขตรับฟรี') : $t('นอกเขตรับฟรี · ค่ารับเพิ่ม ฿{fee} ต่อการจอง', { fee: hotelZone.fee.toLocaleString() }) }}
+              </p>
               <div class="flex gap-3 mt-2">
                 <button @click="openCustomPickup" class="text-xs font-bold text-accent hover:text-accent-mid">{{ $t('แก้ไขจุด') }}</button>
                 <button @click="clearCustomPickup" class="text-xs font-bold text-gray-400 hover:text-red-500">{{ $t('เอาออก') }}</button>
@@ -139,9 +148,10 @@
             <div class="mt-6 flex flex-col sm:flex-row gap-3">
               <button @click="openCustomPickup" class="px-6 py-2 rounded-xl bg-amber-50 text-amber-700 font-bold hover:bg-amber-100 transition-all flex items-center gap-2">
                 <span class="material-symbols-rounded text-[18px]">add_location_alt</span>
-                {{ customPickup ? $t('แก้ไขจุดที่ปักหมุด') : $t('ปักหมุดจุดรับเอง') }}
+                {{ customPickup ? $t('แก้ไขจุดที่ปักหมุด') : hotelTrip ? $t('ค้นหา / ปักหมุดโรงแรม') : $t('ปักหมุดจุดรับเอง') }}
               </button>
-              <button @click="skipRegionStep" class="px-6 py-2 rounded-xl bg-accent-tint text-accent font-bold hover:bg-accent/10 transition-all">
+              <button @click="skipRegionStep" :disabled="hotelPinMissing"
+                class="px-6 py-2 rounded-xl bg-accent-tint text-accent font-bold hover:bg-accent/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
                 {{ $t('ดำเนินการต่อ') }}
               </button>
             </div>
@@ -251,7 +261,7 @@
             <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               <button
                 @click="confirmRegion"
-                :disabled="(offersVehicleChoice && !selectedVehicleOptionId) || (!selectedPickup && !customPickup && pickupPoints.length > 0)"
+                :disabled="(offersVehicleChoice && !selectedVehicleOptionId) || (!selectedPickup && !customPickup && pickupPoints.length > 0) || hotelPinMissing"
                 class="w-full sm:w-auto bg-accent text-white px-7 sm:px-10 py-4 rounded-2xl font-bold text-lg hover:bg-accent-mid active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed group flex items-center justify-center gap-3">
                 <span>{{ regionNextLabel }}</span>
                 <span class="material-symbols-rounded transition-transform group-hover:translate-x-1">arrow_forward</span>
@@ -1429,6 +1439,13 @@
                       </span>
                       <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: borderPassTotal.toLocaleString() }) }}</span>
                     </div>
+                    <div v-if="hotelPickupFee > 0" class="flex justify-between items-center text-sm text-amber-700">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-rounded text-[16px] shrink-0">hotel</span>
+                        <span class="truncate">{{ $t('ค่ารับนอกเขต') }}</span>
+                      </span>
+                      <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: hotelPickupFee.toLocaleString() }) }}</span>
+                    </div>
                     <div v-if="selectedVehicleOption && vehicleAdjustment !== 0" class="flex justify-between items-center text-sm text-accent">
                       <span class="font-bold flex items-center gap-2 min-w-0">
                         <span class="material-symbols-rounded text-[16px] shrink-0">directions_bus</span>
@@ -1598,6 +1615,13 @@
                   <span class="shrink-0 text-amber-500 font-bold">×{{ borderPassCount }}</span>
                 </span>
                 <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: borderPassTotal.toLocaleString() }) }}</span>
+              </div>
+              <div v-if="hotelPickupFee > 0" class="flex justify-between items-center text-sm text-amber-700">
+                <span class="font-bold flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-rounded text-[16px] shrink-0">hotel</span>
+                  <span class="truncate">{{ $t('ค่ารับนอกเขต') }}</span>
+                </span>
+                <span class="font-bold shrink-0">{{ $t('+฿{toLocaleString}', { toLocaleString: hotelPickupFee.toLocaleString() }) }}</span>
               </div>
 
               <div v-if="promotionData" class="flex justify-between items-center text-sm text-accent">
@@ -1902,7 +1926,7 @@
 
         <button v-else-if="isTrekking && step === 0"
           @click="confirmRegion"
-          :disabled="(offersVehicleChoice && !selectedVehicleOptionId) || (!selectedPickup && !customPickup && pickupPoints.length > 0)"
+          :disabled="(offersVehicleChoice && !selectedVehicleOptionId) || (!selectedPickup && !customPickup && pickupPoints.length > 0) || hotelPinMissing"
           class="flex-1 bg-accent text-white py-3.5 rounded-2xl font-bold text-sm hover:bg-accent-mid active:scale-95 transition-all disabled:opacity-50 disabled:grayscale flex items-center justify-center gap-2">
           <span>{{ regionNextLabel }}</span>
           <span class="material-symbols-rounded text-lg">arrow_forward</span>
@@ -1915,6 +1939,8 @@
       :center-lat="pickupMapCenter.lat"
       :center-lng="pickupMapCenter.lng"
       :initial="customPickup"
+      :trip="schedule?.trip"
+      :title="hotelTrip ? $t('ปักหมุดโรงแรม / ที่พักของคุณ') : undefined"
       @confirm="onCustomPickupConfirm"
       @close="showCustomPickupModal = false"
     />
@@ -1935,6 +1961,7 @@ import DocumentFilePicker from '../components/DocumentFilePicker.vue';
 import SeatMap from '../components/SeatMap.vue';
 import CountdownTimer from '../components/CountdownTimer.vue';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
+import { isHotelPickup, pickupZoneCheck } from '../lib/pickupZone';
 import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import VehicleOptionPicker from '../components/VehicleOptionPicker.vue';
 import PartnerCodeField from '../components/PartnerCodeField.vue';
@@ -2212,6 +2239,13 @@ const nearestPickupPoint = computed(() => {
 });
 
 const basePrice = computed(() => Number(schedule.value?.price || 0));
+
+// รับที่โรงแรม — ต้องมีหมุดที่พัก (ยกเว้นเลือกจุดรับที่ตั้งไว้หรือจอยทริป) ดู pickupZone.js
+const hotelTrip = computed(() => isHotelPickup(schedule.value?.trip));
+const hotelZone = computed(() => (hotelTrip.value && customPickup.value
+  ? pickupZoneCheck(schedule.value.trip, customPickup.value.lat, customPickup.value.lng)
+  : null));
+const hotelPinMissing = computed(() => hotelTrip.value && !customPickup.value && !selectedPickup.value && !isJoinTrip.value);
 
 // ปักหมุดเอง = ไม่มีจุดรับตายตัว จึงคิดเท่าราคาโซนที่ใกล้ที่สุด (ขั้นต่ำ = ราคารอบ)
 const customPickupPrice = computed(() => Math.max(
@@ -3023,7 +3057,11 @@ const borderPassCount = computed(() => passengers.value
   .filter(p => canChooseBorderPass(p) && p.travel_document === 'border_pass').length);
 const borderPassTotal = computed(() => borderPassFee.value * borderPassCount.value);
 
-const totalAmount = computed(() => Math.max(0, subtotalAmount.value - discountAmount.value) + borderPassTotal.value);
+// ค่ารับนอกเขตของทริปรับที่โรงแรม — ต่อการจอง ไม่ร่วมส่วนลด (เหมือน BookingService)
+const hotelPickupFee = computed(() => (hotelZone.value?.allowed && !selectedPickup.value && !isJoinTrip.value
+  ? Number(hotelZone.value.fee || 0)
+  : 0));
+const totalAmount = computed(() => Math.max(0, subtotalAmount.value - discountAmount.value) + borderPassTotal.value + hotelPickupFee.value);
 
 async function applyPromotion() {
   if (!promotionInput.value.trim()) return;
@@ -3084,6 +3122,7 @@ function confirmRegion() {
 }
 
 function skipRegionStep() {
+  if (hotelPinMissing.value) return; // ทริปรับที่โรงแรมต้องปักหมุดที่พักก่อน
   selectedPickup.value = null;
   if (!hasSeatMap.value) {
     seatsStore.startManualCountdown(

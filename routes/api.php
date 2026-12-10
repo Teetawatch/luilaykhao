@@ -103,6 +103,7 @@ use App\Http\Controllers\Api\V1\PhotoController;
 use App\Http\Controllers\Api\V1\PickupMatesController;
 use App\Http\Controllers\Api\V1\PickupVehicleClassController;
 use App\Http\Controllers\Api\V1\PlaceController;
+use App\Http\Controllers\Api\V1\PlaceSearchController;
 use App\Http\Controllers\Api\V1\PromotionController;
 use App\Http\Controllers\Api\V1\PublicAlbumController;
 use App\Http\Controllers\Api\V1\PublicArticleController;
@@ -220,6 +221,8 @@ Route::prefix('v1')->group(function () {
         // หยุดยาวครั้งหน้า + รอบที่ไปกลับทัน (ต้องอยู่ก่อน trips/{slug})
         Route::get('trips/long-weekends', [LongWeekendController::class, 'index']);
         Route::get('trips/urgent-popup', [TripController::class, 'urgentPopup']);
+        // ค้นชื่อโรงแรม/ที่พักบนแผนที่ปักหมุดจุดรับ (แอป) — ผ่าน Nominatim + แคช
+        Route::get('geo/search', [PlaceSearchController::class, 'search'])->middleware('throttle:place-search');
         Route::get('trips/{slug}', [TripController::class, 'show']);
         Route::get('trips/{slug}/related', [TripController::class, 'related']);
         Route::get('trips/{slug}/schedules', [TripController::class, 'schedules']);

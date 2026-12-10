@@ -15,7 +15,11 @@
       </div>
 
       <div class="overflow-y-auto px-6 py-4 flex flex-col gap-4">
-        <p class="text-sm text-gray-500 leading-relaxed">
+        <p v-if="hotelTrip" class="text-sm text-gray-500 leading-relaxed">
+          {{ $t('ค้นชื่อโรงแรมหรือเลื่อนแผนที่ให้หมุดอยู่ตรงที่พักของคุณ') }}
+          <template v-if="zone">{{ $t('ที่พักในเขตสีเขียวรับฟรี') }}</template>
+        </p>
+        <p v-else class="text-sm text-gray-500 leading-relaxed">
           {{ $t('เลื่อนแผนที่ให้หมุดอยู่ตรงจุดที่สะดวก แล้วจองต่อได้ทันที') }}
           <strong class="text-gray-700">{{ $t('ราคาคิดเท่าจุดรับที่ใกล้หมุดที่สุด') }}</strong> {{ $t('(ไม่ต่ำกว่าราคารอบเดินทาง)') }}
         </p>
@@ -62,6 +66,17 @@
           </button>
         </div>
 
+        <!-- รับที่โรงแรม: หมุดอยู่ในโซนรับฟรีไหม / ค่ารับนอกโซน -->
+        <p v-if="hotelTrip && zoneStatus" class="-mt-2 text-sm font-bold flex items-start gap-1.5"
+          :class="zoneStatus.inside ? 'text-emerald-700' : zoneStatus.allowed ? 'text-amber-700' : 'text-red-600'">
+          <span class="material-symbols-rounded text-[18px]">{{ zoneStatus.inside ? 'check_circle' : zoneStatus.allowed ? 'info' : 'block' }}</span>
+          <span>{{ zoneStatus.inside
+            ? $t('อยู่ในเขตรับฟรี')
+            : zoneStatus.allowed
+              ? $t('นอกเขตรับฟรี · ค่ารับเพิ่ม ฿{fee} ต่อการจอง', { fee: zoneStatus.fee.toLocaleString() })
+              : $t('นอกเขตรับส่งของทริปนี้ — เลือกที่พักในเขตสีเขียว หรือทักทีมงาน') }}</span>
+        </p>
+
         <!-- พิกัด Lat/Long — แก้ไขเองได้ กด "ไป" เพื่อเลื่อนแผนที่ไปยังพิกัดนั้น -->
         <div>
           <label class="block text-sm font-bold text-gray-700 mb-1.5">{{ $t('พิกัด (ละติจูด, ลองจิจูด)') }}</label>
@@ -83,9 +98,9 @@
 
         <!-- Label -->
         <div>
-          <label class="block text-sm font-bold text-gray-700 mb-1.5">{{ $t('ชื่อจุดรับ / จุดสังเกต') }} <span class="text-red-500">*</span></label>
+          <label class="block text-sm font-bold text-gray-700 mb-1.5">{{ hotelTrip ? $t('ชื่อโรงแรม / ที่พัก') : $t('ชื่อจุดรับ / จุดสังเกต') }} <span class="text-red-500">*</span></label>
           <input v-model="label" type="text" maxlength="255"
-            :placeholder="$t('เช่น ปั๊ม ปตท. ทางเข้าเขาใหญ่')"
+            :placeholder="hotelTrip ? $t('เช่น โรงแรมทามารินด์ วิลเลจ') : $t('เช่น ปั๊ม ปตท. ทางเข้าเขาใหญ่')"
             class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none text-sm font-medium" />
         </div>
 
@@ -106,7 +121,7 @@
         </button>
         <button @click="confirm" :disabled="!canConfirm"
           class="flex-1 py-3 rounded-xl font-bold text-white bg-accent hover:bg-accent-mid transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-          {{ $t('ใช้จุดนี้') }}
+          {{ hotelTrip ? $t('ใช้ที่พักนี้') : $t('ใช้จุดนี้') }}
         </button>
       </div>
     </div>
@@ -116,6 +131,7 @@
 <script setup>
 import { $t } from '@/i18n';
 import { addBaseTiles } from '../lib/mapTiles';
+import { isHotelPickup, normalizeZone, pickupZoneCheck } from '../lib/pickupZone';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 
 const props = defineProps({
@@ -124,7 +140,15 @@ const props = defineProps({
   centerLng: { type: Number, default: 100.5018 },
   initial: { type: Object, default: null }, // { label, lat, lng, note }
   title: { type: String, default: () => $t('ปักหมุดจุดรับของคุณ') },
+  // ทริปรับที่โรงแรม — วาดโซนรับฟรี บอกในโซน/นอกโซน/ค่ารับเพิ่ม และห้ามยืนยันหมุดที่รับไม่ได้
+  trip: { type: Object, default: null },
 });
+
+const hotelTrip = computed(() => isHotelPickup(props.trip));
+const zone = computed(() => (hotelTrip.value ? normalizeZone(props.trip?.pickup_zone) : null));
+const zoneStatus = computed(() => (hotelTrip.value && coords.value
+  ? pickupZoneCheck(props.trip, coords.value.lat, coords.value.lng)
+  : null));
 
 const emit = defineEmits(['close', 'confirm']);
 
@@ -152,7 +176,8 @@ const latLngFocused = ref(false);
 let map = null;
 let L = null;
 
-const canConfirm = computed(() => coords.value && label.value.trim().length > 0);
+const canConfirm = computed(() => coords.value && label.value.trim().length > 0
+  && (!zoneStatus.value || zoneStatus.value.allowed));
 
 // รองรับการวาง "lat, lng" รวมในช่องละติจูด (คัดลอกจาก Google Maps)
 const parsedLatLng = computed(() => {
@@ -277,6 +302,10 @@ onMounted(async () => {
     coords.value ? 15 : 11,
   );
   addBaseTiles(L, map, { maxZoom: 19 });
+  if (zone.value) {
+    const area = L.polygon(zone.value, { color: '#15803D', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(map);
+    if (!coords.value) map.fitBounds(area.getBounds(), { padding: [16, 16] });
+  }
   syncCenter();
   // อัปเดตพิกัดตามจุดกึ่งกลางขณะเลื่อนแผนที่
   map.on('move', syncCenter);

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\SaleCampaign;
+use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Support\Countries;
 use App\Support\MedalDesign;
@@ -125,6 +126,11 @@ class TripResource extends JsonResource
             'duration_hours_label' => $this->resource->durationHoursLabel(),
             // ภาษาที่ไกด์พูดได้ (รหัส th/en/zh/ja/ko) — ว่าง = ไม่ระบุ ไม่ต้องแสดง
             'guide_languages' => $this->resource->guideLanguages(),
+            // รับที่โรงแรม — แอป/เว็บบังคับปักหมุดโรงแรม วาดโซนรับฟรีบนแผนที่ และพรีวิว
+            // ค่ารับนอกโซน (null = ไม่รับนอกโซน) เซิร์ฟเวอร์ตัดสินจริงตอนจอง
+            'pickup_mode' => $this->pickup_mode ?: Trip::PICKUP_POINTS,
+            'pickup_zone' => $this->pickup_zone,
+            'pickup_outside_fee' => $this->pickup_outside_fee !== null ? (float) $this->pickup_outside_fee : null,
             'distance_km' => $this->distance_km !== null ? (float) $this->distance_km : null,
             'elevation_gain_m' => $this->elevation_gain_m,
             // เหรียญพิชิต — ค่าที่แอดมินกรอกไว้ดิบ ๆ (ฟอร์มแก้ทริปอ่านกลับ) กับ
