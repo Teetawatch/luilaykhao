@@ -3196,5 +3196,13 @@
   "โอนแล้ว": "Paid",
   "ไปเล่าทริปในฟีด": "Share in the feed",
   "ไม่ได้": "Not earned",
-  "รอทีมงานตรวจก่อนแสดงบนหน้าทริป": "Waiting for our team to check before it shows on the trip page"
+  "รอทีมงานตรวจก่อนแสดงบนหน้าทริป": "Waiting for our team to check before it shows on the trip page",
+  "{h} ชม.": "{h} hr",
+  "{min}–{max} ชม.": "{min}–{max} hr",
+  "ไกด์พูดภาษา": "Guide languages",
+  "ภาษาไทย": "Thai",
+  "ภาษาอังกฤษ": "English",
+  "ภาษาจีน": "Chinese",
+  "ภาษาญี่ปุ่น": "Japanese",
+  "ภาษาเกาหลี": "Korean"
 }

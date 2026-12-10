@@ -1034,6 +1034,30 @@
                 <input v-model.number="form.max_participants" type="number" min="1" required data-required-field="max_participants" />
               </div>
             </div>
+            <!-- ทัวร์ครึ่งวัน/เดย์ทริป: กรอกชั่วโมงแล้วลูกค้าเห็น "6–8 ชม." แทน "1 วัน" -->
+            <div class="form-group">
+              <label>ระยะเวลาเป็นชั่วโมง (ทัวร์ครึ่งวัน)</label>
+              <div class="grid grid-cols-2 gap-3">
+                <input v-model.number="form.duration_hours_min" type="number" min="1" max="24" placeholder="ตั้งแต่ เช่น 6" />
+                <input v-model.number="form.duration_hours_max" type="number" min="1" max="24" placeholder="ถึง เช่น 8" />
+              </div>
+              <p class="text-xs text-gray-500 mt-1">เว้นว่าง = ทริปปกติ แสดงเป็นจำนวนวัน · ใส่ช่องเดียว = "5 ชม."</p>
+            </div>
+            <div class="form-group">
+              <label>ภาษาที่ไกด์พูดได้</label>
+              <div class="flex flex-wrap gap-2">
+                <label
+                  v-for="lang in GUIDE_LANGUAGE_OPTIONS"
+                  :key="lang.code"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm cursor-pointer"
+                  :class="form.guide_languages.includes(lang.code) ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 font-bold' : 'border-gray-200'"
+                >
+                  <input v-model="form.guide_languages" type="checkbox" :value="lang.code" class="sr-only" />
+                  {{ lang.label }}
+                </label>
+              </div>
+              <p class="text-xs text-gray-500 mt-1">ไม่ติ๊ก = ไม่แสดงบนหน้าทริป</p>
+            </div>
             <div class="grid grid-cols-2 gap-3">
               <div class="form-group">
                 <label>ระยะทางรวม (กม.)</label>
@@ -1343,10 +1367,20 @@ const handleMediaSelect = (data) => {
   }
 };
 
+// ภาษาไกด์ — รหัสต้องตรงกับ Trip::GUIDE_LANGUAGES
+const GUIDE_LANGUAGE_OPTIONS = [
+  { code: 'th', label: 'ไทย' },
+  { code: 'en', label: 'อังกฤษ' },
+  { code: 'zh', label: 'จีน' },
+  { code: 'ja', label: 'ญี่ปุ่น' },
+  { code: 'ko', label: 'เกาหลี' },
+];
+
 const form = reactive({
   title: '', type: 'trekking', location: '', region: '', province: '', description: '',
   destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
-  difficulty: 'medium', duration_days: 1, distance_km: null, elevation_gain_m: null, max_participants: 10,
+  difficulty: 'medium', duration_days: 1, duration_hours_min: null, duration_hours_max: null, guide_languages: [],
+  distance_km: null, elevation_gain_m: null, max_participants: 10,
   medal_name: '', medal_icon: '', medal_color: '', medal_image: '',
   price_per_person: 0, departure_point: '', status: 'active', cover_image: '', cover_video: '', thumbnail_image: '',
   latitude: null, longitude: null, is_featured: false, is_women_only: false,
@@ -1599,6 +1633,10 @@ const buildTripPayload = () => {
       ? Number(form.border_pass_fee)
       : null,
     description: form.description ?? '',
+    // ช่องชั่วโมงที่ลบทิ้งเป็น '' — ส่ง null ไม่งั้นไม่ผ่าน integer
+    duration_hours_min: Number(form.duration_hours_min) > 0 ? Number(form.duration_hours_min) : null,
+    duration_hours_max: Number(form.duration_hours_max) > 0 ? Number(form.duration_hours_max) : null,
+    guide_languages: normalizeArray(form.guide_languages),
     departure_point: String(form.departure_point || '').trim(),
     cover_image: form.cover_image || '',
     // ส่งเฉพาะคลิปที่ยังอยู่ในรายการ — ลบคลิปไปแล้วหน้าปกต้องกลับเป็นรูป
@@ -2543,6 +2581,9 @@ const initData = async () => {
       form.timezone = trip.timezone || '';
       form.travel_document_mode = trip.travel_document_mode || 'passport';
       form.border_pass_fee = trip.border_pass_fee ?? null;
+      form.duration_hours_min = trip.duration_hours_min ?? null;
+      form.duration_hours_max = trip.duration_hours_max ?? null;
+      form.guide_languages = Array.isArray(trip.guide_languages) ? [...trip.guide_languages] : [];
       form.latitude = trip.latitude || null;
       form.longitude = trip.longitude || null;
       form.gallery = normalizeArray(trip.gallery);

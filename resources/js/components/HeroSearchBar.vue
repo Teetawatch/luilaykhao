@@ -283,6 +283,7 @@ import { useRouter } from 'vue-router';
 import api from '../lib/axios';
 import { tripCardImage } from '../lib/tripImage';
 import { MONTHS_SHORT, displayYear } from '../lib/thaiDate';
+import { tripHoursLabel } from '../lib/tripDuration';
 import {
   bookableSeats,
   isScheduleBookable,
@@ -487,7 +488,7 @@ function money(value) {
 
 function tripSubtitle(trip) {
   if (trip.all) return $t('ดูรอบเดินทางทั้งหมด');
-  return [trip.location || trip.region, trip.duration_days ? $t('{duration_days} วัน', { duration_days: trip.duration_days }) : null]
+  return [trip.location || trip.region, tripHoursLabel(trip) || (trip.duration_days ? $t('{duration_days} วัน', { duration_days: trip.duration_days }) : null)]
     .filter(Boolean)
     .join(' · ');
 }

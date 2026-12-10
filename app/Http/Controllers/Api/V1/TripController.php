@@ -260,7 +260,9 @@ class TripController extends Controller
                 ->with(['schedules' => function ($q) {
                     $q->where('status', 'open')
                         ->notDeparted()
-                        ->orderBy('departure_date');
+                        ->orderBy('departure_date')
+                        // ทัวร์ครึ่งวัน: รอบเช้าก่อนรอบบ่ายในวันเดียวกัน
+                        ->orderBy('departs_at');
                 }])
                 ->get()
                 ->tap(fn ($trips) => app(TranslationStore::class)->primeTree($trips))
@@ -467,7 +469,8 @@ class TripController extends Controller
                     ->with(['vehicle', 'pickupPoints', 'vehicleOptions'])
                     // ที่นั่งที่กันไว้ให้คิวรอต้องไม่ถูกนับเป็นของว่างบนหน้าจอง
                     ->withHeldSeats()
-                    ->orderBy('departure_date');
+                    ->orderBy('departure_date')
+                    ->orderBy('departs_at');
             }])
             ->firstOrFail();
 
@@ -575,6 +578,7 @@ class TripController extends Controller
             // นับเป็นของว่าง — ตัวเดียวกับหน้ารายละเอียดทริป
             ->withHeldSeats()
             ->orderBy('departure_date')
+            ->orderBy('departs_at')
             ->get();
         TripSchedule::syncBookedSeatsFor($schedules);
         $lite = $trip->withoutRelations();

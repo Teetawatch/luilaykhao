@@ -268,7 +268,7 @@ class ForceMajeureService
         }
 
         $schedule->syncBookedSeats();
-        $min = self::underfilledMinSeats();
+        $min = $schedule->underfilledThreshold();
 
         if ((int) $schedule->booked_seats >= $min) {
             throw new \Exception("รอบนี้มีผู้จองครบขั้นต่ำ {$min} ที่แล้ว ยกเลิกเพราะคนไม่ครบไม่ได้");
@@ -807,7 +807,7 @@ class ForceMajeureService
             'reason' => $schedule->force_majeure_reason,
             // ยกเลิกเพราะคนไม่ครบ: วันสุดท้ายที่ลูกค้าตัดสินใจ (ทุกใบได้วันเดียวกัน)
             'decide_by' => $bookings->first()?->postpone_decide_by?->toDateString(),
-            'underfilled_min_seats' => self::underfilledMinSeats(),
+            'underfilled_min_seats' => $schedule->underfilledThreshold(),
             'until' => $schedule->departure_date && $schedule->force_majeure_at
                 ? self::windowEndFor($schedule)->toDateString()
                 : null,

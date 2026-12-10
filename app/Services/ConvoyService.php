@@ -34,6 +34,14 @@ class ConvoyService
     private const EXCLUDED_STATUSES = ['cancelled'];
 
     /**
+     * รอบวันเดียวกันที่เวลาออกห่างกันเกินนี้ = คนละรอบเวลา ไม่ใช่ขบวนเดียวกัน
+     * — ทัวร์ครึ่งวันเปิดรอบเช้า 05:30 กับรอบบ่าย 12:30 ในวันเดียว ทั้งสองรอบ
+     * เป็นทริปเดียววันเดียวแต่ไม่ได้วิ่งไปด้วยกัน ส่วนรถหลายคันของขบวนจริง
+     * ออกห่างกันไม่กี่นาที
+     */
+    public const SLOT_GAP_MINUTES = 120;
+
+    /**
      * ทุกคันในขบวนที่รอบนี้อยู่ เรียงตามลำดับคัน — รอบที่ไม่ได้อยู่ในขบวนได้แค่ตัวเอง
      *
      * ลำดับ: convoy_order ที่ตั้งไว้ก่อน แล้วค่อยเวลารถออก แล้วค่อยรอบที่สร้างก่อน
@@ -46,13 +54,15 @@ class ConvoyService
             return collect([$schedule]);
         }
 
-        return TripSchedule::query()
+        $sameDay = TripSchedule::query()
             ->where('trip_id', $schedule->trip_id)
             ->whereDate('departure_date', $schedule->departure_date->toDateString())
             ->whereNotIn('status', self::EXCLUDED_STATUSES)
             ->where('is_charter', false)
             ->with(['vehicle.driverUser', 'activeStaff', 'pickupPoints'])
-            ->get()
+            ->get();
+
+        return $this->sameTimeSlot($schedule, $sameDay)
             ->sort(fn (TripSchedule $a, TripSchedule $b) => $this->sortKey($a) <=> $this->sortKey($b))
             ->values();
     }
@@ -517,6 +527,50 @@ class ConvoyService
         return $schedule->departure_date !== null
             && ! $schedule->is_charter
             && ! in_array($schedule->status, self::EXCLUDED_STATUSES, true);
+    }
+
+    /**
+     * เฉพาะรอบที่อยู่ช่วงเวลาเดียวกับรอบนี้ — เรียงตามเวลาออกแล้วตัดกลุ่มเมื่อห่าง
+     * จากคันก่อนหน้าเกิน SLOT_GAP_MINUTES วันที่มีช่วงเวลาเดียว (หรือไม่มีใคร
+     * ตั้งเวลาออกเลย) ทุกรอบเป็นขบวนเดียวเหมือนเดิม ถ้ามีหลายช่วงเวลา รอบที่
+     * ไม่ได้ตั้งเวลาออกบอกไม่ได้ว่าไปกับช่วงไหน จึงจับกลุ่มกันเองเฉพาะรอบไม่มีเวลา
+     *
+     * @param  Collection<int, TripSchedule>  $sameDay
+     * @return Collection<int, TripSchedule>
+     */
+    private function sameTimeSlot(TripSchedule $schedule, Collection $sameDay): Collection
+    {
+        $timed = $sameDay
+            ->filter(fn (TripSchedule $s) => $s->departs_at !== null)
+            ->sortBy(fn (TripSchedule $s) => $s->departs_at->getTimestamp())
+            ->values();
+
+        $slots = [];
+        $previous = null;
+        foreach ($timed as $round) {
+            $at = $round->departs_at->getTimestamp();
+            if ($previous === null || ($at - $previous) > self::SLOT_GAP_MINUTES * 60) {
+                $slots[] = collect();
+            }
+            $slots[array_key_last($slots)]->push($round);
+            $previous = $at;
+        }
+
+        if (count($slots) <= 1) {
+            return $sameDay;
+        }
+
+        if ($schedule->departs_at === null) {
+            return $sameDay->filter(fn (TripSchedule $s) => $s->departs_at === null)->values();
+        }
+
+        foreach ($slots as $slot) {
+            if ($slot->contains('id', $schedule->id)) {
+                return $slot;
+            }
+        }
+
+        return collect([$schedule]);
     }
 
     private function sortKey(TripSchedule $schedule): array

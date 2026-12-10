@@ -86,8 +86,8 @@ class TripSchedule extends Model
     ];
 
     protected $fillable = [
-        'trip_id', 'departure_date', 'departs_at', 'return_date',
-        'total_seats', 'booked_seats', 'transport_type',
+        'trip_id', 'departure_date', 'departs_at', 'return_date', 'return_time',
+        'total_seats', 'booked_seats', 'min_seats', 'transport_type',
         'vehicle_id', 'status', 'booking_opens_at', 'price_override',
         'flash_sale_enabled', 'flash_sale_starts_at', 'flash_sale_price', 'flash_sale_ends_at',
         // เลิกใช้แล้ว: แผนผ่อนชำระคิดจากวันเดินทางที่ PaymentQuote ไม่มีใครเขียนสามคอลัมน์นี้
@@ -113,6 +113,7 @@ class TripSchedule extends Model
             'return_date' => 'date',
             'total_seats' => 'integer',
             'booked_seats' => 'integer',
+            'min_seats' => 'integer',
             'price_override' => 'decimal:2',
             'flash_sale_enabled' => 'boolean',
             'flash_sale_starts_at' => 'datetime',
@@ -458,6 +459,66 @@ class TripSchedule extends Model
     }
 
     /**
+     * ขั้นต่ำของรอบนี้ฝั่งปฏิบัติการ — รอบที่ตั้ง min_seats เอง (เช่นทัวร์ครึ่งวัน
+     * ออกได้ตั้งแต่ 4 คน) ใช้ค่าของรอบ ไม่งั้นค่ากลางในตั้งค่าระบบ
+     * ทุกที่ที่ถามว่า "รอบนี้ครบหรือยัง" ต้องอ่านตัวนี้ ไม่ใช่ underfilledMinSeats()
+     */
+    public function underfilledThreshold(): int
+    {
+        return $this->min_seats ? max(1, (int) $this->min_seats) : self::underfilledMinSeats();
+    }
+
+    /** คู่กับ underfilledThreshold() ฝั่งป้าย "การันตีออกเดินทาง" */
+    public function guaranteeThreshold(): int
+    {
+        return $this->min_seats ? max(1, (int) $this->min_seats) : self::guaranteeMinSeats();
+    }
+
+    /** Scope: รอบที่ที่นั่งยังไม่ถึงขั้นต่ำของตัวเอง (min_seats หรือค่ากลาง) */
+    public function scopeBelowUnderfilledMinimum(Builder $query): Builder
+    {
+        return $query->whereRaw(
+            $query->qualifyColumn('booked_seats').' < COALESCE('.$query->qualifyColumn('min_seats').', ?)',
+            [self::underfilledMinSeats()],
+        );
+    }
+
+    /** Scope: รอบที่ที่นั่งยังไม่ถึงเกณฑ์การันตีของตัวเอง (min_seats หรือค่ากลาง) */
+    public function scopeBelowGuaranteeMinimum(Builder $query): Builder
+    {
+        return $query->whereRaw(
+            $query->qualifyColumn('booked_seats').' < COALESCE('.$query->qualifyColumn('min_seats').', ?)',
+            [self::guaranteeMinSeats()],
+        );
+    }
+
+    /** Scope: รอบที่ที่นั่งถึงขั้นต่ำของตัวเองแล้ว */
+    public function scopeMeetsUnderfilledMinimum(Builder $query): Builder
+    {
+        return $query->whereRaw(
+            $query->qualifyColumn('booked_seats').' >= COALESCE('.$query->qualifyColumn('min_seats').', ?)',
+            [self::underfilledMinSeats()],
+        );
+    }
+
+    /** เวลาออก "05:30" — null เมื่อไม่ได้ตั้ง departs_at (อย่าพิมพ์เที่ยงคืนที่ระบบเติมให้) */
+    public function departTimeHm(): ?string
+    {
+        return $this->departs_at?->format('H:i');
+    }
+
+    /** ช่วงเวลารอบ "05:30–13:30" (หรือแค่ "05:30") — null เมื่อไม่ได้ตั้งเวลาออก */
+    public function timeRangeLabel(): ?string
+    {
+        $start = $this->departTimeHm();
+        if ($start === null) {
+            return null;
+        }
+
+        return $this->return_time ? $start.'–'.$this->return_time : $start;
+    }
+
+    /**
      * รอบนี้ยังไม่ครบขั้นต่ำและทีมงานยังไม่ได้ยืนยันว่าออก — ระหว่างนี้ห้ามส่งข้อความ
      * "เตรียมตัวเดินทาง" (ใบเดินทาง, SMS/push เตือนก่อนวันเดินทาง, ไทม์ไลน์ในแชท)
      * เพราะลูกค้าอ่านแล้วเข้าใจว่าทริปไปตามปกติ ทั้งที่รอบอาจไม่ได้ออก
@@ -469,7 +530,7 @@ class TripSchedule extends Model
     {
         return ! $this->is_charter
             && $this->departure_confirmed_at === null
-            && (int) $this->booked_seats < self::underfilledMinSeats();
+            && (int) $this->booked_seats < $this->underfilledThreshold();
     }
 
     /**
@@ -480,7 +541,7 @@ class TripSchedule extends Model
         return $query->where(function (Builder $query) {
             $query->where('is_charter', true)
                 ->orWhereNotNull('departure_confirmed_at')
-                ->orWhere('booked_seats', '>=', self::underfilledMinSeats());
+                ->orWhere(fn (Builder $query) => $query->meetsUnderfilledMinimum());
         });
     }
 
@@ -1216,7 +1277,7 @@ class TripSchedule extends Model
 
         $booked = (int) $this->booked_seats;
 
-        if ($booked >= self::guaranteeMinSeats()) {
+        if ($booked >= $this->guaranteeThreshold()) {
             return self::STATUS_GUARANTEED;
         }
 
@@ -1236,7 +1297,7 @@ class TripSchedule extends Model
             return 0;
         }
 
-        return max(0, self::guaranteeMinSeats() - (int) $this->booked_seats);
+        return max(0, $this->guaranteeThreshold() - (int) $this->booked_seats);
     }
 
     /**

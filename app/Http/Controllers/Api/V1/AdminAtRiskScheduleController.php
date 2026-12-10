@@ -100,7 +100,7 @@ class AdminAtRiskScheduleController extends Controller
         return $this->success([
             'message' => $this->radar->underfilledSmsTemplate($schedule),
             'booked_seats' => (int) $schedule->booked_seats,
-            'min_seats' => $this->radar->minSeats(),
+            'min_seats' => $this->radar->minSeats($schedule),
             'sms_enabled' => $this->sms->isConfigured(),
             'recipients' => $recipients,
             'counts' => [

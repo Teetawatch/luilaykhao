@@ -113,7 +113,9 @@ final class TripShell
             $facts[] = ['label' => 'ประเทศ', 'value' => Countries::name($trip->country_code) ?: (string) $trip->country_code];
         }
 
-        if ($trip->duration_days) {
+        if ($hours = $trip->durationHoursLabel()) {
+            $facts[] = ['label' => 'ระยะเวลา', 'value' => $hours];
+        } elseif ($trip->duration_days) {
             $facts[] = ['label' => 'ระยะเวลา', 'value' => $trip->duration_days.' วัน'];
         }
 

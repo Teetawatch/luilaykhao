@@ -126,7 +126,7 @@ class ScheduleSeatNotifier
     private function notifyDepartureStatusCrossing(TripSchedule $schedule, int $before, int $after): void
     {
         try {
-            $guarantee = TripSchedule::guaranteeMinSeats();
+            $guarantee = $schedule->guaranteeThreshold();
             $almost = TripSchedule::ALMOST_READY_MIN_SEATS;
 
             if ($before < $guarantee && $after >= $guarantee) {

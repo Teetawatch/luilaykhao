@@ -39,7 +39,8 @@ class Trip extends Model
     protected $fillable = [
         'title', 'slug', 'type', 'location', 'region', 'province', 'description',
         'destination_type', 'country_code', 'timezone', 'travel_document_mode', 'border_pass_fee',
-        'difficulty', 'duration_days', 'distance_km', 'elevation_gain_m', 'max_participants',
+        'difficulty', 'duration_days', 'duration_hours_min', 'duration_hours_max', 'guide_languages',
+        'distance_km', 'elevation_gain_m', 'max_participants',
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
         'price_per_person', 'departure_point', 'latitude', 'longitude',
         'status', 'cover_image', 'cover_video', 'thumbnail_image', 'gallery', 'videos', 'inclusions', 'exclusions', 'is_featured',
@@ -71,6 +72,9 @@ class Trip extends Model
             'price_per_person' => 'decimal:2',
             'border_pass_fee' => 'decimal:2',
             'duration_days' => 'integer',
+            'duration_hours_min' => 'integer',
+            'duration_hours_max' => 'integer',
+            'guide_languages' => 'array',
             'distance_km' => 'decimal:2',
             'elevation_gain_m' => 'integer',
             'route_track' => 'array',
@@ -199,6 +203,37 @@ class Trip extends Model
     public function isInternational(): bool
     {
         return $this->destination_type === 'international';
+    }
+
+    /** ภาษาที่ไกด์พูดได้ — แอดมินติ๊กได้หลายภาษา ลูกค้าเห็นเป็นชิปบนหน้าทริป */
+    public const GUIDE_LANGUAGES = ['th', 'en', 'zh', 'ja', 'ko'];
+
+    /**
+     * ทัวร์ครึ่งวัน/เดย์ทริปที่ตั้งระยะเวลาเป็นชั่วโมง — "6–8 ชม." ในภาษาของคำขอ
+     * null = ทริปปกติ (หน้าจอพูดเป็น "N วัน" ตามเดิม)
+     */
+    public function durationHoursLabel(): ?string
+    {
+        $min = (int) $this->duration_hours_min;
+        $max = (int) $this->duration_hours_max;
+
+        if ($min <= 0 && $max <= 0) {
+            return null;
+        }
+
+        if ($min <= 0 || $max <= 0 || $min === $max) {
+            return __(':hours ชม.', ['hours' => max($min, $max)]);
+        }
+
+        return __(':min–:max ชม.', ['min' => min($min, $max), 'max' => max($min, $max)]);
+    }
+
+    /** @return array<int, string> รหัสภาษาที่ถูกต้อง เรียงตาม GUIDE_LANGUAGES */
+    public function guideLanguages(): array
+    {
+        $chosen = array_map('strval', (array) ($this->guide_languages ?? []));
+
+        return array_values(array_filter(self::GUIDE_LANGUAGES, fn ($code) => in_array($code, $chosen, true)));
     }
 
     /** ต้องกรอกพาสปอร์ตตอนจอง — ค่าเดิมของทุกทริปต่างประเทศ */

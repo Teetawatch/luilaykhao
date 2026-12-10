@@ -210,8 +210,13 @@
         >
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
+              <!-- ทัวร์ครึ่งวัน: ช่วงเวลารอบ "05:30–13:30" บอกต่างกันชัดกว่า "รอบ 1/รอบ 2" -->
               <span
-                v-if="activeDateSchedules.length > 1"
+                v-if="s.time_label"
+                class="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-dark)] bg-gray-100 px-2 py-0.5 rounded-full shrink-0"
+              ><span class="material-symbols-rounded text-[13px]">schedule</span>{{ s.time_label }}</span>
+              <span
+                v-else-if="activeDateSchedules.length > 1"
                 class="text-[10px] font-black text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full shrink-0"
               >{{ $t('รอบ {v}', { v: idx + 1 }) }}</span>
               <span
@@ -348,9 +353,10 @@ const schedulesByDate = computed(() => {
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(s);
   }
-  // Stable order within a day
+  // ในวันเดียวกัน: รอบที่ตั้งเวลาออกเรียงตามเวลา (รอบเช้าก่อนรอบบ่าย) แล้วค่อยตามลำดับที่สร้าง
   for (const list of map.values()) {
-    list.sort((a, b) => Number(a?.id || 0) - Number(b?.id || 0));
+    list.sort((a, b) => String(a?.departs_at || '9999').localeCompare(String(b?.departs_at || '9999'))
+      || Number(a?.id || 0) - Number(b?.id || 0));
   }
   return map;
 });

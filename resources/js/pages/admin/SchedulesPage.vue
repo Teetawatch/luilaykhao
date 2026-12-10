@@ -369,6 +369,13 @@
                   </p>
                   <p class="sf-help" v-else-if="!form.departs_time">เว้นว่างได้ ระบบจะนับถอยหลังเป็นวันแทนชั่วโมง</p>
                 </div>
+
+                <!-- ทัวร์ครึ่งวัน: ลูกค้าเห็นช่วงเวลา "05:30–13:30" และแยกรอบเช้า/บ่ายในวันเดียวกันได้ -->
+                <div class="form-group" v-if="form.departs_time">
+                  <label>เวลากลับถึง (โดยประมาณ) <span class="sf-optional">ไม่บังคับ</span></label>
+                  <input v-model="form.return_time" type="time" class="sf-time" />
+                  <p class="sf-help">ใส่สำหรับทัวร์ครึ่งวัน/เดย์ทริป — ลูกค้าเห็น "{{ form.departs_time }}–{{ form.return_time || '…' }}"</p>
+                </div>
               </div>
             </section>
 
@@ -416,6 +423,14 @@
                     <span>฿</span>
                     <input v-model.number="form.price_override" type="number" min="0" placeholder="เว้นว่าง = ใช้ราคาทริป" />
                   </div>
+                </div>
+                <div class="form-group">
+                  <label>ขั้นต่ำที่ยอมออกรอบนี้</label>
+                  <div class="sf-affix">
+                    <input v-model.number="form.min_seats" type="number" min="1" :placeholder="`เว้นว่าง = ${globalMinSeatsLabel}`" />
+                    <span>คน</span>
+                  </div>
+                  <p class="sf-help">ต่ำกว่านี้ = รอบ "ยังไม่ครบ" (แจ้งลูกค้า, ขึ้นเรดาร์รอบเสี่ยง) ถึงแล้ว = การันตีออกเดินทาง</p>
                 </div>
                 <div class="form-group" v-if="editing">
                   <label>สถานะรอบ</label>
@@ -1399,6 +1414,10 @@
                 <label>ราคาพิเศษ (฿)</label>
                 <input v-model.number="batchForm.price_override" type="number" min="0" placeholder="ไม่ระบุใช้ราคาทริป" />
               </div>
+              <div class="form-group">
+                <label>ขั้นต่ำที่ยอมออก (คน)</label>
+                <input v-model.number="batchForm.min_seats" type="number" min="1" :placeholder="`เว้นว่าง = ${globalMinSeatsLabel}`" />
+              </div>
               <div class="form-group full-width">
                 <label>เวลาออกรถจริง (ไม่บังคับ — ใช้กับทุกรอบ)</label>
                 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
@@ -1418,6 +1437,11 @@
                     เร็วไปหนึ่งวันเต็ม ถ้าหมายถึงเช้ามืดของวันทริปเอง ให้เอาติ๊กออก
                   </span>
                 </p>
+              </div>
+              <div class="form-group" v-if="batchForm.departs_time">
+                <label>เวลากลับถึง (โดยประมาณ)</label>
+                <input v-model="batchForm.return_time" type="time" style="max-width:140px;" />
+                <p class="text-muted-sm">ทัวร์ครึ่งวันที่มีรอบเช้า/บ่าย: สร้างทีละช่วงเวลา เช่น 05:30–13:30 แล้ว 12:30–18:30</p>
               </div>
             </div>
 
@@ -2593,9 +2617,12 @@ const submitting = ref(false);
 const tripOptions = ref([]);
 const vehicleOptions = ref([]);
 
+// ช่องขั้นต่ำต่อรอบที่เว้นว่าง = ใช้ค่ากลางที่หน้าตั้งค่าระบบ
+const globalMinSeatsLabel = 'ค่ากลางในตั้งค่าระบบ';
+
 const form = reactive({
   trip_id: '', departure_date: '', return_date: '', is_day_trip: false,
-  departs_time: '', departs_night_before: false,
+  departs_time: '', departs_night_before: false, return_time: '', min_seats: null,
   total_seats: 10, transport_type: 'van', vehicle_id: null,
   price_override: null, status: 'open', notify_customers: true,
   deposit_enabled: false, deposit_type: 'amount', deposit_amount: null, deposit_percent: null,
@@ -2775,6 +2802,8 @@ const openForm = (item = null) => {
       is_day_trip: item.departure_date === item.return_date,
       departs_time: item.departs_at ? item.departs_at.slice(11, 16) : '',
       departs_night_before: !!item.departs_at && item.departs_at.slice(0, 10) < item.departure_date,
+      return_time: item.return_time || '',
+      min_seats: item.min_seats ?? null,
       total_seats: item.total_seats,
       transport_type: item.transport_type,
       vehicle_id: item.vehicle?.id || null,
@@ -2803,7 +2832,7 @@ const openForm = (item = null) => {
     Object.assign(form, {
       trip_id: item?.trip_id || '',
       departure_date: '', return_date: '', is_day_trip: false,
-      departs_time: '', departs_night_before: false,
+      departs_time: '', departs_night_before: false, return_time: '', min_seats: null,
       total_seats: 10, transport_type: 'van', vehicle_id: null,
       price_override: null, status: 'open', notify_customers: true,
       deposit_enabled: false, deposit_type: 'amount', deposit_amount: null, deposit_percent: null,
@@ -2825,6 +2854,9 @@ const submitForm = async () => {
     data.departs_at = buildDepartsAt(data.departure_date, data.departs_time, data.departs_night_before);
     delete data.departs_time;
     delete data.departs_night_before;
+    // ไม่มีเวลาออก = ไม่มีช่วงเวลา; ช่องที่ล้างแล้วเป็น '' ต้องส่ง null
+    data.return_time = data.departs_at && data.return_time ? data.return_time : null;
+    data.min_seats = Number(data.min_seats) > 0 ? Number(data.min_seats) : null;
     if (!data.price_override) data.price_override = null;
     if (!data.deposit_enabled) {
       data.deposit_type = null;
@@ -2915,6 +2947,8 @@ const batchForm = reactive({
   is_day_trip: false,
   departs_time: '',
   departs_night_before: false,
+  return_time: '',
+  min_seats: null,
   dates: [{ departure_date: '', return_date: '' }],
   pickups: [],
   join_trip_enabled: false,
@@ -3308,6 +3342,8 @@ const openBatchForm = (presetTripId = '') => {
     is_day_trip: false,
     departs_time: '',
     departs_night_before: false,
+    return_time: '',
+    min_seats: null,
     dates: [{ departure_date: '', return_date: '' }],
     pickups: [],
     join_trip_enabled: false,
@@ -3403,6 +3439,8 @@ const submitBatchForm = async () => {
         price_override: batchForm.price_override || null,
         departure_date: d.departure_date,
         departs_at: buildDepartsAt(d.departure_date, batchForm.departs_time, batchForm.departs_night_before),
+        return_time: batchForm.departs_time && batchForm.return_time ? batchForm.return_time : null,
+        min_seats: Number(batchForm.min_seats) > 0 ? Number(batchForm.min_seats) : null,
         return_date: returnDate,
         status: 'open',
         // ทุกรอบสร้างแบบเงียบ — ถ้าเลือก "แจ้งครั้งเดียว" จะประกาศรวมหลังสร้างครบ
@@ -3744,6 +3782,8 @@ const doCopySchedule = async () => {
         ? buildDepartsAt(copyScheduleForm.departure_date, src.departs_at.slice(11, 16), srcNightBefore)
         : null,
       return_date: copyScheduleForm.return_date,
+      return_time: src.departs_at ? (src.return_time || null) : null,
+      min_seats: src.min_seats ?? null,
       total_seats: src.total_seats,
       transport_type: src.transport_type,
       vehicle_id: src.vehicle?.id || null,

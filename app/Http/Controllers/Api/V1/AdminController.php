@@ -614,6 +614,7 @@ class AdminController extends Controller
             // ข้อมูลเที่ยวบินมักถูกกรอกที่หน้านี้ ไม่ใช่ตอนสร้างรอบ (กว่าจะออกตั๋วจริง
             // ก็เปิดขายไปแล้วหลายสัปดาห์) — กฎเดียวกับตอนสร้าง
             ...StoreScheduleRequest::flightPlanRules(),
+            ...StoreScheduleRequest::slotRules(),
         ]);
 
         // ลูกค้าของรอบนี้กำลังเลือกรอบใหม่อยู่ — เปิดรอบเดิมกลับมาจะมีใบจองสองสถานะ
@@ -1315,7 +1316,7 @@ class AdminController extends Controller
             'waitlist_offered' => $schedule->waitlistEntries()->where('status', 'offered')->count(),
             'departure_status' => $schedule->departureStatus(),
             'seats_to_guarantee' => $schedule->seatsToGuarantee(),
-            'guarantee_min_seats' => TripSchedule::guaranteeMinSeats(),
+            'guarantee_min_seats' => $schedule->guaranteeThreshold(),
             'join_trip_enabled' => (bool) $schedule->join_trip_enabled,
             'join_trip_seats' => $schedule->join_trip_seats !== null ? (int) $schedule->join_trip_seats : null,
             'join_trip_booked_seats' => (int) $schedule->join_trip_booked_seats,

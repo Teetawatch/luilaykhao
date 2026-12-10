@@ -72,6 +72,7 @@ import { computed } from 'vue';
 import SectionTitle from '../SectionTitle.vue';
 import { tripCardImage } from '../../lib/tripImage';
 import { bangkokToday, daysUntil } from '../../lib/bangkokDate';
+import { tripHoursLabel } from '../../lib/tripDuration';
 
 const props = defineProps({
   trips: { type: Array, default: () => [] },
@@ -120,7 +121,7 @@ const rows = computed(() => {
         month: MONTHS[d.getUTCMonth()],
         daysLeft: daysUntil(schedule.departure_date) ?? 99,
         image: tripCardImage(trip),
-        meta: [trip.country_label || trip.location, days > 1 ? $t('{days} วัน {v} คืน', { days, v: days - 1 }) : $t('1 วัน')].filter(Boolean).join(' · '),
+        meta: [trip.country_label || trip.location, tripHoursLabel(trip) || (days > 1 ? $t('{days} วัน {v} คืน', { days, v: days - 1 }) : $t('1 วัน'))].filter(Boolean).join(' · '),
         seatsLeft: seats,
         fillPct: total ? Math.min(100, Math.round(((total - seats) / total) * 100)) : 0,
         price: price ? price.toLocaleString(DATE_LOCALE) : Number(trip.min_price || 0).toLocaleString(DATE_LOCALE),

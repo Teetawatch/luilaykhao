@@ -83,6 +83,7 @@ import { DATE_LOCALE } from '@/i18n';
 import { computed } from 'vue';
 import { useWishlistStore } from '../stores/wishlist';
 import { tripCardImage } from '../lib/tripImage';
+import { tripHoursLabel } from '../lib/tripDuration';
 import { thaiDayMonth } from '../lib/thaiDate';
 import { bangkokToday } from '../lib/bangkokDate';
 import { tripScarcityLevel, tripSeatsLeft } from '../lib/scheduleHelpers';
@@ -103,6 +104,8 @@ const typeLabel = computed(() => TYPE_LABELS[props.trip.type] || props.trip.type
 const fmt = (n) => Number(n || 0).toLocaleString(DATE_LOCALE);
 
 const durationLabel = computed(() => {
+  const hours = tripHoursLabel(props.trip);
+  if (hours) return hours;
   const d = Number(props.trip.duration_days) || 1;
   return d > 1 ? $t('{d} วัน {v} คืน', { d, v: d - 1 }) : $t('1 วัน');
 });

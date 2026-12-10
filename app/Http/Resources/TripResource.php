@@ -118,6 +118,13 @@ class TripResource extends JsonResource
             'description' => $trip->tr('description'),
             'difficulty' => $this->difficulty,
             'duration_days' => $this->duration_days,
+            // ทัวร์ครึ่งวัน: ระยะเวลาเป็นชั่วโมง — ตั้งไว้เมื่อไหร่หน้าจอใช้ duration_hours_label
+            // ("6–8 ชม." ในภาษาของคำขอ) แทน "1 วัน" ทุกที่ (null = ทริปปกติ)
+            'duration_hours_min' => $this->duration_hours_min,
+            'duration_hours_max' => $this->duration_hours_max,
+            'duration_hours_label' => $this->resource->durationHoursLabel(),
+            // ภาษาที่ไกด์พูดได้ (รหัส th/en/zh/ja/ko) — ว่าง = ไม่ระบุ ไม่ต้องแสดง
+            'guide_languages' => $this->resource->guideLanguages(),
             'distance_km' => $this->distance_km !== null ? (float) $this->distance_km : null,
             'elevation_gain_m' => $this->elevation_gain_m,
             // เหรียญพิชิต — ค่าที่แอดมินกรอกไว้ดิบ ๆ (ฟอร์มแก้ทริปอ่านกลับ) กับ

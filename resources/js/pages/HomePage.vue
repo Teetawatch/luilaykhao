@@ -504,6 +504,7 @@ import { licenceNo } from '../lib/licence';
 import { bangkokToday } from '../lib/bangkokDate';
 import { thaiDayMonth } from '../lib/thaiDate';
 import { bookableSeats } from '../lib/scheduleHelpers';
+import { tripHoursLabel } from '../lib/tripDuration';
 
 
 // รูปสำรอง — ใช้เฉพาะตอนแอดมินยังไม่ได้ตั้งสไลด์เลย
@@ -636,6 +637,8 @@ const MIN_PROOF_REVIEWS = 5;
 const DIFFICULTY_LABELS = { easy: $t('ระดับง่าย'), medium: $t('ระดับปานกลาง'), hard: $t('ระดับท้าทาย') };
 
 function tripDaysLabel(trip) {
+  const hours = tripHoursLabel(trip);
+  if (hours) return hours;
   const days = Number(trip.duration_days) || 1;
   return days > 1 ? $t('{days} วัน {v} คืน', { days, v: days - 1 }) : $t('ไปเช้าเย็นกลับ');
 }

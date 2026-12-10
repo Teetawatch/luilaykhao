@@ -53,6 +53,19 @@ class StoreScheduleRequest extends FormRequest
             'flash_sale_starts_at' => ['nullable', 'date'],
             'flash_sale_ends_at' => ['nullable', 'date', 'after:now', 'after:flash_sale_starts_at'],
             ...self::flightPlanRules(),
+            ...self::slotRules(),
+        ];
+    }
+
+    /**
+     * ทัวร์ครึ่งวัน: ขั้นต่ำที่ยอมออกรอบนี้ (ว่าง = ค่ากลางในตั้งค่าระบบ) และเวลากลับถึง
+     * — ใช้ทั้งตอนสร้างและแก้รอบ (AdminController::updateSchedule) กฎต้องตรงกัน
+     */
+    public static function slotRules(): array
+    {
+        return [
+            'min_seats' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'return_time' => ['nullable', 'date_format:H:i'],
         ];
     }
 

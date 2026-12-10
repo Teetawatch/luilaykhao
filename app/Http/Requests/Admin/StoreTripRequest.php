@@ -44,6 +44,17 @@ class StoreTripRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'duration_days' => ['required', 'integer', 'min:1'],
+            // ทัวร์ครึ่งวัน/เดย์ทริป — ระยะเวลาเป็นชั่วโมง ("6–8 ชม.") ว่าง = ทริปปกติ
+            'duration_hours_min' => ['nullable', 'integer', 'min:1', 'max:24'],
+            // ห้ามน้อยกว่า "ตั้งแต่" — เทียบเฉพาะตอนกรอกทั้งสองช่อง (gte ล้มเมื่ออีกช่องว่าง)
+            'duration_hours_max' => ['nullable', 'integer', 'min:1', 'max:24', function (string $attribute, mixed $value, \Closure $fail) {
+                $min = $this->input('duration_hours_min');
+                if ($value !== null && is_numeric($min) && (int) $value < (int) $min) {
+                    $fail('ชั่วโมง "ถึง" ต้องไม่น้อยกว่า "ตั้งแต่"');
+                }
+            }],
+            'guide_languages' => ['nullable', 'array'],
+            'guide_languages.*' => ['string', Rule::in(Trip::GUIDE_LANGUAGES)],
             'distance_km' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'elevation_gain_m' => ['nullable', 'integer', 'min:0', 'max:99999'],
             // เหรียญพิชิต — เว้นว่างทุกช่องได้ ระบบเดาค่าให้ (ดู MedalDesign)

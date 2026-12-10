@@ -50,9 +50,10 @@ class AtRiskScheduleService
         private ChatRoomEventService $chatEvents,
     ) {}
 
-    public function minSeats(): int
+    /** ขั้นต่ำของรอบนั้น (min_seats ของรอบ หรือค่ากลาง) — ไม่ส่งรอบ = ค่ากลาง */
+    public function minSeats(?TripSchedule $schedule = null): int
     {
-        return TripSchedule::underfilledMinSeats();
+        return $schedule?->underfilledThreshold() ?? TripSchedule::underfilledMinSeats();
     }
 
     /**
@@ -154,7 +155,6 @@ class AtRiskScheduleService
     public function atRisk(?int $windowDays = null): Collection
     {
         $window = $windowDays ?? self::WINDOW_DAYS;
-        $minSeats = $this->minSeats();
         $today = Carbon::now('Asia/Bangkok')->startOfDay();
 
         $schedules = TripSchedule::query()
@@ -165,7 +165,7 @@ class AtRiskScheduleService
             ->whereDate('departure_date', '<=', $today->copy()->addDays($window)->toDateString())
             ->where('status', '!=', 'cancelled')
             ->where('is_charter', false)
-            ->where('booked_seats', '<', $minSeats)
+            ->belowUnderfilledMinimum()
             ->orderBy('departure_date')
             ->get();
 
@@ -176,7 +176,7 @@ class AtRiskScheduleService
         $context = $this->contextFor($schedules);
 
         return $schedules
-            ->map(fn (TripSchedule $s) => $this->row($s, $minSeats, $today, $context))
+            ->map(fn (TripSchedule $s) => $this->row($s, $this->minSeats($s), $today, $context))
             // รอบที่มีคนจองแล้วมาก่อนเสมอ — มีลูกค้าที่ต้องได้คำตอบ
             // จากนั้นเรียงตามเวลาที่เหลือ
             ->sortBy(fn (array $row) => [$row['booked_seats'] > 0 ? 0 : 1, $row['days_left']])
@@ -201,7 +201,7 @@ class AtRiskScheduleService
             throw new \Exception('รอบนี้ถูกยกเลิกไปแล้ว');
         }
 
-        $seatsNeeded = max(0, $this->minSeats() - (int) $schedule->booked_seats);
+        $seatsNeeded = max(0, $this->minSeats($schedule) - (int) $schedule->booked_seats);
 
         if ($seatsNeeded === 0) {
             throw new \Exception('รอบนี้ครบจำนวนออกเดินทางแล้ว');
@@ -263,7 +263,7 @@ class AtRiskScheduleService
             Str::limit(trim((string) $schedule->trip?->title), 45, ''),
             ThaiDate::short($schedule->departure_date),
             (int) $schedule->booked_seats,
-            $this->minSeats(),
+            $this->minSeats($schedule),
             $this->daysLeft($schedule) <= $daysBefore
                 ? " เราได้ส่งอีเมลแจ้งไปแล้วเมื่อ {$daysBefore} วันก่อนเดินทาง"
                 : '',
@@ -326,7 +326,7 @@ class AtRiskScheduleService
             throw new \Exception('รอบเหมาคันออกเดินทางแน่นอนอยู่แล้ว ไม่ต้องแจ้งเรื่องคนไม่ครบ');
         }
 
-        if ((int) $schedule->booked_seats >= $this->minSeats()) {
+        if ((int) $schedule->booked_seats >= $this->minSeats($schedule)) {
             throw new \Exception('รอบนี้ครบจำนวนออกเดินทางแล้ว');
         }
 
@@ -498,7 +498,7 @@ class AtRiskScheduleService
                     'booked_seats' => (int) $sibling->booked_seats,
                     'seats_free' => (int) $sibling->total_seats - (int) $sibling->booked_seats,
                     // ย้ายมารวมกันแล้วรอบปลายทางจะครบขั้นต่ำเลยไหม
-                    'reaches_minimum' => ((int) $sibling->booked_seats + (int) $schedule->booked_seats) >= $this->minSeats(),
+                    'reaches_minimum' => ((int) $sibling->booked_seats + (int) $schedule->booked_seats) >= $this->minSeats($sibling),
                 ])
                 ->values()
                 ->all();

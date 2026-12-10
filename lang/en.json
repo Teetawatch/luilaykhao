@@ -1766,5 +1766,7 @@
     "ตอนนี้ยังไม่มีทีมงานที่รับสายในแอปได้ — ลองพิมพ์แชทหรือโทรเบอร์ปกติแทน": "No team member can take in-app calls right now — send a message or use a regular phone call instead.",
     "ทีมงานคนอื่นรับสายนี้ไปแล้ว": "Another team member has already answered this call.",
     "ทีมงานของรอบ": "Trip team",
-    ":name โทรหาทีมงาน · :trip": ":name called the team · :trip"
+    ":name โทรหาทีมงาน · :trip": ":name called the team · :trip",
+    ":hours ชม.": ":hours hr",
+    ":min–:max ชม.": ":min–:max hr"
 }

@@ -544,7 +544,11 @@ class SeoMeta
             $data['itinerary'] = ['@type' => 'Place', 'name' => $trip->tr('location')];
         }
 
-        if ($trip->duration_days) {
+        $hours = max((int) $trip->duration_hours_min, (int) $trip->duration_hours_max);
+        if ($hours > 0) {
+            // ทัวร์ครึ่งวัน — ตรงกับ tripIsoDuration() ของ SPA
+            $data['duration'] = 'PT'.$hours.'H';
+        } elseif ($trip->duration_days) {
             $data['duration'] = 'P'.$trip->duration_days.'D';
         }
 

@@ -92,6 +92,10 @@ class TripScheduleResource extends JsonResource
             'has_departed' => $this->hasDeparted(),
             'early_departure_label' => $this->earlyDepartureLabelThai(),
             'return_date' => $this->return_date?->toDateString(),
+            // เวลากลับถึงโดยประมาณ "13:30" (เวลาไทย) + ช่วงเวลารอบ "05:30–13:30"
+            // สำหรับทัวร์ครึ่งวันที่มีหลายรอบในวันเดียว — null เมื่อไม่ได้ตั้งเวลาออก
+            'return_time' => $this->return_time,
+            'time_label' => $this->timeRangeLabel(),
             'review_available_at' => ($this->return_date || $this->departure_date)
                 ? $this->reviewAvailableAt()->toISOString()
                 : null,
@@ -108,7 +112,9 @@ class TripScheduleResource extends JsonResource
             // "ขาดอีก X ที่นั่ง" ได้เองโดยไม่ต้อง hardcode
             'departure_status' => $this->departureStatus(),
             'seats_to_guarantee' => $this->seatsToGuarantee(),
-            'guarantee_min_seats' => TripSchedule::guaranteeMinSeats(),
+            'guarantee_min_seats' => $this->guaranteeThreshold(),
+            // ขั้นต่ำที่ตั้งเฉพาะรอบนี้ (null = ใช้ค่ากลาง) — ฟอร์มแอดมินอ่านกลับ
+            'min_seats' => $this->min_seats,
             'almost_ready_min_seats' => TripSchedule::ALMOST_READY_MIN_SEATS,
             'active_bookings_count' => $this->when(
                 isset($this->active_bookings_count),

@@ -89,7 +89,7 @@
               </span>
               <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
               <span class="flex items-center gap-1.5">
-                <span class="material-symbols-rounded text-[19px]">schedule</span>{{ $t('{duration_days} วัน', { duration_days: trip.duration_days }) }}
+                <span class="material-symbols-rounded text-[19px]">schedule</span>{{ tripDurationLabel(trip) }}
               </span>
               <template v-if="trip.meals">
                 <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
@@ -1204,7 +1204,16 @@
                   </div>
                   <div>
                     <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ระยะเวลา') }}</p>
-                    <p class="font-extrabold text-[var(--color-text-dark)]">{{ $t('{duration_days} วัน', { duration_days: trip.duration_days }) }}</p>
+                    <p class="font-extrabold text-[var(--color-text-dark)]">{{ tripDurationLabel(trip) }}</p>
+                  </div>
+                </div>
+                <div v-if="guideLanguages.length" class="flex items-center gap-4 text-base">
+                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">translate</span>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ไกด์พูดภาษา') }}</p>
+                    <p class="font-extrabold text-[var(--color-text-dark)]">{{ guideLanguages.join(' · ') }}</p>
                   </div>
                 </div>
                 <div v-if="trip.meals" class="flex items-center gap-4 text-base">
@@ -2085,6 +2094,7 @@ import {
   getSortedPickupPoints,
 } from '../lib/scheduleHelpers';
 import { thaiShort } from '../lib/thaiDate';
+import { tripDurationLabel, tripHoursLabel, tripIsoDuration, guideLanguageLabels } from '../lib/tripDuration';
 
 const route = useRoute();
 // ปุ่ม Translate ใต้รีวิว (หน้าอังกฤษเท่านั้น)
@@ -2186,7 +2196,8 @@ useHead({
           }
         };
         if (t.location) data.itinerary = { '@type': 'Place', name: t.location };
-        if (t.duration_days) data.duration = `P${t.duration_days}D`;
+        const isoDuration = tripIsoDuration(t);
+        if (isoDuration) data.duration = isoDuration;
         if (t.rating && Number(t.review_count) > 0) {
           data.aggregateRating = {
             '@type': 'AggregateRating',
@@ -2342,6 +2353,8 @@ const seatMapPreviewData = ref(null);
 const seatMapPreviewLoading = ref(false);
 
 const isTrekking = computed(() => trip.value?.type === 'trekking');
+// ภาษาที่ไกด์พูดได้ (แอดมินติ๊กไว้) — ว่าง = ไม่แสดงแถวนี้
+const guideLanguages = computed(() => guideLanguageLabels(trip.value));
 const selectedModalRegion = ref(null);
 
 const modalSchedules = computed(() => {
@@ -2557,7 +2570,9 @@ const routeFacts = computed(() => {
     });
   }
 
-  if (t.duration_days) {
+  if (tripHoursLabel(t)) {
+    facts.push({ icon: 'schedule', label: $t('ระยะเวลา'), value: tripHoursLabel(t), unit: '' });
+  } else if (t.duration_days) {
     facts.push({
       icon: 'schedule',
       label: $t('ระยะเวลา'),

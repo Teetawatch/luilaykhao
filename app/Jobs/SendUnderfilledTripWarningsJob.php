@@ -45,7 +45,6 @@ class SendUnderfilledTripWarningsJob implements ShouldQueue
     public function handle(MailService $mailService, SmsService $smsService, ChatRoomEventService $chatEvents): void
     {
         $totals = ['schedules' => 0, 'bookings' => 0, 'first_warnings' => 0];
-        $minSeats = TripSchedule::underfilledMinSeats();
         $today = now('Asia/Bangkok')->startOfDay();
 
         foreach (range(self::DAYS_BEFORE, self::LAST_DAYS_BEFORE) as $daysLeft) {
@@ -56,13 +55,15 @@ class SendUnderfilledTripWarningsJob implements ShouldQueue
                 ->where('is_charter', false)
                 // ทีมงานยืนยันแล้วว่าออกแม้คนไม่ครบ — ห้ามบอกลูกค้าว่ารอบอาจไม่ได้ไป
                 ->whereNull('departure_confirmed_at')
-                ->where('booked_seats', '<', $minSeats)
+                // ขั้นต่ำของแต่ละรอบ (min_seats) หรือค่ากลาง
+                ->belowUnderfilledMinimum()
                 ->where('booked_seats', '>', 0)
                 ->with('trip')
                 ->get();
 
             foreach ($schedules as $schedule) {
                 $totals['schedules']++;
+                $minSeats = $schedule->underfilledThreshold();
 
                 // ลูกค้าหลายคนเปิดห้องแชทบ่อยกว่าอีเมล — บอกในห้องด้วย (ครั้งเดียวต่อรอบ)
                 $chatEvents->roundUnderfilled($schedule, (int) $schedule->booked_seats, $minSeats);
