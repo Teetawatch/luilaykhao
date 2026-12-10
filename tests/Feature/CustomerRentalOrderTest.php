@@ -250,6 +250,12 @@ class CustomerRentalOrderTest extends TestCase
         $this->assertNotNull($order->paid_at);
         // admin ที่เป็นคนจัดของด้วยได้แจ้งเตือนครั้งเดียว
         $this->assertSame(1, SmartNotification::where('user_id', $admin->id)->where('type', 'rental_order_paid')->count());
+        // บอกให้รู้เลยว่าทริปไหน และพาไปเปิดใบเตรียมของรอบนั้นได้
+        $notice = SmartNotification::where('user_id', $admin->id)->where('type', 'rental_order_paid')->first();
+        $this->assertStringContainsString('Rental Trip', $notice->body);
+        $this->assertStringContainsString($booking->booking_ref, $notice->body);
+        $this->assertSame($order->id, (int) $notice->data['rental_order_id']);
+        $this->assertSame($booking->schedule_id, (int) $notice->data['schedule_id']);
 
         // จ่ายแล้วยกเลิกเองไม่ได้
         $this->actingAs($booking->user, 'sanctum')

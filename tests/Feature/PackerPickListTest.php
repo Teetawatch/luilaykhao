@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\BookingPassenger;
+use App\Models\BookingRentalOrder;
+use App\Models\SchedulePickupPoint;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
@@ -128,6 +131,144 @@ class PackerPickListTest extends TestCase
         $this->assertSame([$upcoming->id], array_column($schedules, 'id'));
         $this->assertSame(1, $schedules[0]['bookings_with_rentals']);
         $this->assertArrayNotHasKey('rentals_revenue', $schedules[0]);
+    }
+
+    public function test_past_rounds_stay_reachable_newest_first_in_pages(): void
+    {
+        $upcoming = $this->makeSchedule(2);
+        $this->bookWithRentals($upcoming, [
+            ['name' => 'ถุงนอน', 'quantity' => 1, 'unit_price' => 200, 'total_price' => 200],
+        ]);
+        $pastIds = [];
+        foreach ([-1, -10, -30] as $days) {
+            $schedule = $this->makeSchedule($days);
+            $this->bookWithRentals($schedule, [
+                ['name' => 'ถุงนอน', 'quantity' => 1, 'unit_price' => 200, 'total_price' => 200],
+            ]);
+            $pastIds[] = $schedule->id;
+        }
+
+        $packer = $this->packer();
+
+        $page = $this->actingAs($packer, 'sanctum')
+            ->getJson('/api/v1/packing/schedules?scope=past')
+            ->assertOk()
+            ->json('data');
+
+        // ล่าสุดก่อน และรอบที่ยังไม่ออกไม่ปนมา
+        $this->assertSame($pastIds, array_column($page['schedules'], 'id'));
+        $this->assertTrue($page['schedules'][0]['is_past']);
+        $this->assertFalse($page['has_more']);
+        $this->assertArrayNotHasKey('rentals_revenue', $page['schedules'][0]);
+
+        // ใบเตรียมของของรอบที่ผ่านไปแล้วยังเปิดได้
+        $this->actingAs($packer, 'sanctum')
+            ->getJson("/api/v1/packing/schedules/{$pastIds[0]}")
+            ->assertOk()
+            ->assertJsonPath('data.schedule.is_past', true);
+
+        $this->actingAs($packer, 'sanctum')
+            ->getJson('/api/v1/packing/schedules?scope=nope')
+            ->assertUnprocessable();
+    }
+
+    public function test_the_past_list_pages_twenty_rounds_at_a_time(): void
+    {
+        for ($i = 1; $i <= 21; $i++) {
+            $schedule = $this->makeSchedule(-$i);
+            $this->bookWithRentals($schedule, [
+                ['name' => 'ถุงนอน', 'quantity' => 1, 'unit_price' => 200, 'total_price' => 200],
+            ]);
+        }
+
+        $packer = $this->packer();
+        $first = $this->actingAs($packer, 'sanctum')
+            ->getJson('/api/v1/packing/schedules?scope=past&page=1')
+            ->json('data');
+        $second = $this->actingAs($packer, 'sanctum')
+            ->getJson('/api/v1/packing/schedules?scope=past&page=2')
+            ->json('data');
+
+        $this->assertCount(20, $first['schedules']);
+        $this->assertTrue($first['has_more']);
+        $this->assertCount(1, $second['schedules']);
+        $this->assertFalse($second['has_more']);
+    }
+
+    public function test_rentals_added_after_booking_show_which_trip_booking_and_items(): void
+    {
+        $schedule = $this->makeSchedule(4);
+        $booking = $this->bookWithRentals($schedule, [
+            ['name' => 'ถุงนอน', 'quantity' => 1, 'unit_price' => 200, 'total_price' => 200],
+        ]);
+        $point = SchedulePickupPoint::create([
+            'schedule_id' => $schedule->id,
+            'region' => 'bangkok',
+            'region_label' => 'กรุงเทพฯ',
+            'pickup_location' => 'BTS หมอชิต',
+            'price' => 0,
+        ]);
+        $booking->update(['pickup_point_id' => $point->id]);
+        BookingPassenger::create(['booking_id' => $booking->id, 'first_name' => 'ก', 'last_name' => 'ข']);
+        BookingPassenger::create(['booking_id' => $booking->id, 'first_name' => 'ค', 'last_name' => 'ง']);
+
+        // ลูกค้าสั่งชุดเต็นท์เพิ่มทีหลัง (รวมเข้าใบจองแล้ว) + ก้อนที่ยกเลิกไปแล้วต้องไม่โผล่
+        $booking->update([
+            'selected_rentals' => [
+                ['name' => 'ถุงนอน', 'quantity' => 1, 'unit_price' => 200, 'total_price' => 200],
+                ['name' => 'ชุดเต็นท์', 'quantity' => 1, 'unit_price' => 700, 'total_price' => 700],
+            ],
+            'rentals_total' => 900,
+        ]);
+        $lot = BookingRentalOrder::create([
+            'booking_id' => $booking->id,
+            'user_id' => $booking->user_id,
+            'items' => [['name' => 'ชุดเต็นท์', 'quantity' => 1, 'unit_price' => 700, 'total_price' => 700]],
+            'amount' => 700,
+            'status' => BookingRentalOrder::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+        BookingRentalOrder::create([
+            'booking_id' => $booking->id,
+            'user_id' => $booking->user_id,
+            'items' => [['name' => 'ถุงนอน', 'quantity' => 3, 'unit_price' => 200, 'total_price' => 600]],
+            'amount' => 600,
+            'status' => BookingRentalOrder::STATUS_CANCELLED,
+            'cancelled_at' => now(),
+        ]);
+
+        $packer = $this->packer();
+
+        $row = $this->actingAs($packer, 'sanctum')
+            ->getJson('/api/v1/packing/schedules')
+            ->json('data.schedules.0');
+        $this->assertSame(1, $row['rental_orders']);
+        $this->assertNotNull($row['last_rental_order_at']);
+
+        $data = $this->actingAs($packer, 'sanctum')
+            ->getJson("/api/v1/packing/schedules/{$schedule->id}")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('ดอยม่อนจอง', $data['schedule']['trip_title']);
+        $this->assertSame('เชียงใหม่', $data['schedule']['trip_location']);
+
+        $card = $data['bookings'][0];
+        $this->assertSame(2, $card['travellers']);
+        $this->assertSame('กรุงเทพฯ · BTS หมอชิต', $card['pickup']);
+        $this->assertNotNull($card['booked_at']);
+        $this->assertCount(1, $card['additions']);
+        $this->assertSame($lot->id, $card['additions'][0]['id']);
+        $this->assertSame('paid', $card['additions'][0]['status']);
+        $this->assertSame('ชุดเต็นท์', $card['additions'][0]['items'][0]['name']);
+        $this->assertCount(2, $card['additions'][0]['items'][0]['parts']);
+        $this->assertArrayNotHasKey('amount', $card['additions'][0]);
+
+        // รวมทั้งรอบไว้บนหัวใบ พร้อมบอกว่าเป็นของใคร
+        $this->assertCount(1, $data['additions']);
+        $this->assertSame($booking->booking_ref, $data['additions'][0]['booking_ref']);
+        $this->assertSame('สมชาย', $data['additions'][0]['customer_name']);
+        $this->assertArrayNotHasKey('amount', $data['additions'][0]);
     }
 
     public function test_only_packers_and_the_back_office_may_open_the_pick_list(): void

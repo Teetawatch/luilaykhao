@@ -445,12 +445,21 @@ class RentalOrderService
         $summary = collect($order->items ?? [])
             ->map(fn (array $item) => ($item['name'] ?? '').' ×'.(int) ($item['quantity'] ?? 0))
             ->implode(', ');
-        $round = $schedule?->departure_date ? ' รอบ '.ThaiDate::short($schedule->departure_date) : '';
+        // คนจัดของต้องรู้จากตัวแจ้งเตือนเลยว่า "ทริปไหน รอบไหน ของใคร" — เลขใบจอง
+        // อย่างเดียวต้องไปเปิดหาต่ออีกที
+        $tripTitle = $schedule?->trip?->title;
+        $round = $schedule?->departure_date ? 'รอบ '.ThaiDate::short($schedule->departure_date) : '';
+        $where = trim(implode(' · ', array_filter([$tripTitle, $round])));
+        $customer = $booking?->user?->name;
         $title = 'ลูกค้าเช่าอุปกรณ์เพิ่ม';
-        $body = "{$booking?->booking_ref}{$round}: {$summary} (ชำระแล้ว)";
+        $body = ($where !== '' ? $where."\n" : '')
+            .trim("{$booking?->booking_ref} ".($customer ? "({$customer}) " : '')).": {$summary} (ชำระแล้ว)";
         $data = [
             'booking_ref' => $booking?->booking_ref,
             'schedule_id' => $schedule?->id,
+            'rental_order_id' => $order->id,
+            'trip_title' => $tripTitle,
+            'departure_date' => $schedule?->departure_date?->toDateString(),
             'route' => 'admin.bookings',
         ];
 

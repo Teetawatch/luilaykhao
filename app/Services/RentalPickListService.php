@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\BookingRentalOrder;
 use App\Models\TripSchedule;
 use App\Support\ThaiDate;
 use App\Support\TripRentalItems;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,24 +37,80 @@ class RentalPickListService
     public function schedules(bool $includePast = false): array
     {
         $today = now('Asia/Bangkok')->toDateString();
+        $rentalTotals = $this->rentalTotals();
 
-        $rentalTotals = Booking::query()
+        if ($rentalTotals->isEmpty()) {
+            return [];
+        }
+
+        $schedules = TripSchedule::with('trip')
+            ->whereIn('id', $rentalTotals->keys())
+            ->when(! $includePast, fn ($q) => $q->whereDate('departure_date', '>=', $today))
+            ->orderBy('departure_date')
+            ->get();
+
+        return $this->rows($schedules, $rentalTotals);
+    }
+
+    /**
+     * รายการรอบของคนจัดของ — `upcoming` คือรอบที่ยังไม่ออก (ใกล้สุดก่อน, ทั้งหมด)
+     * `past` คือรอบที่ออกไปแล้ว ล่าสุดก่อน แบ่งหน้า — เดิมรอบหายไปทันทีที่พ้นวัน
+     * คนจัดของเลยย้อนดูไม่ได้ว่ารอบที่แล้วจัดอะไรไป ตอนของกลับมาไม่ครบ
+     *
+     * @return array{schedules: array<int, array<string, mixed>>, has_more: bool}
+     */
+    public function packerSchedules(string $scope = 'upcoming', int $page = 1, int $perPage = 20): array
+    {
+        $today = now('Asia/Bangkok')->toDateString();
+        $rentalTotals = $this->rentalTotals();
+
+        if ($rentalTotals->isEmpty()) {
+            return ['schedules' => [], 'has_more' => false];
+        }
+
+        $query = TripSchedule::with('trip')->whereIn('id', $rentalTotals->keys());
+
+        if ($scope !== 'past') {
+            $schedules = $query->whereDate('departure_date', '>=', $today)
+                ->orderBy('departure_date')
+                ->orderBy('id')
+                ->get();
+
+            return ['schedules' => $this->packerRows($schedules, $rentalTotals), 'has_more' => false];
+        }
+
+        $page = max(1, $page);
+        $schedules = $query->whereDate('departure_date', '<', $today)
+            ->orderByDesc('departure_date')
+            ->orderByDesc('id')
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage + 1)
+            ->get();
+
+        return [
+            'schedules' => $this->packerRows($schedules->take($perPage), $rentalTotals),
+            'has_more' => $schedules->count() > $perPage,
+        ];
+    }
+
+    /** ใบจองที่เช่าอุปกรณ์ ต่อรอบ — ตัวนับเดียวกับใบเตรียมของ */
+    private function rentalTotals(): Collection
+    {
+        return Booking::query()
             ->whereIn('status', self::LIVE_STATUSES)
             ->where('rentals_total', '>', 0)
             ->selectRaw('schedule_id, COUNT(*) as bookings, SUM(rentals_total) as revenue')
             ->groupBy('schedule_id')
             ->get()
             ->keyBy('schedule_id');
+    }
 
-        if ($rentalTotals->isEmpty()) {
-            return [];
-        }
+    /** @return array<int, array<string, mixed>> */
+    private function rows(Collection $schedules, Collection $rentalTotals): array
+    {
+        $today = now('Asia/Bangkok')->toDateString();
 
-        return TripSchedule::with('trip')
-            ->whereIn('id', $rentalTotals->keys())
-            ->when(! $includePast, fn ($q) => $q->whereDate('departure_date', '>=', $today))
-            ->orderBy('departure_date')
-            ->get()
+        return $schedules
             ->map(fn (TripSchedule $s) => [
                 'id' => $s->id,
                 'trip_title' => $s->trip?->title,
@@ -64,6 +122,36 @@ class RentalPickListService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * แถวฉบับคนจัดของ: ไม่มีรายได้ แต่บอกว่ารอบนี้มีคนเช่าเพิ่มหลังจองกี่ครั้ง
+     * ล่าสุดเมื่อไร — ของที่สั่งหลังจัดถุงไปแล้วต้องเห็นได้จากหน้ารายการเลย
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function packerRows(Collection $schedules, Collection $rentalTotals): array
+    {
+        $additions = $schedules->isEmpty() ? collect() : BookingRentalOrder::query()
+            ->join('bookings', 'bookings.id', '=', 'booking_rental_orders.booking_id')
+            ->whereIn('bookings.schedule_id', $schedules->pluck('id'))
+            ->whereIn('bookings.status', self::LIVE_STATUSES)
+            ->where('booking_rental_orders.status', '!=', BookingRentalOrder::STATUS_CANCELLED)
+            ->selectRaw('bookings.schedule_id, COUNT(*) as lots, MAX(booking_rental_orders.created_at) as last_at')
+            ->groupBy('bookings.schedule_id')
+            ->get()
+            ->keyBy('schedule_id');
+
+        return array_map(function (array $row) use ($additions) {
+            unset($row['rentals_revenue']);
+            $added = $additions[$row['id']] ?? null;
+            $row['rental_orders'] = (int) ($added->lots ?? 0);
+            $row['last_rental_order_at'] = $added?->last_at
+                ? Carbon::parse($added->last_at)->toIso8601String()
+                : null;
+
+            return $row;
+        }, $this->rows($schedules, $rentalTotals));
     }
 
     /**
@@ -82,11 +170,22 @@ class RentalPickListService
             'booking_ref' => $booking['booking_ref'],
             'customer_name' => $booking['customer_name'],
             'status' => $booking['status'],
+            'booked_at' => $booking['booked_at'],
+            'travellers' => $booking['travellers'],
+            'pickup' => $booking['pickup'],
             'items' => array_map(
                 fn (array $line) => Arr::except($line, ['unit_price', 'total_price']),
                 $booking['items'],
             ),
+            'additions' => array_map(
+                fn (array $lot) => Arr::except($lot, ['amount']),
+                $booking['additions'],
+            ),
         ], $data['bookings']);
+        $data['additions'] = array_map(
+            fn (array $lot) => Arr::except($lot, ['amount']),
+            $data['additions'],
+        );
         unset($data['totals']['revenue']);
 
         return $data;
@@ -94,7 +193,14 @@ class RentalPickListService
 
     public function forSchedule(TripSchedule $schedule): array
     {
-        $bookings = Booking::with('user')
+        $bookings = Booking::with([
+            'user',
+            'pickupPoint',
+            'rentalOrders' => fn ($q) => $q
+                ->where('status', '!=', BookingRentalOrder::STATUS_CANCELLED)
+                ->orderBy('created_at'),
+        ])
+            ->withCount('passengers')
             ->where('schedule_id', $schedule->id)
             ->whereIn('status', self::LIVE_STATUSES)
             ->where('rentals_total', '>', 0)
@@ -106,9 +212,10 @@ class RentalPickListService
         $items = [];      // รวมตามรายการที่ลูกค้าเช่า
         $picking = [];    // รวมตามชิ้นที่ต้องหยิบจริง
         $perBooking = [];
+        $additions = [];  // ของที่ลูกค้าสั่งเช่าเพิ่มหลังจอง ทั้งรอบ
 
         foreach ($bookings as $booking) {
-            $lines = $this->linesOf($booking, $catalog);
+            $lines = $this->linesOf($booking->selected_rentals ?? [], $catalog);
 
             if ($lines->isEmpty()) {
                 continue;
@@ -152,13 +259,30 @@ class RentalPickListService
                 }
             }
 
+            $customerName = $booking->user?->name ?? 'ลูกค้า';
+            $lots = $booking->rentalOrders
+                ->map(fn (BookingRentalOrder $order) => $this->lotOf($order, $catalog))
+                ->filter(fn (array $lot) => $lot['items'] !== [])
+                ->values();
+
+            foreach ($lots as $lot) {
+                $additions[] = $lot + [
+                    'booking_ref' => $booking->booking_ref,
+                    'customer_name' => $customerName,
+                ];
+            }
+
             $perBooking[] = [
                 'booking_ref' => $booking->booking_ref,
-                'customer_name' => $booking->user?->name ?? 'ลูกค้า',
+                'customer_name' => $customerName,
                 'phone' => $booking->user?->phone,
                 'status' => $booking->status,
+                'booked_at' => $booking->created_at?->toIso8601String(),
+                'travellers' => (int) $booking->passengers_count,
+                'pickup' => $this->pickupLabel($booking),
                 'rentals_total' => (float) $booking->rentals_total,
                 'items' => $lines->values()->all(),
+                'additions' => $lots->all(),
             ];
         }
 
@@ -189,13 +313,21 @@ class RentalPickListService
             ->sortByDesc('quantity')
             ->values();
 
+        // ล่าสุดก่อน — คนจัดของอยากรู้ว่า "มีอะไรมาใหม่" ตั้งแต่จัดรอบที่แล้ว
+        usort($additions, fn (array $a, array $b) => strcmp((string) $b['ordered_at'], (string) $a['ordered_at']));
+
         return [
             'schedule' => [
                 'id' => $schedule->id,
                 'trip_title' => $schedule->trip?->title,
+                'trip_location' => $schedule->trip?->location,
                 'departure_date' => $schedule->departure_date?->toDateString(),
                 'departure_date_thai' => ThaiDate::full($schedule->departure_date),
+                'return_date' => $schedule->return_date?->toDateString(),
+                'return_date_thai' => $schedule->return_date ? ThaiDate::full($schedule->return_date) : null,
+                'is_past' => $schedule->departure_date?->toDateString() < now('Asia/Bangkok')->toDateString(),
             ],
+            'additions' => $additions,
             'items' => $items->all(),
             'picking' => $picking->all(),
             'bookings' => $perBooking,
@@ -208,6 +340,43 @@ class RentalPickListService
                 'picking_lines' => $picking->count(),
             ],
         ];
+    }
+
+    /**
+     * ของหนึ่งก้อนที่ลูกค้าสั่งเช่าเพิ่มเองหลังจอง — ชื่อเทียบแคตตาล็อกวันนี้แบบเดียว
+     * กับบรรทัดในใบจอง ก้อนที่ยังไม่จ่ายก็นับด้วย เพราะถูกรวมเข้าใบจองตั้งแต่ตอนสั่ง
+     * (ไม่จ่ายภายในกำหนดจะถูกถอดออกเอง)
+     *
+     * @return array<string, mixed>
+     */
+    private function lotOf(BookingRentalOrder $order, array $catalog): array
+    {
+        return [
+            'id' => $order->id,
+            'status' => $order->status,
+            'ordered_at' => $order->created_at?->toIso8601String(),
+            'paid_at' => $order->paid_at?->toIso8601String(),
+            'amount' => (float) $order->amount,
+            'items' => $this->linesOf($order->items ?? [], $catalog)
+                ->map(fn (array $line) => Arr::only($line, ['name', 'quantity', 'parts']))
+                ->all(),
+        ];
+    }
+
+    /** จุดขึ้นรถของใบจอง — ช่วยคนจัดของแยกถุงไปตามจุดรับ */
+    private function pickupLabel(Booking $booking): ?string
+    {
+        $point = $booking->pickupPoint;
+        if (! $point) {
+            return null;
+        }
+
+        $label = trim(implode(' · ', array_filter([
+            $point->region_label,
+            $point->pickup_location,
+        ], fn ($part) => filled($part))));
+
+        return $label !== '' ? $label : null;
     }
 
     /**
@@ -238,9 +407,9 @@ class RentalPickListService
      * ไว้จะได้ไปรวมบรรทัดเดียวกับใบใหม่ ไม่ใช่แยกเป็นสองกองให้คนเตรียมของงง
      * (ราคายังเป็นราคาที่ตกลงกันวันจองเสมอ ไม่เคยอ่านจากแคตตาล็อก)
      */
-    private function linesOf(Booking $booking, array $catalog): Collection
+    private function linesOf(array $rentals, array $catalog): Collection
     {
-        return collect($booking->selected_rentals ?? [])
+        return collect($rentals)
             ->map(function ($rental) use ($catalog) {
                 $name = trim((string) ($rental['name'] ?? ''));
                 $key = trim((string) ($rental['key'] ?? ''));

@@ -7,7 +7,7 @@ use App\Models\TripSchedule;
 use App\Services\RentalPickListService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Arr;
+use Illuminate\Http\Request;
 
 /**
  * ใบเตรียมของสำหรับคนจัดของ (บทบาทเสริม `packer`) — เปิดในแอปได้โดยไม่ต้องเข้าหลังบ้าน
@@ -21,14 +21,21 @@ class PackingController extends Controller
 
     public function __construct(private RentalPickListService $pickList) {}
 
-    public function schedules(): JsonResponse
+    /**
+     * `?scope=upcoming` (ตั้งต้น) รอบที่ยังไม่ออกทั้งหมด · `?scope=past&page=N`
+     * รอบที่ออกไปแล้ว ล่าสุดก่อน ทีละ 20 รอบ
+     */
+    public function schedules(Request $request): JsonResponse
     {
-        return $this->success([
-            'schedules' => array_map(
-                fn (array $schedule) => Arr::except($schedule, ['rentals_revenue']),
-                $this->pickList->schedules(),
-            ),
+        $validated = $request->validate([
+            'scope' => ['nullable', 'in:upcoming,past'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
+
+        return $this->success($this->pickList->packerSchedules(
+            $validated['scope'] ?? 'upcoming',
+            (int) ($validated['page'] ?? 1),
+        ));
     }
 
     public function show(int $scheduleId): JsonResponse
