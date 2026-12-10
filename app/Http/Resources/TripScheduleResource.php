@@ -224,6 +224,10 @@ class TripScheduleResource extends JsonResource
             'join_trip_booked_seats' => (int) $this->join_trip_booked_seats,
             'join_trip_available_seats' => $this->join_trip_available_seats,
             'is_charter' => (bool) $this->is_charter,
+            // ทัวร์ส่วนตัวของผู้ใช้คนนี้ — รอบเหมาที่จองได้ (หน้าจองไม่ต้องกันออกเหมือนรอบเหมาทั่วไป)
+            'is_private' => $this->private_user_id !== null,
+            // ยังไม่มีการจอง = กันคิวไว้ถึงเวลานี้ แล้วระบบคืนคิว (หน้ารอบของแอดมินบอกสถานะ)
+            'private_hold_until' => $this->private_hold_until?->toISOString(),
             'weather' => $this->when(
                 isset($this->weather_forecast),
                 fn () => $this->weather_forecast

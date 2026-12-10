@@ -113,8 +113,25 @@ class BookingService
             $schedule = TripSchedule::with('trip')->lockForUpdate()->findOrFail($scheduleId);
             $schedule->syncBookedSeats();
 
-            if ($schedule->is_charter) {
+            if ($schedule->is_charter && ! $schedule->isPrivate()) {
                 throw new \Exception('รอบเดินทางนี้เป็นรอบเหมา ไม่สามารถจองได้');
+            }
+
+            // ทัวร์ส่วนตัว: เจ้าของรอบเท่านั้น และจองครบจำนวนคนที่กันไว้ (ราคาต่อคนผูกกับขนาดกลุ่ม)
+            // แอดมินที่ลงให้แบบข้ามการชำระเงินจัดการเองได้
+            if ($schedule->isPrivate() && ! $skipPayment) {
+                if ((int) $schedule->private_user_id !== (int) $userId) {
+                    throw new \Exception(__('ทัวร์ส่วนตัวรอบนี้เป็นของลูกค้าท่านอื่น กรุณาเลือกวันและเวลาใหม่'));
+                }
+                if (count($passengers) !== (int) $schedule->total_seats) {
+                    throw new \Exception(__('ทัวร์ส่วนตัวนี้จองไว้ :count คน กรุณากรอกผู้เดินทางให้ครบ :count คน', [
+                        'count' => (int) $schedule->total_seats,
+                    ]));
+                }
+            }
+            if ($schedule->isPrivate() && $schedule->private_hold_until !== null) {
+                // มีการจองแล้ว — เลิกนับเวลากันคิว (ล้มทั้งธุรกรรม = ยังกันคิวอยู่ตามเดิม)
+                TripSchedule::whereKey($schedule->id)->update(['private_hold_until' => null]);
             }
 
             // รถออกไปแล้ว — หน้าที่ค้างไว้ในเครื่อง/ลิงก์เก่าต้องจองไม่ผ่าน ยกเว้นแอดมิน

@@ -611,6 +611,14 @@
                   {{ $t('{length} คน', { length: seatsStore.selectedSeats.length }) }}
                 </div>
               </div>
+              <!-- ทัวร์ส่วนตัว: จำนวนคนตามที่กันคิวไว้ (ราคาต่อคนผูกกับขนาดกลุ่ม) -->
+              <div v-else-if="isPrivateTour" class="flex items-center gap-3">
+                <span class="text-sm text-gray-500 hidden md:inline-block">{{ $t('ทัวร์ส่วนตัว — เปลี่ยนจำนวนคนได้ที่หน้าทริป') }}</span>
+                <div class="inline-flex items-center gap-2 border-2 border-violet-200 rounded-2xl px-5 py-3 text-base bg-violet-50 text-violet-700 font-bold">
+                  <span class="material-symbols-rounded text-[20px]">groups</span>
+                  {{ $t('{n} คน', { n: passengerCount }) }}
+                </div>
+              </div>
               <!-- Free selection -->
               <div v-else class="relative">
                 <select v-model="passengerCount"
@@ -2010,6 +2018,8 @@ const vehicleTouchEnd = (e) => {
   }
 };
 const passengerCount = ref(1);
+// ทัวร์ส่วนตัว — รอบเหมาที่ระบบเปิดให้ลูกค้าคนนี้ จำนวนคนต้องเท่าที่กันคิวไว้
+const isPrivateTour = computed(() => !!schedule.value?.is_private);
 const bookingFor = ref('self');
 const isGroup = ref(false);
 const groupName = ref('');
@@ -3392,6 +3402,9 @@ onMounted(async () => {
   try {
     const res = await api.get(`/schedules/${route.params.scheduleId}`);
     schedule.value = res.data.data;
+    if (schedule.value?.is_private) {
+      passengerCount.value = Math.max(1, Number(schedule.value.total_seats) || 1);
+    }
     // ลิงก์หน้าจองที่ค้างไว้/แชร์ต่อกันมาหลังรถออกแล้ว — บอกตั้งแต่เปิดหน้า
     // ไม่ใช่ให้กรอกข้อมูลจนจบแล้วค่อยโดนเซิร์ฟเวอร์ปฏิเสธ
     if (hasScheduleDeparted(schedule.value)) {
@@ -3450,6 +3463,8 @@ onMounted(async () => {
     if (hasValidSession && isSameSchedule && isSameRegion) {
       restoredFromSession = true;
       restoreFormData();
+      // กดจองส่วนตัวใหม่ด้วยจำนวนคนอื่น = รอบเดิมแต่ที่นั่งเปลี่ยน — ใช้ตัวเลขของรอบเสมอ
+      if (isPrivateTour.value) passengerCount.value = Math.max(1, Number(schedule.value.total_seats) || 1);
       if (savedStep != null && savedStep > 0) {
         step.value = savedStep;
       }

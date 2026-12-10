@@ -36,6 +36,9 @@ class Trip extends Model
         'views_count' => 0,
         'destination_type' => 'domestic',
         'pickup_mode' => 'points',
+        'private_enabled' => false,
+        'private_daily_limit' => 1,
+        'private_min_days_ahead' => 1,
     ];
 
     protected $fillable = [
@@ -46,6 +49,8 @@ class Trip extends Model
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
         'price_per_person', 'departure_point', 'latitude', 'longitude',
         'pickup_mode', 'pickup_zone', 'pickup_outside_fee',
+        'private_enabled', 'private_price_tiers', 'private_max_people', 'private_departure_times',
+        'private_daily_limit', 'private_min_days_ahead',
         'status', 'cover_image', 'cover_video', 'thumbnail_image', 'gallery', 'videos', 'inclusions', 'exclusions', 'is_featured',
         'highlights', 'is_women_only', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items',
         'document_requirements', 'checkin_bring', 'meal_plan',
@@ -80,6 +85,12 @@ class Trip extends Model
             'guide_languages' => 'array',
             'pickup_zone' => 'array',
             'pickup_outside_fee' => 'decimal:2',
+            'private_enabled' => 'boolean',
+            'private_price_tiers' => 'array',
+            'private_max_people' => 'integer',
+            'private_departure_times' => 'array',
+            'private_daily_limit' => 'integer',
+            'private_min_days_ahead' => 'integer',
             'distance_km' => 'decimal:2',
             'elevation_gain_m' => 'integer',
             'route_track' => 'array',
@@ -252,6 +263,104 @@ class Trip extends Model
             'allowed' => $fee !== null,
             'fee' => $fee !== null ? round((float) $fee, 2) : 0.0,
         ];
+    }
+
+    /**
+     * ราคาทัวร์ส่วนตัวต่อคนตามขนาดกลุ่ม เรียงจากกลุ่มเล็กไปใหญ่
+     * [{min_people: 2, price: 1500}, {min_people: 4, price: 1100}] = 2–3 คน ฿1,500/คน, 4 คนขึ้นไป ฿1,100/คน
+     *
+     * @return list<array{min_people: int, price: float}>
+     */
+    public function privatePriceTiers(): array
+    {
+        return self::normalizePrivatePriceTiers($this->private_price_tiers);
+    }
+
+    /** @return list<array{min_people: int, price: float}> ตัดแถวว่าง เรียงตามจำนวนคน คนเท่ากันเอาแถวหลัง */
+    public static function normalizePrivatePriceTiers(mixed $raw): array
+    {
+        $raw = is_string($raw) ? json_decode($raw, true) : $raw;
+        $tiers = [];
+        foreach (is_array($raw) ? $raw : [] as $tier) {
+            if (! is_array($tier)) {
+                continue;
+            }
+            $min = (int) ($tier['min_people'] ?? 0);
+            $price = is_numeric($tier['price'] ?? null) ? round((float) $tier['price'], 2) : null;
+            if ($min < 1 || $price === null || $price <= 0) {
+                continue;
+            }
+            $tiers[$min] = ['min_people' => $min, 'price' => $price];
+        }
+        ksort($tiers);
+
+        return array_values($tiers);
+    }
+
+    public function setPrivatePriceTiersAttribute(mixed $value): void
+    {
+        $tiers = self::normalizePrivatePriceTiers($value);
+        $this->attributes['private_price_tiers'] = $tiers === [] ? null : json_encode($tiers);
+    }
+
+    /** เวลาออกของทัวร์ส่วนตัว "HH:MM" เรียงเช้าไปบ่าย ไม่ซ้ำ */
+    public function privateDepartureTimes(): array
+    {
+        return self::normalizePrivateDepartureTimes($this->private_departure_times);
+    }
+
+    /** @return list<string> */
+    public static function normalizePrivateDepartureTimes(mixed $raw): array
+    {
+        $raw = is_string($raw) ? json_decode($raw, true) : $raw;
+        $times = [];
+        foreach (is_array($raw) ? $raw : [] as $time) {
+            $time = trim((string) $time);
+            if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
+                $times[$time] = $time;
+            }
+        }
+        ksort($times);
+
+        return array_values($times);
+    }
+
+    public function setPrivateDepartureTimesAttribute(mixed $value): void
+    {
+        $times = self::normalizePrivateDepartureTimes($value);
+        $this->attributes['private_departure_times'] = $times === [] ? null : json_encode($times);
+    }
+
+    /** ขายแบบส่วนตัวได้จริงไหม — เปิดสวิตช์ มีราคา มีเวลาออก และกำหนดจำนวนคนสูงสุด */
+    public function offersPrivateTour(): bool
+    {
+        return (bool) $this->private_enabled
+            && $this->privatePriceTiers() !== []
+            && $this->privateDepartureTimes() !== []
+            && (int) $this->private_max_people >= $this->privateMinPeople();
+    }
+
+    /** กลุ่มเล็กสุดที่จองแบบส่วนตัวได้ = ขั้นราคาแรก */
+    public function privateMinPeople(): int
+    {
+        return $this->privatePriceTiers()[0]['min_people'] ?? 1;
+    }
+
+    /** ราคาต่อคนของกลุ่มขนาดนี้ — null = จำนวนคนอยู่นอกช่วงที่ขาย */
+    public function privatePricePerPerson(int $people): ?float
+    {
+        if ($people < $this->privateMinPeople() || $people > (int) $this->private_max_people) {
+            return null;
+        }
+
+        $price = null;
+        foreach ($this->privatePriceTiers() as $tier) {
+            if ($people >= $tier['min_people']) {
+                $price = $tier['price'];
+            }
+        }
+
+        return $price;
     }
 
     /** ภาษาที่ไกด์พูดได้ — แอดมินติ๊กได้หลายภาษา ลูกค้าเห็นเป็นชิปบนหน้าทริป */

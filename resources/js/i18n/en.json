@@ -3220,5 +3220,15 @@
   "ค้นหา / ปักหมุดโรงแรม": "Find / pin your hotel",
   "ค่ารับนอกเขต": "Out-of-area pickup",
   "รับที่โรงแรม": "Hotel pickup",
-  "การรับ-ส่ง": "Pickup"
+  "การรับ-ส่ง": "Pickup",
+  "ทัวร์ส่วนตัว": "Private tour",
+  "รถและไกด์ทั้งคันเป็นของกลุ่มคุณ เลือกวันและเวลาเอง · กลุ่มละ {min}–{max} คน": "A vehicle and guide just for your group — pick your own date and time · {min}–{max} people per group",
+  "เริ่มต้นคนละ ฿{price}": "From ฿{price} per person",
+  "เวลาออก": "Departure time",
+  "จำนวนคน": "Number of people",
+  "คนละ ฿{price} × {n} คน": "฿{price} per person × {n}",
+  "กำลังกันคิว...": "Holding your spot...",
+  "จองแบบส่วนตัว": "Book as a private tour",
+  "กันคิวไม่สำเร็จ กรุณาลองใหม่": "Could not hold your spot. Please try again.",
+  "ทัวร์ส่วนตัว — เปลี่ยนจำนวนคนได้ที่หน้าทริป": "Private tour — change the group size on the trip page"
 }

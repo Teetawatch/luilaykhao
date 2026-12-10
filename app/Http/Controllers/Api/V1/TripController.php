@@ -75,7 +75,7 @@ class TripController extends Controller
         }
         if ($request->filled('date')) {
             $query->whereHas('schedules', function ($q) use ($request) {
-                $q->where('departure_date', $request->date)->where('status', 'open');
+                $q->withoutPrivate()->where('departure_date', $request->date)->where('status', 'open');
             });
         }
         // ช่วงวันออกเดินทาง (Y-m-d) — ปุ่มลัด "สุดสัปดาห์นี้" / "ภายใน 30 วัน" บนหน้ารวมทริป
@@ -84,7 +84,7 @@ class TripController extends Controller
             $from = $this->isoDate($request->input('date_from'));
             $to = $this->isoDate($request->input('date_to'));
             $query->whereHas('schedules', function ($q) use ($from, $to) {
-                $q->where('status', 'open')->notDeparted()
+                $q->withoutPrivate()->where('status', 'open')->notDeparted()
                     ->when($from, fn ($q) => $q->where('departure_date', '>=', $from))
                     ->when($to, fn ($q) => $q->where('departure_date', '<=', $to));
             });
@@ -120,9 +120,9 @@ class TripController extends Controller
             ->whereIn('bookings.status', ['confirmed', 'completed']);
 
         $query->with(['schedules' => function ($q) {
-            $q->notDeparted()->with('pickupPoints');
+            $q->withoutPrivate()->notDeparted()->with('pickupPoints');
         }])->withCount(['schedules' => function ($q) {
-            $q->where('status', 'open')->notDeparted();
+            $q->withoutPrivate()->where('status', 'open')->notDeparted();
         }]);
 
         // การเรียงต้องทำที่นี่ ไม่ใช่ฝั่งหน้าเว็บ ไม่งั้น "ราคาน้อยไปมาก" จะเรียงแค่ทริปในหน้าปัจจุบัน
@@ -258,7 +258,7 @@ class TripController extends Controller
                 ->whereNotNull('latitude')
                 ->whereNotNull('longitude')
                 ->with(['schedules' => function ($q) {
-                    $q->where('status', 'open')
+                    $q->withoutPrivate()->where('status', 'open')
                         ->notDeparted()
                         ->orderBy('departure_date')
                         // ทัวร์ครึ่งวัน: รอบเช้าก่อนรอบบ่ายในวันเดียวกัน
@@ -322,7 +322,7 @@ class TripController extends Controller
         $trips = Trip::where('status', 'active')
             ->where('is_featured', true)
             ->with(['photos', 'schedules' => function ($q) {
-                $q->notDeparted()->with('pickupPoints');
+                $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->orderByDesc('created_at')
             ->get();
@@ -404,7 +404,7 @@ class TripController extends Controller
     {
         $trips = Trip::where('status', 'active')
             ->with(['photos', 'schedules' => function ($q) {
-                $q->where('status', 'open')
+                $q->withoutPrivate()->where('status', 'open')
                     ->notDeparted()
                     ->with('pickupPoints');
             }])
@@ -432,11 +432,12 @@ class TripController extends Controller
     {
         $trips = Trip::where('status', 'active')
             ->whereHas('schedules', fn ($q) => $q
+                ->withoutPrivate()
                 ->where('flash_sale_enabled', true)
                 ->where('status', 'open')
                 ->notDeparted())
             ->with(['photos', 'schedules' => function ($q) {
-                $q->notDeparted()->with('pickupPoints');
+                $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->get();
 
@@ -462,7 +463,7 @@ class TripController extends Controller
     {
         $trip = Trip::where('slug', $slug)
             ->with(['photos', 'schedules' => function ($q) {
-                $q->where('status', 'open')
+                $q->withoutPrivate()->where('status', 'open')
                     ->notDeparted()
                     // ชุดเดียวกับ schedules() — รอบที่ฝังมากับหน้าทริปจึงใช้แทนการเรียก
                     // /schedules ซ้ำได้ (แอป/เว็บดูจาก key vehicle ว่าเซิร์ฟเวอร์ส่งครบแล้ว)
@@ -487,7 +488,7 @@ class TripController extends Controller
         $trip->schedules->each(fn ($s) => $this->weatherService->attach($s, $trip));
 
         return $this->success(new TripResource($trip->loadCount(['schedules' => function ($q) {
-            $q->where('status', 'open')->notDeparted();
+            $q->withoutPrivate()->where('status', 'open')->notDeparted();
         }])));
     }
 
@@ -519,7 +520,7 @@ class TripController extends Controller
             ->orderByRaw(
                 "({$typeSql}) + ({$regionSql})"
                 .' + (CASE WHEN EXISTS (SELECT 1 FROM trip_schedules ts WHERE ts.trip_id = trips.id'
-                .' AND ts.status = ? AND ts.departure_date >= ?) THEN 2 ELSE 0 END)'
+                .' AND ts.status = ? AND ts.departure_date >= ? AND ts.private_user_id IS NULL) THEN 2 ELSE 0 END)'
                 .' + (CASE WHEN trips.is_featured = ? THEN 1 ELSE 0 END) DESC',
                 [...$typeBindings, ...$regionBindings, 'open', $today, true],
             )
@@ -527,7 +528,7 @@ class TripController extends Controller
             ->orderBy('trips.id')
             ->limit(6)
             ->with(['photos', 'schedules' => function ($q) {
-                $q->notDeparted()->with('pickupPoints');
+                $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->get();
 
@@ -571,6 +572,8 @@ class TripController extends Controller
         $trip = Trip::where('slug', $slug)->firstOrFail();
 
         $schedules = $trip->schedules()
+            // ทัวร์ส่วนตัวเป็นของลูกค้าคนเดียว — ไม่ขึ้นในรายการรอบของคนอื่น
+            ->withoutPrivate()
             ->where('status', 'open')
             ->notDeparted()
             ->with(['vehicle', 'pickupPoints', 'vehicleOptions'])

@@ -14,6 +14,7 @@ use App\Jobs\ExpireGroupPlansJob;
 use App\Jobs\ExpireLoyaltyPointsJob;
 use App\Jobs\ExpirePendingBookingsJob;
 use App\Jobs\ExpireRentalOrdersJob;
+use App\Jobs\ReleasePrivateTourHoldsJob;
 use App\Jobs\ExpireWaitlistOffersJob;
 use App\Jobs\IssueBirthdayCouponsJob;
 use App\Jobs\NotifyStalledIntakesJob;
@@ -168,6 +169,7 @@ Schedule::command('seats:audit')->dailyAt('07:30')->timezone('Asia/Bangkok')->wi
 Schedule::job(new ExpireWaitlistOffersJob)->everyFiveMinutes()->withoutOverlapping();
 // อุปกรณ์ที่ลูกค้าสั่งเช่าเองแต่ไม่จ่ายก่อนปิดรับ (2 วันก่อนเดินทาง) — ถอดออกจากใบจอง
 Schedule::job(new ExpireRentalOrdersJob)->everyFifteenMinutes()->withoutOverlapping();
+Schedule::job(new ReleasePrivateTourHoldsJob)->everyFifteenMinutes()->withoutOverlapping();
 // วันสุดท้ายที่ยังเช่าอุปกรณ์เพิ่มได้ — เช้าพอให้มีทั้งวันตัดสินใจและโอน
 Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // คอมพาร์ทเนอร์ของรอบที่กลับมาแล้วและจ่ายครบ → รอโอน

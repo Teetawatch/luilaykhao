@@ -1177,6 +1177,9 @@
                 </div>
               </div>
 
+              <!-- ทัวร์ส่วนตัว — เลือกวัน/เวลา/จำนวนคนเอง แล้วจองต่อได้ทันที -->
+              <PrivateTourCard v-if="trip.private_tour" :trip="trip" />
+
               <!--
                 ที่นั่งคงเหลือของรอบที่ใกล้ที่สุด — บอกเป็นข้อเท็จจริงเฉย ๆ
                 เดิมเป็นการ์ด "จองด่วน!" ไอคอนไฟ + "ที่นั่งสุดท้าย" ซึ่งเป็นการเร่ง ไม่ใช่การบอกข้อมูล
@@ -2084,6 +2087,7 @@ import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import WaitlistJoinCard from '../components/WaitlistJoinCard.vue';
 import TripReadinessCard from '../components/TripReadinessCard.vue';
 import GroupPlanCreateCard from '../components/GroupPlanCreateCard.vue';
+import PrivateTourCard from '../components/PrivateTourCard.vue';
 import ReviewMediaLightbox from '../components/ReviewMediaLightbox.vue';
 import { reviewMedia } from '../lib/reviewMedia';
 import { useReviewTranslation } from '../composables/useReviewTranslation';

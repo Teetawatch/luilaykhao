@@ -1770,5 +1770,17 @@
     ":hours ชม.": ":hours hr",
     ":min–:max ชม.": ":min–:max hr",
     "กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ": "Please pin the hotel or place where we should pick you up.",
-    "ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน": "This place is outside the pickup area for this trip. Please choose a place inside the area shown on the map, or message our team."
+    "ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน": "This place is outside the pickup area for this trip. Please choose a place inside the area shown on the map, or message our team.",
+    "ทัวร์ส่วนตัวรอบนี้เป็นของลูกค้าท่านอื่น กรุณาเลือกวันและเวลาใหม่": "This private tour belongs to another customer. Please choose a new date and time.",
+    "ทัวร์ส่วนตัวนี้จองไว้ :count คน กรุณากรอกผู้เดินทางให้ครบ :count คน": "This private tour is held for :count people. Please enter all :count travellers.",
+    "วันที่เลือกทัวร์ส่วนตัวเต็มแล้ว กรุณาเลือกวันอื่น": "Private tours are fully booked on this date. Please choose another date.",
+    "ทริปนี้ยังไม่เปิดจองแบบส่วนตัว": "This trip is not available as a private tour yet.",
+    "ไม่มีเวลาออกนี้สำหรับทัวร์ส่วนตัว กรุณาเลือกเวลาใหม่": "This departure time is not offered for private tours. Please choose another time.",
+    "ทัวร์ส่วนตัวรับกลุ่มละ :min–:max คน": "Private tours take groups of :min–:max people.",
+    "วันที่ไม่ถูกต้อง": "Invalid date",
+    "วันที่เลือกผ่านไปแล้ว กรุณาเลือกวันใหม่": "That date has passed. Please choose a new date.",
+    "ทัวร์ส่วนตัวต้องจองล่วงหน้าอย่างน้อย :days วัน": "Private tours must be booked at least :days days ahead.",
+    "จองล่วงหน้าได้ไม่เกิน :days วัน": "Bookings can be made up to :days days ahead.",
+    "กันคิวทัวร์ส่วนตัวไว้ให้ :minutes นาที": "Your private tour is held for :minutes minutes.",
+    "ทัวร์ส่วนตัว รถทั้งคันเป็นของกลุ่มคุณ ไม่ต้องเลือกที่นั่ง": "Private tour — the whole vehicle is yours, no need to choose seats."
 }

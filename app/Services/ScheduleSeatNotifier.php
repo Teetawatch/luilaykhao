@@ -44,6 +44,15 @@ class ScheduleSeatNotifier
             return;
         }
 
+        // รอบเหมา/ทัวร์ส่วนตัวเป็นของกลุ่มเดียว — "ใกล้เต็ม/เต็มแล้ว/การันตีออก" ไม่ใช่ข่าวของคนอื่น
+        if ($schedule->is_charter) {
+            if ($schedule->available_seats <= 0) {
+                $this->notifyStaffScheduleFull($schedule, $bookingRef);
+            }
+
+            return;
+        }
+
         if ($schedule->available_seats <= 0) {
             $this->notifyStaffScheduleFull($schedule, $bookingRef);
             $this->notifySoldOut($schedule);
@@ -71,7 +80,7 @@ class ScheduleSeatNotifier
 
         $schedule = TripSchedule::with('trip')->find($scheduleId);
         // รอบที่ยกเลิกแล้ว ที่นั่งที่คืนมาไม่ใช่ข่าว — ห้ามประกาศให้คนมาจองรอบที่ไม่ออก
-        if (! $schedule || $schedule->status === 'cancelled') {
+        if (! $schedule || $schedule->status === 'cancelled' || $schedule->is_charter) {
             return;
         }
 

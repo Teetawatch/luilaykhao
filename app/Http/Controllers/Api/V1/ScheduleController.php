@@ -78,9 +78,11 @@ class ScheduleController extends Controller
             return $this->success([
                 'vehicle_option_id' => $option?->id,
                 'has_seat_map' => false,
-                'seat_selection_disabled_reason' => $schedule->allowsSeatSelection()
-                    ? $option->label.'รอบนี้ไม่ต้องเลือกที่นั่ง ทีมงานจัดที่นั่งให้หน้างาน'
-                    : 'ที่นั่งบนเครื่องบินจัดโดยสายการบิน ทีมงานจะแจ้งเลขที่นั่งให้ก่อนวันเดินทาง',
+                'seat_selection_disabled_reason' => match (true) {
+                    $schedule->isPrivate() => __('ทัวร์ส่วนตัว รถทั้งคันเป็นของกลุ่มคุณ ไม่ต้องเลือกที่นั่ง'),
+                    $schedule->allowsSeatSelection() => $option->label.'รอบนี้ไม่ต้องเลือกที่นั่ง ทีมงานจัดที่นั่งให้หน้างาน',
+                    default => 'ที่นั่งบนเครื่องบินจัดโดยสายการบิน ทีมงานจะแจ้งเลขที่นั่งให้ก่อนวันเดินทาง',
+                },
                 'rows' => 0,
                 'columns' => [],
                 'seats' => [],

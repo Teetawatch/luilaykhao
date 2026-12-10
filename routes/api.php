@@ -104,6 +104,7 @@ use App\Http\Controllers\Api\V1\PickupMatesController;
 use App\Http\Controllers\Api\V1\PickupVehicleClassController;
 use App\Http\Controllers\Api\V1\PlaceController;
 use App\Http\Controllers\Api\V1\PlaceSearchController;
+use App\Http\Controllers\Api\V1\PrivateTourController;
 use App\Http\Controllers\Api\V1\PromotionController;
 use App\Http\Controllers\Api\V1\PublicAlbumController;
 use App\Http\Controllers\Api\V1\PublicArticleController;
@@ -226,6 +227,8 @@ Route::prefix('v1')->group(function () {
         Route::get('trips/{slug}', [TripController::class, 'show']);
         Route::get('trips/{slug}/related', [TripController::class, 'related']);
         Route::get('trips/{slug}/schedules', [TripController::class, 'schedules']);
+        // ทัวร์ส่วนตัว — คิวว่างของวันที่เลือก
+        Route::get('trips/{slug}/private-tour/availability', [PrivateTourController::class, 'availability']);
         // "ทริปนี้ไหวไหม" — public เพื่อบอกให้ล็อกอินก่อนแทนที่จะตอบ 401
         Route::get('trips/{slug}/readiness', [TripReadinessController::class, 'show']);
     });
@@ -327,6 +330,9 @@ Route::prefix('v1')->group(function () {
 
     // Authenticated routes
     Route::middleware('auth:sanctum')->group(function () {
+
+        // ทัวร์ส่วนตัว — กันคิว (เปิดรอบเหมาให้คนเดียว) แล้วไปหน้าจองปกติ
+        Route::post('trips/{slug}/private-tour/hold', [PrivateTourController::class, 'hold'])->middleware('throttle:10,1');
 
         // Seat lock
         Route::get('seat-locks/active', [SeatController::class, 'active']);

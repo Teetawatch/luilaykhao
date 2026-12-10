@@ -95,7 +95,7 @@ class TripSchedule extends Model
         'installment_enabled', 'installment_count', 'installment_interval_days',
         'deposit_enabled', 'deposit_type', 'deposit_amount', 'deposit_percent',
         'join_trip_enabled', 'join_trip_price', 'join_trip_seats', 'join_trip_booked_seats',
-        'is_charter', 'photo_token', 'custom_route',
+        'is_charter', 'private_user_id', 'private_hold_until', 'photo_token', 'custom_route',
         // รอบที่บินไป — จุดนัดพบที่สนามบิน + ขาบิน + น้ำหนักกระเป๋า
         'meeting_point', 'meeting_map_url', 'meeting_time', 'baggage_allowance', 'flights',
         // งบค่าใช้จ่ายที่ตั้งไว้ต่อรอบ (การปิดงบไม่ mass-assign — ผ่าน ScheduleFinanceService)
@@ -130,6 +130,8 @@ class TripSchedule extends Model
             'join_trip_seats' => 'integer',
             'join_trip_booked_seats' => 'integer',
             'is_charter' => 'boolean',
+            'private_user_id' => 'integer',
+            'private_hold_until' => 'datetime',
             'driver_pin_cleared_at' => 'datetime',
             'rally_nudged_at' => 'datetime',
             'custom_route' => 'array',
@@ -146,6 +148,13 @@ class TripSchedule extends Model
 
     protected static function booted(): void
     {
+        // ทัวร์ส่วนตัวเป็นรอบเหมาเสมอ — ปลดเป็นรอบปกติ = คนอื่นเห็นและจองแทรกกลุ่มส่วนตัวได้
+        static::saving(function (self $schedule) {
+            if ($schedule->private_user_id !== null) {
+                $schedule->is_charter = true;
+            }
+        });
+
         // Notify the vehicle's driver when a vehicle is assigned to this round
         // (drivers are linked via the vehicle, not the staff pivot, so the
         // staff-assignment push never reaches them).
@@ -1197,7 +1206,20 @@ class TripSchedule extends Model
      */
     public function allowsSeatSelection(): bool
     {
-        return ! $this->isFlight();
+        // ทัวร์ส่วนตัว: ทั้งคันเป็นของกลุ่มเดียว เลือกที่นั่งไม่มีความหมาย
+        return ! $this->isFlight() && ! $this->isPrivate();
+    }
+
+    /** ทัวร์ส่วนตัวที่ระบบเปิดให้ลูกค้าคนเดียว (PrivateTourService) — เป็นรอบเหมาด้วยเสมอ */
+    public function isPrivate(): bool
+    {
+        return $this->private_user_id !== null;
+    }
+
+    /** ซ่อนทัวร์ส่วนตัวของลูกค้าคนอื่นจากรายการรอบสาธารณะ */
+    public function scopeWithoutPrivate(Builder $query): Builder
+    {
+        return $query->whereNull($query->qualifyColumn('private_user_id'));
     }
 
     /**

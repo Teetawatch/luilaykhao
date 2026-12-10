@@ -131,6 +131,21 @@ class TripResource extends JsonResource
             'pickup_mode' => $this->pickup_mode ?: Trip::PICKUP_POINTS,
             'pickup_zone' => $this->pickup_zone,
             'pickup_outside_fee' => $this->pickup_outside_fee !== null ? (float) $this->pickup_outside_fee : null,
+            // ทัวร์ส่วนตัว — ค่าดิบสำหรับฟอร์มแอดมิน + private_tour ที่ลูกค้าใช้ (null = ไม่เปิดขาย)
+            'private_enabled' => (bool) $this->private_enabled,
+            'private_price_tiers' => $this->resource->privatePriceTiers(),
+            'private_max_people' => $this->private_max_people,
+            'private_departure_times' => $this->resource->privateDepartureTimes(),
+            'private_daily_limit' => (int) ($this->private_daily_limit ?? 1),
+            'private_min_days_ahead' => (int) ($this->private_min_days_ahead ?? 1),
+            'private_tour' => $this->resource->offersPrivateTour() ? [
+                'tiers' => $this->resource->privatePriceTiers(),
+                'min_people' => $this->resource->privateMinPeople(),
+                'max_people' => (int) $this->private_max_people,
+                'times' => $this->resource->privateDepartureTimes(),
+                'min_days_ahead' => (int) ($this->private_min_days_ahead ?? 1),
+                'from_price' => min(array_column($this->resource->privatePriceTiers(), 'price')),
+            ] : null,
             'distance_km' => $this->distance_km !== null ? (float) $this->distance_km : null,
             'elevation_gain_m' => $this->elevation_gain_m,
             // เหรียญพิชิต — ค่าที่แอดมินกรอกไว้ดิบ ๆ (ฟอร์มแก้ทริปอ่านกลับ) กับ

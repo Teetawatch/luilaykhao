@@ -192,7 +192,11 @@
                           <span class="material-symbols-rounded icon-xs">thunderstorm</span> เหตุสุดวิสัย
                         </template>
                       </button>
-                      <span v-if="sch.is_charter" class="status-badge badge-charter">
+                      <span v-if="sch.is_private" class="status-badge badge-charter" title="ลูกค้าจองแบบทัวร์ส่วนตัวจากหน้าทริป — ระบบเปิดรอบนี้ให้กลุ่มเดียว">
+                        <span class="material-symbols-rounded icon-xs">airport_shuttle</span>
+                        {{ sch.private_hold_until ? 'ทัวร์ส่วนตัว · รอลูกค้าจอง' : 'ทัวร์ส่วนตัว' }}
+                      </span>
+                      <span v-else-if="sch.is_charter" class="status-badge badge-charter">
                         <span class="material-symbols-rounded icon-xs">lock</span> รอบเหมา
                       </span>
                       <span v-if="sch.join_trip_enabled" class="status-badge badge-join-trip">
@@ -240,6 +244,7 @@
                       </button>
                       <button class="btn-icon"
                         :class="sch.is_charter ? 'btn-charter-active' : 'btn-inactive'"
+                        :disabled="!!sch.is_private"
                         @click="toggleCharter(sch)"
                         :title="sch.is_charter ? 'ยกเลิกรอบเหมา' : 'ตั้งเป็นรอบเหมา'">
                         <span class="material-symbols-rounded">lock</span>

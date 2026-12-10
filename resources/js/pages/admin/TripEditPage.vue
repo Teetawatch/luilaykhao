@@ -180,6 +180,71 @@
           </template>
         </div>
 
+        <!-- ทัวร์ส่วนตัว: ลูกค้าเลือกวัน เวลา จำนวนคน แล้วจองได้ทันที (ระบบเปิดรอบเหมาให้กลุ่มเดียว) -->
+        <div class="card section-card">
+          <h3 class="section-title"><span class="material-symbols-rounded">groups</span> ทัวร์ส่วนตัว</h3>
+          <div class="toggles-list">
+            <label class="toggle-item">
+              <input type="checkbox" v-model="form.private_enabled" />
+              <span class="toggle-content">
+                <span class="material-symbols-rounded text-violet-500">airport_shuttle</span>
+                เปิดขายแบบส่วนตัว (รถทั้งคันเป็นของกลุ่มลูกค้า)
+              </span>
+            </label>
+          </div>
+          <template v-if="form.private_enabled">
+            <div class="form-group mt-3">
+              <label>ราคาต่อคนตามขนาดกลุ่ม</label>
+              <div class="space-y-2">
+                <div v-for="(tier, idx) in form.private_price_tiers" :key="idx" class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm text-gray-500">ตั้งแต่</span>
+                  <input v-model.number="tier.min_people" type="number" min="1" max="60" class="w-20" />
+                  <span class="text-sm text-gray-500">คนขึ้นไป · คนละ</span>
+                  <input v-model.number="tier.price" type="number" min="1" step="1" class="w-28" />
+                  <span class="text-sm text-gray-500">บาท</span>
+                  <button type="button" class="text-red-400 hover:text-red-600 p-1" @click="form.private_price_tiers.splice(idx, 1)">
+                    <span class="material-symbols-rounded">delete</span>
+                  </button>
+                </div>
+                <button type="button" class="btn-add-dashed" @click="form.private_price_tiers.push({ min_people: null, price: null })">
+                  <span class="material-symbols-rounded">add_circle</span> เพิ่มขั้นราคา
+                </button>
+              </div>
+              <p class="field-hint">ขั้นแรก = กลุ่มเล็กสุดที่รับ เช่น "2 คนขึ้นไป คนละ 1,500" และ "4 คนขึ้นไป คนละ 1,100" (กลุ่มใหญ่ได้ราคาต่อคนถูกลง)</p>
+            </div>
+            <div class="form-grid mt-2">
+              <div class="form-group">
+                <label>รับสูงสุดต่อกลุ่ม (คน)</label>
+                <input v-model.number="form.private_max_people" type="number" min="1" max="60" placeholder="เช่น 8" />
+              </div>
+              <div class="form-group">
+                <label>รับได้กี่กลุ่มต่อวัน</label>
+                <input v-model.number="form.private_daily_limit" type="number" min="1" max="50" />
+                <p class="field-hint">ตามจำนวนรถและไกด์ที่มี</p>
+              </div>
+              <div class="form-group">
+                <label>ต้องจองล่วงหน้าอย่างน้อย (วัน)</label>
+                <input v-model.number="form.private_min_days_ahead" type="number" min="0" max="60" />
+              </div>
+              <div class="form-group">
+                <label>เวลาออกที่ให้เลือก</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span v-for="(time, idx) in form.private_departure_times" :key="time" class="inline-flex items-center gap-1 rounded-full bg-violet-50 text-violet-700 px-3 py-1 text-sm font-bold">
+                    {{ time }}
+                    <button type="button" class="leading-none" @click="form.private_departure_times.splice(idx, 1)">
+                      <span class="material-symbols-rounded text-base">close</span>
+                    </button>
+                  </span>
+                  <input v-model="privateTimeDraft" type="time" class="w-32" />
+                  <button type="button" class="btn-secondary" @click="addPrivateTime">เพิ่มเวลา</button>
+                </div>
+              </div>
+            </div>
+            <p class="field-hint mt-2">ลูกค้ากดจองแล้วระบบเปิด "รอบเหมา" ให้กลุ่มนั้นทันทีในหน้ารอบเดินทาง — จัดรถ คนขับ และสตาฟได้จากปุ่ม "รถ &amp; ทีม" ตามปกติ · รับที่โรงแรมตามการตั้งค่าด้านบน</p>
+            <p v-if="privateTourProblem" class="field-hint text-amber-600 font-bold">{{ privateTourProblem }}</p>
+          </template>
+        </div>
+
         <!-- Highlights Section -->
         <div class="card section-card">
           <div class="section-header-flex">
@@ -1396,6 +1461,26 @@ const handleMediaSelect = (data) => {
 };
 
 // ภาษาไกด์ — รหัสต้องตรงกับ Trip::GUIDE_LANGUAGES
+// ทัวร์ส่วนตัว — เวลาออกที่จะเพิ่ม + เตือนเมื่อเปิดสวิตช์แต่ข้อมูลยังไม่พอให้ขาย
+const privateTimeDraft = ref('');
+function addPrivateTime() {
+  const time = String(privateTimeDraft.value || '').slice(0, 5);
+  if (!/^\d{2}:\d{2}$/.test(time)) return;
+  if (!form.private_departure_times.includes(time)) {
+    form.private_departure_times = [...form.private_departure_times, time].sort();
+  }
+  privateTimeDraft.value = '';
+}
+const privateTourProblem = computed(() => {
+  if (!form.private_enabled) return '';
+  const tiers = normalizeArray(form.private_price_tiers).filter(t => Number(t?.min_people) > 0 && Number(t?.price) > 0);
+  if (!tiers.length) return 'ยังไม่ได้ตั้งราคา — ลูกค้าจะยังไม่เห็นตัวเลือกทัวร์ส่วนตัว';
+  if (!form.private_departure_times.length) return 'ยังไม่ได้เพิ่มเวลาออก — ลูกค้าจะยังไม่เห็นตัวเลือกทัวร์ส่วนตัว';
+  const minPeople = Math.min(...tiers.map(t => Number(t.min_people)));
+  if (!(Number(form.private_max_people) >= minPeople)) return `รับสูงสุดต่อกลุ่มต้องไม่น้อยกว่า ${minPeople} คน (ขั้นราคาแรก)`;
+  return '';
+});
+
 const GUIDE_LANGUAGE_OPTIONS = [
   { code: 'th', label: 'ไทย' },
   { code: 'en', label: 'อังกฤษ' },
@@ -1409,6 +1494,8 @@ const form = reactive({
   destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
   difficulty: 'medium', duration_days: 1, duration_hours_min: null, duration_hours_max: null, guide_languages: [],
   pickup_mode: 'points', pickup_zone: [], pickup_outside_fee: null,
+  private_enabled: false, private_price_tiers: [], private_max_people: null,
+  private_departure_times: [], private_daily_limit: 1, private_min_days_ahead: 1,
   distance_km: null, elevation_gain_m: null, max_participants: 10,
   medal_name: '', medal_icon: '', medal_color: '', medal_image: '',
   price_per_person: 0, departure_point: '', status: 'active', cover_image: '', cover_video: '', thumbnail_image: '',
@@ -1672,6 +1759,17 @@ const buildTripPayload = () => {
     pickup_outside_fee: form.pickup_outside_fee === '' || form.pickup_outside_fee === null || form.pickup_outside_fee === undefined
       ? null
       : Number(form.pickup_outside_fee),
+    private_enabled: !!form.private_enabled,
+    // แถวที่กรอกไม่ครบถูกทิ้ง — เซิร์ฟเวอร์จัดเรียงตามจำนวนคนให้อีกชั้น
+    private_price_tiers: normalizeArray(form.private_price_tiers)
+      .filter(t => Number(t?.min_people) > 0 && Number(t?.price) > 0)
+      .map(t => ({ min_people: Number(t.min_people), price: Number(t.price) })),
+    private_max_people: Number(form.private_max_people) > 0 ? Number(form.private_max_people) : null,
+    private_departure_times: normalizeArray(form.private_departure_times),
+    private_daily_limit: Number(form.private_daily_limit) > 0 ? Number(form.private_daily_limit) : 1,
+    private_min_days_ahead: Number(form.private_min_days_ahead) >= 0 && form.private_min_days_ahead !== '' && form.private_min_days_ahead !== null
+      ? Number(form.private_min_days_ahead)
+      : 1,
     departure_point: String(form.departure_point || '').trim(),
     cover_image: form.cover_image || '',
     // ส่งเฉพาะคลิปที่ยังอยู่ในรายการ — ลบคลิปไปแล้วหน้าปกต้องกลับเป็นรูป
@@ -2622,6 +2720,12 @@ const initData = async () => {
       form.pickup_mode = trip.pickup_mode || 'points';
       form.pickup_zone = Array.isArray(trip.pickup_zone) ? trip.pickup_zone : [];
       form.pickup_outside_fee = trip.pickup_outside_fee ?? null;
+      form.private_enabled = !!trip.private_enabled;
+      form.private_price_tiers = Array.isArray(trip.private_price_tiers) ? trip.private_price_tiers.map(t => ({ ...t })) : [];
+      form.private_max_people = trip.private_max_people ?? null;
+      form.private_departure_times = Array.isArray(trip.private_departure_times) ? [...trip.private_departure_times] : [];
+      form.private_daily_limit = trip.private_daily_limit ?? 1;
+      form.private_min_days_ahead = trip.private_min_days_ahead ?? 1;
       form.latitude = trip.latitude || null;
       form.longitude = trip.longitude || null;
       form.gallery = normalizeArray(trip.gallery);
