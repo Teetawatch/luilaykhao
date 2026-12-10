@@ -7,6 +7,7 @@ use App\Jobs\ApprovePartnerCommissionsJob;
 use App\Jobs\AskTripAttendanceJob;
 use App\Jobs\AwardTripMedalsJob;
 use App\Jobs\BroadcastLowSeatsJob;
+use App\Jobs\SendDailyPicksJob;
 use App\Jobs\ClearEndedTripDriverPinsJob;
 use App\Jobs\ExpireFlexiOffersJob;
 use App\Jobs\ExpireGroupPlansJob;
@@ -219,6 +220,11 @@ Schedule::job(new BroadcastLowSeatsJob)
     ->everyFifteenMinutes()
     ->timezone('Asia/Bangkok')
     ->withoutOverlapping();
+
+// ข่าวประจำวัน — push การตลาดที่ระบบเลือกให้แต่ละคน (ใกล้เต็ม หยุดยาว วันสำคัญ ทริปที่ถูกใจ)
+// เวลาที่เจ้าของเลือก 2026-12-10 · รวมกับประกาศอัตโนมัติไม่เกินเพดานต่อวัน (MarketingPushCap)
+Schedule::job(new SendDailyPicksJob('midday'))->dailyAt('12:00')->timezone('Asia/Bangkok')->withoutOverlapping();
+Schedule::job(new SendDailyPicksJob('evening'))->dailyAt('19:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 
 // Nightly database backup to the private R2 bucket. Prune old backups first,
 // then dump — DB only (media is on R2, code is in git).

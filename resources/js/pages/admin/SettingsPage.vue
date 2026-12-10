@@ -388,10 +388,89 @@
             <span class="unit">น.</span>
           </div>
           <span class="help">
-            ข้อความที่ตกในช่วงนี้จะถูกพักไว้ส่งตอน {{ form.quiet_end_hour }}:00 น. แทน
-            — ยกเว้นเรื่องเร่งด่วน (Flash Sale, ที่นั่งใกล้เต็ม, ที่นั่งเต็ม)
-            และข้อความที่ทีมงานกดส่งเอง ซึ่งไปถึงทันทีเสมอ
+            ประกาศอัตโนมัติที่ตกในช่วงนี้ (รวม Flash Sale และที่นั่งใกล้เต็ม) จะถูกพักไว้ส่งตอน
+            {{ form.quiet_end_hour }}:00 น. แทน — ถ้าถึงเวลานั้นรอบเต็มหรือเซลจบไปแล้วจะไม่ส่ง
+            ส่วนข้อความที่ทีมงานกดส่งเองไปถึงทันทีเสมอ
           </span>
+        </div>
+      </section>
+
+      <!-- ── ข่าวประจำวัน (push การตลาดอัตโนมัติ) ── -->
+      <section class="setting-card">
+        <div class="card-head">
+          <span class="material-symbols-rounded">campaign</span>
+          <div>
+            <h2>ข่าวประจำวัน</h2>
+            <p>push ที่ระบบเลือกให้ลูกค้าแต่ละคน วันละไม่เกิน 2 ช่วง (12:00 และ 19:30)</p>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <input type="checkbox" v-model="form.daily_picks_enabled" />
+          <span class="switch"></span>
+          <span>เปิดส่งข่าวประจำวัน</span>
+        </label>
+        <span class="help">
+          เน้นให้รอบออกเดินทางได้และมีคนจอง — อันดับแรกคือรอบที่ขาดอีกไม่กี่คนก็การันตีออก
+          ตามด้วยรอบใกล้เต็ม, Flash Sale, วันหยุดยาว, วันสำคัญ, ทริปที่ลูกค้ากดหัวใจ/กดแจ้งเตือนไว้
+          และทริปแนะนำ (ติดดาวที่หน้าทริป) เรื่องที่ตรงแนวที่ลูกค้าเคยไปได้ก่อน — ไม่ส่งทริปที่จองไว้แล้ว
+          ทริปเดิมไม่ซ้ำภายใน 7 วัน และช่วง 19:30 ส่งเฉพาะเรื่องที่มีข่าวจริง
+          ลูกค้าปิดได้เองที่ "การแจ้งเตือน → โปรโมชัน" ในแอป
+        </span>
+
+        <div class="field">
+          <label>push การตลาดต่อคนต่อวันไม่เกิน</label>
+          <div class="input-row">
+            <input v-model.number="form.marketing_daily_cap" type="number" min="1" max="10" />
+            <span class="unit">ข้อความ</span>
+            <button v-if="isChanged('marketing_daily_cap')" class="reset-link" @click="reset('marketing_daily_cap')">
+              คืนค่าเดิม ({{ defaults.marketing_daily_cap }})
+            </button>
+          </div>
+          <span class="help">
+            นับรวมประกาศอัตโนมัติทุกแบบ (ทริปใหม่ รอบใหม่ ใกล้เต็ม Flash Sale แคมเปญ) กับข่าวประจำวัน
+            — ไม่นับเรื่องการจอง การจ่ายเงิน วันเดินทาง และข้อความที่ทีมงานกดส่งเอง
+          </span>
+        </div>
+
+        <div class="field">
+          <button class="upload-btn" :class="{ 'is-busy': picksLoading }" :disabled="picksLoading" @click="loadPicks">
+            <span class="material-symbols-rounded">visibility</span>
+            {{ picksLoading ? 'กำลังโหลด…' : (picks ? 'โหลดใหม่' : 'ดูเรื่องที่จะส่งวันนี้') }}
+          </button>
+
+          <div v-if="picks" class="picks">
+            <p class="picks-meta">
+              ผู้รับที่เปิดรับข่าวโปรโมชัน {{ picks.audience.toLocaleString() }} คน
+              · มีทริปที่ลูกค้ากดหัวใจและยังว่าง {{ picks.wishlist_trips }} ทริป
+            </p>
+            <p v-if="!picks.candidates.length" class="picks-empty">
+              ตอนนี้ยังไม่มีเรื่องที่น่าส่ง (ยกเว้นทริปที่ลูกค้ากดหัวใจไว้รายคน)
+            </p>
+            <div v-for="c in picks.candidates.slice(0, 8)" :key="c.topic" class="pick">
+              <div class="pick-tags">
+                <span class="pick-kind">{{ c.kind_label }}</span>
+                <span class="pick-slot">{{ c.evening ? '12:00 / 19:30' : 'เฉพาะ 12:00' }}</span>
+              </div>
+              <strong>{{ c.title }}</strong>
+              <span>{{ c.body }}</span>
+            </div>
+
+            <template v-if="picks.recent.length">
+              <h3 class="picks-sub">
+                ส่งไปแล้ว 7 วันล่าสุด · มีคนจองตามมา {{ picks.bookings_total.toLocaleString() }} ใบ
+              </h3>
+              <div v-for="r in picks.recent" :key="r.id" class="pick sent">
+                <div class="pick-tags">
+                  <span class="pick-kind">{{ r.kind_label || 'ข่าวประจำวัน' }}</span>
+                  <span class="pick-slot">{{ formatSent(r.sent_at) }} · ส่ง {{ r.recipients.toLocaleString() }} คน</span>
+                  <span class="pick-result" :class="{ hit: r.bookings > 0 }">จองภายใน 3 วัน {{ r.bookings }} ใบ</span>
+                </div>
+                <strong>{{ r.title }}</strong>
+                <span>{{ r.body }}</span>
+              </div>
+            </template>
+          </div>
         </div>
       </section>
 
@@ -737,6 +816,8 @@ const form = reactive({
   quiet_hours_enabled: true,
   quiet_start_hour: 21,
   quiet_end_hour: 8,
+  daily_picks_enabled: true,
+  marketing_daily_cap: 2,
   sos_sms_enabled: true,
   chat_auto_answer_enabled: true,
   review_requires_approval: false,
@@ -837,6 +918,29 @@ async function onPickVanImage(event) {
   } finally {
     vanUploading.value = false;
   }
+}
+
+// ข่าวประจำวัน — ตัวอย่างเรื่องที่ระบบจะเลือก + ที่ส่งไปแล้ว
+const picks = ref(null);
+const picksLoading = ref(false);
+
+async function loadPicks() {
+  picksLoading.value = true;
+  try {
+    const res = await api.get('/admin/settings/daily-picks');
+    picks.value = res.data.data;
+  } catch {
+    toast.error('โหลดตัวอย่างข่าวประจำวันไม่สำเร็จ');
+  } finally {
+    picksLoading.value = false;
+  }
+}
+
+function formatSent(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  });
 }
 
 function isChanged(key) {
@@ -975,6 +1079,18 @@ onMounted(load);
 .choice strong { font-size: 13.5px; color: #111827; }
 .choice small { font-size: 12px; color: #6b7280; }
 .choice.on { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.picks { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.picks-meta { margin: 0; font-size: 12.5px; color: #6b7280; }
+.picks-empty { margin: 0; font-size: 13px; color: #9ca3af; }
+.picks-sub { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #374151; }
+.pick { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 13px; color: #4b5563; }
+.pick strong { color: #111827; font-size: 13.5px; }
+.pick.sent { background: #f9fafb; }
+.pick-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pick-kind { font-size: 11.5px; font-weight: 700; color: var(--color-accent); }
+.pick-slot { font-size: 11.5px; color: #9ca3af; }
+.pick-result { font-size: 11.5px; color: #9ca3af; }
+.pick-result.hit { color: #15803d; font-weight: 700; }
 .help { display: block; margin-top: 7px; font-size: 12px; color: #9ca3af; line-height: 1.6; }
 
 .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 18px; cursor: pointer; font-size: 13.5px; color: #374151; }

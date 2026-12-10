@@ -165,7 +165,7 @@ class MoveBookingsSeatNotificationTest extends TestCase
 
         $this->assertDatabaseHas('broadcast_dispatches', [
             'event_type' => 'low_seats',
-            'dedupe_key' => "low_seats:{$target->id}:2",
+            'dedupe_key' => "low_seats:{$target->id}",
         ]);
     }
 

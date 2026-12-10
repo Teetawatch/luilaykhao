@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\DailyPickService;
 use App\Support\SiteSettings;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,12 @@ class AdminSettingsController extends Controller
         ]);
     }
 
+    /** ข่าวประจำวัน — เรื่องที่ระบบจะเลือกส่ง + ที่ส่งไปแล้ว 7 วันล่าสุด */
+    public function dailyPicks(DailyPickService $picks): JsonResponse
+    {
+        return $this->success($picks->preview());
+    }
+
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -47,6 +54,9 @@ class AdminSettingsController extends Controller
             'quiet_hours_enabled' => ['required', 'boolean'],
             'quiet_start_hour' => ['required', 'integer', 'min:0', 'max:23'],
             'quiet_end_hour' => ['required', 'integer', 'min:0', 'max:23'],
+            // ข่าวประจำวัน + เพดาน push การตลาด — nullable: ฟอร์มรุ่นก่อนไม่มีช่องนี้
+            'daily_picks_enabled' => ['nullable', 'boolean'],
+            'marketing_daily_cap' => ['nullable', 'integer', 'min:1', 'max:10'],
             // ไม่ required เพราะ Setting::put เขียนทับทั้งก้อน — ฟอร์มรุ่นก่อนที่ยัง
             // ไม่มีช่องนี้จึงต้องบันทึกผ่านได้โดยไม่ปิดการยิง SMS ทิ้งไปเงียบ ๆ
             'sos_sms_enabled' => ['nullable', 'boolean'],
@@ -139,6 +149,9 @@ class AdminSettingsController extends Controller
         foreach (['creator_bonus_moment', 'creator_bonus_story', 'creator_commission_percent', 'creator_commission_cap', 'creator_min_payout'] as $key) {
             $data[$key] = round((float) ($data[$key] ?? SiteSettings::get($key)), 2);
         }
+
+        $data['daily_picks_enabled'] = (bool) ($data['daily_picks_enabled'] ?? SiteSettings::bool('daily_picks_enabled'));
+        $data['marketing_daily_cap'] = (int) ($data['marketing_daily_cap'] ?? SiteSettings::int('marketing_daily_cap'));
 
         $data['finance_slip_required_above'] = (float) ($data['finance_slip_required_above'] ?? SiteSettings::get('finance_slip_required_above'));
 

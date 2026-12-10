@@ -1283,6 +1283,7 @@ Route::prefix('v1')->group(function () {
         // ตั้งค่าระบบทั่วไป (เกณฑ์ที่นั่ง/ช่วงเวลางดรบกวน/ข้อมูลติดต่อ)
         Route::get('settings/site', [AdminSettingsController::class, 'show']);
         Route::put('settings/site', [AdminSettingsController::class, 'update']);
+        Route::get('settings/daily-picks', [AdminSettingsController::class, 'dailyPicks']);
 
         // ภาพรวมการผ่อนชำระ — ใครจ่ายไปกี่งวด เหลือเท่าไหร่ พร้อมสลิปรายงวด
         Route::get('installments', [AdminInstallmentController::class, 'index']);

@@ -77,7 +77,7 @@ class BookingLowSeatNotificationTest extends TestCase
 
         $this->assertDatabaseHas('broadcast_dispatches', [
             'event_type' => 'low_seats',
-            'dedupe_key' => "low_seats:{$schedule->id}:3",
+            'dedupe_key' => "low_seats:{$schedule->id}",
         ]);
         Queue::assertPushed(
             fn (SendBroadcastNotificationJob $job) => $job->type === 'low_seats'

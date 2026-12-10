@@ -80,6 +80,11 @@ class NotificationPreferenceService
             'low_seats',
             'sold_out',
             'seats_freed',
+            // ใกล้การันตี / การันตีออกเดินทาง — ประกาศถึงทุกคน เดิมตกหล่นจากหมวดนี้
+            'almost_ready',
+            'guaranteed',
+            // ข่าวประจำวัน (DailyPickService)
+            'daily_pick',
         ],
         'reminder' => [
             'trip_reminder',

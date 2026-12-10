@@ -39,13 +39,6 @@ class BroadcastNotificationService
     public const LOW_SEAT_THRESHOLD = 3;
 
     /**
-     * Time-critical events that must reach customers immediately — they are
-     * exempt from quiet-hours deferral (a held flash-sale/last-seats push is
-     * useless once the round fills up or the sale ends overnight).
-     */
-    public const URGENT_EVENTS = ['flash_sale', 'low_seats', 'sold_out', 'seats_freed', 'sale_campaign'];
-
-    /**
      * ประกาศแคมเปญวันพิเศษ (9.9 / 10.10) ตอนที่มันเริ่ม — ยิงครั้งเดียวต่อแคมเปญ
      * ผ่านคีย์กันซ้ำ ต่างจาก flash sale ตรงที่ไม่ผูกกับรอบใดรอบหนึ่ง จึงพาไป
      * หน้ารวมทริปแทนที่จะเป็นหน้าทริปเดียว
@@ -231,9 +224,10 @@ class BroadcastNotificationService
     }
 
     /**
-     * Announce a round that's almost sold out, to create urgency. Blasts once
-     * per seat level (…:3, …:2, …:1) so each step toward sold-out re-creates
-     * urgency. Self-guarding, so it's safe to call directly from a booking.
+     * Announce a round that's almost sold out, to create urgency. Once per
+     * round (2026-12-10: it used to blast at every seat level …:3, …:2, …:1 —
+     * three pushes to the whole base for one round was the noisiest thing we
+     * sent). Self-guarding, so it's safe to call directly from a booking.
      */
     public function broadcastLowSeats(TripSchedule $schedule): void
     {
@@ -249,9 +243,14 @@ class BroadcastNotificationService
             return;
         }
 
+        // รอบที่เคยประกาศแบบรายระดับไปแล้ว (คีย์รุ่นเก่า low_seats:{id}:{n}) ไม่ประกาศซ้ำ
+        if (BroadcastDispatch::where('dedupe_key', 'like', "low_seats:{$schedule->id}:%")->exists()) {
+            return;
+        }
+
         $this->broadcast(
             'low_seats',
-            "low_seats:{$schedule->id}:{$available}",
+            "low_seats:{$schedule->id}",
             'ที่นั่งใกล้เต็มแล้ว ⏳',
             "{$trip->title} รอบ ".ThaiDate::full($schedule->departure_date)
                 ." เหลือที่นั่งเพียง {$available} ที่นั่ง จองได้ในแอปครับ",
@@ -462,12 +461,10 @@ class BroadcastNotificationService
 
         $job = new SendBroadcastNotificationJob($eventType, $title, $body, $data, $dispatch->id);
 
-        // Urgency pushes (flash sale, low seats, sold out) lose all their value if
-        // held overnight — the round can sell out or the sale end before morning —
-        // so they bypass quiet hours and fire immediately, any hour.
-        $delay = in_array($eventType, self::URGENT_EVENTS, true)
-            ? null
-            : $this->quietHoursDelay();
+        // ทุกประกาศรอพ้นช่วงเงียบ (2026-12-10 เจ้าของเลือก — เดิม "ใกล้เต็ม/Flash Sale"
+        // ส่งทันทีแม้ตีสาม) ส่วนที่หมดความหมายระหว่างรอ (รอบเต็มแล้ว เซลจบแล้ว)
+        // SendBroadcastNotificationJob เช็คซ้ำตอนส่งแล้วทิ้งไป (BroadcastRelevance)
+        $delay = $this->quietHoursDelay();
         dispatch($delay !== null ? $job->delay($delay) : $job);
 
         return true;

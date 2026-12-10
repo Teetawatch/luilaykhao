@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\SmartNotification;
+use App\Services\MarketingPushCap;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,10 @@ use Illuminate\Support\Facades\Log;
  *
  * Not retried: a slice that died halfway has already pushed to some of its
  * users, and a retry would push to them twice.
+ *
+ * `capped` = push การตลาดอัตโนมัติ: ตัดคนที่ได้ครบเพดานของวันนี้แล้วออกก่อนส่ง
+ * ([\App\Services\MarketingPushCap]) — เช็คตอนส่งจริง ไม่ใช่ตอนเลือกผู้รับ เพราะ
+ * ประกาศที่ถูกเลื่อนพ้นช่วงเงียบอาจรอข้ามคืน
  */
 class SendBroadcastNotificationChunkJob implements ShouldQueue
 {
@@ -40,12 +45,20 @@ class SendBroadcastNotificationChunkJob implements ShouldQueue
         public string $body,
         public array $data = [],
         public ?int $dispatchId = null,
+        public bool $capped = false,
     ) {}
 
     public function handle(): void
     {
+        $userIds = $this->capped
+            ? app(MarketingPushCap::class)->allowed($this->userIds)
+            : $this->userIds;
+        if ($userIds === []) {
+            return;
+        }
+
         SmartNotification::sendMany(
-            $this->userIds,
+            $userIds,
             $this->type,
             $this->title,
             $this->body,

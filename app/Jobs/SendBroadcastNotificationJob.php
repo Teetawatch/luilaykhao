@@ -7,6 +7,8 @@ use App\Models\BroadcastDispatch;
 use App\Models\FcmToken;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Services\MarketingPushCap;
+use App\Support\BroadcastRelevance;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
@@ -53,20 +55,48 @@ class SendBroadcastNotificationJob implements ShouldQueue
     {
         $sent = 0;
 
+        // ประกาศอัตโนมัติที่ถูกเลื่อนพ้นช่วงเงียบอาจหมดความหมายไปแล้วตอนเช้า
+        // (รอบเต็มไปแล้ว / Flash Sale จบแล้ว) — เช็คอีกครั้งก่อนส่งจริง
+        if (! BroadcastRelevance::stillRelevant($this->type, $this->data)) {
+            if ($this->dispatchId) {
+                BroadcastDispatch::whereKey($this->dispatchId)->update(['recipients_count' => 0]);
+            }
+            Log::info('SendBroadcastNotificationJob skipped: no longer relevant', [
+                'type' => $this->type,
+                'dispatch_id' => $this->dispatchId,
+            ]);
+
+            return;
+        }
+
+        // push การตลาดอัตโนมัติถึงทุกคน = นับเพดานต่อคนต่อวัน (MarketingPushCap)
+        $capped = $this->audience === BroadcastDispatch::AUDIENCE_ALL
+            && MarketingPushCap::applies($this->type);
+        $cap = $capped ? app(MarketingPushCap::class) : null;
+
         // Only resolves the audience; the sending happens in small slices — see
         // SendBroadcastNotificationChunkJob for why one job can't do it all.
         $this->audienceQuery()
             ->select('users.id')
-            ->chunkById(self::CHUNK_SIZE, function ($users) use (&$sent) {
+            ->chunkById(self::CHUNK_SIZE, function ($users) use (&$sent, $capped, $cap) {
+                $ids = $users->pluck('id')->all();
+                if ($cap !== null) {
+                    $ids = $cap->allowed($ids);
+                }
+                if ($ids === []) {
+                    return;
+                }
+
                 SendBroadcastNotificationChunkJob::dispatch(
-                    $users->pluck('id')->all(),
+                    $ids,
                     $this->type,
                     $this->title,
                     $this->body,
                     $this->data,
                     $this->dispatchId,
+                    $capped,
                 );
-                $sent += $users->count();
+                $sent += count($ids);
             });
 
         if ($this->dispatchId) {

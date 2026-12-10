@@ -339,7 +339,7 @@ class BroadcastNotificationTest extends TestCase
         );
     }
 
-    public function test_low_seats_blasts_once_at_each_seat_level(): void
+    public function test_low_seats_blasts_once_per_round_not_at_every_seat_level(): void
     {
         Queue::fake();
 
@@ -347,38 +347,44 @@ class BroadcastNotificationTest extends TestCase
         $schedule = $this->makeSchedule($trip, total: 10, booked: 7); // 3 left
         $service = app(BroadcastNotificationService::class);
 
-        // 3 left → blast, keyed to this level.
         $service->broadcastLowSeats($schedule);
         $this->assertDatabaseHas('broadcast_dispatches', [
             'event_type' => 'low_seats',
-            'dedupe_key' => "low_seats:{$schedule->id}:3",
+            'dedupe_key' => "low_seats:{$schedule->id}",
         ]);
 
-        // Same level again → no double-blast.
-        $service->broadcastLowSeats($schedule->fresh());
-        $this->assertSame(1, BroadcastDispatch::where('event_type', 'low_seats')->count());
-
-        // Drops to 2, then 1 → a fresh blast each step toward sold-out.
+        // 2 left, then 1 left — no more blasts for the same round (2026-12-10:
+        // three pushes to everyone for one round was the noisiest thing we sent).
         $schedule->update(['booked_seats' => 8]);
         $service->broadcastLowSeats($schedule->fresh());
         $schedule->update(['booked_seats' => 9]);
         $service->broadcastLowSeats($schedule->fresh());
 
-        $this->assertSame(3, BroadcastDispatch::where('event_type', 'low_seats')->count());
-        foreach ([3, 2, 1] as $level) {
-            $this->assertDatabaseHas('broadcast_dispatches', [
-                'dedupe_key' => "low_seats:{$schedule->id}:{$level}",
-            ]);
-        }
-        Queue::assertPushed(
-            fn (SendBroadcastNotificationJob $job) => $job->type === 'low_seats',
-            3,
-        );
+        $this->assertSame(1, BroadcastDispatch::where('event_type', 'low_seats')->count());
+        Queue::assertPushed(fn (SendBroadcastNotificationJob $job) => $job->type === 'low_seats', 1);
 
         // Sold out (0 left) does not blast a low-seat push.
         $schedule->update(['booked_seats' => 10]);
         $service->broadcastLowSeats($schedule->fresh());
-        $this->assertSame(3, BroadcastDispatch::where('event_type', 'low_seats')->count());
+        $this->assertSame(1, BroadcastDispatch::where('event_type', 'low_seats')->count());
+    }
+
+    public function test_round_already_announced_under_the_old_per_level_key_is_not_announced_again(): void
+    {
+        Queue::fake();
+
+        $trip = $this->makeTrip();
+        $schedule = $this->makeSchedule($trip, total: 10, booked: 8); // 2 left
+        BroadcastDispatch::create([
+            'event_type' => 'low_seats',
+            'dedupe_key' => "low_seats:{$schedule->id}:3",
+            'title' => 'x', 'body' => 'y', 'audience' => BroadcastDispatch::AUDIENCE_ALL,
+        ]);
+
+        app(BroadcastNotificationService::class)->broadcastLowSeats($schedule);
+
+        $this->assertSame(1, BroadcastDispatch::where('event_type', 'low_seats')->count());
+        Queue::assertNotPushed(SendBroadcastNotificationJob::class, fn ($job) => $job->type === 'low_seats');
     }
 
     public function test_sold_out_blasts_once_when_the_round_fills(): void
@@ -441,32 +447,64 @@ class BroadcastNotificationTest extends TestCase
         );
     }
 
-    public function test_urgent_events_bypass_quiet_hours_while_others_defer(): void
+    public function test_every_broadcast_waits_out_quiet_hours(): void
     {
         Queue::fake();
         // 23:30 Bangkok — deep inside quiet hours.
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-06-09 23:30', BroadcastNotificationService::TIMEZONE));
 
         $service = app(BroadcastNotificationService::class);
-        $service->broadcast('low_seats', 'low_seats:99:2', 'x', 'y');   // urgent
-        $service->broadcast('flash_sale', 'flash_sale:99:open:1', 'x', 'y'); // urgent
-        $service->broadcast('new_trip', 'new_trip:99', 'x', 'y');       // not urgent
+        $service->broadcast('low_seats', 'low_seats:99', 'x', 'y');
+        $service->broadcast('flash_sale', 'flash_sale:99:open:1', 'x', 'y');
+        $service->broadcast('new_trip', 'new_trip:99', 'x', 'y');
 
-        // Urgency pushes go out now (no delay) even at 23:30.
-        Queue::assertPushed(
-            SendBroadcastNotificationJob::class,
-            fn ($job) => $job->type === 'low_seats' && $job->delay === null,
-        );
-        Queue::assertPushed(
-            SendBroadcastNotificationJob::class,
-            fn ($job) => $job->type === 'flash_sale' && $job->delay === null,
-        );
-        // Non-urgent broadcast is still held until morning.
-        Queue::assertPushed(
-            SendBroadcastNotificationJob::class,
-            fn ($job) => $job->type === 'new_trip' && $job->delay !== null,
-        );
+        // 2026-12-10: urgency pushes no longer wake customers at night either.
+        foreach (['low_seats', 'flash_sale', 'new_trip'] as $type) {
+            Queue::assertPushed(
+                SendBroadcastNotificationJob::class,
+                fn ($job) => $job->type === $type && $job->delay !== null,
+            );
+        }
 
         CarbonImmutable::setTestNow();
+    }
+
+    public function test_a_held_low_seat_push_is_dropped_when_the_round_filled_overnight(): void
+    {
+        $user = $this->userWithToken();
+        $trip = $this->makeTrip();
+        $schedule = $this->makeSchedule($trip, total: 10, booked: 10); // filled while held
+
+        $dispatch = BroadcastDispatch::create([
+            'event_type' => 'low_seats', 'dedupe_key' => "low_seats:{$schedule->id}",
+            'title' => 'ใกล้เต็ม', 'body' => 'เหลือ 2', 'audience' => BroadcastDispatch::AUDIENCE_ALL,
+        ]);
+        (new SendBroadcastNotificationJob('low_seats', 'ใกล้เต็ม', 'เหลือ 2', [
+            'trip_slug' => $trip->slug, 'trip_id' => $trip->id, 'schedule_id' => $schedule->id,
+        ], $dispatch->id))->handle();
+
+        $this->assertSame(0, SmartNotification::where('user_id', $user->id)->where('type', 'low_seats')->count());
+        $this->assertSame(0, $dispatch->fresh()->recipients_count);
+    }
+
+    public function test_marketing_broadcasts_stop_at_the_daily_cap_per_customer(): void
+    {
+        Queue::fake();
+        $full = $this->userWithToken();
+        $fresh = $this->userWithToken();
+        foreach ([1, 2] as $i) {
+            SmartNotification::create(['user_id' => $full->id, 'type' => 'new_trip', 'title' => 't', 'body' => 'b', 'data' => []]);
+        }
+        // the cap counts marketing only — a booking push doesn't use it up
+        SmartNotification::create(['user_id' => $fresh->id, 'type' => 'booking_confirmed', 'title' => 't', 'body' => 'b', 'data' => []]);
+
+        (new SendBroadcastNotificationJob('new_trip', 'ทริปใหม่', 'มาแล้ว', []))->handle();
+
+        Queue::assertPushed(SendBroadcastNotificationChunkJob::class, fn ($job) => $job->userIds === [$fresh->id] && $job->capped);
+
+        // An admin-written message is never capped.
+        (new SendBroadcastNotificationJob('promo', 'ประกาศ', 'จากแอดมิน', []))->handle();
+        Queue::assertPushed(SendBroadcastNotificationChunkJob::class, fn ($job) => $job->type === 'promo'
+            && in_array($full->id, $job->userIds, true) && ! $job->capped);
     }
 }

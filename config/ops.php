@@ -7,6 +7,7 @@ use App\Jobs\SendCheckInRemindersJob;
 use App\Jobs\SendInstallmentRemindersJob;
 use App\Jobs\SendPendingSmsJob;
 use App\Jobs\SendTripReminderNotificationsJob;
+use App\Jobs\SendDailyPicksJob;
 use App\Jobs\SendUnderfilledTripWarningsJob;
 
 // เฝ้าระบบเบื้องหลัง (คิว, scheduler, Horizon) — ดู OpsHealthService
@@ -50,5 +51,6 @@ return [
         SendBookingRemindersJob::class => 26 * 60,     // reminders 08:15
         SendTripReminderNotificationsJob::class => 26 * 60,
         SendUnderfilledTripWarningsJob::class => 15 * 60, // ทุกชม. 09–20 เว้นช่วงกลางคืน 13 ชม.
+        SendDailyPicksJob::class => 18 * 60,           // 12:00 + 19:30 — ช่วงห่างยาวสุด 16.5 ชม.
     ],
 ];

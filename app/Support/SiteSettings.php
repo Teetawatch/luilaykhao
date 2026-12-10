@@ -68,6 +68,10 @@ class SiteSettings
         'quiet_hours_enabled' => true,
         'quiet_start_hour' => 21,
         'quiet_end_hour' => 8,
+        // ข่าวประจำวัน (DailyPickService) — push ที่ระบบเลือกเอง 12:00 / 19:30
+        'daily_picks_enabled' => true,
+        // push การตลาดต่อคนต่อวัน (รวมประกาศอัตโนมัติทุกแบบ — MarketingPushCap)
+        'marketing_daily_cap' => 2,
         // ตอบคำถามซ้ำ ๆ ในห้องแชทให้เองเมื่อลูกค้าถาม (ดู ChatAutoAnswerService)
         // ปิดได้เมื่ออยากให้ทีมงานเป็นคนตอบเองทุกคำถาม
         'chat_auto_answer_enabled' => true,
