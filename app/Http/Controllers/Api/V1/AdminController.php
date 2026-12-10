@@ -1158,47 +1158,23 @@ class AdminController extends Controller
         ]);
 
         $staffIds = collect($validated['staff_ids'] ?? [])->values();
-
-        // Capture who was already on this round so we only push to the staff
-        // who are *newly* assigned (not re-notifying existing ones or anyone removed).
-        $existingStaffIds = $schedule->activeStaff()->pluck('users.id')->map(fn ($id) => (int) $id);
-        $wantedStaffIds = $staffIds->map(fn ($id) => (int) $id);
+        $assignments = app(StaffAssignmentService::class);
 
         // Only the people being *added* need the staff role. Someone already on the
         // round whose role changed afterwards must not block every later edit of it —
         // the admin can still see them on the round and take them off.
-        $addedStaffIds = $wantedStaffIds->diff($existingStaffIds)->values();
-
-        if ($addedStaffIds->isNotEmpty()) {
-            $this->ensureRoleNameExists('staff');
-
-            $validStaffIds = $this->usersWithRoleName('staff')
-                ->whereIn('id', $addedStaffIds)
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id);
-
-            $missingRoleIds = $addedStaffIds->diff($validStaffIds);
-
-            if ($missingRoleIds->isNotEmpty()) {
-                $names = User::whereIn('id', $missingRoleIds)->pluck('name')->implode(', ');
-
-                return $this->error(
-                    $names !== ''
-                        ? "เพิ่ม {$names} ไม่ได้ เพราะบัญชีนี้ยังไม่ได้ตั้งสิทธิ์เป็นสตาฟ — แก้สิทธิ์ที่หน้าผู้ใช้งานก่อน"
-                        : 'พบผู้ใช้ที่ไม่ได้เป็นสิทธิ์ staff',
-                    422,
-                );
-            }
+        $this->ensureRoleNameExists('staff');
+        $missingRole = $assignments->missingStaffRole($schedule, $staffIds);
+        if ($missingRole->isNotEmpty()) {
+            return $this->error(
+                "เพิ่ม {$missingRole->pluck('name')->implode(', ')} ไม่ได้ เพราะบัญชีนี้ยังไม่ได้ตั้งสิทธิ์เป็นสตาฟ — แก้สิทธิ์ที่หน้าผู้ใช้งานก่อน",
+                422,
+            );
         }
 
-        // Detaching would drop the row a released assignment lives in, taking the
-        // record of who worked the round with it — so only touch active rows here
-        // and revive released ones by clearing released_at.
-        // ออกจากรอบ = ลบแถว + แจ้งในแชท + เปิดตำแหน่งบนกระดานงานคืน — ทางเดียวกับการถอนตัว
-        app(StaffAssignmentService::class)->remove($schedule, $existingStaffIds->diff($wantedStaffIds));
-
-        // เข้ารอบ = push สตาฟ + แจ้งลูกค้า + แนะนำตัวในแชท — ทางเดียวกับกระดานงาน
-        app(StaffAssignmentService::class)->add($schedule, $wantedStaffIds->diff($existingStaffIds), $request->user());
+        // ออกจากรอบ = ลบแถว active + แจ้งในแชท + เปิดตำแหน่งบนกระดานงานคืน (แถวที่ปลดแล้ว
+        // คือประวัติการทำงาน ไม่แตะ) / เข้ารอบ = push สตาฟ + แจ้งลูกค้า + แนะนำตัวในแชท
+        $assignments->sync($schedule, $staffIds, $request->user());
 
         $schedule->load(['trip', 'vehicle']);
         $schedule->loadCount([

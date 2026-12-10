@@ -102,6 +102,48 @@ class StaffAssignmentService
         return $removed;
     }
 
+    /**
+     * ตั้งรายชื่อสตาฟของรอบให้ตรงกับ $wanted ทั้งชุด — หน้าจัดสตาฟและแผง "เตรียมรถและทีม"
+     * ใช้ทางเดียวกัน คนที่หลุดจากชุด = remove(), คนใหม่ = add()
+     *
+     * ตรวจสิทธิ์สตาฟก่อนด้วย missingStaffRole() — ที่นี่ไม่ตรวจซ้ำ
+     *
+     * @param  iterable<int>  $wanted
+     * @return array{added: Collection<int, int>, removed: Collection<int, int>}
+     */
+    public function sync(TripSchedule $schedule, iterable $wanted, ?User $actor): array
+    {
+        $wanted = collect($wanted)->map(fn ($id) => (int) $id)->unique()->values();
+        $existing = $schedule->activeStaff()->pluck('users.id')->map(fn ($id) => (int) $id);
+
+        $removed = $this->remove($schedule, $existing->diff($wanted));
+        $added = $this->add($schedule, $wanted->diff($existing), $actor);
+
+        return ['added' => $added, 'removed' => $removed];
+    }
+
+    /**
+     * คนที่ "กำลังจะเพิ่ม" เข้ารอบแต่ไม่มีสิทธิ์ staff — คนที่อยู่ในรอบอยู่แล้วแล้วเพิ่งถูก
+     * เปลี่ยนสิทธิ์ไม่นับ (แอดมินต้องยังเห็นและเอาออกได้ ไม่ใช่โดนล็อกทั้งรอบ)
+     * เทียบด้วยชื่อสิทธิ์ ไม่ผูก guard — ระบบเก่าบางเครื่องตั้ง staff ไว้คนละ guard
+     *
+     * @param  iterable<int>  $wanted
+     * @return Collection<int, User>
+     */
+    public function missingStaffRole(TripSchedule $schedule, iterable $wanted): Collection
+    {
+        $existing = $schedule->activeStaff()->pluck('users.id')->map(fn ($id) => (int) $id);
+        $adding = collect($wanted)->map(fn ($id) => (int) $id)->unique()->diff($existing)->values();
+
+        if ($adding->isEmpty()) {
+            return collect();
+        }
+
+        return User::whereIn('id', $adding)
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'staff'))
+            ->get(['id', 'name']);
+    }
+
     /** @param  Collection<int, int>  $staffIds */
     private function announce(TripSchedule $schedule, Collection $staffIds, ?User $actor, bool $notifyStaff): void
     {

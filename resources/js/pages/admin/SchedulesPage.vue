@@ -223,6 +223,11 @@
                         :title="sch.custom_route?.length ? 'เส้นทางเดินรถ (ใช้เส้นวาดเองอยู่)' : 'วาดเส้นทางเดินรถเอง'">
                         <span class="material-symbols-rounded">route</span>
                       </button>
+                      <!-- รถ คนขับ สตาฟของรอบในหน้าต่างเดียว — ไม่ต้องไปหน้ายานพาหนะ/หน้าจัดสตาฟ -->
+                      <button class="btn-sm btn-secondary btn-manifest-text" @click="crewSchedule = sch"
+                        title="เตรียมรถและทีม — เลือกรถหรือใส่รถเช่าคันใหม่ คนขับ และสตาฟ บันทึกครั้งเดียว">
+                        <span class="material-symbols-rounded">assignment_ind</span> รถ & ทีม
+                      </button>
                       <button class="btn-sm btn-secondary btn-manifest-text" @click="openManifest(sch)" title="รายชื่อผู้โดยสาร">
                         <span class="material-symbols-rounded">group</span> รายชื่อ
                       </button>
@@ -268,6 +273,8 @@
     </div>
 
     <AdminCompensationModal :schedule="compSchedule" @close="compSchedule = null" />
+    <AdminScheduleCrewModal :schedule="crewSchedule" :vehicles="vehicleOptions"
+      @close="crewSchedule = null" @saved="onCrewSaved" />
 
     <!-- Form Modal -->
     <div class="modal-overlay" v-if="showForm">
@@ -2475,6 +2482,7 @@ import { useAdminStore } from '../../stores/admin';
 import api from '../../lib/axios';
 import VehicleSelect from '../../components/VehicleSelect.vue';
 import AdminCompensationModal from '../../components/AdminCompensationModal.vue';
+import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue';
 import { useToast } from '../../lib/toast';
 const toast = useToast();
 const route = useRoute();
@@ -3509,6 +3517,13 @@ const fmUnderfilledPresets = [
 ];
 // ชดเชยลูกค้าทั้งรอบ — null = ปิดหน้าต่าง (AdminCompensationModal)
 const compSchedule = ref(null);
+// เตรียมรถและทีม — null = ปิดหน้าต่าง (AdminScheduleCrewModal)
+const crewSchedule = ref(null);
+const onCrewSaved = ({ vehicleCreated }) => {
+  fetchData();
+  // รถเช่าคันใหม่ต้องเลือกได้ทันทีในฟอร์มแก้รอบ/ตัวเลือกรถ
+  if (vehicleCreated) loadOptions();
+};
 const fmKind = ref('force_majeure');
 const fmStateLabels = {
   awaiting: 'รอลูกค้าเลือก',

@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\AdminPlaceController;
 use App\Http\Controllers\Api\V1\AdminPriceSheetController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
+use App\Http\Controllers\Api\V1\AdminScheduleCrewController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AdminSosController;
@@ -1116,6 +1117,9 @@ Route::prefix('v1')->group(function () {
         Route::get('schedules/{id}/staff', [AdminController::class, 'scheduleStaff']);
         Route::put('schedules/{id}/staff', [AdminController::class, 'syncScheduleStaff']);
         Route::post('schedules/{id}/staff/release', [AdminController::class, 'releaseScheduleStaff']);
+        // "เตรียมรถและทีม" — รถ (เลือก/สร้างจากรถต้นแบบ) + คนขับ + สตาฟ บันทึกครั้งเดียว
+        Route::get('schedules/{id}/crew', [AdminScheduleCrewController::class, 'show'])->whereNumber('id');
+        Route::put('schedules/{id}/crew', [AdminScheduleCrewController::class, 'update'])->whereNumber('id');
         // ยกเลิกรอบเพราะเหตุสุดวิสัย → ลูกค้าเลือกรอบใหม่ของทริปเดิมได้เอง
         Route::get('schedules/{id}/force-majeure', [AdminForceMajeureController::class, 'show']);
         Route::post('schedules/{id}/force-majeure', [AdminForceMajeureController::class, 'store']);
