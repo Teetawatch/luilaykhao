@@ -82,6 +82,8 @@ class TripFactsService
             'itinerary' => $this->itinerary($schedule),
             // มื้ออาหารของทริป พร้อมวันที่จริงของรอบนี้ (null = แอดมินยังไม่ได้ระบุ)
             'meals' => $schedule->trip?->meals($schedule->departure_date),
+            // น้ำดื่มที่แจก (ของรอบ > ของทริป) — null = ยังไม่ระบุ
+            'water' => $schedule->water(),
             // "รถถึงไหนแล้ว" — สถานะสดชุดเดียวกับการ์ดบนหน้าจอล็อก (null นอกช่วงวันเดินทาง)
             'live' => $this->live($booking),
 
@@ -411,6 +413,17 @@ class TripFactsService
         $schedule->loadMissing('trip');
 
         return $schedule->trip?->mealsText($schedule->departure_date);
+    }
+
+    /**
+     * น้ำดื่มของรอบในรูปข้อความสำหรับโพสต์ลงห้องแชท — null เมื่อยังไม่ได้ระบุ
+     * (บอทเงียบ ปล่อยให้ทีมงานตอบ)
+     */
+    public function waterSummaryText(TripSchedule $schedule): ?string
+    {
+        $schedule->loadMissing('trip');
+
+        return $schedule->waterText();
     }
 
     /**

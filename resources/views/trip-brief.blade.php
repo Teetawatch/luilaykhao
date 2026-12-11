@@ -707,6 +707,32 @@
         </div>
     @endif
 
+    {{-- ── น้ำดื่ม (TripWaterPlan) — คนเข้าใจว่าแจกไม่จำกัด จึงบอกตัวเลขชัด ๆ ─── --}}
+    @if(! empty($b['trip']['water']))
+        @php $water = $b['trip']['water']; @endphp
+        <div class="card">
+            <div class="sec">
+                <div class="sec-label">{{ __('น้ำดื่ม') }}</div>
+                <div class="big">{{ $water['summary'] }}</div>
+                @foreach($water['handouts'] as $row)
+                    <div class="item">
+                        <div class="c">
+                            <b>{{ $row['when'] ?? __('น้ำดื่ม') }}</b>
+                            <span>{{ $row['amount_label'] }}</span>
+                        </div>
+                    </div>
+                @endforeach
+                <div class="note"><b>{{ $water['limited_notice'] }}</b></div>
+                @if($water['refill_label'] || $water['bring_label'])
+                    <div class="note">{{ implode(' · ', array_filter([$water['refill_label'], $water['bring_label']])) }}</div>
+                @endif
+                @if($water['note'])
+                    <div class="note">{{ $water['note'] }}</div>
+                @endif
+            </div>
+        </div>
+    @endif
+
     {{-- ── เตรียมตัว ───────────────────────────────────────────── --}}
     @if($b['trip']['bring'] || ! empty($b['trip']['preparations']) || ! empty($b['trip']['must_know']))
         <div class="card">

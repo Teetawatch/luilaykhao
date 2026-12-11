@@ -613,10 +613,28 @@
               v-model="form.meal_plan.note"
               rows="2"
               maxlength="300"
-              placeholder="เช่น มีเมนูมังสวิรัติ/ฮาลาล แจ้งทีมงานล่วงหน้า · น้ำดื่มบริการตลอดทริป"
+              placeholder="เช่น มีเมนูมังสวิรัติ/ฮาลาล แจ้งทีมงานล่วงหน้า"
               class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 ring-[var(--color-accent)]/20 text-sm"
             ></textarea>
           </template>
+        </div>
+
+        <!-- น้ำดื่ม — "ให้กี่ขวด ขวดละกี่ ml แจกตอนไหน" (ดู App\Support\TripWaterPlan) -->
+        <div class="card section-card" data-section="water-plan">
+          <div class="section-header-flex">
+            <h3 class="section-title text-sky-700">
+              <span class="material-symbols-rounded">water_drop</span> น้ำดื่มที่แจก
+            </h3>
+          </div>
+          <p class="text-sm text-gray-400 mb-5 font-medium">
+            ค่าเริ่มต้นของทุกรอบ (แก้เฉพาะรอบได้ที่หน้ารอบเดินทาง) ลูกค้าเห็นในหน้าสรุปก่อนจ่ายเงิน ใบจอง คู่มือวันเดินทาง ใบเดินทาง
+            และบอทในห้องแชท พร้อมคำว่า "ไม่ได้มีให้ไม่จำกัด" — หน้าทริปไม่แสดง
+          </p>
+          <AdminWaterPlanEditor
+            v-model="form.water_plan"
+            toggle-label="ระบุน้ำดื่มที่แจกในทริปนี้"
+            off-hint="ปิดไว้ = ไม่บอกลูกค้าเรื่องน้ำเลย (ถ้าไม่ได้แจกน้ำ ให้เปิดแล้วลบทุกแถว ลูกค้าจะเห็นว่า &quot;กรุณาเตรียมมาเอง&quot;)"
+          />
         </div>
 
         <!-- Must Know -->
@@ -1468,6 +1486,7 @@ import MedalArt from '../../components/MedalArt.vue';
 import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
+import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -1572,6 +1591,8 @@ const form = reactive({
   checkin_bring: 'บัตรประชาชน',
   // null = ยังไม่ระบุมื้ออาหาร (หน้าทริปไม่โชว์)
   meal_plan: null,
+  // null = ยังไม่ระบุน้ำดื่ม (ไม่บอกลูกค้า) ดู AdminWaterPlanEditor
+  water_plan: null,
   itinerary: [],
   preparations: [],
   faqs: [],
@@ -1970,6 +1991,7 @@ const buildTripPayload = () => {
       .filter((doc) => doc.label),
     checkin_bring: String(form.checkin_bring || '').trim(),
     meal_plan: buildMealPlanPayload(),
+    water_plan: buildWaterPlanPayload(form.water_plan),
     medal_name: String(form.medal_name || '').trim(),
     medal_icon: String(form.medal_icon || '').trim(),
     medal_color: String(form.medal_color || '').trim(),
@@ -2915,6 +2937,7 @@ const initData = async () => {
       }));
       form.checkin_bring = trip.checkin_bring || '';
       form.meal_plan = cloneMealPlan(trip.meal_plan);
+      form.water_plan = cloneWaterPlan(trip.water_plan);
       form.medal_name = trip.medal_name || '';
       form.medal_icon = trip.medal_icon || '';
       form.medal_color = trip.medal_color || '';

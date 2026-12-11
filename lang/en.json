@@ -1832,5 +1832,20 @@
     "ส่งคำขอเหมารถแล้ว ทีมงานจะยืนยันรถว่างและราคาให้เร็วที่สุด": "Request sent. The team will confirm availability and the price as soon as possible.",
     "ได้รับสลิปแล้ว ทีมงานกำลังตรวจสอบ": "Slip received. The team is checking it.",
     "ยกเลิกการเหมารถแล้ว": "Van hire cancelled",
-    "ไม่พบใบเหมารถนี้": "Van hire not found"
+    "ไม่พบใบเหมารถนี้": "Van hire not found",
+    "น้ำดื่ม": "Drinking water",
+    ":count ขวด": "{1} :count bottle|[2,*] :count bottles",
+    "น้ำดื่ม :count ขวด": "{1} :count bottle of water|[2,*] :count bottles of water",
+    "แจกน้ำดื่มคนละ :count ขวด": "{1} :count bottle of water per person|[2,*] :count bottles of water per person",
+    "ขวดละ :size": ":size each",
+    "รวม :size": ":size in total",
+    ":liters ลิตร": ":liters L",
+    "ไม่มีน้ำดื่มแจก": "No drinking water provided",
+    "ไม่มีน้ำดื่มแจก — กรุณาเตรียมมาเอง": "No drinking water provided — please bring your own",
+    "แจกตามจำนวนนี้เท่านั้น ไม่ได้มีให้ไม่จำกัด": "Only this amount is provided — water is not unlimited",
+    "ทริปนี้ไม่ได้แจกน้ำดื่ม กรุณาเตรียมมาเอง": "This trip does not provide drinking water. Please bring your own.",
+    "มีจุดให้เติมน้ำระหว่างทริป": "Water refills available during the trip",
+    "ไม่มีจุดเติมน้ำระหว่างทาง": "No refill points along the way",
+    "แนะนำพกน้ำเพิ่มเองอย่างน้อย :amount": "We suggest bringing at least :amount extra",
+    "น้ำดื่ม · :water": "Drinking water · :water"
 }

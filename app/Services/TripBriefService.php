@@ -191,6 +191,8 @@ class TripBriefService
                 'must_know' => array_values(array_filter((array) ($trip?->must_know ?? []))),
                 // มื้ออาหารพร้อมวันที่จริงของรอบ — null = ทริปยังไม่ได้ระบุ (ไม่วาดการ์ด)
                 'meals' => $trip?->meals($schedule?->departure_date),
+                // น้ำดื่มที่แจก (ของรอบ > ของทริป) — null = ยังไม่ระบุ (ไม่วาดการ์ด)
+                'water' => $schedule?->water(),
             ],
             'when' => $this->whenBlock($schedule),
             'pickup' => $this->pickupBlock($booking, $schedule),
@@ -267,6 +269,10 @@ class TripBriefService
         // ของทุกใบที่ส่งไปแล้ว แล้วทุกคนจะได้ "อัปเดตใบเดินทาง" ทั้งที่ไม่มีอะไรเปลี่ยน
         if ($payload['trip']['meals'] !== null) {
             $parts[] = $payload['trip']['meals'];
+        }
+        // น้ำดื่มก็เหมือนกัน — ต่อท้ายเฉพาะเมื่อระบุแล้ว (มีคีย์ของตัวเอง ไม่ปนกับมื้ออาหาร)
+        if (($payload['trip']['water'] ?? null) !== null) {
+            $parts[] = ['water' => $payload['trip']['water']];
         }
 
         return sha1(json_encode($parts, JSON_UNESCAPED_UNICODE));

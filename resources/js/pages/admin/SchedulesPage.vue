@@ -453,6 +453,27 @@
               </div>
             </section>
 
+            <!-- น้ำดื่มเฉพาะรอบ — ว่าง = ใช้ค่าของทริป (App\Support\TripWaterPlan) -->
+            <section class="sf-section">
+              <header class="sf-section-head">
+                <span class="sf-section-icon"><span class="material-symbols-rounded">water_drop</span></span>
+                <div>
+                  <h3>น้ำดื่มที่แจกรอบนี้</h3>
+                  <p>
+                    ไม่ติ๊ก = ใช้ตามที่ตั้งไว้ในทริป ติ๊กเมื่อรอบนี้แจกต่างไป (เช่น ช่วงร้อนแจกเพิ่ม) —
+                    ลูกค้าเห็นในหน้าสรุปก่อนจ่ายเงิน ใบจอง คู่มือวันเดินทาง และใบเดินทาง
+                  </p>
+                </div>
+              </header>
+              <AdminWaterPlanEditor
+                v-model="form.water_plan"
+                toggle-label="กำหนดน้ำดื่มเฉพาะรอบนี้"
+                :off-hint="editing && editing.water && !editing.water_plan
+                  ? `ตอนนี้ใช้ตามทริป: ${editing.water.summary}`
+                  : 'ตอนนี้ใช้ตามทริป (ถ้าทริปยังไม่ได้ระบุ ลูกค้าจะไม่เห็นเรื่องน้ำ)'"
+              />
+            </section>
+
             <!-- ③ แผนการบิน — รอบที่บินไปไม่มีจุดขึ้นรถ จุดนัดพบที่สนามบินคือสิ่งที่มาแทน -->
             <section class="sf-section" v-if="form.transport_type === 'flight'">
               <header class="sf-section-head">
@@ -2539,6 +2560,7 @@ import api from '../../lib/axios';
 import VehicleSelect from '../../components/VehicleSelect.vue';
 import AdminCompensationModal from '../../components/AdminCompensationModal.vue';
 import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue';
+import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { useToast } from '../../lib/toast';
 const toast = useToast();
 const route = useRoute();
@@ -2663,6 +2685,8 @@ const form = reactive({
   flash_sale_enabled: false, flash_sale_price: null, flash_sale_starts_at_local: '', flash_sale_ends_at_local: '',
   // แผนการบิน (เฉพาะรอบ transport_type = flight)
   meeting_point: '', meeting_map_url: '', meeting_time: '', baggage_allowance: '', flights: [],
+  // น้ำดื่มเฉพาะรอบ — null = ใช้ของทริป
+  water_plan: null,
 });
 
 // datetime-local (local time) → เก็บ/แสดงเทียบกับ ISO (UTC) ที่ backend ส่งมา
@@ -2898,6 +2922,7 @@ const openForm = (item = null) => {
       meeting_time: item.flight_plan?.meeting_time || '',
       baggage_allowance: item.flight_plan?.baggage_allowance || '',
       flights: flightsFromPlan(item.flight_plan),
+      water_plan: cloneWaterPlan(item.water_plan),
     });
   } else {
     Object.assign(form, {
@@ -2911,6 +2936,7 @@ const openForm = (item = null) => {
       is_charter: false,
       flash_sale_enabled: false, flash_sale_price: null, flash_sale_starts_at_local: '', flash_sale_ends_at_local: '',
       meeting_point: '', meeting_map_url: '', meeting_time: '', baggage_allowance: '', flights: [],
+      water_plan: null,
     });
   }
   showForm.value = true;
@@ -2929,6 +2955,7 @@ const submitForm = async () => {
     data.return_time = data.departs_at && data.return_time ? data.return_time : null;
     data.min_seats = Number(data.min_seats) > 0 ? Number(data.min_seats) : null;
     if (!data.price_override) data.price_override = null;
+    data.water_plan = buildWaterPlanPayload(data.water_plan);
     if (!data.deposit_enabled) {
       data.deposit_type = null;
       data.deposit_amount = null;
@@ -3911,6 +3938,8 @@ const doCopySchedule = async () => {
       join_trip_enabled: src.join_trip_enabled || false,
       join_trip_price: src.join_trip_price || null,
       join_trip_seats: src.join_trip_seats ?? null,
+      // น้ำดื่มที่รอบต้นฉบับแก้ทับไว้ติดไปด้วย (null = ใช้ของทริปเหมือนเดิม)
+      water_plan: buildWaterPlanPayload(cloneWaterPlan(src.water_plan)),
       notify_customers: copyScheduleForm.notify_customers,
     });
     const newId = newScheduleRes.data.data.id;

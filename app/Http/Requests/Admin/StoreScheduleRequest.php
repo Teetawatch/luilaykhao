@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\TripSchedule;
+use App\Support\TripWaterPlan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -66,6 +67,8 @@ class StoreScheduleRequest extends FormRequest
         return [
             'min_seats' => ['nullable', 'integer', 'min:1', 'max:500'],
             'return_time' => ['nullable', 'date_format:H:i'],
+            // น้ำดื่มเฉพาะรอบนี้ (ช่วงร้อนแจกเพิ่ม) — null = ใช้ของทริป
+            ...TripWaterPlan::rules(),
         ];
     }
 

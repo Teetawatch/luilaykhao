@@ -40,6 +40,9 @@ class ChatAutoAnswerService
     /** มื้ออาหาร — ตอบจากตารางที่แอดมินระบุบนทริปเท่านั้น */
     public const KIND_MEALS = 'meals';
 
+    /** น้ำดื่ม — ตอบจากจำนวนขวดที่แอดมินระบุ (ของรอบ > ของทริป) เท่านั้น */
+    public const KIND_WATER = 'water';
+
     /** @var array<string, array<int, string>> */
     private const STRONG = [
         'itinerary' => [
@@ -69,6 +72,14 @@ class ChatAutoAnswerService
             'รวมอาหารไหม', 'รวมอาหารมั้ย', 'รวมค่าอาหารไหม', 'รวมค่าอาหารมั้ย',
             'อาหารรวมไหม', 'อาหารรวมมั้ย', 'เลี้ยงอาหารไหม', 'มีข้าวกินไหม', 'มีข้าวกินมั้ย',
         ],
+        // คนเข้าใจว่าน้ำไม่จำกัด — ทุกคำเป็นรูปคำถามเรื่องน้ำดื่มที่แจกอยู่แล้ว
+        'water' => [
+            'น้ำกี่ขวด', 'น้ำให้กี่ขวด', 'แจกน้ำกี่ขวด', 'ได้น้ำกี่ขวด', 'น้ำดื่มกี่ขวด',
+            'มีน้ำดื่มไหม', 'มีน้ำดื่มมั้ย', 'มีน้ำให้ไหม', 'มีน้ำให้มั้ย', 'แจกน้ำไหม', 'แจกน้ำมั้ย',
+            'น้ำไม่อั้นไหม', 'น้ำไม่อั้นมั้ย', 'น้ำไม่จำกัดไหม', 'น้ำไม่จำกัดมั้ย', 'น้ำฟรีไหม', 'น้ำฟรีมั้ย',
+            'ต้องเตรียมน้ำไหม', 'ต้องเตรียมน้ำมั้ย', 'ต้องพกน้ำไหม', 'ต้องพกน้ำมั้ย',
+            'ต้องเอาน้ำไปไหม', 'ต้องเอาน้ำไปมั้ย', 'เติมน้ำได้ไหม', 'เติมน้ำได้มั้ย',
+        ],
     ];
 
     /** @var array<string, array<int, string>> */
@@ -85,6 +96,7 @@ class ChatAutoAnswerService
             'อาหารเช้า', 'อาหารกลางวัน', 'อาหารเที่ยง', 'อาหารเย็น', 'อาหารค่ำ',
             'ข้าวเช้า', 'ข้าวเที่ยง', 'ข้าวเย็น', 'รวมอาหาร', 'ค่าอาหาร',
         ],
+        'water' => ['น้ำดื่ม', 'ขวดน้ำ', 'แจกน้ำ', 'พกน้ำ', 'เตรียมน้ำ', 'เติมน้ำ'],
     ];
 
     /**
@@ -95,6 +107,8 @@ class ChatAutoAnswerService
      */
     private const AVOID = [
         'meals' => ['สั่ง', 'แพ้'],
+        // "สั่งน้ำดื่มเพิ่ม" คือขอของจากทีมงาน (ChatSupplyRequest) ไม่ใช่ถามว่าแจกกี่ขวด
+        'water' => ['สั่ง', 'ขอน้ำ', 'ขอเพิ่ม', 'เพิ่มอีก', 'หมดแล้ว'],
     ];
 
     /** @var array<int, string> */
@@ -105,7 +119,7 @@ class ChatAutoAnswerService
     ];
 
     /** @var array<int, string> */
-    private const ORDER = ['itinerary', 'meals', 'place', 'time', 'vehicle', 'contact'];
+    private const ORDER = ['itinerary', 'meals', 'water', 'place', 'time', 'vehicle', 'contact'];
 
     public function __construct(
         private TripFactsService $facts,
@@ -172,6 +186,14 @@ class ChatAutoAnswerService
             return $body === null
                 ? null
                 : ['kind' => self::KIND_MEALS, 'body' => $body];
+        }
+
+        if ($topic === 'water') {
+            $body = $this->facts->waterSummaryText($schedule);
+
+            return $body === null
+                ? null
+                : ['kind' => self::KIND_WATER, 'body' => $body];
         }
 
         if (! $this->hasRealAnswerFor($schedule, $topic)) {

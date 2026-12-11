@@ -10,6 +10,7 @@ use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripItinerary;
 use App\Support\TripMealPlan;
+use App\Support\TripWaterPlan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -162,6 +163,8 @@ class StoreTripRequest extends FormRequest
                 "meal_plan.days.*.{$meal}.note" => ['nullable', 'string', 'max:'.TripMealPlan::NOTE_MAX],
             ])->all(),
             'meal_plan.note' => ['nullable', 'string', 'max:'.TripMealPlan::GENERAL_NOTE_MAX],
+            // น้ำดื่มที่แจก (ค่าเริ่มต้นของทุกรอบ) — null = ยังไม่ระบุ ดู TripWaterPlan
+            ...TripWaterPlan::rules(),
         ];
     }
 }

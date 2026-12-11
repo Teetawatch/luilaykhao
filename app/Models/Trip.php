@@ -10,6 +10,7 @@ use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
+use App\Support\TripWaterPlan;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,7 +24,7 @@ class Trip extends Model
     use HasContentTranslations, HasFactory;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan'];
+    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan', 'water_plan'];
 
     /**
      * Match the DB column default in-memory too, so freshly-created models
@@ -53,7 +54,7 @@ class Trip extends Model
         'private_daily_limit', 'private_min_days_ahead',
         'status', 'cover_image', 'cover_video', 'thumbnail_image', 'gallery', 'videos', 'inclusions', 'exclusions', 'is_featured',
         'highlights', 'is_women_only', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items',
-        'document_requirements', 'checkin_bring', 'meal_plan',
+        'document_requirements', 'checkin_bring', 'meal_plan', 'water_plan',
         'route_track', 'permit_form_id',
     ];
 
@@ -112,6 +113,7 @@ class Trip extends Model
             'rental_items' => 'array',
             'document_requirements' => 'array',
             'meal_plan' => 'array',
+            'water_plan' => 'array',
         ];
     }
 
@@ -125,6 +127,7 @@ class Trip extends Model
             'rental_items' => $this->rentalItems(),
             'document_requirements' => $this->documentRequirements(),
             'meal_plan' => TripMealPlan::normalize($this->meal_plan, $this->duration_days),
+            'water_plan' => TripWaterPlan::normalize($this->water_plan),
             default => $this->getAttribute($field),
         };
     }
@@ -154,6 +157,26 @@ class Trip extends Model
     public function mealsText(?CarbonInterface $startDate = null): ?string
     {
         return TripMealPlan::text($this->meal_plan, $this->duration_days, $startDate);
+    }
+
+    /**
+     * น้ำดื่มค่าเริ่มต้นของทุกรอบ — รอบแก้ทับได้ ถามรอบผ่าน TripSchedule::water()
+     * เสมอเมื่อรู้รอบแล้ว null = ยังไม่ได้ระบุ
+     *
+     * @return array<string, mixed>|null
+     */
+    public function water(): ?array
+    {
+        $plan = TripWaterPlan::normalize($this->water_plan);
+
+        return $plan === null ? null : TripWaterPlan::present($this->tr('water_plan', $plan));
+    }
+
+    public function waterText(): ?string
+    {
+        $plan = TripWaterPlan::normalize($this->water_plan);
+
+        return $plan === null ? null : TripWaterPlan::text($this->tr('water_plan', $plan));
     }
 
     /**

@@ -253,6 +253,30 @@
       @endif
     @endif
 
+    {{-- ── น้ำดื่ม ─────────────────────────────────────────── --}}
+    @if(! empty($b['trip']['water']))
+      @php $water = $b['trip']['water']; @endphp
+      <p class="section-label">{{ __('น้ำดื่ม · :water', ['water' => $water['summary']]) }}</p>
+      @if(! empty($water['handouts']))
+        <div class="info-card">
+          @foreach($water['handouts'] as $row)
+            <div class="info-row">
+              <span class="info-label">{{ $row['when'] ?? __('น้ำดื่ม') }}</span>
+              <span class="info-value">{{ $row['amount_label'] }}</span>
+            </div>
+          @endforeach
+        </div>
+      @endif
+      <p class="body-text" style="margin-top:-12px;">
+        <span class="t-muted">
+          <strong>{{ $water['limited_notice'] }}</strong>
+          @foreach(array_filter([$water['refill_label'], $water['bring_label'], $water['note']]) as $line)
+            <br />{{ $line }}
+          @endforeach
+        </span>
+      </p>
+    @endif
+
     {{-- ── เตรียมตัว ─────────────────────────────────────────── --}}
     @if($b['trip']['bring'] || ! empty($b['trip']['preparations']))
       <div class="alert-box alert-teal">

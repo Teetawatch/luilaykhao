@@ -237,6 +237,8 @@ class MyTripAssistantService
             'exclusions' => $trip->exclusions,
             // "อาหารกี่มื้อ / มื้อไหนจ่ายเอง" — ตอบจากตารางที่แอดมินระบุ ไม่ต้องเดาจาก inclusions
             'meals' => $trip->mealsText(),
+            // "น้ำให้กี่ขวด" — ค่าเริ่มต้นของทริป (รอบอาจแจกต่างไป ดูบล็อกรอบ)
+            'water' => $trip->waterText(),
             'preparations' => $trip->preparations,
             'must_know' => $trip->must_know,
             'faqs' => $trip->faqs,

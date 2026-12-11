@@ -11,6 +11,7 @@ use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
+use App\Support\TripWaterPlan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,6 +26,7 @@ class TripResource extends JsonResource
         'exclusions', 'highlights', 'must_know', 'cancellation_policy', 'itinerary',
         'preparations', 'faqs', 'rental_items', 'document_requirements',
         'border_pass_documents', 'permit_notice', 'checkin_bring', 'meal_plan', 'meals',
+        'water_plan', 'water',
         'visa', 'emergency_numbers',
     ];
 
@@ -208,6 +210,11 @@ class TripResource extends JsonResource
             // คือฉบับที่นับและเรียงคำให้แล้ว ทุกหน้าจอลูกค้าวาดตัวนี้ — null ทั้งคู่ = ยังไม่ระบุ
             'meal_plan' => $trip->tr('meal_plan', $mealPlan),
             'meals' => TripMealPlan::present($trip->tr('meal_plan', $mealPlan), $this->duration_days),
+            // น้ำดื่มค่าเริ่มต้นของทริป (`water_plan` = ฟอร์มแอดมิน, `water` = ฉบับลูกค้า)
+            // แต่ละรอบแก้ทับได้ — หน้าจอที่รู้รอบแล้วอ่าน `schedule.water` ก่อนเสมอ
+            // หน้าทริปไม่วาดก้อนนี้ (เจ้าของอยากให้หน้าทริปบอกแค่มื้ออาหาร)
+            'water_plan' => TripWaterPlan::normalize($this->water_plan),
+            'water' => $trip->water(),
             'rating' => $reviewStats['rating'],
             'review_count' => $reviewStats['count'],
             'rating_breakdown' => $reviewStats['breakdown'],

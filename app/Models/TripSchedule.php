@@ -11,6 +11,7 @@ use App\Support\LoyaltyTier;
 use App\Support\SeatLayoutFactory;
 use App\Support\SiteSettings;
 use App\Support\ThaiDate;
+use App\Support\TripWaterPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,7 +29,7 @@ class TripSchedule extends Model
     use HasContentTranslations, HasFactory;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['meeting_point', 'baggage_allowance', 'force_majeure_reason'];
+    protected array $translatableContent = ['meeting_point', 'baggage_allowance', 'force_majeure_reason', 'water_plan'];
 
     public const ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed'];
 
@@ -102,6 +103,8 @@ class TripSchedule extends Model
         'finance_budget',
         // ลำดับคันในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) ดู ConvoyService
         'convoy_order',
+        // น้ำดื่มเฉพาะรอบนี้ — null = ใช้ของทริป ดู waterPlan()
+        'water_plan',
     ];
 
     protected function casts(): array
@@ -143,6 +146,7 @@ class TripSchedule extends Model
             'shopping_seeded_at' => 'datetime',
             'force_majeure_at' => 'datetime',
             'departure_confirmed_at' => 'datetime',
+            'water_plan' => 'array',
         ];
     }
 
@@ -655,6 +659,49 @@ class TripSchedule extends Model
     public function trip(): BelongsTo
     {
         return $this->belongsTo(Trip::class);
+    }
+
+    /**
+     * ค่าที่ส่งไปแปล — น้ำดื่มส่งรูปที่จัดระเบียบแล้ว (ตรงกับที่ลูกค้าเห็น)
+     */
+    public function translationSource(string $field): mixed
+    {
+        return $field === 'water_plan'
+            ? TripWaterPlan::normalize($this->water_plan)
+            : $this->getAttribute($field);
+    }
+
+    /** รอบนี้ตั้งน้ำดื่มของตัวเองไว้ (แก้ทับค่าของทริป) */
+    public function hasOwnWaterPlan(): bool
+    {
+        return TripWaterPlan::normalize($this->water_plan) !== null;
+    }
+
+    /**
+     * น้ำดื่มที่ลูกค้ารอบนี้ได้ — ของรอบเองก่อน ไม่ตั้งไว้ใช้ของทริป
+     * null = ทั้งสองที่ยังไม่ได้ระบุ (หน้าจอซ่อน)
+     *
+     * @return array<string, mixed>|null
+     */
+    public function water(): ?array
+    {
+        $own = TripWaterPlan::normalize($this->water_plan);
+        if ($own !== null) {
+            return TripWaterPlan::present($this->tr('water_plan', $own));
+        }
+
+        return $this->trip?->water();
+    }
+
+    /** น้ำดื่มเป็นข้อความหลายบรรทัด (แชท/ใบเดินทาง/ผู้ช่วย) — null เมื่อยังไม่ได้ระบุ */
+    public function waterText(): ?string
+    {
+        $own = TripWaterPlan::normalize($this->water_plan);
+        if ($own !== null) {
+            return TripWaterPlan::text($this->tr('water_plan', $own));
+        }
+
+        return $this->trip?->waterText();
     }
 
     public function vehicle(): BelongsTo

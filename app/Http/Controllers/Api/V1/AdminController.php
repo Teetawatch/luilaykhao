@@ -72,6 +72,7 @@ use App\Support\ThaiDate;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
+use App\Support\TripWaterPlan;
 use App\Support\UrgentPopupSettings;
 use App\Traits\ApiResponse;
 use App\Traits\RemapsBookingPickup;
@@ -373,6 +374,10 @@ class AdminController extends Controller
             );
         }
 
+        if (array_key_exists('water_plan', $data)) {
+            $data['water_plan'] = TripWaterPlan::normalize($data['water_plan']);
+        }
+
         return $data;
     }
 
@@ -558,7 +563,11 @@ class AdminController extends Controller
         }
 
         // ติ๊ก "ไม่ต้องแจ้งเตือน" = เปิดรอบเงียบ ๆ (ไม่ส่ง = แจ้งตามเดิม)
-        $create = fn () => TripSchedule::create($request->validated());
+        $attributes = $request->validated();
+        if (array_key_exists('water_plan', $attributes)) {
+            $attributes['water_plan'] = TripWaterPlan::normalize($attributes['water_plan']);
+        }
+        $create = fn () => TripSchedule::create($attributes);
         $schedule = $request->boolean('notify_customers', true)
             ? $create()
             : TripScheduleObserver::withoutNewRoundNotice($create);
@@ -668,6 +677,10 @@ class AdminController extends Controller
             ...StoreScheduleRequest::flightPlanRules(),
             ...StoreScheduleRequest::slotRules(),
         ]);
+
+        if (array_key_exists('water_plan', $validated)) {
+            $validated['water_plan'] = TripWaterPlan::normalize($validated['water_plan']);
+        }
 
         // ลูกค้าของรอบนี้กำลังเลือกรอบใหม่อยู่ — เปิดรอบเดิมกลับมาจะมีใบจองสองสถานะ
         // ในรอบเดียว (ย้ายไปแล้ว / ยังค้าง) ให้สร้างรอบใหม่แทน

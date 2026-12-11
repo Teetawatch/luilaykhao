@@ -6,6 +6,7 @@ use App\Models\BookingPassenger;
 use App\Models\TripSchedule;
 use App\Support\PaymentQuote;
 use App\Support\TranslationStore;
+use App\Support\TripWaterPlan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\MissingValue;
@@ -96,6 +97,15 @@ class TripScheduleResource extends JsonResource
             // สำหรับทัวร์ครึ่งวันที่มีหลายรอบในวันเดียว — null เมื่อไม่ได้ตั้งเวลาออก
             'return_time' => $this->return_time,
             'time_label' => $this->timeRangeLabel(),
+            // น้ำดื่มเฉพาะรอบนี้ (ฟอร์มแอดมิน) — null = ใช้ค่าของทริป
+            'water_plan' => TripWaterPlan::normalize($this->water_plan),
+            // น้ำดื่มที่ลูกค้ารอบนี้ได้จริง (ของรอบ > ของทริป) — ไม่มีคีย์นี้เมื่อรอบไม่ได้
+            // ตั้งเองและไม่ได้โหลดทริปมา ผู้อ่านถอยไปใช้ `trip.water` ห้ามสั่งโหลดทริปที่นี่
+            // (รายการรอบยาว ๆ จะยิง query ทีละแถว)
+            'water' => $this->when(
+                $this->resource->hasOwnWaterPlan() || $this->resource->relationLoaded('trip'),
+                fn () => $this->resource->water(),
+            ),
             'review_available_at' => ($this->return_date || $this->departure_date)
                 ? $this->reviewAvailableAt()->toISOString()
                 : null,
