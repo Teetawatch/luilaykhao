@@ -49,7 +49,7 @@
         <div class="card section-card">
           <div class="form-group full-width">
             <label>ชื่อทริป *</label>
-            <input v-model.trim="form.title" required placeholder="เช่น เดินป่าดอยอินทนนท์ 2 วัน 1 คืน" class="title-input" data-required-field="title" />
+            <input v-model.trim="form.title" required placeholder="เช่น เดินป่าดอยอินทนนท์ 2 วัน 1 คืน" class="title-input" data-required-field="title" :class="{ 'is-missing': isMissing('title') }" />
           </div>
           <div class="form-group full-width mt-4">
             <label>รายละเอียด</label>
@@ -71,7 +71,7 @@
             </div>
             <div class="form-group">
               <label>สถานที่ *</label>
-              <input v-model.trim="form.location" required placeholder="เช่น เชียงใหม่" data-required-field="location" />
+              <input v-model.trim="form.location" required placeholder="เช่น เชียงใหม่" data-required-field="location" :class="{ 'is-missing': isMissing('location') }" />
             </div>
             <div class="form-group" v-if="!isInternational">
               <label>จังหวัด</label>
@@ -85,7 +85,7 @@
             </div>
             <div class="form-group" v-if="!isInternational">
               <label>ภูมิภาค (ภาค) *</label>
-              <select v-model="form.region" required data-required-field="region">
+              <select v-model="form.region" required data-required-field="region" :class="{ 'is-missing': isMissing('region') }">
                 <option value="" disabled>เลือกภาค</option>
                 <option value="bangkok">กรุงเทพมหานคร</option>
                 <option value="north">ภาคเหนือ</option>
@@ -99,7 +99,7 @@
             <template v-else>
               <div class="form-group">
                 <label>ประเทศ *</label>
-                <select v-model="form.country_code" required data-required-field="country_code" @change="applyCountryTimezone">
+                <select v-model="form.country_code" required data-required-field="country_code" :class="{ 'is-missing': isMissing('country_code') }" @change="applyCountryTimezone">
                   <option value="" disabled>เลือกประเทศ</option>
                   <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
                 </select>
@@ -1059,6 +1059,31 @@
 
       <!-- Sidebar Content -->
       <div class="edit-sidebar">
+        <!-- ข้อมูลที่ต้องกรอก — กดรายการที่ยังขาดเพื่อเลื่อนไปที่ช่องนั้น -->
+        <div class="card sidebar-card required-card" :class="{ 'is-complete': requiredDone === requiredChecklist.length }">
+          <h3 class="sidebar-title required-title">
+            <span>ข้อมูลที่ต้องกรอก</span>
+            <span class="required-count">{{ requiredDone }}/{{ requiredChecklist.length }}</span>
+          </h3>
+          <div class="sidebar-body">
+            <div class="required-progress"><span :style="{ width: `${requiredPercent}%` }"></span></div>
+            <p class="required-summary">
+              {{ requiredDone === requiredChecklist.length
+                ? 'กรอกครบแล้ว พร้อมบันทึก'
+                : `ยังขาดอีก ${requiredChecklist.length - requiredDone} ช่อง — ช่องที่มี * ต้องกรอก` }}
+            </p>
+            <ul class="required-list">
+              <li v-for="item in requiredChecklist" :key="item.field">
+                <button type="button" class="required-item" :class="{ done: item.done }" @click="scrollToField(item.field)">
+                  <span class="material-symbols-rounded">{{ item.done ? 'check_circle' : 'radio_button_unchecked' }}</span>
+                  <span class="required-label">{{ item.label }}</span>
+                  <span v-if="item.note" class="required-note">{{ item.note }}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <!-- Publish Card -->
         <div class="card sidebar-card publish-card">
           <h3 class="sidebar-title">การเผยแพร่</h3>
@@ -1087,6 +1112,45 @@
                 </span>
               </label>
             </div>
+
+            <!-- แจ้งเตือน "ทริปใหม่เปิดให้จองแล้ว" ถึงลูกค้าทุกคน -->
+            <div class="notify-box">
+              <template v-if="newTripNoticeApplies">
+                <label class="toggle-item">
+                  <input type="checkbox" v-model="notifyCustomers" />
+                  <span class="toggle-content">
+                    <span class="material-symbols-rounded text-sky-600">{{ notifyCustomers ? 'notifications_active' : 'notifications_off' }}</span>
+                    แจ้งเตือนลูกค้าว่ามีทริปใหม่
+                  </span>
+                </label>
+                <p class="field-hint">
+                  {{ notifyCustomers
+                    ? `บันทึกแล้วส่งแจ้งเตือน "ทริปใหม่เปิดให้จองแล้ว" ถึงลูกค้าทุกคนที่เปิดรับข่าวโปรโมชัน (ครั้งเดียวต่อทริป) · ถ้าตรงช่วงเวลาเงียบ ระบบรอส่งตอนเช้า`
+                    : 'บันทึกแบบเงียบ ไม่แจ้งลูกค้า — กดแจ้งทีหลังได้ในหน้าแก้ไขทริปนี้' }}
+                </p>
+              </template>
+              <template v-else-if="isEdit && announcement">
+                <div v-if="announcement.announced" class="notify-state done">
+                  <span class="material-symbols-rounded">notifications_active</span>
+                  <span>แจ้งลูกค้าว่ามีทริปใหม่แล้ว · {{ formatAnnouncedAt(announcement.announced_at) }}</span>
+                </div>
+                <template v-else-if="originalStatus === 'active'">
+                  <div class="notify-state">
+                    <span class="material-symbols-rounded">notifications_off</span>
+                    <span>ยังไม่ได้แจ้งลูกค้าว่ามีทริปใหม่</span>
+                  </div>
+                  <button type="button" class="btn-secondary notify-btn" :disabled="announcing" @click="announceNow">
+                    <span class="material-symbols-rounded" :class="{ 'animate-spin': announcing }">{{ announcing ? 'sync' : 'campaign' }}</span>
+                    แจ้งลูกค้าตอนนี้
+                  </button>
+                  <p class="field-hint">
+                    ส่งได้ครั้งเดียวต่อทริป{{ announcement.quiet_until ? ` · ตอนนี้อยู่ในช่วงเวลาเงียบ ระบบจะรอส่ง ${formatAnnouncedAt(announcement.quiet_until)}` : '' }}
+                  </p>
+                </template>
+                <p v-else class="field-hint">ทริปปิดอยู่ — ตอนเปลี่ยนเป็น "ใช้งาน" จะเลือกได้ว่าจะแจ้งลูกค้าหรือไม่</p>
+              </template>
+              <p v-else-if="!isEdit" class="field-hint">ทริปที่ยังไม่ "ใช้งาน" จะไม่แจ้งลูกค้า — เลือกแจ้งได้ตอนเปิดใช้งานทริป</p>
+            </div>
           </div>
           <div class="sidebar-footer">
             <button class="btn-primary w-full" @click="submitForm" :disabled="submitting">
@@ -1102,7 +1166,7 @@
           <div class="sidebar-body space-y-4">
             <div class="form-group">
               <label>ประเภท *</label>
-              <select v-model="form.type" required data-required-field="type">
+              <select v-model="form.type" required data-required-field="type" :class="{ 'is-missing': isMissing('type') }">
                 <option v-for="cat in categoriesStore.categories" :key="cat.id" :value="cat.slug">
                   {{ cat.name }}
                 </option>
@@ -1110,7 +1174,7 @@
             </div>
             <div class="form-group">
               <label>ระดับความยาก *</label>
-              <select v-model="form.difficulty" required data-required-field="difficulty">
+              <select v-model="form.difficulty" required data-required-field="difficulty" :class="{ 'is-missing': isMissing('difficulty') }">
                 <option value="easy">ง่าย</option>
                 <option value="medium">ปานกลาง</option>
                 <option value="hard">ยาก</option>
@@ -1119,11 +1183,11 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="form-group">
                 <label>จำนวนวัน *</label>
-                <input v-model.number="form.duration_days" type="number" min="1" required data-required-field="duration_days" />
+                <input v-model.number="form.duration_days" type="number" min="1" required data-required-field="duration_days" :class="{ 'is-missing': isMissing('duration_days') }" />
               </div>
               <div class="form-group">
                 <label>จำนวนคนสูงสุด *</label>
-                <input v-model.number="form.max_participants" type="number" min="1" required data-required-field="max_participants" />
+                <input v-model.number="form.max_participants" type="number" min="1" required data-required-field="max_participants" :class="{ 'is-missing': isMissing('max_participants') }" />
               </div>
             </div>
             <!-- ทัวร์ครึ่งวัน/เดย์ทริป: กรอกชั่วโมงแล้วลูกค้าเห็น "6–8 ชม." แทน "1 วัน" -->
@@ -1250,7 +1314,7 @@
               <label>ราคาต่อคน (฿) *</label>
               <div class="price-input-wrapper">
                 <span class="currency-symbol">฿</span>
-                <input v-model.number="form.price_per_person" type="number" min="0" required class="price-input" data-required-field="price_per_person" />
+                <input v-model.number="form.price_per_person" type="number" min="0" required class="price-input" data-required-field="price_per_person" :class="{ 'is-missing': isMissing('price_per_person') }" />
               </div>
             </div>
           </div>
@@ -1584,20 +1648,92 @@ const hasRequiredValue = (value) => {
   return value !== null && value !== undefined && String(value).trim() !== '';
 };
 
+// ตัวเลข "อย่างน้อย 1" ต้องเป็น 1 ขึ้นไปจริง ๆ — ช่องว่าง/0 เซิร์ฟเวอร์ตีกลับ
+const minOneFields = ['duration_days', 'max_participants'];
+
+// ประเภทต้องเป็นหมวดที่ยังมีอยู่ (ค่าตั้งต้น trekking อาจไม่มีในระบบ) — เช็คเมื่อโหลดหมวดแล้ว
+const typeIsKnown = (slug) => {
+  const cats = categoriesStore.categories || [];
+  return !cats.length || cats.some((c) => c.slug === slug);
+};
+
+const isFieldFilled = (field, source = form) => {
+  const value = source[field];
+  if (!hasRequiredValue(value)) return false;
+  if (minOneFields.includes(field)) return Number(value) >= 1;
+  if (field === 'price_per_person') return Number(value) >= 0;
+  if (field === 'type') return typeIsKnown(value);
+  return true;
+};
+
 const getClientValidationErrors = (payload) => {
   return Object.keys(requiredFieldLabels.value)
-    .filter((field) => !hasRequiredValue(payload[field]))
+    .filter((field) => !isFieldFilled(field, payload))
     .map((field) => requiredFieldLabels.value[field]);
 };
 
-const focusFirstMissingField = (payload) => {
-  const field = Object.keys(requiredFieldLabels.value).find((key) => !hasRequiredValue(payload[key]));
-  if (!field) return;
-
+const scrollToField = (field) => {
   const el = document.querySelector(`[data-required-field="${field}"]`);
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => el.focus?.(), 250);
+  }
+};
+
+const focusFirstMissingField = (payload) => {
+  const field = Object.keys(requiredFieldLabels.value).find((key) => !isFieldFilled(key, payload));
+  if (field) scrollToField(field);
+};
+
+// รายการ "ข้อมูลที่ต้องกรอก" บนแถบข้าง — ติ๊กตามฟอร์มแบบสด ๆ
+const requiredChecklist = computed(() => Object.entries(requiredFieldLabels.value).map(([field, label]) => ({
+  field,
+  label,
+  done: isFieldFilled(field),
+  note: field === 'price_per_person' && Number(form.price_per_person) === 0 ? 'ตอนนี้ ฿0 = ฟรี' : '',
+})));
+const requiredDone = computed(() => requiredChecklist.value.filter((i) => i.done).length);
+const requiredPercent = computed(() => (requiredChecklist.value.length
+  ? Math.round((requiredDone.value / requiredChecklist.value.length) * 100)
+  : 0));
+
+// กรอบแดงขึ้นหลังกดบันทึกแล้วยังขาด — ไม่ฟ้องตั้งแต่ยังไม่เริ่มกรอก
+const showMissing = ref(false);
+const isMissing = (field) => showMissing.value && !isFieldFilled(field);
+
+// ── แจ้งเตือน "ทริปใหม่" ─────────────────────────────────────────────────────
+// เซิร์ฟเวอร์ประกาศเองเมื่อสร้างทริปเป็น "ใช้งาน" หรือเปลี่ยนทริปที่ปิดอยู่เป็น "ใช้งาน"
+// (TripObserver) — สวิตช์นี้ส่ง notify_customers=false เพื่อบันทึกแบบเงียบ
+const notifyCustomers = ref(true);
+const originalStatus = ref(null);
+const announcement = ref(null);
+const announcing = ref(false);
+
+const newTripNoticeApplies = computed(() => {
+  if (form.status !== 'active') return false;
+  if (!isEdit.value) return true;
+  return originalStatus.value !== null
+    && originalStatus.value !== 'active'
+    && !announcement.value?.announced;
+});
+
+const formatAnnouncedAt = (iso) => {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit',
+  }) + ' น.';
+};
+
+const announceNow = async () => {
+  if (!confirm('ส่งแจ้งเตือน "ทริปใหม่เปิดให้จองแล้ว" ถึงลูกค้าทุกคนตอนนี้? ส่งได้ครั้งเดียวต่อทริป')) return;
+  announcing.value = true;
+  try {
+    const res = await api.post(`/admin/trips/${route.params.id}/announce`);
+    announcement.value = res.data.data?.new_trip_announcement || { announced: true };
+  } catch (e) {
+    alert(e.response?.data?.message || 'ส่งแจ้งเตือนไม่สำเร็จ');
+  } finally {
+    announcing.value = false;
   }
 };
 
@@ -1874,7 +2010,7 @@ const formatApiValidationErrors = (error) => {
 
   return Object.entries(errors)
     .map(([field, messages]) => {
-      const label = requiredFieldLabels[field] || field;
+      const label = requiredFieldLabels.value[field] || field;
       return `${label}: ${Array.isArray(messages) ? messages[0] : messages}`;
     })
     .join('\n');
@@ -2574,8 +2710,10 @@ const handleVideoSelect = async (event) => {
 
 const submitForm = async () => {
   const payload = buildTripPayload();
+  if (newTripNoticeApplies.value) payload.notify_customers = notifyCustomers.value;
   const missingFields = getClientValidationErrors(payload);
   if (missingFields.length) {
+    showMissing.value = true;
     submitError.value = `กรุณากรอกข้อมูลให้ครบ: ${missingFields.join(', ')}`;
     focusFirstMissingField(payload);
     return;
@@ -2706,6 +2844,8 @@ const initData = async () => {
       const res = await api.get(`/admin/trips/${route.params.id}`);
       const trip = res.data.data;
       Object.assign(form, { ...trip });
+      originalStatus.value = trip.status || null;
+      announcement.value = res.data.meta?.new_trip_announcement || null;
       // ทริปที่สร้างก่อนมีฟีเจอร์นี้ไม่มีสามค่านี้ — เติมค่าเริ่มต้นให้ v-model
       // ไม่ผูกกับ undefined ซึ่งจะทำให้ select ว่างเปล่าแทนที่จะเป็น "ในประเทศ"
       form.destination_type = trip.destination_type || 'domestic';
@@ -2957,6 +3097,33 @@ onMounted(() => {
 .status-active { color: #15803d; border-color: #bcf0da; background: #f3faf7; }
 .status-inactive { color: #6b7280; border-color: #e5e7eb; background: #f9fafb; }
 .status-full { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+
+/* ── ข้อมูลที่ต้องกรอก ── */
+.required-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.required-count { font-size: 13px; font-weight: 800; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 999px; padding: 2px 10px; }
+.required-card.is-complete .required-count { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+.required-progress { height: 6px; border-radius: 999px; background: #f3f4f6; overflow: hidden; }
+.required-progress span { display: block; height: 100%; background: #f59e0b; border-radius: inherit; transition: width .25s ease; }
+.required-card.is-complete .required-progress span { background: #059669; }
+.required-summary { margin: 10px 0 8px; font-size: 13px; color: #6b7280; }
+.required-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.required-item { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: 14px; color: #b45309; font-weight: 700; cursor: pointer; }
+.required-item:hover { background: #fffbeb; }
+.required-item .material-symbols-rounded { font-size: 18px; }
+.required-item.done { color: #374151; font-weight: 500; }
+.required-item.done .material-symbols-rounded { color: #059669; }
+.required-item.done:hover { background: #f9fafb; }
+.required-label { flex: 1; min-width: 0; }
+.required-note { font-size: 12px; font-weight: 600; color: #b45309; }
+.edit-trip-page .is-missing { border-color: #ef4444 !important; background: #fef2f2 !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, .12); }
+
+/* ── แจ้งเตือนทริปใหม่ ── */
+.notify-box { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e5e7eb; }
+.notify-box:empty { display: none; }
+.notify-state { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: #6b7280; }
+.notify-state .material-symbols-rounded { font-size: 18px; }
+.notify-state.done { color: #047857; }
+.notify-btn { margin-top: 10px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 .toggles-list {
   display: flex;

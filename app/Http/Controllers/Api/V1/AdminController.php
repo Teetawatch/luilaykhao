@@ -38,6 +38,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePickupPoint;
+use App\Observers\TripObserver;
 use App\Observers\TripScheduleObserver;
 use App\Services\AccountClaimService;
 use App\Services\BookingDocumentService;
@@ -269,7 +270,43 @@ class AdminController extends Controller
     {
         $trip = Trip::findOrFail($id);
 
-        return $this->success(new TripResource($trip));
+        return $this->success(new TripResource($trip), meta: [
+            'new_trip_announcement' => $this->newTripAnnouncement($trip),
+        ]);
+    }
+
+    /**
+     * ประกาศ "ทริปใหม่เปิดให้จองแล้ว" ถึงลูกค้าทุกคนตอนนี้ — สำหรับทริปที่สร้าง/เปิด
+     * แบบไม่แจ้งไว้ก่อน ประกาศได้ครั้งเดียวต่อทริป (คีย์กันซ้ำเดียวกับการประกาศอัตโนมัติ)
+     * ช่วงเวลาเงียบยังรอส่งตอนเช้าตามปกติ
+     */
+    public function announceTrip(int $id, BroadcastNotificationService $broadcast): JsonResponse
+    {
+        $trip = Trip::findOrFail($id);
+        if ($trip->status !== 'active') {
+            return $this->error('เปิดใช้งานทริปก่อน แล้วจึงแจ้งลูกค้าว่ามีทริปใหม่', 422);
+        }
+        if (! $broadcast->broadcastNewTrip($trip)) {
+            return $this->error('ทริปนี้แจ้งลูกค้าไปแล้ว', 422);
+        }
+
+        return $this->success([
+            'new_trip_announcement' => $this->newTripAnnouncement($trip),
+        ], 'ส่งแจ้งเตือนทริปใหม่แล้ว');
+    }
+
+    /** @return array{announced: bool, announced_at: ?string, quiet_until: ?string} */
+    private function newTripAnnouncement(Trip $trip): array
+    {
+        $broadcast = app(BroadcastNotificationService::class);
+        $dispatch = $broadcast->newTripDispatch($trip);
+
+        return [
+            'announced' => $dispatch !== null,
+            'announced_at' => $dispatch?->created_at?->toIso8601String(),
+            // ตอนนี้อยู่ในช่วงเงียบ = ประกาศใหม่จะรอส่งถึงเวลานี้
+            'quiet_until' => $broadcast->quietHoursDelay()?->toIso8601String(),
+        ];
     }
 
     public function storeTrip(StoreTripRequest $request): JsonResponse
@@ -281,17 +318,32 @@ class AdminController extends Controller
         }
         $data['slug'] = $slugBase.'-'.Str::lower(Str::random(5));
 
-        $trip = Trip::create($data);
+        // notify_customers=false → สร้างแบบเงียบ ไม่ยิง push "ทริปใหม่" (ประกาศทีหลังได้)
+        $create = fn () => Trip::create($data);
+        $trip = $request->boolean('notify_customers', true)
+            ? $create()
+            : TripObserver::withoutNewTripNotice($create);
 
-        return $this->success(new TripResource($trip), 'สร้างทริปสำเร็จ', 201);
+        return $this->success(new TripResource($trip), 'สร้างทริปสำเร็จ', 201, [
+            'new_trip_announcement' => $this->newTripAnnouncement($trip),
+        ]);
     }
 
     public function updateTrip(StoreTripRequest $request, int $id): JsonResponse
     {
         $trip = Trip::findOrFail($id);
-        $trip->update($this->withNormalizedDocuments($request->validated(), $trip));
+        $data = $this->withNormalizedDocuments($request->validated(), $trip);
+        // เปิดใช้ทริปที่เคยปิด = ประกาศ "ทริปใหม่" อัตโนมัติ เว้นแต่แอดมินปิดสวิตช์ไว้
+        $update = fn () => $trip->update($data);
+        $request->boolean('notify_customers', true)
+            ? $update()
+            : TripObserver::withoutNewTripNotice($update);
 
-        return $this->success(new TripResource($trip->fresh()), 'อัปเดตทริปสำเร็จ');
+        $trip = $trip->fresh();
+
+        return $this->success(new TripResource($trip), 'อัปเดตทริปสำเร็จ', 200, [
+            'new_trip_announcement' => $this->newTripAnnouncement($trip),
+        ]);
     }
 
     /**

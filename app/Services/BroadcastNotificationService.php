@@ -70,9 +70,9 @@ class BroadcastNotificationService
     /**
      * Announce a newly published trip to everyone.
      */
-    public function broadcastNewTrip(Trip $trip): void
+    public function broadcastNewTrip(Trip $trip): bool
     {
-        $this->broadcast(
+        return $this->broadcast(
             'new_trip',
             "new_trip:{$trip->id}",
             'ทริปใหม่เปิดให้จองแล้ว 🌿',
@@ -83,6 +83,12 @@ class BroadcastNotificationService
                 'trip_id' => $trip->id,
             ],
         );
+    }
+
+    /** แถวประกาศ "ทริปใหม่" ของทริปนี้ (null = ยังไม่เคยประกาศ) */
+    public function newTripDispatch(Trip $trip): ?BroadcastDispatch
+    {
+        return BroadcastDispatch::where('dedupe_key', "new_trip:{$trip->id}")->first();
     }
 
     /**
