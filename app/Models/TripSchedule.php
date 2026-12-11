@@ -693,6 +693,18 @@ class TripSchedule extends Model
         return $this->trip?->water();
     }
 
+    /**
+     * ยอดน้ำที่สตาฟต้องแจกทั้งรอบ (ของรอบ > ของทริป) — null = ยังไม่ได้ระบุ
+     *
+     * @return array<string, mixed>|null
+     */
+    public function waterTally(int $people): ?array
+    {
+        $own = TripWaterPlan::normalize($this->water_plan);
+
+        return TripWaterPlan::staffTally($own ?? $this->trip?->water_plan, $people, $own !== null);
+    }
+
     /** น้ำดื่มเป็นข้อความหลายบรรทัด (แชท/ใบเดินทาง/ผู้ช่วย) — null เมื่อยังไม่ได้ระบุ */
     public function waterText(): ?string
     {

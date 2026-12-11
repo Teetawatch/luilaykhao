@@ -186,6 +186,73 @@ class TripWaterPlan
         return implode("\n", $lines);
     }
 
+    /**
+     * ยอดที่สตาฟต้องแจกทั้งรอบ — คนละกี่ขวด × จำนวนคนที่ยังไป แยกตามช่วงที่แจก
+     * และรวมตามขนาดขวด (ของที่ต้องซื้อ/ขนขึ้นรถจริง)
+     *
+     * $people = ลูกทริปที่ยืนยันแล้วและไม่ได้แจ้งว่าไปไม่ได้ (ไม่รวมทีมงาน)
+     * สตาฟอ่านภาษาไทยเสมอ จึงเขียนคำตรง ๆ ไม่ผ่าน __()
+     *
+     * @return array<string, mixed>|null null = ยังไม่ได้ระบุน้ำดื่ม
+     */
+    public static function staffTally(mixed $raw, int $people, bool $roundOverride = false): ?array
+    {
+        $plan = self::normalize($raw);
+        if ($plan === null) {
+            return null;
+        }
+
+        $people = max(0, $people);
+        $handouts = [];
+        $bySize = [];
+        foreach ($plan['handouts'] as $row) {
+            $total = $row['bottles'] * $people;
+            $handouts[] = [
+                'when' => $row['when'] !== '' ? $row['when'] : 'แจก',
+                'bottles_each' => $row['bottles'],
+                'ml' => $row['ml'],
+                'size_label' => self::sizeLabelThai($row['ml']),
+                'total_bottles' => $total,
+                // "12 คน × 1 ขวด = 12 ขวด"
+                'line' => "{$people} คน × {$row['bottles']} ขวด = {$total} ขวด",
+            ];
+            $bySize[$row['ml']] = ($bySize[$row['ml']] ?? 0) + $total;
+        }
+        ksort($bySize);
+
+        $sizes = [];
+        foreach ($bySize as $ml => $bottles) {
+            $sizes[] = ['ml' => $ml, 'size_label' => self::sizeLabelThai($ml), 'bottles' => $bottles];
+        }
+
+        $totalBottles = array_sum($bySize);
+        $perPerson = array_sum(array_column($plan['handouts'], 'bottles'));
+
+        return [
+            'people' => $people,
+            'per_person' => $perPerson,
+            'total_bottles' => $totalBottles,
+            'handouts' => $handouts,
+            'by_size' => $sizes,
+            // ป้ายบนปุ่ม — "น้ำดื่ม 24 ขวด"
+            'label' => $perPerson > 0 ? "น้ำดื่ม {$totalBottles} ขวด" : 'รอบนี้ไม่แจกน้ำ',
+            'summary' => $perPerson > 0
+                ? "ต้องแจกน้ำรวม {$totalBottles} ขวด · คนละ {$perPerson} ขวด × {$people} คน"
+                : 'รอบนี้ไม่ได้แจกน้ำดื่ม — ลูกค้าถูกแจ้งให้เตรียมมาเอง',
+            'sizes_line' => $sizes === []
+                ? null
+                : implode(' · ', array_map(fn (array $s) => "{$s['size_label']} {$s['bottles']} ขวด", $sizes)),
+            'refill_label' => match ($plan['refill']) {
+                self::REFILL_AVAILABLE => 'มีจุดให้เติมน้ำระหว่างทริป',
+                self::REFILL_NONE => 'ไม่มีจุดเติมน้ำระหว่างทาง',
+                default => null,
+            },
+            'note' => $plan['note'] !== '' ? $plan['note'] : null,
+            // แอดมินตั้งเฉพาะรอบนี้ (ต่างจากรอบอื่นของทริป) — สตาฟจะได้ไม่จำของรอบก่อนมาใช้
+            'round_override' => $roundOverride,
+        ];
+    }
+
     /** "600 ml" / "1.5 ลิตร" */
     public static function sizeLabel(int $ml): string
     {
@@ -196,6 +263,16 @@ class TripWaterPlan
         $liters = rtrim(rtrim(number_format($ml / 1000, 2, '.', ''), '0'), '.');
 
         return __(':liters ลิตร', ['liters' => $liters]);
+    }
+
+    /** เหมือน sizeLabel แต่ไทยเสมอ (หน้าสตาฟ) */
+    private static function sizeLabelThai(int $ml): string
+    {
+        if ($ml < 1000) {
+            return $ml.' ml';
+        }
+
+        return rtrim(rtrim(number_format($ml / 1000, 2, '.', ''), '0'), '.').' ลิตร';
     }
 
     /**

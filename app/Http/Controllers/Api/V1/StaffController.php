@@ -257,6 +257,9 @@ class StaffController extends Controller
                     // งานค้างต่อเมนู (ค้างชำระ / อุปกรณ์ / ซื้อของ / ต้องจ่าย) → วงแดงบนเมนูในแอป
                     // null = รอบจบไปแล้ว — รอบไกล: ขึ้นแค่ค้างชำระ/ต้องจ่าย, total = 0 (ดู StaffTodoService)
                     'todo' => $this->todos->forSchedule($s),
+                    // น้ำดื่มที่ต้องแจกทั้งรอบ = คนละกี่ขวด × ลูกทริปที่ยังไป (ไม่นับคนที่แจ้ง
+                    // ไปไม่ได้ ไม่รวมทีมงาน) — null = แอดมินยังไม่ได้ระบุน้ำดื่ม
+                    'water' => $s->waterTally($totalConfirmed - $notGoingCount),
                 ];
             })->values(),
             'photo_rounds' => $photoRounds->map(fn (TripSchedule $s) => [

@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Jobs\PostChatAutoAnswerJob;
 use App\Mail\TripBriefMail;
 use App\Models\Booking;
+use App\Models\BookingPassenger;
 use App\Models\Category;
 use App\Models\ChatMessage;
+use App\Models\ScheduleStaffAssignment;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
@@ -38,6 +40,7 @@ class TripWaterPlanTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-09-10 03:00:00', 'UTC'));
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'staff', 'guard_name' => 'web']);
         $this->admin = User::factory()->create();
         $this->admin->assignRole('admin');
         Category::create(['name' => 'เดินป่า', 'slug' => 'trekking']);
@@ -377,5 +380,74 @@ class TripWaterPlanTest extends TestCase
         (new PostChatAutoAnswerJob($this->ask($schedule, 'น้ำให้กี่ขวดครับ')->id))->handle(app(ChatAutoAnswerService::class));
 
         $this->assertFalse(ChatMessage::where('schedule_id', $schedule->id)->where('sender_role', 'system')->exists());
+    }
+
+    // ── สตาฟ: ยอดน้ำที่ต้องแจกทั้งรอบ ─────────────────────────────────────
+
+    public function test_staff_tally_multiplies_per_person_bottles_by_people(): void
+    {
+        $tally = TripWaterPlan::staffTally($this->plan(['handouts' => [
+            ['when' => 'ตอนขึ้นรถ', 'bottles' => 1, 'ml' => 600],
+            ['when' => 'ก่อนเริ่มเดิน', 'bottles' => 2, 'ml' => 600],
+            ['when' => 'ที่แคมป์', 'bottles' => 1, 'ml' => 1500],
+        ]]), 12);
+
+        $this->assertSame(48, $tally['total_bottles']);
+        $this->assertSame(4, $tally['per_person']);
+        $this->assertSame('12 คน × 2 ขวด = 24 ขวด', $tally['handouts'][1]['line']);
+        $this->assertSame('600 ml 36 ขวด · 1.5 ลิตร 12 ขวด', $tally['sizes_line']);
+        $this->assertSame('ต้องแจกน้ำรวม 48 ขวด · คนละ 4 ขวด × 12 คน', $tally['summary']);
+    }
+
+    public function test_staff_tally_for_a_no_water_round(): void
+    {
+        $tally = TripWaterPlan::staffTally(['handouts' => []], 10);
+
+        $this->assertSame(0, $tally['total_bottles']);
+        $this->assertSame('รอบนี้ไม่แจกน้ำ', $tally['label']);
+        $this->assertNull(TripWaterPlan::staffTally(null, 10));
+    }
+
+    public function test_staff_schedule_list_counts_only_travellers_still_going(): void
+    {
+        $schedule = $this->schedule($this->trip(['water_plan' => $this->plan()]));
+        $booking = $this->booking($schedule);
+        foreach (['เอ', 'บี', 'ซี'] as $i => $name) {
+            $passenger = BookingPassenger::create([
+                'booking_id' => $booking->id,
+                'name' => $name,
+                'phone' => '081000000'.$i,
+            ]);
+            if ($i === 2) {
+                // แจ้งว่าไปไม่ได้ — ไม่ต้องเตรียมน้ำให้
+                $passenger->forceFill(['not_going_at' => now()])->save();
+            }
+        }
+        $staff = User::factory()->create();
+        $staff->assignRole('staff');
+        ScheduleStaffAssignment::create(['schedule_id' => $schedule->id, 'user_id' => $staff->id]);
+
+        $row = collect($this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/staff/schedules/my')
+            ->assertOk()
+            ->json('data.schedules'))->firstWhere('id', $schedule->id);
+
+        $this->assertSame(2, $row['water']['people']);
+        $this->assertSame(4, $row['water']['total_bottles']);
+        $this->assertSame('น้ำดื่ม 4 ขวด', $row['water']['label']);
+        $this->assertFalse($row['water']['round_override']);
+    }
+
+    public function test_staff_see_the_round_override(): void
+    {
+        $schedule = $this->schedule(
+            $this->trip(['water_plan' => $this->plan()]),
+            ['water_plan' => ['handouts' => [['when' => 'ตอนขึ้นรถ', 'bottles' => 3, 'ml' => 600]]]],
+        );
+
+        $tally = $schedule->waterTally(5);
+
+        $this->assertSame(15, $tally['total_bottles']);
+        $this->assertTrue($tally['round_override']);
     }
 }
