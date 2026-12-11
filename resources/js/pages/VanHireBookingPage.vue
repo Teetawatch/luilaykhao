@@ -58,7 +58,7 @@
               <h2 class="text-lg font-black text-gray-900">{{ $t('รถว่าง ชำระเงินเพื่อจองรถ') }}</h2>
               <p v-if="h.payment_due_at" class="text-[13px] font-bold text-amber-700">{{ $t('ภายใน {dueText}', { dueText }) }}</p>
             </div>
-            <p class="text-2xl font-black text-emerald-700">฿{{ money(h.total_amount) }}</p>
+            <p class="text-2xl font-black text-emerald-700">฿{{ money(h.total_amount) }}<template v-if="h.total_amount_max">–{{ money(h.total_amount_max) }}</template></p>
           </div>
           <p v-if="h.quote_note" class="mt-2 text-sm text-gray-600">{{ h.quote_note }}</p>
           <p v-if="h.slip_reject_reason" class="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{{ $t('สลิปก่อนหน้าไม่ผ่าน: {payment_note}', { payment_note: h.slip_reject_reason }) }}</p>
@@ -117,9 +117,11 @@
         <!-- ยอด -->
         <section class="bg-white rounded-3xl border border-gray-100 p-5 text-sm">
           <h2 class="text-lg font-black text-gray-900">{{ $t('รายละเอียดยอด') }}</h2>
-          <div class="row mt-3"><span>{{ $t('{label} × {days} วัน', { label: h.vehicle_label, days: h.days }) }}</span><span>฿{{ money(h.price_per_day * h.days) }}</span></div>
-          <div v-if="Number(h.total_amount) !== Number(h.price_per_day) * h.days" class="row"><span>{{ $t('ปรับราคาโดยทีมงาน') }}</span><span>฿{{ money(Number(h.total_amount) - Number(h.price_per_day) * h.days) }}</span></div>
-          <div class="row total"><span>{{ $t('รวม') }}</span><span>฿{{ money(h.total_amount) }}</span></div>
+          <div class="row mt-3"><span>{{ $t('{label} × {days} วัน', { label: h.vehicle_label, days: h.days }) }}</span><span>฿{{ money(h.price_per_day * h.days) }}<template v-if="h.total_amount_max && h.price_per_day_max">–{{ money(h.price_per_day_max * h.days) }}</template></span></div>
+          <div v-if="h.overnight_nights" class="row" data-testid="van-overnight"><span>{{ $t('ค่าค้างคืนคนขับ {nights} คืน × ฿{fee}', { nights: h.overnight_nights, fee: money(h.overnight_fee) }) }}</span><span>฿{{ money(overnightTotal) }}</span></div>
+          <div v-if="adjusted" class="row"><span>{{ $t('ปรับราคาโดยทีมงาน') }}</span><span>฿{{ money(adjusted) }}</span></div>
+          <div class="row total"><span>{{ $t('รวม') }}</span><span>฿{{ money(h.total_amount) }}<template v-if="h.total_amount_max">–{{ money(h.total_amount_max) }}</template></span></div>
+          <p v-if="h.total_amount_max" class="mt-2 text-xs text-gray-500">{{ $t('ช่วงราคา ทีมงานจะยืนยันราคาสุดท้ายก่อนให้ชำระเงิน') }}</p>
           <p v-if="h.overtime_per_hour" class="mt-2 text-xs text-gray-500">{{ $t('เกินเวลา ชั่วโมงละ ฿{amount} จ่ายคนขับหน้างาน', { amount: money(h.overtime_per_hour) }) }}</p>
           <div v-if="h.refund_status" class="mt-3 rounded-xl bg-gray-50 p-3" data-testid="van-refund">
             <p class="font-bold text-gray-900">
@@ -164,6 +166,13 @@ const toast = useToast();
 const swal = useSwal();
 const loading = ref(true);
 const h = ref(null);
+
+// ค่าค้างคืนคนขับ และส่วนต่างที่ทีมงานปรับ (ยอดยืนยันแล้ว − ค่ารถ − ค่าค้างคืน)
+const overnightTotal = computed(() => (h.value?.overnight_nights || 0) * Number(h.value?.overnight_fee || 0));
+const adjusted = computed(() => {
+  if (!h.value || h.value.total_amount_max) return 0;
+  return Number(h.value.total_amount) - Number(h.value.price_per_day) * h.value.days - overnightTotal.value;
+});
 const slipFile = ref(null);
 const slipPreview = ref('');
 const uploading = ref(false);

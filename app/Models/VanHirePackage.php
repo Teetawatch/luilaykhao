@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * แพ็กเกจเหมารถตู้พร้อมคนขับรายวัน — ดู [VanHireService]
  *
  * vehicle_tiers ใช้รูปเดียวกับรถรับส่ง ([TransferService::normalizeVehicleTiers]) แต่ price คือราคาต่อวัน
+ * และมี price_max ได้ (ช่วงราคา "2,000–2,500" — ทีมงานยืนยันราคาสุดท้ายตอนรับคำขอ)
+ * driver_overnight_fee = ค่าค้างคืนคนขับต่อคืน (ตั้งต้น 500, ว่าง = ไม่คิด)
  * service_zone = เขตที่รับลูกค้าได้ (ว่าง = รับทุกที่ ทีมงานดูเองตอนยืนยัน)
  */
 class VanHirePackage extends Model
@@ -23,7 +25,7 @@ class VanHirePackage extends Model
 
     protected $fillable = [
         'title', 'description', 'area', 'base_lat', 'base_lng', 'service_zone', 'hours_per_day', 'vehicle_tiers',
-        'overtime_per_hour', 'includes', 'excludes', 'min_days', 'max_days', 'min_days_ahead', 'cover_image',
+        'overtime_per_hour', 'driver_overnight_fee', 'includes', 'excludes', 'min_days', 'max_days', 'min_days_ahead', 'cover_image',
         'vehicle_photos', 'driver_ids', 'is_active', 'sort_order',
     ];
 
@@ -40,6 +42,7 @@ class VanHirePackage extends Model
             'base_lng' => 'float',
             'hours_per_day' => 'integer',
             'overtime_per_hour' => 'decimal:2',
+            'driver_overnight_fee' => 'decimal:2',
             'min_days' => 'integer',
             'max_days' => 'integer',
             'min_days_ahead' => 'integer',
@@ -72,7 +75,7 @@ class VanHirePackage extends Model
     /** @return list<array{key: string, label: string, max_passengers: int, max_luggage: ?int, price: float}> price = ต่อวัน */
     public function vehicleTiers(): array
     {
-        return TransferService::normalizeVehicleTiers($this->vehicle_tiers);
+        return TransferService::normalizeVehicleTiers($this->vehicle_tiers, withRange: true);
     }
 
     /** @return array{key: string, label: string, max_passengers: int, max_luggage: ?int, price: float}|null */
@@ -92,6 +95,29 @@ class VanHirePackage extends Model
         $prices = array_column($this->vehicleTiers(), 'price');
 
         return $prices === [] ? null : (float) min($prices);
+    }
+
+    /** ราคาสูงสุดของขนาดรถที่ถูกที่สุด (ช่วงราคาบนการ์ด "฿2,000–2,500") — null = ราคาเดียว */
+    public function fromPriceMax(): ?float
+    {
+        $from = $this->fromPrice();
+        if ($from === null) {
+            return null;
+        }
+        $maxes = array_filter(array_map(
+            fn (array $t) => (float) $t['price'] === $from ? $t['price_max'] : null,
+            $this->vehicleTiers(),
+        ), fn ($v) => $v !== null);
+
+        return $maxes === [] ? null : (float) max($maxes);
+    }
+
+    /** ค่าค้างคืนคนขับต่อคืน — null/0 = ไม่คิด */
+    public function overnightFee(): ?float
+    {
+        $fee = $this->driver_overnight_fee;
+
+        return $fee !== null && (float) $fee > 0 ? (float) $fee : null;
     }
 
     /** @return list<string> บรรทัดที่ไม่ว่าง */

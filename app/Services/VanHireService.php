@@ -95,6 +95,13 @@ class VanHireService
             throw new \Exception('มีคำขอเหมารถที่ยังเปิดอยู่หลายใบแล้ว ปิดหรือยกเลิกใบเก่าก่อน');
         }
 
+        // ค่าค้างคืนคนขับ — เหมาหลายวันและลูกค้าบอกว่าคนขับต้องค้างคืน = (วัน − 1) คืน
+        $overnightFee = $package->overnightFee();
+        $nights = $overnightFee !== null && $days > 1 && filter_var($data['driver_overnight'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            ? $days - 1
+            : 0;
+        $overnightTotal = $nights * ($overnightFee ?? 0);
+
         $hire = VanHire::create([
             'ref' => VanHire::generateRef(),
             'van_hire_package_id' => $package->id,
@@ -113,7 +120,11 @@ class VanHireService
             'vehicle_key' => $tier['key'],
             'vehicle_label' => $tier['label'],
             'price_per_day' => $tier['price'],
-            'total_amount' => round($tier['price'] * $days, 2),
+            'price_per_day_max' => $tier['price_max'] ?? null,
+            'overnight_nights' => $nights,
+            'overnight_fee' => $nights > 0 ? $overnightFee : null,
+            // ช่วงราคา: ยอดตอนขอคิดจากราคาต่ำสุด ทีมงานยืนยันราคาสุดท้ายตอนรับคำขอ
+            'total_amount' => round($tier['price'] * $days + $overnightTotal, 2),
             'contact_name' => trim((string) $data['contact_name']),
             'contact_phone' => trim((string) $data['contact_phone']),
             'note' => filled($data['note'] ?? null) ? trim((string) $data['note']) : null,
@@ -122,7 +133,10 @@ class VanHireService
 
         $this->notifyTeam($hire, 'van_hire_requested', 'มีคำขอเหมารถตู้ใหม่',
             "{$hire->ref} · {$hire->vehicle_label} {$hire->days} วัน เริ่ม ".$hire->start_date->format('d/m/Y')
-            .' · ฿'.number_format((float) $hire->total_amount).' เช็กรถว่างแล้วยืนยันราคาให้ลูกค้า');
+            .' · ฿'.number_format((float) $hire->total_amount)
+            .($hire->totalAmountMax() !== null ? '–'.number_format($hire->totalAmountMax()) : '')
+            .($nights > 0 ? " (รวมค่าค้างคืนคนขับ {$nights} คืน)" : '')
+            .' เช็กรถว่างแล้วยืนยันราคาให้ลูกค้า');
 
         return $hire;
     }
@@ -549,7 +563,9 @@ class VanHireService
             'hours_per_day' => $package->hours_per_day,
             'vehicle_tiers' => $package->tr('vehicle_tiers', $package->vehicleTiers()),
             'from_price' => $package->fromPrice(),
+            'from_price_max' => $package->fromPriceMax(),
             'overtime_per_hour' => $package->overtime_per_hour !== null ? (float) $package->overtime_per_hour : null,
+            'driver_overnight_fee' => $package->overnightFee(),
             'includes' => $package->tr('includes', $package->listOf('includes')),
             'excludes' => $package->tr('excludes', $package->listOf('excludes')),
             'min_days' => $package->min_days,
@@ -592,7 +608,12 @@ class VanHireService
             'vehicle_key' => $hire->vehicle_key,
             'vehicle_label' => $tiers->firstWhere('key', $hire->vehicle_key)['label'] ?? $hire->vehicle_label,
             'price_per_day' => (float) $hire->price_per_day,
+            'price_per_day_max' => $hire->price_per_day_max !== null ? (float) $hire->price_per_day_max : null,
+            'overnight_nights' => (int) $hire->overnight_nights,
+            'overnight_fee' => $hire->overnight_fee !== null ? (float) $hire->overnight_fee : null,
             'total_amount' => (float) $hire->total_amount,
+            // ช่วงราคา — ขึ้นเฉพาะตอนรอทีมงานยืนยัน (ยืนยันแล้วเหลือยอดเดียว)
+            'total_amount_max' => $hire->totalAmountMax(),
             'contact_name' => $hire->contact_name,
             'contact_phone' => $hire->contact_phone,
             'note' => $hire->note,

@@ -3377,5 +3377,11 @@
   "10 คนขึ้นไป": "10+ people",
   "พื้นที่ให้บริการ": "Service area",
   "จำนวนผู้โดยสาร": "Passengers",
-  "จำนวนวันเหมา": "Hire length"
+  "จำนวนวันเหมา": "Hire length",
+  "ค่าค้างคืนคนขับ {nights} คืน × ฿{fee}": "Driver overnight stay {nights} night(s) × ฿{fee}",
+  "ช่วงราคา ทีมงานจะยืนยันราคาสุดท้ายก่อนให้ชำระเงิน": "Price range — our team confirms the final price before you pay",
+  "คนขับค้างคืน": "Driver overnight stay",
+  "คนขับค้างคืนด้วย": "The driver stays overnight",
+  "คืนละ ฿{amount}": "฿{amount} per night",
+  "ค่าค้างคืนคนขับ คืนละ ฿{fee} × {nights} คืน": "Driver overnight fee ฿{fee} per night × {nights} night(s)"
 }

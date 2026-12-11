@@ -93,9 +93,9 @@
         <aside class="lg:sticky lg:top-24">
           <section ref="formEl" class="bg-white rounded-3xl p-5 md:p-6 border border-[var(--color-sand-dark)] space-y-5" data-testid="van-form">
             <div>
-              <p class="text-[13px] text-[var(--color-text-muted)]">{{ $t('เริ่มที่') }}</p>
+              <p v-if="showFrom" class="text-[13px] text-[var(--color-text-muted)]">{{ $t('เริ่มที่') }}</p>
               <p class="text-[var(--color-text-dark)]">
-                <span class="text-[26px] font-extrabold tabular-nums">฿{{ money(pkg.from_price) }}</span>
+                <span class="text-[26px] font-extrabold tabular-nums">{{ vanPriceText(pkg.from_price, pkg.from_price_max, DATE_LOCALE) }}</span>
                 <span class="ml-0.5 text-sm font-semibold text-[var(--color-text-muted)]">{{ $t('/วัน') }}</span>
               </p>
             </div>
@@ -155,9 +155,18 @@
                     {{ $t('นั่งได้ {count} คน', { count: t.max_passengers }) }}<template v-if="t.max_luggage != null"> · {{ $t('กระเป๋าใหญ่ {count} ใบ', { count: t.max_luggage }) }}</template>
                   </span>
                 </span>
-                <span class="font-black tabular-nums">{{ $t('฿{amount}/วัน', { amount: money(t.price) }) }}</span>
+                <span class="font-black tabular-nums">{{ vanPriceText(t.price, t.price_max, DATE_LOCALE) }}{{ $t('/วัน') }}</span>
               </button>
             </div>
+
+            <!-- ค่าค้างคืนคนขับ — เหมาหลายวันเท่านั้น ลูกค้าบอกเองว่าคนขับต้องค้างคืนไหม -->
+            <label v-if="overnightFee && form.days > 1" class="flex items-start gap-3 rounded-2xl border border-gray-200 p-3 cursor-pointer" data-field="overnight">
+              <input v-model="form.driver_overnight" type="checkbox" class="mt-1 w-4 h-4 accent-[var(--color-accent)]" />
+              <span class="min-w-0">
+                <span class="block text-sm font-bold text-gray-900">{{ $t('คนขับค้างคืนด้วย') }}</span>
+                <span class="block text-xs text-gray-500">{{ $t('ค่าค้างคืนคนขับ คืนละ ฿{fee} × {nights} คืน', { fee: money(overnightFee), nights: form.days - 1 }) }}</span>
+              </span>
+            </label>
 
             <label class="block">
               <span class="field-label">{{ $t('แผนเที่ยวคร่าว ๆ') }}</span>
@@ -182,7 +191,9 @@
             </label>
 
             <div v-if="tier" class="rounded-2xl bg-[var(--color-sand)] p-4 text-sm space-y-1" data-testid="van-estimate">
-              <div class="flex justify-between"><span class="text-gray-600">{{ $t('{label} × {days} วัน', { label: tier.label, days: form.days }) }}</span><span class="font-black">฿{{ money(tier.price * form.days) }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-600">{{ $t('{label} × {days} วัน', { label: tier.label, days: form.days }) }}</span><span class="font-bold">{{ vanPriceText(tier.price * form.days, tier.price_max ? tier.price_max * form.days : null, DATE_LOCALE) }}</span></div>
+              <div v-if="nights" class="flex justify-between"><span class="text-gray-600">{{ $t('ค่าค้างคืนคนขับ {nights} คืน × ฿{fee}', { nights, fee: money(overnightFee) }) }}</span><span class="font-bold">฿{{ money(nights * overnightFee) }}</span></div>
+              <div v-if="nights" class="flex justify-between border-t border-gray-200 pt-1"><span class="text-gray-600">{{ $t('รวม') }}</span><span class="font-black" data-testid="van-estimate-total">{{ vanPriceText(estimateMin, estimateMax, DATE_LOCALE) }}</span></div>
               <p class="text-xs text-gray-500">{{ $t('ยังไม่ต้องจ่ายตอนนี้ ทีมงานจะเช็กรถว่างและยืนยันราคาสุดท้าย (อาจปรับถ้าไปไกลหรือมีค่าทางด่วน) แล้วแจ้งให้ชำระภายใน 24 ชั่วโมง') }}</p>
             </div>
 
@@ -214,6 +225,7 @@ import { useAuthModal } from '../stores/authModal';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
 import PageHeader from '../components/PageHeader.vue';
 import VanHirePhotos from '../components/VanHirePhotos.vue';
+import { vanPriceText } from '../lib/vanHire';
 
 /**
  * หน้ารายละเอียดแพ็กเกจเหมารถตู้ + ฟอร์มขอเหมา (VanHireService) — กดจากการ์ดใน /van-hire
@@ -243,7 +255,14 @@ const form = reactive({
   contact_name: '',
   contact_phone: '',
   note: '',
+  driver_overnight: true,
 });
+
+const overnightFee = computed(() => Number(pkg.value?.driver_overnight_fee) || 0);
+const nights = computed(() => (overnightFee.value && form.days > 1 && form.driver_overnight ? form.days - 1 : 0));
+const estimateMin = computed(() => (tier.value ? tier.value.price * form.days + nights.value * overnightFee.value : 0));
+const estimateMax = computed(() => (tier.value?.price_max ? tier.value.price_max * form.days + nights.value * overnightFee.value : null));
+const showFrom = computed(() => (pkg.value?.vehicle_tiers || []).length > 1 || !pkg.value?.from_price_max);
 
 const photos = computed(() => {
   const list = [...(pkg.value?.vehicle_photos || [])];
@@ -274,6 +293,7 @@ const facts = computed(() => {
   ];
   if (maxPassengers.value) out.push({ icon: 'groups', label: $t('ผู้โดยสาร'), value: $t('สูงสุด {count} คน', { count: maxPassengers.value }) });
   if (p.overtime_per_hour) out.push({ icon: 'more_time', label: $t('เกินเวลา'), value: $t('ชั่วโมงละ ฿{amount}', { amount: money(p.overtime_per_hour) }) });
+  if (p.driver_overnight_fee) out.push({ icon: 'bedtime', label: $t('คนขับค้างคืน'), value: $t('คืนละ ฿{amount}', { amount: money(p.driver_overnight_fee) }) });
   return out;
 });
 
@@ -350,6 +370,7 @@ async function submit() {
       contact_name: form.contact_name,
       contact_phone: form.contact_phone,
       note: form.note || null,
+      driver_overnight: nights.value > 0,
     });
     router.push(`/van-hire/bookings/${res.data.data.ref}`);
   } catch (e) {

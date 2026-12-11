@@ -155,6 +155,52 @@ class VanHireTest extends TestCase
         $this->assertTrue(SmartNotification::where('user_id', $admin->id)->where('type', 'van_hire_requested')->exists());
     }
 
+    public function test_price_range_and_driver_overnight_fee_shape_the_estimate(): void
+    {
+        $package = $this->package(['vehicle_tiers' => [
+            ['key' => 'van', 'label' => 'รถตู้ 10 ที่นั่ง', 'max_passengers' => 10, 'max_luggage' => 8, 'price' => 2000, 'price_max' => 2500],
+        ]]);
+
+        // ค่าค้างคืนตั้งต้น 500 (ค่าตั้งต้นของคอลัมน์) + ช่วงราคาของรถคันถูกสุด
+        $this->getJson('/api/v1/van-hire/packages')
+            ->assertOk()
+            ->assertJsonPath('data.0.from_price', 2000)
+            ->assertJsonPath('data.0.from_price_max', 2500)
+            ->assertJsonPath('data.0.vehicle_tiers.0.price_max', 2500)
+            ->assertJsonPath('data.0.driver_overnight_fee', 500);
+
+        // 3 วัน คนขับค้าง 2 คืน: 2,000×3 + 500×2 = 7,000 ถึง 2,500×3 + 1,000 = 8,500
+        $ref = $this->ask($this->customer(), $package, ['days' => 3, 'driver_overnight' => true])
+            ->assertCreated()
+            ->assertJsonPath('data.overnight_nights', 2)
+            ->assertJsonPath('data.overnight_fee', 500)
+            ->assertJsonPath('data.total_amount', 7000)
+            ->assertJsonPath('data.total_amount_max', 8500)
+            ->json('data.ref');
+
+        // ไม่ค้างคืน = ไม่คิด / เหมาวันเดียว = ไม่มีคืนให้ค้าง
+        $this->ask($this->customer(), $package, ['days' => 3])
+            ->assertJsonPath('data.overnight_nights', 0)
+            ->assertJsonPath('data.total_amount', 6000);
+        $this->ask($this->customer(), $package, ['days' => 1, 'driver_overnight' => true])
+            ->assertJsonPath('data.overnight_nights', 0)
+            ->assertJsonPath('data.total_amount', 2000);
+
+        // ทีมงานยืนยันราคาแล้ว = เหลือยอดเดียว
+        $admin = $this->admin();
+        $id = VanHire::where('ref', $ref)->value('id');
+        $this->actingAs($admin, 'sanctum')->postJson("/api/v1/admin/van-hires/{$id}/accept", ['total_amount' => 8000])->assertOk();
+        $this->actingAs(VanHire::where('ref', $ref)->first()->user, 'sanctum')->getJson("/api/v1/van-hires/{$ref}")
+            ->assertJsonPath('data.total_amount', 8000)
+            ->assertJsonPath('data.total_amount_max', null);
+
+        // แพ็กเกจที่ไม่คิดค่าค้างคืน
+        $free = $this->package(['title' => 'ไม่คิดค่าค้าง', 'driver_overnight_fee' => null]);
+        $this->ask($this->customer(), $free, ['days' => 2, 'driver_overnight' => true])
+            ->assertJsonPath('data.overnight_nights', 0)
+            ->assertJsonPath('data.total_amount', 5000);
+    }
+
     public function test_request_rules_lead_time_days_zone_and_vehicle_size(): void
     {
         $user = $this->customer();
@@ -368,8 +414,24 @@ class VanHireTest extends TestCase
 
         $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/van-hire-packages')
             ->assertOk()
+            ->assertJsonPath('data.0.driver_overnight_fee', 500)
+            ->assertJsonPath('data.0.vehicle_tiers.0.price_max', null)
             ->assertJsonPath('data.0.vehicle_tiers.0.key', 'v1')
             ->assertJsonPath('data.0.includes', ['น้ำมัน', 'คนขับ']);
+
+        // แก้ช่วงราคาและค่าค้างคืน — ราคาสูงสุดไม่มากกว่าราคาต่ำสุด = ราคาเดียว
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/admin/van-hire-packages/{$id}", [
+            'title' => 'เหมารถตู้กรุงเทพ', 'hours_per_day' => 12, 'min_days' => 1, 'max_days' => 3, 'min_days_ahead' => 1,
+            'vehicle_tiers' => [
+                ['key' => 'v1', 'label' => 'รถตู้ VIP', 'max_passengers' => 9, 'price' => 3500, 'price_max' => 4000],
+                ['key' => 'v2', 'label' => 'รถตู้ใหญ่', 'max_passengers' => 13, 'price' => 4500, 'price_max' => 4500],
+            ],
+            'driver_overnight_fee' => 700,
+        ])->assertOk();
+        $saved = VanHirePackage::find($id);
+        $this->assertSame(700.0, $saved->overnightFee());
+        $this->assertSame(4000.0, $saved->vehicleTiers()[0]['price_max']);
+        $this->assertNull($saved->vehicleTiers()[1]['price_max']);
 
         $this->actingAs($admin, 'sanctum')->postJson('/api/v1/admin/van-hire-packages', [
             'title' => 'ผิด', 'hours_per_day' => 10, 'vehicle_tiers' => [['label' => 'x', 'max_passengers' => 9, 'price' => 1]],

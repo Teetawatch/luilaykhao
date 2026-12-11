@@ -104,7 +104,7 @@ class TransferService extends Model
      *
      * @return list<array{key: string, label: string, max_passengers: int, max_luggage: ?int, price: float}>
      */
-    public static function normalizeVehicleTiers(mixed $raw): array
+    public static function normalizeVehicleTiers(mixed $raw, bool $withRange = false): array
     {
         $tiers = [];
         $seen = [];
@@ -133,13 +133,19 @@ class TransferService extends Model
 
             $luggage = $row['max_luggage'] ?? null;
 
-            $tiers[] = [
+            $tier = [
                 'key' => $key,
                 'label' => $label,
                 'max_passengers' => min(60, $seats),
                 'max_luggage' => is_numeric($luggage) && (int) $luggage >= 0 ? (int) $luggage : null,
                 'price' => round((float) $price, 2),
             ];
+            // ช่วงราคา (เหมารถตู้รายวัน): "2,000–2,500" — ราคาสูงสุดต้องมากกว่าราคาต่ำสุด ไม่งั้นเป็นราคาเดียว
+            if ($withRange) {
+                $max = $row['price_max'] ?? null;
+                $tier['price_max'] = is_numeric($max) && (float) $max > (float) $price ? round((float) $max, 2) : null;
+            }
+            $tiers[] = $tier;
         }
 
         usort($tiers, fn (array $a, array $b) => [$a['max_passengers'], $a['price']] <=> [$b['max_passengers'], $b['price']]);

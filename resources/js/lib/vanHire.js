@@ -23,3 +23,12 @@ export function vanHireStatusClass(status) {
     completed: 'bg-gray-100 text-gray-600',
   }[status] || 'bg-red-50 text-red-700';
 }
+
+/**
+ * ราคาเหมารถตู้ — ราคาเดียว "฿2,500" หรือช่วง "฿2,000–2,500" (ขนาดรถที่แอดมินใส่ "ถึง ฿")
+ * ช่วงราคา = ทีมงานยืนยันราคาสุดท้ายตอนรับคำขอ
+ */
+export function vanPriceText(min, max, locale) {
+  const fmt = (n) => Number(n || 0).toLocaleString(locale);
+  return max != null && Number(max) > Number(min) ? `฿${fmt(min)}–${fmt(max)}` : `฿${fmt(min)}`;
+}

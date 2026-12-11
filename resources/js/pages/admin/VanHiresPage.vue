@@ -64,12 +64,12 @@
             <span v-if="h.refund_status === 'pending'" class="status-pill st-warn">รอโอนคืน ฿{{ money(h.refund_amount) }}</span>
             <span class="job-ref">{{ h.ref }}</span>
             <span class="job-when"><span class="material-symbols-rounded">event</span>{{ dateRange(h) }} · {{ h.start_time }} น.</span>
-            <span class="job-price">฿{{ money(h.total_amount) }}</span>
+            <span class="job-price">฿{{ money(h.total_amount) }}<template v-if="h.total_amount_max">–{{ money(h.total_amount_max) }}</template></span>
           </header>
 
           <div class="job-route">
             <strong>{{ h.package_title }}</strong>
-            <span>{{ h.vehicle_label }} × {{ h.days }} วัน (฿{{ money(h.price_per_day) }}/วัน)</span>
+            <span>{{ h.vehicle_label }} × {{ h.days }} วัน (฿{{ money(h.price_per_day) }}<template v-if="h.price_per_day_max">–{{ money(h.price_per_day_max) }}</template>/วัน)<template v-if="h.overnight_nights"> + คนขับค้างคืน {{ h.overnight_nights }} คืน × ฿{{ money(h.overnight_fee) }}</template></span>
             <a v-if="h.pickup_lat" :href="`https://maps.google.com/?q=${h.pickup_lat},${h.pickup_lng}`" target="_blank" rel="noopener" class="map-link">
               <span class="material-symbols-rounded">map</span> {{ h.pickup_name }}
             </a>
@@ -140,9 +140,10 @@
             <h3>{{ p.title }}</h3>
             <p class="muted">{{ p.area || 'ทุกพื้นที่' }} · วันละ {{ p.hours_per_day }} ชม. · เหมา {{ p.min_days }}–{{ p.max_days }} วัน
               · ขอล่วงหน้า {{ p.min_days_ahead }} วัน<template v-if="p.overtime_per_hour"> · เกินเวลา ฿{{ money(p.overtime_per_hour) }}/ชม.</template>
+              · <template v-if="p.driver_overnight_fee">คนขับค้างคืน ฿{{ money(p.driver_overnight_fee) }}/คืน</template><template v-else>ไม่คิดค่าค้างคืน</template>
               <template v-if="p.service_zone"> · มีเขตให้บริการ</template></p>
             <p class="muted">
-              <span v-for="t in p.vehicle_tiers" :key="t.key" class="tier-chip">{{ t.label }} ≤{{ t.max_passengers }} คน ฿{{ money(t.price) }}/วัน</span>
+              <span v-for="t in p.vehicle_tiers" :key="t.key" class="tier-chip">{{ t.label }} ≤{{ t.max_passengers }} คน ฿{{ money(t.price) }}<template v-if="t.price_max">–{{ money(t.price_max) }}</template>/วัน</span>
             </p>
             <p class="muted">
               รูปรถ {{ p.vehicle_photos?.length || 0 }} รูป · คนขับที่โชว์ {{ p.driver_ids?.length || 0 }} คน
@@ -173,6 +174,7 @@
             <div class="form-group"><label>จุดกลางแผนที่ (lat, lng)</label><input v-model="pkgForm.base_latlng" placeholder="18.7883, 98.9853" /></div>
             <div class="form-group"><label>ชั่วโมงต่อวัน</label><input v-model.number="pkgForm.hours_per_day" type="number" min="1" max="24" /></div>
             <div class="form-group"><label>ค่าเกินเวลา ฿/ชม. (จ่ายคนขับหน้างาน)</label><input v-model.number="pkgForm.overtime_per_hour" type="number" min="0" /></div>
+            <div class="form-group"><label>ค่าค้างคืนคนขับ ฿/คืน (ว่าง = ไม่คิด)</label><input v-model.number="pkgForm.driver_overnight_fee" type="number" min="0" placeholder="500" /></div>
             <div class="form-group"><label>เหมาได้ตั้งแต่ (วัน)</label><input v-model.number="pkgForm.min_days" type="number" min="1" max="30" /></div>
             <div class="form-group"><label>ถึง (วัน)</label><input v-model.number="pkgForm.max_days" type="number" min="1" max="30" /></div>
             <div class="form-group"><label>ขอล่วงหน้าอย่างน้อย (วัน)</label><input v-model.number="pkgForm.min_days_ahead" type="number" min="0" max="60" /></div>
@@ -225,15 +227,16 @@
             <div class="form-group"><label>ไม่รวม (บรรทัดละข้อ)</label><textarea v-model="pkgForm.excludes_text" rows="4" placeholder="ค่าเข้าสถานที่&#10;ค่าอาหารคนขับ"></textarea></div>
 
             <div class="form-group full-width">
-              <label>ราคาต่อวันตามขนาดรถ</label>
+              <label>ราคาต่อวันตามขนาดรถ (ใส่ "ถึง ฿" ด้วยถ้าอยากโชว์เป็นช่วง เช่น 2,000–2,500 · ทีมงานยืนยันราคาสุดท้ายตอนรับคำขอ)</label>
               <div v-for="(t, i) in pkgForm.vehicle_tiers" :key="i" class="tier-row">
                 <input v-model="t.label" placeholder="รถตู้ VIP 9 ที่นั่ง" />
                 <input v-model.number="t.max_passengers" type="number" min="1" placeholder="นั่งได้ (คน)" />
                 <input v-model.number="t.max_luggage" type="number" min="0" placeholder="กระเป๋าใหญ่ (ใบ)" />
                 <input v-model.number="t.price" type="number" min="0" placeholder="฿/วัน" />
+                <input v-model.number="t.price_max" type="number" min="0" placeholder="ถึง ฿ (ไม่บังคับ)" />
                 <button class="btn-icon" @click="pkgForm.vehicle_tiers.splice(i, 1)"><span class="material-symbols-rounded">delete</span></button>
               </div>
-              <button class="btn-secondary sm" @click="pkgForm.vehicle_tiers.push({ label: '', max_passengers: null, max_luggage: null, price: null })">
+              <button class="btn-secondary sm" @click="pkgForm.vehicle_tiers.push({ label: '', max_passengers: null, max_luggage: null, price: null, price_max: null })">
                 <span class="material-symbols-rounded">add</span> เพิ่มขนาดรถ
               </button>
             </div>
@@ -262,7 +265,7 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>ราคารวม ฿ (ตั้งต้น {{ acceptForm.hire.vehicle_label }} × {{ acceptForm.hire.days }} วัน)</label>
+            <label>ราคารวม ฿ (ตั้งต้น {{ acceptForm.hire.vehicle_label }} × {{ acceptForm.hire.days }} วัน<template v-if="acceptForm.hire.overnight_nights"> + ค่าค้างคืนคนขับ {{ acceptForm.hire.overnight_nights }} คืน</template><template v-if="acceptForm.hire.total_amount_max"> · ลูกค้าเห็นช่วง ฿{{ money(acceptForm.hire.total_amount) }}–{{ money(acceptForm.hire.total_amount_max) }}</template>)</label>
             <input v-model.number="acceptForm.total_amount" type="number" min="1" />
           </div>
           <div class="form-group">
@@ -572,10 +575,10 @@ function openPackage(p = null) {
       driver_ids: [...(p.driver_ids || [])],
     }
     : {
-      title: '', description: '', area: '', base_latlng: '', hours_per_day: 10, overtime_per_hour: null,
+      title: '', description: '', area: '', base_latlng: '', hours_per_day: 10, overtime_per_hour: null, driver_overnight_fee: 500,
       min_days: 1, max_days: 7, min_days_ahead: 2, sort_order: 0, cover_image: '', is_active: true,
       includes_text: 'น้ำมัน\nคนขับ', excludes_text: 'ค่าทางด่วน\nค่าเข้าสถานที่', service_zone: [],
-      vehicle_tiers: [{ label: 'รถตู้ VIP 9 ที่นั่ง', max_passengers: 9, max_luggage: 8, price: null }],
+      vehicle_tiers: [{ label: 'รถตู้ VIP 9 ที่นั่ง', max_passengers: 9, max_luggage: 8, price: null, price_max: null }],
       vehicle_photos: [], driver_ids: [],
     };
   loadOptions();
@@ -665,11 +668,14 @@ async function savePackage() {
       title: f.title, description: f.description || null, area: f.area || null,
       base_lat: lat, base_lng: lng, hours_per_day: f.hours_per_day,
       overtime_per_hour: f.overtime_per_hour === '' ? null : f.overtime_per_hour,
+      driver_overnight_fee: f.driver_overnight_fee === '' || f.driver_overnight_fee == null ? null : f.driver_overnight_fee,
       min_days: f.min_days, max_days: f.max_days, min_days_ahead: f.min_days_ahead, sort_order: f.sort_order || 0,
       cover_image: f.cover_image || null, is_active: f.is_active,
       vehicle_photos: f.vehicle_photos, driver_ids: f.driver_ids,
       includes: lines(f.includes_text), excludes: lines(f.excludes_text),
-      vehicle_tiers: f.vehicle_tiers.filter((t) => t.label && t.max_passengers && t.price !== null && t.price !== ''),
+      vehicle_tiers: f.vehicle_tiers
+        .filter((t) => t.label && t.max_passengers && t.price !== null && t.price !== '')
+        .map((t) => ({ ...t, price_max: t.price_max === '' || t.price_max == null ? null : t.price_max })),
       service_zone: f.service_zone?.length >= 3 ? f.service_zone : null,
     };
     if (f.id) await api.put(`/admin/van-hire-packages/${f.id}`, payload);
@@ -911,7 +917,7 @@ onMounted(async () => {
 .tier-chip { display: inline-block; margin: 2px 6px 2px 0; padding: 1px 8px; background: #f3f4f6; border-radius: 6px; }
 .muted { font-size: 13px; color: #6b7280; }
 .modal-card.wide { max-width: 860px; }
-.tier-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 6px; margin-bottom: 6px; }
+.tier-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 6px; margin-bottom: 6px; }
 .check-row label, label.inline { font-weight: 500; display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
 .check-row { display: flex; gap: 14px; flex-wrap: wrap; }
 .mb { margin-bottom: 12px; }

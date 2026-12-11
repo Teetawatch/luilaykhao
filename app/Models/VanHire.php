@@ -51,7 +51,7 @@ class VanHire extends Model
     protected $fillable = [
         'ref', 'van_hire_package_id', 'user_id', 'start_date', 'end_date', 'days', 'start_time',
         'pickup_name', 'pickup_address', 'pickup_lat', 'pickup_lng', 'itinerary', 'passengers', 'luggage',
-        'vehicle_key', 'vehicle_label', 'price_per_day', 'total_amount', 'contact_name', 'contact_phone', 'note',
+        'vehicle_key', 'vehicle_label', 'price_per_day', 'price_per_day_max', 'overnight_nights', 'overnight_fee', 'total_amount', 'contact_name', 'contact_phone', 'note',
         'status', 'quote_note', 'decline_reason', 'quoted_at', 'payment_due_at', 'payment_method', 'payment_ref',
         'slip_path', 'slip_status', 'slip_uploaded_at', 'slip_reject_reason', 'paid_amount', 'paid_at',
         'payment_reviewed_by_id', 'vehicle_id', 'driver_id', 'provider_name', 'provider_license_no',
@@ -59,6 +59,21 @@ class VanHire extends Model
         'completed_at', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'refund_amount', 'refund_status',
         'refunded_at', 'refund_note',
     ];
+
+    /**
+     * ยอดสูงสุดของช่วงราคา (ราคาสูงสุดต่อวัน × วัน + ค่าค้างคืน) — เฉพาะใบที่ยังรอทีมงานยืนยันราคา
+     * ทีมงานยืนยันแล้ว (หรือแก้ยอด) = ยอดเดียวใน total_amount
+     */
+    public function totalAmountMax(): ?float
+    {
+        if ($this->status !== self::STATUS_REQUESTED || $this->price_per_day_max === null) {
+            return null;
+        }
+        $max = (float) $this->price_per_day_max * (int) $this->days
+            + (int) $this->overnight_nights * (float) ($this->overnight_fee ?? 0);
+
+        return $max > (float) $this->total_amount ? round($max, 2) : null;
+    }
 
     protected function casts(): array
     {
@@ -69,6 +84,9 @@ class VanHire extends Model
             'passengers' => 'integer',
             'luggage' => 'integer',
             'price_per_day' => 'decimal:2',
+            'price_per_day_max' => 'decimal:2',
+            'overnight_nights' => 'integer',
+            'overnight_fee' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'cost' => 'decimal:2',

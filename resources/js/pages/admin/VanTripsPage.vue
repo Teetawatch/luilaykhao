@@ -124,7 +124,7 @@
             </div>
             <div class="svc-side">
               <span class="status-badge" :class="p.is_active ? 'status-active' : 'status-inactive'">{{ p.is_active ? 'เปิดขาย' : 'ปิดขาย' }}</span>
-              <span v-if="p.from_price" class="from-price">เริ่ม ฿{{ money(p.from_price) }}/วัน</span>
+              <span v-if="p.from_price" class="from-price">เริ่ม ฿{{ money(p.from_price) }}<template v-if="p.from_price_max">–{{ money(p.from_price_max) }}</template>/วัน</span>
               <span v-if="p.open_count" class="muted">{{ p.open_count }} ใบเปิดอยู่</span>
               <span class="edit-hint"><span class="material-symbols-rounded">edit</span> แก้ไข</span>
             </div>

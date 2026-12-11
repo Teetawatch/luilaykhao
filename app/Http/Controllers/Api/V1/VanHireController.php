@@ -67,6 +67,7 @@ class VanHireController extends Controller
             'contact_name' => ['required', 'string', 'max:120'],
             'contact_phone' => ['required', 'string', 'max:30'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'driver_overnight' => ['nullable', 'boolean'],
         ], [
             'pickup_name.required' => 'เลือกจุดรับก่อน',
             'pickup_lat.required' => 'ปักหมุดจุดรับก่อน',

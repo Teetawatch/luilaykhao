@@ -33,8 +33,8 @@
 
       <div class="mt-auto pt-4">
         <p class="text-[var(--color-text-dark)]">
-          <span class="text-[13px] font-medium text-[var(--color-text-muted)]">{{ $t('เริ่มที่') }}</span>
-          <span class="ml-1 text-[22px] font-extrabold tabular-nums">฿{{ money(pkg.from_price) }}</span>
+          <span v-if="showFrom" class="mr-1 text-[13px] font-medium text-[var(--color-text-muted)]">{{ $t('เริ่มที่') }}</span>
+          <span class="text-[22px] font-extrabold tabular-nums">{{ vanPriceText(pkg.from_price, pkg.from_price_max, DATE_LOCALE) }}</span>
           <span class="ml-0.5 text-[13px] font-semibold text-[var(--color-text-muted)]">{{ $t('/วัน') }}</span>
         </p>
       </div>
@@ -45,6 +45,7 @@
 <script setup>
 import { $t, DATE_LOCALE } from '@/i18n';
 import { computed } from 'vue';
+import { vanPriceText } from '../lib/vanHire';
 
 const props = defineProps({
   pkg: { type: Object, required: true },
@@ -57,7 +58,8 @@ const dayRange = computed(() => (props.pkg.min_days === props.pkg.max_days
   ? $t('เหมา {count} วัน', { count: props.pkg.min_days })
   : $t('เหมา {min}–{max} วัน', { min: props.pkg.min_days, max: props.pkg.max_days })));
 
-const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE);
+// "เริ่มที่" เมื่อมีรถหลายขนาด หรือราคาเดียว — รถขนาดเดียวที่เป็นช่วงราคา ("฿2,000–2,500") ไม่ต้องมี
+const showFrom = computed(() => (props.pkg.vehicle_tiers || []).length > 1 || !props.pkg.from_price_max);
 </script>
 
 <style scoped>

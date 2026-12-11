@@ -35,9 +35,11 @@ class AdminVanHireController extends Controller
                 ]),
                 'vehicle_tiers' => $p->vehicleTiers(),
                 'overtime_per_hour' => $p->overtime_per_hour !== null ? (float) $p->overtime_per_hour : null,
+                'driver_overnight_fee' => $p->driver_overnight_fee !== null ? (float) $p->driver_overnight_fee : null,
                 'includes' => $p->listOf('includes'),
                 'excludes' => $p->listOf('excludes'),
                 'from_price' => $p->fromPrice(),
+                'from_price_max' => $p->fromPriceMax(),
                 'vehicle_photos' => $p->vehiclePhotos(),
                 'driver_ids' => $p->driverIds(),
                 'open_count' => $p->open_count,
@@ -196,7 +198,9 @@ class AdminVanHireController extends Controller
             'vehicle_tiers.*.max_passengers' => ['required', 'integer', 'min:1', 'max:60'],
             'vehicle_tiers.*.max_luggage' => ['nullable', 'integer', 'min:0', 'max:60'],
             'vehicle_tiers.*.price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'vehicle_tiers.*.price_max' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'overtime_per_hour' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'driver_overnight_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'includes' => ['nullable', 'array', 'max:20'],
             'includes.*' => ['nullable', 'string', 'max:200'],
             'excludes' => ['nullable', 'array', 'max:20'],
@@ -216,14 +220,14 @@ class AdminVanHireController extends Controller
             'max_days.gte' => 'จำนวนวันสูงสุดต้องไม่น้อยกว่าจำนวนวันต่ำสุด',
         ]);
 
-        $tiers = TransferService::normalizeVehicleTiers($data['vehicle_tiers']);
+        $tiers = TransferService::normalizeVehicleTiers($data['vehicle_tiers'], withRange: true);
         if ($tiers === []) {
             abort(response()->json(['success' => false, 'message' => __('ใส่ราคารถอย่างน้อย 1 ขนาด')], 422));
         }
 
         $lines = fn (?array $rows) => array_values(array_filter(array_map(fn ($l) => trim((string) $l), $rows ?? []), fn ($l) => $l !== ''));
 
-        return [
+        $fields = [
             'title' => trim($data['title']),
             'description' => $data['description'] ?? null,
             'area' => $data['area'] ?? null,
@@ -244,5 +248,12 @@ class AdminVanHireController extends Controller
             'is_active' => (bool) ($data['is_active'] ?? true),
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ];
+
+        // ค่าค้างคืนคนขับ — ส่งมา (ว่าง = ไม่คิด) ถึงจะแก้ ไม่ส่งเลย = แพ็กเกจใหม่ได้ 500 ตามค่าตั้งต้น / แพ็กเกจเดิมคงค่าเดิม
+        if ($request->exists('driver_overnight_fee')) {
+            $fields['driver_overnight_fee'] = $data['driver_overnight_fee'] ?? null;
+        }
+
+        return $fields;
     }
 }
