@@ -271,6 +271,23 @@ const routes = [
     component: () => import('../pages/StayDetailPage.vue'),
     meta: { ogType: 'article' }
   },
+  // ── เหมารถตู้พร้อมคนขับรายวัน ──
+  {
+    path: '/van-hire',
+    name: 'van-hire',
+    component: () => import('../pages/VanHirePage.vue'),
+    meta: {
+      title: 'เหมารถตู้พร้อมคนขับรายวัน | รถและคนขับมีใบอนุญาต',
+      description: 'เหมารถตู้ทั้งคันพร้อมคนขับเป็นรายวัน รถและคนขับมีใบอนุญาตขนส่งและประกันครบ ส่งคำขอก่อน ทีมงานยืนยันรถว่างและราคาแล้วค่อยจ่าย',
+      ogType: 'website'
+    }
+  },
+  {
+    path: '/van-hire/bookings/:ref',
+    name: 'van-hire-booking',
+    component: () => import('../pages/VanHireBookingPage.vue'),
+    meta: { requiresAuth: true, title: 'ใบเหมารถตู้', robots: 'noindex, nofollow' }
+  },
   // ใบจองที่พักรวมอยู่ใน "การจองของฉัน" แล้ว — ลิงก์เก่า (อีเมล/บุ๊กมาร์ก) พาไปที่ประเภทที่พัก
   { path: '/my-stays', name: 'my-stays', redirect: { path: '/my-bookings', query: { kind: 'stay' } }, meta: { requiresAuth: true, title: 'ที่พักของฉัน', robots: 'noindex, nofollow' } },
   // หน้าของเจ้าของที่พัก — ลิงก์ลับที่ทีมงานส่งให้ทาง LINE ไม่ต้องล็อกอิน
@@ -397,6 +414,7 @@ const routes = [
       { path: 'rentals', name: 'admin-rentals', component: () => import('../pages/admin/RentalsPage.vue') },
       { path: 'rental-orders', name: 'admin-rental-orders', component: () => import('../pages/admin/RentalOrdersPage.vue') },
       { path: 'transfers', name: 'admin-transfers', component: () => import('../pages/admin/TransfersPage.vue') },
+      { path: 'van-hires', name: 'admin-van-hires', component: () => import('../pages/admin/VanHiresPage.vue') },
       { path: 'shopping', name: 'admin-shopping', component: () => import('../pages/admin/ShoppingPage.vue') },
       { path: 'staff-reviews', name: 'admin-staff-reviews', component: () => import('../pages/admin/StaffReviewsPage.vue') },
       { path: 'settings', name: 'admin-settings', component: () => import('../pages/admin/SettingsPage.vue') },

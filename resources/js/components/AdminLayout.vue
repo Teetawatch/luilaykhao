@@ -54,6 +54,7 @@
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm">{{ reviewPendingCount }}</span>
               <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm">{{ transferCount }}</span>
+              <span v-if="item.badge === 'vanHires' && vanHireCount" class="nav-badge calm">{{ vanHireCount }}</span>
             </router-link>
           </div>
 
@@ -78,6 +79,7 @@
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm collapsed-badge">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm collapsed-badge">{{ reviewPendingCount }}</span>
               <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm collapsed-badge">{{ transferCount }}</span>
+              <span v-if="item.badge === 'vanHires' && vanHireCount" class="nav-badge calm collapsed-badge">{{ vanHireCount }}</span>
             </router-link>
           </div>
         </div>
@@ -205,15 +207,18 @@ const staffPayCount = ref(0);
 const reviewPendingCount = ref(0);
 // รถรับส่งที่ลูกค้าจ่ายแล้วแต่ยังไม่ได้จัดรถ (ยังไม่ถึงวัน)
 const transferCount = ref(0);
+// เหมารถตู้: คำขอรอยืนยัน + สลิปรอตรวจ + จ่ายแล้วยังไม่จัดรถ + เงินคืนรอโอน
+const vanHireCount = ref(0);
 let staffApplicationTimer = null;
 
 const loadStaffApplicationCount = async () => {
-  const [apps, jobs, pay, reviews, transfers] = await Promise.allSettled([
+  const [apps, jobs, pay, reviews, transfers, vanHires] = await Promise.allSettled([
     api.get('/admin/staff-applications/summary'),
     api.get('/admin/staff-jobs/summary'),
     api.get('/admin/staff-pay/summary'),
     api.get('/admin/reviews/summary'),
     api.get('/admin/transfers/summary'),
+    api.get('/admin/van-hires/summary'),
   ]);
   // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
   if (apps.status === 'fulfilled') staffApplicationCount.value = apps.value.data.data.pending || 0;
@@ -221,6 +226,7 @@ const loadStaffApplicationCount = async () => {
   if (pay.status === 'fulfilled') staffPayCount.value = pay.value.data.data.attention || 0;
   if (reviews.status === 'fulfilled') reviewPendingCount.value = reviews.value.data.data.pending || 0;
   if (transfers.status === 'fulfilled') transferCount.value = transfers.value.data.data.unassigned || 0;
+  if (vanHires.status === 'fulfilled') vanHireCount.value = vanHires.value.data.data.attention || 0;
 };
 
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ
@@ -351,6 +357,7 @@ const menuGroups = ref([
     items: [
       { to: '/admin/van-trips', icon: 'fas fa-shuttle-van', label: 'บริการรถตู้' },
       { to: '/admin/transfers', icon: 'fas fa-plane-arrival', label: 'รถรับส่ง (สนามบิน/โรงแรม)', badge: 'transfers' },
+      { to: '/admin/van-hires', icon: 'fas fa-route', label: 'เหมารถตู้รายวัน', badge: 'vanHires' },
       { to: '/admin/vehicles', icon: 'fas fa-car', label: 'จัดการยานพาหนะ' },
       { to: '/admin/drivers', icon: 'fas fa-id-card', label: 'ทะเบียนคนขับ' },
       { to: '/admin/pickup-vehicles', icon: 'fas fa-car-side', label: 'รถรับ-ส่งจุดรับ' },

@@ -69,6 +69,7 @@
             </template>
             <li><router-link to="/calendar">{{ $t('ปฏิทินทริป') }}</router-link></li>
             <li><router-link to="/stays">{{ $t('ที่พักชุมชน') }}</router-link></li>
+            <li><router-link to="/van-hire">{{ $t('เหมารถตู้พร้อมคนขับ') }}</router-link></li>
           </ul>
         </div>
 

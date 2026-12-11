@@ -83,6 +83,7 @@ class AdminVanHireController extends Controller
                     ->orWhere(fn ($x) => $x->where('status', VanHire::STATUS_CONFIRMED)->whereNull('assigned_at')->where('end_date', '>=', $today))
                     ->orWhere('refund_status', VanHire::REFUND_PENDING);
             }))
+            ->when($status === 'unassigned', fn ($query) => $query->where('status', VanHire::STATUS_CONFIRMED)->whereNull('assigned_at')->where('end_date', '>=', $today))
             ->when($status === 'upcoming', fn ($query) => $query->whereIn('status', [VanHire::STATUS_CONFIRMED])->where('end_date', '>=', $today))
             ->when($status === 'closed', fn ($query) => $query->whereIn('status', [VanHire::STATUS_DECLINED, VanHire::STATUS_EXPIRED, VanHire::STATUS_CANCELLED]))
             ->when(in_array($status, [

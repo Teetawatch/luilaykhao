@@ -956,6 +956,7 @@ const navLinks = computed(() => [
       { to: '/explore', icon: 'map', label: $t('แผนที่ทริป'), desc: $t('ดูว่าแต่ละทริปอยู่ตรงไหนของประเทศ') },
       { to: '/find', icon: 'travel_explore', label: $t('ค้นหาทริปที่ใช่'), desc: $t('ตอบไม่กี่ข้อ แล้วให้เราแนะนำ') },
       { to: '/assistant', icon: 'auto_awesome', label: $t('ถามผู้ช่วย'), desc: $t('พิมพ์บอกงบและวันที่ไหว แล้วให้ AI หาให้') },
+      { to: '/van-hire', icon: 'airport_shuttle', label: $t('เหมารถตู้พร้อมคนขับ'), desc: $t('เหมาทั้งคันรายวัน คนขับมีใบอนุญาต') },
     ],
   },
   // xlOnly: ซ่อนที่จอ 1024–1279px ให้แคปซูลเมนูพอดีแถว (ยังอยู่ในเมนูย่อย "ทริปทั้งหมด")
