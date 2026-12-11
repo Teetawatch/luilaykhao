@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\SmartNotification;
 use App\Models\StayBooking;
 use App\Models\User;
+use App\Models\VanHire;
 use App\Services\Beam\BeamClient;
 use App\Services\Beam\BeamException;
 use App\Support\PaymentGateway;
@@ -50,6 +51,7 @@ class BeamPaymentService
         Payment::PURPOSE_SPLIT_SHARE => 'ส่วนแบ่งค่าทริป',
         Payment::PURPOSE_EXTRA => 'ยอดเพิ่มเติม',
         Payment::PURPOSE_STAY => 'ค่าที่พัก',
+        Payment::PURPOSE_VAN_HIRE => 'ค่าเหมารถตู้',
     ];
 
     /** สถานะลิงก์ที่แปลว่า "จบแล้ว ไม่มีเงินเข้า" — ปิดแถวได้. */
@@ -189,6 +191,75 @@ class BeamPaymentService
             'title' => (string) ($stayBooking->stay?->name ?: 'ที่พักลุยเลเขา'),
             'ref' => $stayBooking->ref,
             'product_id' => 'stay-'.$stayBooking->stay_id,
+        ], $expiresAt, $opts);
+    }
+
+    /**
+     * ออกใบชำระค่าเหมารถตู้ — ยอดเต็มจาก van_hires.total_amount เสมอ QR หมดก่อนเส้นตายจ่าย
+     *
+     * @param  array{device_type?: string|null, user_id?: int|null, back_url?: string|null}  $opts
+     *
+     * @throws PaymentNotAvailableException|BeamException
+     */
+    public function startVanHireCharge(VanHire $hire, string $methodType, array $opts = []): Payment
+    {
+        if (! in_array($methodType, (array) config('payment.beam.methods'), true)) {
+            throw new PaymentNotAvailableException('ยังไม่รองรับช่องทางการชำระเงินนี้');
+        }
+
+        if (! $hire->canPay()) {
+            throw new PaymentNotAvailableException(
+                $hire->status === VanHire::STATUS_AWAITING_PAYMENT
+                    ? 'เลยเวลาชำระเงินแล้ว กรุณาส่งคำขอใหม่'
+                    : 'ใบนี้ไม่ได้รอชำระเงิน'
+            );
+        }
+
+        $amount = round((float) $hire->total_amount, 2);
+        if ($amount <= 0) {
+            throw new PaymentNotAvailableException('ใบนี้ไม่มียอดที่ต้องชำระ');
+        }
+
+        if ($methodType !== Payment::METHOD_CHECKOUT) {
+            $existing = Payment::where('van_hire_id', $hire->id)
+                ->where('payment_method_type', $methodType)
+                ->where('status', Payment::STATUS_PENDING)
+                ->where('expires_at', '>', now()->addMinute())
+                ->latest('id')
+                ->first();
+
+            if ($existing && abs((float) $existing->amount - $amount) < 0.01) {
+                return $existing;
+            }
+        }
+
+        $ttl = max(1, (int) ($methodType === Payment::METHOD_CHECKOUT
+            ? config('payment.beam.checkout.ttl_minutes')
+            : config('payment.beam.qr_ttl_minutes')));
+        $expiresAt = now()->addMinutes($ttl);
+        if ($hire->payment_due_at && $expiresAt->gt($hire->payment_due_at->copy()->subMinute())) {
+            $expiresAt = $hire->payment_due_at->copy()->subMinute();
+        }
+
+        $payment = Payment::create([
+            'van_hire_id' => $hire->id,
+            'purpose' => Payment::PURPOSE_VAN_HIRE,
+            'provider' => 'beam',
+            'reference_id' => 'tmp-'.uniqid('', true),
+            'amount' => $amount,
+            'currency' => 'THB',
+            'status' => Payment::STATUS_PENDING,
+            'payment_method_type' => $methodType,
+            'user_id' => $opts['user_id'] ?? $hire->user_id,
+            'expires_at' => $expiresAt,
+        ]);
+
+        $payment->update(['reference_id' => $hire->ref.'-'.$payment->id]);
+
+        return $this->sendToBeam($payment, [
+            'title' => 'เหมารถตู้ '.$hire->vehicle_label.' '.$hire->days.' วัน',
+            'ref' => $hire->ref,
+            'product_id' => 'van-hire-'.$hire->van_hire_package_id,
         ], $expiresAt, $opts);
     }
 
@@ -349,6 +420,12 @@ class BeamPaymentService
 
         if ($payment->isStay()) {
             $this->settleStay($payment);
+
+            return;
+        }
+
+        if ($payment->isVanHire()) {
+            $this->settleVanHire($payment);
 
             return;
         }
@@ -711,6 +788,43 @@ class BeamPaymentService
     }
 
     /**
+     * เงินค่าเหมารถตู้เข้าแล้ว — ใบที่หมดเวลา/ถูกปฏิเสธ/ยกเลิก หรือจ่ายด้วยสลิปไปแล้ว
+     * ต้องมีคนโอนคืน (รถอาจถูกปล่อยให้งานอื่นไปแล้ว)
+     */
+    private function settleVanHire(Payment $payment): void
+    {
+        $hire = $payment->vanHire;
+
+        if (! $hire) {
+            Log::error('Beam settle has no van hire', ['payment_id' => $payment->id]);
+
+            return;
+        }
+
+        if (in_array($hire->status, [VanHire::STATUS_AWAITING_PAYMENT, VanHire::STATUS_PAYMENT_REVIEW], true)) {
+            app(VanHireService::class)->confirmPayment($hire, null, [
+                'payment_method' => $this->paymentMethodLabel($payment),
+                'payment_ref' => $payment->reference_id,
+                'paid_amount' => $payment->amount,
+            ]);
+
+            return;
+        }
+
+        $paid = in_array($hire->status, [VanHire::STATUS_CONFIRMED, VanHire::STATUS_COMPLETED], true);
+        if ($paid && $hire->payment_ref === $payment->reference_id) {
+            return;
+        }
+
+        $this->flagNeedsRefund(
+            $payment,
+            $hire->ref,
+            "ใบเหมารถตู้ {$hire->ref} ".($paid ? 'ชำระเงินไปแล้วด้วยรายการอื่น (จ่ายซ้ำ)' : 'ปิดไปแล้ว'),
+            'admin.van_hires',
+        );
+    }
+
+    /**
      * เงินเข้าแต่ที่นั่งถูกคืนไปแล้ว — ไม่มีทางแก้อัตโนมัติที่ปลอดภัย ต้องมีคนเข้ามาดู
      */
     private function flagOrphanPayment(Payment $payment, Booking $booking): void
@@ -732,7 +846,11 @@ class BeamPaymentService
             'situation' => $situation,
         ]);
 
-        $payment->update(['failure_code' => $payment->isStay() ? 'stay_not_payable' : 'booking_cancelled']);
+        $payment->update(['failure_code' => match (true) {
+            $payment->isStay() => 'stay_not_payable',
+            $payment->isVanHire() => 'van_hire_not_payable',
+            default => 'booking_cancelled',
+        }]);
 
         $amount = number_format((float) $payment->amount, 2);
 

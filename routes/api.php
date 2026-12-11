@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\AdminPriceSheetController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
 use App\Http\Controllers\Api\V1\AdminTransferController;
+use App\Http\Controllers\Api\V1\AdminVanHireController;
 use App\Http\Controllers\Api\V1\AdminScheduleCrewController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
@@ -48,6 +49,7 @@ use App\Http\Controllers\Api\V1\BookingDocumentController;
 use App\Http\Controllers\Api\V1\BookingMemberController;
 use App\Http\Controllers\Api\V1\BookingRentalController;
 use App\Http\Controllers\Api\V1\BookingTransferController;
+use App\Http\Controllers\Api\V1\VanHireController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CharterRequestController;
 use App\Http\Controllers\Api\V1\ChatAckController;
@@ -276,6 +278,9 @@ Route::prefix('v1')->group(function () {
         Route::get('stays/{slug}/availability', [StayController::class, 'availability']);
         Route::post('stays/{slug}/quote', [StayController::class, 'quote']);
         Route::get('trips/{slug}/stays', [StayController::class, 'forTrip']);
+        // เหมารถตู้พร้อมคนขับรายวัน — ดูแพ็กเกจได้โดยไม่ต้องล็อกอิน
+        Route::get('van-hire/packages', [VanHireController::class, 'packages']);
+        Route::get('van-hire/packages/{id}', [VanHireController::class, 'package'])->whereNumber('id');
     });
 
     // หน้าของเจ้าของที่พัก — เปิดจากลิงก์ลับ ไม่ต้องล็อกอิน (ลิงก์คือกุญแจ)
@@ -371,6 +376,13 @@ Route::prefix('v1')->group(function () {
         Route::get('bookings/{ref}/transfers', [BookingTransferController::class, 'show']);
         Route::post('bookings/{ref}/transfers', [BookingTransferController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('bookings/{ref}/transfers/{orderId}', [BookingTransferController::class, 'cancel'])->whereNumber('orderId');
+        // เหมารถตู้รายวัน — ขอ → ทีมงานยืนยันรถว่าง+ราคา → จ่าย (สลิป/Beam) → จัดรถ
+        Route::get('van-hires', [VanHireController::class, 'index']);
+        Route::post('van-hires', [VanHireController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('van-hires/{ref}', [VanHireController::class, 'show']);
+        Route::post('van-hires/{ref}/slip', [VanHireController::class, 'uploadSlip'])->middleware('throttle:payment');
+        Route::post('van-hires/{ref}/beam', [VanHireController::class, 'beamCharge'])->middleware('throttle:beam-charge');
+        Route::post('van-hires/{ref}/cancel', [VanHireController::class, 'cancel']);
 
         // สมุดผู้ร่วมเดินทาง — เก็บคนที่พาไปบ่อยไว้กรอกซ้ำ ไม่ต้องพิมพ์ใหม่ทุกรอบ
         Route::get('saved-travellers', [SavedTravellerController::class, 'index']);
@@ -1286,6 +1298,17 @@ Route::prefix('v1')->group(function () {
         Route::post('transfers/{transfer}/assign', [AdminTransferController::class, 'assign'])->whereNumber('transfer');
         Route::post('transfers/{transfer}/complete', [AdminTransferController::class, 'complete'])->whereNumber('transfer');
         Route::post('transfers/{transfer}/cancel', [AdminTransferController::class, 'cancel'])->whereNumber('transfer');
+        // เหมารถตู้รายวัน — แพ็กเกจ + คำขอ (ตัวเลือกรถ/คนขับใช้ transfers/options)
+        Route::get('van-hire-packages', [AdminVanHireController::class, 'packages']);
+        Route::post('van-hire-packages', [AdminVanHireController::class, 'storePackage']);
+        Route::put('van-hire-packages/{package}', [AdminVanHireController::class, 'updatePackage'])->whereNumber('package');
+        Route::delete('van-hire-packages/{package}', [AdminVanHireController::class, 'destroyPackage'])->whereNumber('package');
+        Route::get('van-hires/summary', [AdminVanHireController::class, 'summary']);
+        Route::get('van-hires', [AdminVanHireController::class, 'index']);
+        Route::get('van-hires/{vanHire}', [AdminVanHireController::class, 'show'])->whereNumber('vanHire');
+        Route::put('van-hires/{vanHire}', [AdminVanHireController::class, 'update'])->whereNumber('vanHire');
+        Route::post('van-hires/{vanHire}/{action}', [AdminVanHireController::class, 'action'])->whereNumber('vanHire')
+            ->whereIn('action', ['accept', 'decline', 'approve-slip', 'reject-slip', 'assign', 'complete', 'cancel', 'refunded']);
 
         // แบบฟอร์มขออนุญาตของอุทยาน — เติมข้อมูลผู้เดินทางลง PDF ต่อคน
         Route::get('permit-forms', [AdminPermitFormController::class, 'index']);

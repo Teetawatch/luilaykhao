@@ -31,6 +31,7 @@ class PaymentReturnController extends Controller
         Payment::PURPOSE_SPLIT_SHARE => 'บันทึกส่วนแบ่งของคุณให้อัตโนมัติ',
         Payment::PURPOSE_EXTRA => 'บันทึกยอดเพิ่มเติมให้อัตโนมัติ',
         Payment::PURPOSE_STAY => 'ยืนยันห้องพักของคุณอัตโนมัติ',
+        Payment::PURPOSE_VAN_HIRE => 'ยืนยันการเหมารถตู้ของคุณอัตโนมัติ',
     ];
 
     public function __invoke(Request $request): View
@@ -77,6 +78,7 @@ class PaymentReturnController extends Controller
     {
         return match ($payment->purpose) {
             Payment::PURPOSE_STAY => url('/stays/bookings/'.$bookingRef),
+            Payment::PURPOSE_VAN_HIRE => url('/van-hire/bookings/'.$bookingRef),
             Payment::PURPOSE_INSTALLMENT_DUE => url('/installment-payment/'.$bookingRef),
             Payment::PURPOSE_FULL,
             Payment::PURPOSE_DEPOSIT,
@@ -107,16 +109,20 @@ class PaymentReturnController extends Controller
     /** เลขที่โชว์บนหน้า — เลขการจองทริป หรือเลขใบจองที่พัก (LLK-STAY-…). */
     private function refOf(Payment $payment): ?string
     {
-        return $payment->isStay()
-            ? $payment->stayBooking?->ref
-            : $payment->booking?->booking_ref;
+        return match (true) {
+            $payment->isStay() => $payment->stayBooking?->ref,
+            $payment->isVanHire() => $payment->vanHire?->ref,
+            default => $payment->booking?->booking_ref,
+        };
     }
 
     /** จ่ายเสร็จแล้วพาไปไหน — ที่พักไปหน้าใบจองที่พัก ไม่ใช่หน้ายืนยันการจองทริป. */
     private function doneUrl(Payment $payment, string $ref): string
     {
-        return $payment->isStay()
-            ? url('/stays/bookings/'.$ref)
-            : url('/confirmation/'.$ref);
+        return match (true) {
+            $payment->isStay() => url('/stays/bookings/'.$ref),
+            $payment->isVanHire() => url('/van-hire/bookings/'.$ref),
+            default => url('/confirmation/'.$ref),
+        };
     }
 }

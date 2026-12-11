@@ -15,6 +15,7 @@ use App\Jobs\ExpireLoyaltyPointsJob;
 use App\Jobs\ExpirePendingBookingsJob;
 use App\Jobs\ExpireRentalOrdersJob;
 use App\Jobs\ExpireTransferBookingsJob;
+use App\Jobs\SweepVanHiresJob;
 use App\Jobs\ReleasePrivateTourHoldsJob;
 use App\Jobs\ExpireWaitlistOffersJob;
 use App\Jobs\IssueBirthdayCouponsJob;
@@ -172,6 +173,7 @@ Schedule::job(new ExpireWaitlistOffersJob)->everyFiveMinutes()->withoutOverlappi
 Schedule::job(new ExpireRentalOrdersJob)->everyFifteenMinutes()->withoutOverlapping();
 // รถรับส่งที่สั่งแล้วไม่จ่ายภายใน 24 ชม. หรือใกล้เวลารับเกินกว่าจะหารถทัน — ถอดออกจากใบจอง
 Schedule::job(new ExpireTransferBookingsJob)->everyFifteenMinutes()->withoutOverlapping();
+Schedule::job(new SweepVanHiresJob)->everyFifteenMinutes()->withoutOverlapping();
 Schedule::job(new ReleasePrivateTourHoldsJob)->everyFifteenMinutes()->withoutOverlapping();
 // วันสุดท้ายที่ยังเช่าอุปกรณ์เพิ่มได้ — เช้าพอให้มีทั้งวันตัดสินใจและโอน
 Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia/Bangkok')->withoutOverlapping();

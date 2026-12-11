@@ -113,9 +113,11 @@ class BeamPaymentController extends Controller
     public function status(Request $request, Payment $payment): JsonResponse
     {
         $userId = $request->user()->id;
-        $allowed = $payment->isStay()
-            ? $payment->stayBooking?->user_id === $userId
-            : (bool) $payment->booking?->isAccessibleByUser($userId);
+        $allowed = match (true) {
+            $payment->isStay() => $payment->stayBooking?->user_id === $userId,
+            $payment->isVanHire() => $payment->vanHire?->user_id === $userId,
+            default => (bool) $payment->booking?->isAccessibleByUser($userId),
+        };
 
         if (! $allowed) {
             return $this->error('คุณไม่มีสิทธิ์ดูรายการชำระเงินนี้', 403);

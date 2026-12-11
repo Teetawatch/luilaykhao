@@ -47,6 +47,9 @@ class Payment extends Model
     /** ค่าที่พักเต็มจำนวน — แถวนี้ชี้ stay_booking_id ไม่ใช่ booking_id. */
     public const PURPOSE_STAY = 'stay';
 
+    /** ค่าเหมารถตู้รายวัน — แถวนี้ชี้ van_hire_id ไม่ใช่ booking_id. */
+    public const PURPOSE_VAN_HIRE = 'van_hire';
+
     /**
      * ชื่อของเราเองสำหรับ "ส่งลูกค้าไปหน้าชำระเงินของ Beam" (Payment Link) — ลูกค้า
      * เลือกบัตร / ผ่อน / e-Wallet / Apple Pay / Google Pay บนหน้านั้นเอง
@@ -63,7 +66,7 @@ class Payment extends Model
     public const STATUS_EXPIRED = 'expired';
 
     protected $fillable = [
-        'booking_id', 'stay_booking_id', 'purpose', 'purpose_id', 'provider', 'provider_charge_id', 'provider_link_id',
+        'booking_id', 'stay_booking_id', 'van_hire_id', 'purpose', 'purpose_id', 'provider', 'provider_charge_id', 'provider_link_id',
         'reference_id', 'amount', 'currency', 'status', 'payment_method_type',
         'user_id', 'expires_at', 'succeeded_at', 'failure_code',
         'raw_response', 'raw_webhook',
@@ -88,6 +91,17 @@ class Payment extends Model
     public function stayBooking(): BelongsTo
     {
         return $this->belongsTo(StayBooking::class);
+    }
+
+    public function vanHire(): BelongsTo
+    {
+        return $this->belongsTo(VanHire::class);
+    }
+
+    /** ใบชำระค่าเหมารถตู้ (ไม่ใช่ค่าทริป). */
+    public function isVanHire(): bool
+    {
+        return $this->van_hire_id !== null;
     }
 
     /** ใบชำระค่าที่พัก (ไม่ใช่ค่าทริป). */

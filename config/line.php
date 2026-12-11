@@ -73,6 +73,15 @@ return [
         'transfer_confirmed',
         'transfer_assigned',
         'transfer_cancelled',
+        // เหมารถตู้รายวัน — ลูกค้าส่วนมากขอผ่านเว็บ/LIFF ไม่มีแอป
+        'van_hire_quoted',
+        'van_hire_declined',
+        'van_hire_slip_rejected',
+        'van_hire_confirmed',
+        'van_hire_assigned',
+        'van_hire_cancelled',
+        'van_hire_refunded',
+        'van_hire_expired',
         // ผลใบสมัครสตาฟฟรีแลนซ์ — หลายคนสมัครจากเว็บ/LINE และไม่มีแอป
         'staff_application_approved',
         'staff_application_info_needed',
