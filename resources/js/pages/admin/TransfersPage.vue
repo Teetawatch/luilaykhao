@@ -349,6 +349,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
@@ -359,6 +360,8 @@ import './admin-shared.css';
  * แท็บงาน = จัดรถ/ยกเลิก/ปิดงาน · แท็บบริการ = ตั้งปลายทาง ราคาต่อคัน เขตรับ-ส่ง และทริปที่ขายคู่
  */
 const toast = useToast();
+const route = useRoute();
+const router = useRouter();
 
 const tab = ref('jobs');
 const jobs = ref([]);
@@ -632,9 +635,20 @@ watch(tab, (t) => {
   if (t === 'services' && loadingServices.value) loadServices();
 });
 
-onMounted(() => {
+onMounted(async () => {
   loadJobs();
-  loadServices();
+  await loadServices();
+  if (route.query.tab === 'services') tab.value = 'services';
+  // ลิงก์จากหน้า "บริการรถตู้": ?tab=services&new=1 เปิดฟอร์มเพิ่ม, &edit=<id> เปิดฟอร์มแก้ไข
+  if (route.query.new) openService();
+  else if (route.query.edit) {
+    const hit = services.value.find((x) => String(x.id) === String(route.query.edit));
+    if (hit) openService(hit);
+  }
+  if (route.query.new || route.query.edit) {
+    const { new: _n, edit: _e, ...rest } = route.query;
+    router.replace({ query: rest });
+  }
 });
 </script>
 

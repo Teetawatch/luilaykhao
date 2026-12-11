@@ -7,10 +7,10 @@
         </button>
         <div>
           <h1 class="page-title">
-            <span class="material-symbols-rounded heading-icon">{{ isVanMode ? 'airport_shuttle' : (isEdit ? 'edit_square' : 'add_circle') }}</span>
-            {{ isVanMode ? (isEdit ? 'แก้ไขบริการรถตู้' : 'เพิ่มบริการรถตู้ใหม่') : (isEdit ? 'แก้ไขทริป' : 'เพิ่มทริปใหม่') }}
+            <span class="material-symbols-rounded heading-icon">{{ isEdit ? 'edit_square' : 'add_circle' }}</span>
+            {{ isEdit ? 'แก้ไขทริป' : 'เพิ่มทริปใหม่' }}
           </h1>
-          <p class="page-subtitle">{{ form.title || (isEdit ? 'กำลังโหลด...' : (isVanMode ? 'ระบุรายละเอียดบริการรถตู้' : 'ระบุรายละเอียดทริปของคุณ')) }}</p>
+          <p class="page-subtitle">{{ form.title || (isEdit ? 'กำลังโหลด...' : 'ระบุรายละเอียดทริปของคุณ') }}</p>
         </div>
       </div>
       <div class="header-actions">
@@ -18,7 +18,7 @@
         <button class="btn-primary" @click="submitForm" :disabled="submitting || uploading">
           <span class="material-symbols-rounded animate-spin" v-if="submitting">sync</span>
           <span class="material-symbols-rounded" v-else>save</span>
-          {{ isEdit ? 'บันทึกการเปลี่ยนแปลง' : (isVanMode ? 'สร้างบริการรถตู้' : 'สร้างทริป') }}
+          {{ isEdit ? 'บันทึกการเปลี่ยนแปลง' : 'สร้างทริป' }}
         </button>
       </div>
     </div>
@@ -1173,7 +1173,7 @@
           <div class="sidebar-footer">
             <button class="btn-primary w-full" @click="submitForm" :disabled="submitting">
               <span class="material-symbols-rounded animate-spin" v-if="submitting">sync</span>
-              {{ isEdit ? 'บันทึกการเปลี่ยนแปลง' : (isVanMode ? 'สร้างบริการรถตู้' : 'สร้างทริป') }}
+              {{ isEdit ? 'บันทึกการเปลี่ยนแปลง' : 'สร้างทริป' }}
             </button>
           </div>
         </div>
@@ -1496,8 +1496,7 @@ const categoriesStore = useCategoriesStore();
 const isEdit = computed(() => !!route.params.id);
 // แท็บ English โหลดคำแปลล่าสุดทุกครั้งที่เปิด (บันทึกไทยแล้วงานแปลวิ่งในคิว)
 const contentTab = ref(route.query.tab === 'english' ? 'english' : 'thai');
-const isVanMode = computed(() => route.name?.startsWith('admin-van-trip'));
-const backRouteName = computed(() => isVanMode.value ? 'admin-van-trips' : 'admin-trips');
+const backRouteName = 'admin-trips';
 const loading = ref(false);
 const submitting = ref(false);
 const submitError = ref('');
@@ -2749,7 +2748,7 @@ const submitForm = async () => {
     } else {
       await admin.createTrip(payload);
     }
-    router.push({ name: backRouteName.value });
+    router.push({ name: backRouteName });
   } catch (e) {
     submitError.value = formatApiValidationErrors(e);
     alert(submitError.value);
@@ -2944,7 +2943,7 @@ const initData = async () => {
       form.medal_image = trip.medal_image || '';
     } catch (e) {
       alert('ไม่พบข้อมูลทริป');
-      router.push({ name: backRouteName.value });
+      router.push({ name: backRouteName });
     } finally {
       loading.value = false;
     }
@@ -2954,10 +2953,6 @@ const initData = async () => {
 };
 
 onMounted(() => {
-  // In van mode, default type to 'climbing' (van category slug)
-  if (isVanMode.value && !isEdit.value) {
-    form.type = 'climbing';
-  }
   initData();
   loadCountries();
   loadProvinces();

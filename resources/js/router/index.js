@@ -374,8 +374,9 @@ const routes = [
       { path: 'trips/create', name: 'admin-trip-create', component: () => import('../pages/admin/TripEditPage.vue') },
       { path: 'trips/:id/edit', name: 'admin-trip-edit', component: () => import('../pages/admin/TripEditPage.vue') },
       { path: 'van-trips', name: 'admin-van-trips', component: () => import('../pages/admin/VanTripsPage.vue') },
-      { path: 'van-trips/create', name: 'admin-van-trip-create', component: () => import('../pages/admin/TripEditPage.vue') },
-      { path: 'van-trips/:id/edit', name: 'admin-van-trip-edit', component: () => import('../pages/admin/TripEditPage.vue') },
+      // เดิม "เพิ่มบริการรถตู้" เปิดฟอร์มสร้างทริป — บริการรถตู้จริงอยู่ที่รถรับส่ง/เหมารถตู้แล้ว ลิงก์เก่าพาไปที่ถูก
+      { path: 'van-trips/create', redirect: { name: 'admin-van-trips' } },
+      { path: 'van-trips/:id/edit', redirect: (to) => ({ name: 'admin-trip-edit', params: { id: to.params.id } }) },
       { path: 'schedules', name: 'admin-schedules', component: () => import('../pages/admin/SchedulesPage.vue') },
       { path: 'price-sheet', name: 'admin-price-sheet', component: () => import('../pages/admin/PriceSheetPage.vue') },
       { path: 'manual-booking', name: 'admin-manual-booking', component: () => import('../pages/admin/ManualBookingPage.vue') },
