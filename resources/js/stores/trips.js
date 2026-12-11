@@ -11,6 +11,7 @@ export const useTripsStore = defineStore('trips', {
     destinations: null,
     filters: {
       type: '',
+      private: false,
       // '' = ทุกที่, 'domestic' = ในประเทศ, 'international' = ต่างประเทศ
       destination: '',
       // ปลายทางย่อยใต้แท็บด้านบน — ภาคไทยคู่กับ domestic, รหัสประเทศคู่กับ international
@@ -31,6 +32,7 @@ export const useTripsStore = defineStore('trips', {
       try {
         const params = { page, per_page: 12 };
         if (this.filters.type) params.type = this.filters.type;
+        if (this.filters.private) params.private = 1;
         if (this.filters.destination) params.destination = this.filters.destination;
         if (this.filters.region) params.region = this.filters.region;
         if (this.filters.country) params.country = this.filters.country;
@@ -103,7 +105,7 @@ export const useTripsStore = defineStore('trips', {
     },
 
     clearFilters() {
-      this.filters = { type: '', destination: '', region: '', country: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', sort: 'popular' };
+      this.filters = { type: '', private: false, destination: '', region: '', country: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', sort: 'popular' };
     },
   },
 });

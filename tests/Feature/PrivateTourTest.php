@@ -87,6 +87,28 @@ class PrivateTourTest extends TestCase
         ]);
     }
 
+    public function test_private_tab_lists_only_trips_sold_as_private_tours(): void
+    {
+        // เปิดสวิตช์แต่ยังไม่ใส่ราคา = ขายแบบส่วนตัวไม่ได้ ต้องไม่ขึ้น
+        Trip::create([
+            'title' => 'ทริปเปิดสวิตช์ไม่มีราคา', 'slug' => 'half-set-'.uniqid(), 'type' => 'day-tour',
+            'location' => 'เชียงใหม่', 'difficulty' => 'easy', 'duration_days' => 1, 'max_participants' => 10,
+            'price_per_person' => 500, 'status' => 'active', 'private_enabled' => true,
+        ]);
+        Trip::create([
+            'title' => 'ทริปธรรมดา', 'slug' => 'plain-'.uniqid(), 'type' => 'trekking',
+            'location' => 'เชียงใหม่', 'difficulty' => 'easy', 'duration_days' => 2, 'max_participants' => 10,
+            'price_per_person' => 2500, 'status' => 'active',
+        ]);
+
+        $this->getJson('/api/v1/trips?private=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $this->trip->id);
+        $this->getJson('/api/v1/trips')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/v1/trips/destinations')->assertOk()->assertJsonPath('data.private', 1);
+    }
+
     public function test_tiers_and_times_are_cleaned_and_priced_by_group_size(): void
     {
         $this->assertSame([

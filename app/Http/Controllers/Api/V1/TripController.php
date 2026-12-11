@@ -46,6 +46,10 @@ class TripController extends Controller
         if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
+        // แท็บ "ทัวร์ส่วนตัว" — เฉพาะทริปที่จองแบบส่วนตัวได้จริง
+        if ($request->boolean('private')) {
+            $query->whereIn('id', Trip::privateTourIds());
+        }
         if ($request->filled('location')) {
             $query->whereLike('location', "%{$request->location}%");
         }
@@ -217,6 +221,8 @@ class TripController extends Controller
 
             return [
                 'total' => (int) $counts->sum('total'),
+                // ทริปที่ขายแบบทัวร์ส่วนตัวได้ — 0 = เว็บไม่โชว์แท็บ "ทัวร์ส่วนตัว"
+                'private' => count(Trip::privateTourIds()),
                 'domestic' => [
                     'count' => (int) $domestic->sum('total'),
                     'regions' => $regions,

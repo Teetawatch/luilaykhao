@@ -1,5 +1,6 @@
 <template>
   <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
+    <ServiceTabs />
     <PageHero
       image="/images/landscape.webp"
       :title="$t('ที่พักชุมชนใกล้ทริป')"
@@ -124,6 +125,7 @@ import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import PageHero from '../components/PageHero.vue';
+import ServiceTabs from '../components/ServiceTabs.vue';
 import StaySaveButton from '../components/stays/StaySaveButton.vue';
 import { useSavedStaysStore } from '../stores/savedStays';
 

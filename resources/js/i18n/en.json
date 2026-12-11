@@ -3340,5 +3340,9 @@
   "รูปก่อนหน้า": "Previous photo",
   "รูปถัดไป": "Next photo",
   "คนขับของเรา": "Our drivers",
-  "รถและคนขับที่จะมาให้บริการ แจ้งพร้อมทะเบียนรถหลังชำระเงิน": "Your actual van and driver are confirmed with the plate number after payment"
+  "รถและคนขับที่จะมาให้บริการ แจ้งพร้อมทะเบียนรถหลังชำระเงิน": "Your actual van and driver are confirmed with the plate number after payment",
+  "หมวดบริการ": "Services",
+  "การเดินทาง": "Transport",
+  "ทัวร์ส่วนตัว ไปกันเฉพาะกลุ่มคุณ": "Private tours, just your group",
+  "เลือกวัน เวลา และจำนวนคนเองได้ ราคาต่อคนถูกลงเมื่อไปกันหลายคน ไม่ต้องรวมกับคนอื่น": "Pick your own date, time and group size. The more of you, the lower the price per person, and no strangers join."
 }

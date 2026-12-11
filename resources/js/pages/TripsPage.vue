@@ -1,5 +1,6 @@
 <template>
   <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
+    <ServiceTabs />
     <!-- หัวหน้า: ชื่อ/คำอธิบายเปลี่ยนตามตัวกรอง ช่องค้นหาอยู่ฝั่งขวา
          แท็บในประเทศ/ต่างประเทศวางเส้นใต้ทับขอบล่างของหัว (flush + -mb-px) -->
     <PageHeader
@@ -279,6 +280,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PackageCard from '../components/PackageCard.vue';
 import PageHeader from '../components/PageHeader.vue';
+import ServiceTabs from '../components/ServiceTabs.vue';
 import TripFilters from '../components/TripFilters.vue';
 import { useTripsStore } from '../stores/trips';
 import { useCategoriesStore } from '../stores/categories';
@@ -324,6 +326,13 @@ const categories = computed(() => categoriesStore.categories.map(c => ({
    ไว้ตรงนี้เลย แทนที่จะให้ไปเจอตอนกดจองแล้วค่อยรู้ */
 const heroCopy = computed(() => {
   const dest = tripsStore.filters.destination;
+  if (tripsStore.filters.private) {
+    return {
+      eyebrow: $t('ทัวร์ส่วนตัว'),
+      title: $t('ทัวร์ส่วนตัว ไปกันเฉพาะกลุ่มคุณ'),
+      subtitle: $t('เลือกวัน เวลา และจำนวนคนเองได้ ราคาต่อคนถูกลงเมื่อไปกันหลายคน ไม่ต้องรวมกับคนอื่น'),
+    };
+  }
   if (dest === 'domestic') {
     return {
       eyebrow: $t('ในประเทศ'),
@@ -478,6 +487,7 @@ function syncUrl() {
   for (const key of ['destination', 'region', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days']) {
     if (f[key]) query[key] = f[key];
   }
+  if (f.private) query.private = '1';
   if (f.sort && f.sort !== 'popular') query.sort = f.sort;
   router.replace({ query });
 }
@@ -590,9 +600,19 @@ onMounted(() => {
   if (q.max_days) f.max_days = q.max_days;
   if (['price_asc', 'price_desc', 'popular'].includes(q.sort)) f.sort = q.sort;
   if (['domestic', 'international'].includes(q.destination)) f.destination = q.destination;
+  f.private = Boolean(q.private);
 
   searchTerm.value = f.search;
   tripsStore.fetchTrips();
+});
+
+// แถบหมวดบริการสลับ "ทั้งหมด" ↔ "ทัวร์ส่วนตัว" ด้วยลิงก์ในหน้าเดิม — หน้าไม่ได้เปิดใหม่
+// จึงต้องฟัง query เอง (syncUrl เขียน query เดียวกันกลับ ค่าตรงกันแล้วจะไม่ยิงซ้ำ)
+watch(() => route.query.private, (value) => {
+  const want = Boolean(value);
+  if (tripsStore.filters.private === want) return;
+  tripsStore.filters.private = want;
+  applyFilters();
 });
 </script>
 

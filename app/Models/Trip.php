@@ -354,6 +354,19 @@ class Trip extends Model
         $this->attributes['private_departure_times'] = $times === [] ? null : json_encode($times);
     }
 
+    /**
+     * id ของทริปที่เปิดขายและขายแบบส่วนตัวได้จริง (แท็บ "ทัวร์ส่วนตัว")
+     * กรองด้วย offersPrivateTour() ใน PHP เพราะเงื่อนไขอยู่ใน JSON — ทริปที่เปิดสวิตช์มีไม่กี่ทริป
+     *
+     * @return list<int>
+     */
+    public static function privateTourIds(): array
+    {
+        return static::query()->where('status', 'active')->where('private_enabled', true)->get()
+            ->filter(fn (Trip $trip) => $trip->offersPrivateTour())
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     /** ขายแบบส่วนตัวได้จริงไหม — เปิดสวิตช์ มีราคา มีเวลาออก และกำหนดจำนวนคนสูงสุด */
     public function offersPrivateTour(): bool
     {

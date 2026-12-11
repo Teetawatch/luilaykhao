@@ -1,5 +1,7 @@
 <template>
-  <div class="font-anuphan bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
+  <div class="font-anuphan bg-[#f9f9f9] min-h-screen pb-14 sm:pb-24">
+    <ServiceTabs />
+    <div class="pt-6 sm:pt-8 px-4 md:px-8 lg:px-12">
     <div class="max-w-3xl mx-auto space-y-6">
       <header class="text-center">
         <div class="w-16 h-16 rounded-2xl bg-emerald-100 flex items-center justify-center mx-auto mb-4">
@@ -191,6 +193,7 @@
       :trip="{ pickup_mode: 'hotel', pickup_zone: pkg.service_zone, pickup_outside_fee: null }"
       :center-lat="Number(pkg.base_lat) || 13.7563" :center-lng="Number(pkg.base_lng) || 100.5018"
       :initial="form.place" @close="showPlace = false" @confirm="onPlace" />
+    </div>
   </div>
 </template>
 
@@ -202,6 +205,7 @@ import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
+import ServiceTabs from '../components/ServiceTabs.vue';
 import VanHirePhotos from '../components/VanHirePhotos.vue';
 import { vanHireStatusClass as statusClass, vanHireStatusLabel as statusLabel } from '../lib/vanHire';
 
