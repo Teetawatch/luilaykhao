@@ -5143,6 +5143,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+@import url('./admin-shared.css');
+
 .slot-pill { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .slot-pill--morning { background: #fef3c7; color: #92400e; }
 .slot-pill--afternoon { background: #e0f2fe; color: #075985; }
@@ -5150,8 +5152,6 @@ onMounted(async () => {
 .hotel-pill { background: #e0f2fe !important; color: #075985 !important; display: inline-flex; align-items: center; gap: 3px; }
 .batch-slot-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 .batch-slot-no { font-size: 12px; font-weight: 700; color: #6b7280; min-width: 56px; }
-
-@import url('./admin-shared.css');
 
 .btn-active {
   color: #059669 !important;
