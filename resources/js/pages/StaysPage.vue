@@ -1,6 +1,5 @@
 <template>
   <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
-    <ServiceTabs />
     <PageHero
       image="/images/landscape.webp"
       :title="$t('ที่พักชุมชนใกล้ทริป')"
@@ -38,6 +37,9 @@
             <span class="material-symbols-rounded icon-18">close</span> {{ $t('ล้าง') }} </button>
         </div>
       </div>
+
+      <!-- หมวดบริการ ใต้หัวหน้าและแถบตัวกรอง (ไม่ใช่ชิดเมนูบนสุด) -->
+      <ServiceTabs class="mt-5" />
 
       <!-- ตัวเลขเครือข่ายที่พัก — ไม่บอกยอดเงิน (เจ้าของไม่อยากให้ลูกค้าเห็น) -->
       <div v-if="impact && impact.stays" class="impact mt-6">

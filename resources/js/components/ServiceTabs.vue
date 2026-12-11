@@ -1,43 +1,40 @@
 <template>
-  <!-- แถบหมวดบริการ (ไอคอน + ชื่อ) — อยู่บนหน้าทริป ที่พักชุมชน และเหมารถตู้ ให้สลับบริการได้จากหน้าไหนก็ได้
-       อันที่เปิดอยู่เป็นสีหลักของแบรนด์ ไม่ใช่ส้ม (ส้มสงวนไว้ให้เรื่องด่วน/โปรโมชัน) -->
-  <div class="bg-white border-b border-[var(--color-sand-dark)]" data-testid="service-tabs">
-    <nav class="max-w-[1600px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 flex items-stretch gap-2" :aria-label="$t('หมวดบริการ')">
-      <div class="flex-1 min-w-0 flex items-stretch gap-6 sm:gap-9 overflow-x-auto no-scrollbar">
-        <router-link v-for="tab in tabs" :key="tab.key" :to="tab.to" :data-tab="tab.key"
-          :aria-current="active === tab.key ? 'page' : undefined"
-          class="service-tab shrink-0 inline-flex items-center gap-2 py-3.5 sm:py-4 border-b-2 text-[15px] sm:text-base font-bold whitespace-nowrap transition-colors"
-          :class="active === tab.key
-            ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
-            : 'border-transparent text-[var(--color-text-dark)] hover:text-[var(--color-accent)]'">
-          <span class="material-symbols-rounded tab-icon">{{ tab.icon }}</span>
-          {{ tab.label }}
+  <!-- แถบหมวดบริการ — วางใต้หัวหน้าเพจ (แบบ Klook) ไม่ใช่ชิดเมนูบนสุด เจ้าของบอกว่าอยู่บนสุด
+       แล้วเกะกะ จึงเป็นปุ่มแคปซูลเล็ก ๆ ในกรอบเนื้อหาของหน้า ไม่ใช่แถบเต็มจอมีเส้นขอบ
+       ตำแหน่ง/ความกว้างให้หน้าที่ใช้กำหนดเอง อันที่เปิดอยู่เป็นสีหลักของแบรนด์ ไม่ใช่ส้ม -->
+  <nav class="flex items-center gap-2" :aria-label="$t('หมวดบริการ')" data-testid="service-tabs">
+    <div class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+      <router-link v-for="tab in tabs" :key="tab.key" :to="tab.to" :data-tab="tab.key"
+        :aria-current="active === tab.key ? 'page' : undefined"
+        class="service-pill shrink-0"
+        :class="{ 'is-active': active === tab.key }">
+        <span class="material-symbols-rounded pill-icon">{{ tab.icon }}</span>
+        {{ tab.label }}
+      </router-link>
+    </div>
+
+    <!-- "อื่น ๆ" อยู่นอกแถบที่เลื่อนได้ ไม่งั้นเมนูที่เปิดลงมาจะถูกตัด -->
+    <div ref="moreEl" class="relative shrink-0">
+      <button type="button" data-tab="more" :aria-expanded="moreOpen" aria-haspopup="menu"
+        class="service-pill cursor-pointer" :class="{ 'is-open': moreOpen }"
+        @click="moreOpen = !moreOpen">
+        <span class="material-symbols-rounded pill-icon">more_horiz</span>
+        {{ $t('อื่น ๆ') }}
+      </button>
+      <div v-if="moreOpen" role="menu" data-testid="service-tabs-more"
+        class="absolute right-0 top-full mt-2 z-40 w-72 bg-white rounded-2xl border border-gray-100 shadow-xl p-2">
+        <router-link v-for="item in more" :key="item.to" :to="item.to" role="menuitem"
+          class="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--color-sand)] transition-colors"
+          @click="moreOpen = false">
+          <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)] mt-0.5">{{ item.icon }}</span>
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-[var(--color-text-dark)]">{{ item.label }}</span>
+            <span class="block text-xs text-[var(--color-text-muted)]">{{ item.desc }}</span>
+          </span>
         </router-link>
       </div>
-
-      <!-- "อื่น ๆ" อยู่นอกแถบที่เลื่อนได้ ไม่งั้นเมนูที่เปิดลงมาจะถูกตัด -->
-      <div ref="moreEl" class="relative shrink-0 flex items-stretch">
-        <button type="button" data-tab="more" :aria-expanded="moreOpen" aria-haspopup="menu"
-          class="service-tab inline-flex items-center gap-2 py-3.5 sm:py-4 border-b-2 border-transparent text-[15px] sm:text-base font-bold whitespace-nowrap text-[var(--color-text-dark)] hover:text-[var(--color-accent)] cursor-pointer transition-colors"
-          @click="moreOpen = !moreOpen">
-          <span class="material-symbols-rounded tab-icon">menu</span>
-          {{ $t('อื่น ๆ') }}
-        </button>
-        <div v-if="moreOpen" role="menu" data-testid="service-tabs-more"
-          class="absolute right-0 top-full mt-1 z-40 w-72 bg-white rounded-2xl border border-gray-100 shadow-xl p-2">
-          <router-link v-for="item in more" :key="item.to" :to="item.to" role="menuitem"
-            class="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--color-sand)] transition-colors"
-            @click="moreOpen = false">
-            <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)] mt-0.5">{{ item.icon }}</span>
-            <span class="min-w-0">
-              <span class="block text-sm font-bold text-[var(--color-text-dark)]">{{ item.label }}</span>
-              <span class="block text-xs text-[var(--color-text-muted)]">{{ item.desc }}</span>
-            </span>
-          </router-link>
-        </div>
-      </div>
-    </nav>
-  </div>
+    </div>
+  </nav>
 </template>
 
 <script setup>
@@ -103,8 +100,33 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.tab-icon {
-  font-size: 24px;
+.service-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.9rem 0.4rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-sand-dark, #e5e7eb);
+  background: #fff;
+  color: var(--color-text-dark);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+.service-pill:hover,
+.service-pill.is-open {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+.service-pill.is-active {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 8%, #fff);
+}
+/* app.css ตั้ง .material-symbols-rounded ไว้ 24px — scoped selector นี้ชนะ */
+.pill-icon {
+  font-size: 18px;
   font-variation-settings: 'wght' 300;
 }
 </style>

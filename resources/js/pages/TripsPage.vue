@@ -1,6 +1,5 @@
 <template>
   <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
-    <ServiceTabs />
     <!-- หัวหน้า: ชื่อ/คำอธิบายเปลี่ยนตามตัวกรอง ช่องค้นหาอยู่ฝั่งขวา
          แท็บในประเทศ/ต่างประเทศวางเส้นใต้ทับขอบล่างของหัว (flush + -mb-px) -->
     <PageHeader
@@ -46,6 +45,8 @@
       </nav>
     </PageHeader>
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 pt-6 md:pt-8">
+      <!-- หมวดบริการ ใต้หัวหน้า (ไม่ใช่ชิดเมนูบนสุด) -->
+      <ServiceTabs class="mb-6 md:mb-7" />
 
       <!-- ══════════════════════════════════════════
            แถบปลายทางย่อย — ในประเทศเลือกภาค ต่างประเทศเลือกประเทศ

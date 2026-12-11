@@ -1,6 +1,5 @@
 <template>
   <div class="font-anuphan bg-[#f9f9f9] min-h-screen pb-14 sm:pb-24">
-    <ServiceTabs />
     <div class="pt-6 sm:pt-8 px-4 md:px-8 lg:px-12">
     <div class="max-w-3xl mx-auto space-y-6">
       <header class="text-center">
@@ -12,6 +11,9 @@
           {{ $t('เหมาทั้งคันเป็นรายวัน ไปไหนก็ได้ในพื้นที่ให้บริการ รถและคนขับมีใบอนุญาตขนส่งและประกันครบ ส่งคำขอก่อน ทีมงานยืนยันรถว่างและราคาแล้วค่อยจ่าย') }}
         </p>
       </header>
+
+      <!-- หมวดบริการ ใต้หัวหน้า (ไม่ใช่ชิดเมนูบนสุด) -->
+      <ServiceTabs />
 
       <div v-if="loading" class="h-48 rounded-3xl bg-white animate-pulse"></div>
       <p v-else-if="!packages.length" class="text-center text-gray-500 py-10" data-testid="van-empty">{{ $t('ยังไม่มีแพ็กเกจเหมารถเปิดให้จองตอนนี้') }}</p>
