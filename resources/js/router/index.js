@@ -283,6 +283,12 @@ const routes = [
     }
   },
   {
+    path: '/van-hire/:id(\\d+)',
+    name: 'van-hire-detail',
+    component: () => import('../pages/VanHireDetailPage.vue'),
+    meta: { title: 'เหมารถตู้พร้อมคนขับ', ogType: 'article' }
+  },
+  {
     path: '/van-hire/bookings/:ref',
     name: 'van-hire-booking',
     component: () => import('../pages/VanHireBookingPage.vue'),
