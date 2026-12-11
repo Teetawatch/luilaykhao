@@ -390,6 +390,24 @@
             </div>
           </div>
           <div class="form-section-title">
+            <span class="material-symbols-rounded">verified</span> ใบอนุญาตและประกัน (งานรถรับส่ง/เหมารถตู้)
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>เลขใบอนุญาตประกอบการขนส่ง (ป้ายเหลือง)</label>
+              <input v-model="form.transport_license_no" maxlength="80" placeholder="เช่น ขนส่งไม่ประจำทาง 50/2566" class="form-input" />
+              <small class="field-hint">ไม่กรอก = จัดรถคันนี้ให้งานรถรับส่งและเหมารถตู้รายวันไม่ได้</small>
+            </div>
+            <div class="form-group">
+              <label>ใบอนุญาตหมดอายุ</label>
+              <input v-model="form.transport_license_expires_at" type="date" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label>ประกันภัยหมดอายุ</label>
+              <input v-model="form.insurance_expires_at" type="date" class="form-input" />
+            </div>
+          </div>
+          <div class="form-section-title">
             <span class="material-symbols-rounded">person</span> ข้อมูลคนขับ
           </div>
           <div class="form-grid">
@@ -892,6 +910,7 @@ const form = reactive({
   name: '', type: 'van', capacity: 10,
   license_plate: '', color: '', model: '', driver_id: '', driver_name: '', driver_phone: '',
   driver_photo: '', interior_video: '', images: [], cutout_image: '', driver_pin: '',
+  transport_license_no: '', transport_license_expires_at: '', insurance_expires_at: '',
 });
 const pinBusy = ref(false);
 const registryDrivers = ref([]);
@@ -1315,12 +1334,16 @@ const openForm = (v = null) => {
       driver_name: v.driver_name || '', driver_phone: v.driver_phone || '',
       driver_photo: v.driver_photo || '', interior_video: v.interior_video || '',
       images: v.images || [], cutout_image: v.cutout_image || '', driver_pin: '',
+      transport_license_no: v.transport_license_no || '',
+      transport_license_expires_at: v.transport_license_expires_at || '',
+      insurance_expires_at: v.insurance_expires_at || '',
     });
   } else {
     Object.assign(form, {
       name: '', type: 'van', capacity: 10, license_plate: '', color: '', model: '',
       driver_id: '', driver_name: '', driver_phone: '', driver_photo: '', interior_video: '',
       images: [], cutout_image: '', driver_pin: '',
+      transport_license_no: '', transport_license_expires_at: '', insurance_expires_at: '',
     });
   }
   showForm.value = true;

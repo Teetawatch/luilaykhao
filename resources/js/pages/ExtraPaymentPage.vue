@@ -21,9 +21,9 @@
     <div class="max-w-2xl mx-auto space-y-6">
       <div class="text-center">
         <div class="w-16 h-16 rounded-2xl bg-amber-100 flex items-center justify-center mx-auto mb-4">
-          <span class="material-symbols-rounded text-amber-600 text-[36px]">{{ forRental ? 'hiking' : 'receipt_long' }}</span>
+          <span class="material-symbols-rounded text-amber-600 text-[36px]">{{ forRental ? 'hiking' : forTransfer ? 'airport_shuttle' : 'receipt_long' }}</span>
         </div>
-        <h1 class="text-3xl font-black text-gray-900 mb-2">{{ forRental ? $t('ชำระค่าเช่าอุปกรณ์') : $t('ชำระยอดเพิ่มเติม') }}</h1>
+        <h1 class="text-3xl font-black text-gray-900 mb-2">{{ forRental ? $t('ชำระค่าเช่าอุปกรณ์') : forTransfer ? $t('ชำระค่ารถรับส่ง') : $t('ชำระยอดเพิ่มเติม') }}</h1>
         <p class="text-gray-500 font-bold">{{ booking.schedule?.trip?.title }} · #{{ booking.booking_ref }}</p>
       </div>
 
@@ -162,6 +162,7 @@ const transferTime = ref('');
 const accountCopied = ref(false);
 
 const forRental = computed(() => route.query.for === 'rental');
+const forTransfer = computed(() => route.query.for === 'transfer');
 const amount = computed(() => Number(booking.value?.extra_due?.amount || 0));
 const gateway = computed(() => booking.value?.payment_gateway || { provider: 'manual' });
 const useBeam = computed(() => gateway.value.provider === 'beam');
@@ -174,6 +175,7 @@ const reasons = computed(() => {
     out.push($t('รวมค่าทำ Border Pass ฿{amount}', { amount: money(b.border_pass_total) }));
   }
   if (forRental.value) out.push($t('รวมค่าเช่าอุปกรณ์ที่สั่งเพิ่ม — ชำระแล้วรายการเช่าจึงยืนยัน'));
+  if (forTransfer.value) out.push($t('รวมค่ารถรับส่งที่จองเพิ่ม — ชำระแล้วรถรับส่งจึงยืนยัน'));
   return out;
 });
 

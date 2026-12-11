@@ -53,6 +53,7 @@
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm">{{ reviewPendingCount }}</span>
+              <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm">{{ transferCount }}</span>
             </router-link>
           </div>
 
@@ -76,6 +77,7 @@
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm collapsed-badge">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm collapsed-badge">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm collapsed-badge">{{ reviewPendingCount }}</span>
+              <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm collapsed-badge">{{ transferCount }}</span>
             </router-link>
           </div>
         </div>
@@ -201,20 +203,24 @@ const staffJobCount = ref(0);
 const staffPayCount = ref(0);
 // รีวิวที่รอแอดมินอนุมัติก่อนแสดง (โหมดอนุมัติรีวิวใน /admin/settings) — ถามพร้อมกันทุก 5 นาที
 const reviewPendingCount = ref(0);
+// รถรับส่งที่ลูกค้าจ่ายแล้วแต่ยังไม่ได้จัดรถ (ยังไม่ถึงวัน)
+const transferCount = ref(0);
 let staffApplicationTimer = null;
 
 const loadStaffApplicationCount = async () => {
-  const [apps, jobs, pay, reviews] = await Promise.allSettled([
+  const [apps, jobs, pay, reviews, transfers] = await Promise.allSettled([
     api.get('/admin/staff-applications/summary'),
     api.get('/admin/staff-jobs/summary'),
     api.get('/admin/staff-pay/summary'),
     api.get('/admin/reviews/summary'),
+    api.get('/admin/transfers/summary'),
   ]);
   // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
   if (apps.status === 'fulfilled') staffApplicationCount.value = apps.value.data.data.pending || 0;
   if (jobs.status === 'fulfilled') staffJobCount.value = jobs.value.data.data.pending || 0;
   if (pay.status === 'fulfilled') staffPayCount.value = pay.value.data.data.attention || 0;
   if (reviews.status === 'fulfilled') reviewPendingCount.value = reviews.value.data.data.pending || 0;
+  if (transfers.status === 'fulfilled') transferCount.value = transfers.value.data.data.unassigned || 0;
 };
 
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ
@@ -344,6 +350,7 @@ const menuGroups = ref([
     icon: 'fas fa-shuttle-van',
     items: [
       { to: '/admin/van-trips', icon: 'fas fa-shuttle-van', label: 'บริการรถตู้' },
+      { to: '/admin/transfers', icon: 'fas fa-plane-arrival', label: 'รถรับส่ง (สนามบิน/โรงแรม)', badge: 'transfers' },
       { to: '/admin/vehicles', icon: 'fas fa-car', label: 'จัดการยานพาหนะ' },
       { to: '/admin/drivers', icon: 'fas fa-id-card', label: 'ทะเบียนคนขับ' },
       { to: '/admin/pickup-vehicles', icon: 'fas fa-car-side', label: 'รถรับ-ส่งจุดรับ' },

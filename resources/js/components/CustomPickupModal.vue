@@ -17,7 +17,7 @@
       <div class="overflow-y-auto px-6 py-4 flex flex-col gap-4">
         <p v-if="hotelTrip" class="text-sm text-gray-500 leading-relaxed">
           {{ $t('ค้นชื่อโรงแรมหรือเลื่อนแผนที่ให้หมุดอยู่ตรงที่พักของคุณ') }}
-          <template v-if="zone">{{ $t('ที่พักในเขตสีเขียวรับฟรี') }}</template>
+          <template v-if="zone">{{ serviceArea ? $t('ที่พักในเขตสีเขียวรถรับส่งไปถึง') : $t('ที่พักในเขตสีเขียวรับฟรี') }}</template>
         </p>
         <p v-else class="text-sm text-gray-500 leading-relaxed">
           {{ $t('เลื่อนแผนที่ให้หมุดอยู่ตรงจุดที่สะดวก แล้วจองต่อได้ทันที') }}
@@ -71,10 +71,10 @@
           :class="zoneStatus.inside ? 'text-emerald-700' : zoneStatus.allowed ? 'text-amber-700' : 'text-red-600'">
           <span class="material-symbols-rounded text-[18px]">{{ zoneStatus.inside ? 'check_circle' : zoneStatus.allowed ? 'info' : 'block' }}</span>
           <span>{{ zoneStatus.inside
-            ? $t('อยู่ในเขตรับฟรี')
+            ? (serviceArea ? $t('อยู่ในเขตที่รถรับส่งไปถึง') : $t('อยู่ในเขตรับฟรี'))
             : zoneStatus.allowed
               ? $t('นอกเขตรับฟรี · ค่ารับเพิ่ม ฿{fee} ต่อการจอง', { fee: zoneStatus.fee.toLocaleString() })
-              : $t('นอกเขตรับส่งของทริปนี้ — เลือกที่พักในเขตสีเขียว หรือทักทีมงาน') }}</span>
+              : (serviceArea ? $t('นอกเขตที่รถรับส่งไปถึง — เลือกที่พักในเขตสีเขียว หรือทักทีมงาน') : $t('นอกเขตรับส่งของทริปนี้ — เลือกที่พักในเขตสีเขียว หรือทักทีมงาน')) }}</span>
         </p>
 
         <!-- พิกัด Lat/Long — แก้ไขเองได้ กด "ไป" เพื่อเลื่อนแผนที่ไปยังพิกัดนั้น -->
@@ -142,6 +142,8 @@ const props = defineProps({
   title: { type: String, default: () => $t('ปักหมุดจุดรับของคุณ') },
   // ทริปรับที่โรงแรม — วาดโซนรับฟรี บอกในโซน/นอกโซน/ค่ารับเพิ่ม และห้ามยืนยันหมุดที่รับไม่ได้
   trip: { type: Object, default: null },
+  // ใช้กับรถรับส่งสนามบิน/โรงแรม — เขตคือ "รถไปถึง" ไม่ใช่ "รับฟรี" (รถรับส่งคิดเงินเสมอ)
+  serviceArea: { type: Boolean, default: false },
 });
 
 const hotelTrip = computed(() => isHotelPickup(props.trip));

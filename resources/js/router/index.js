@@ -101,6 +101,7 @@ const routes = [
   // ยอดเพิ่มเติมบนใบที่ยืนยันแล้ว (ค่าทำ Border Pass ที่เพิ่มทีหลัง, ค่าเช่าที่สั่งเพิ่ม) และเช่าอุปกรณ์เพิ่มหลังจอง
   { path: '/extra-payment/:bookingRef', name: 'extra-payment', component: () => import('../pages/ExtraPaymentPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/booking-rentals/:bookingRef', name: 'booking-rentals', component: () => import('../pages/BookingRentalsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
+  { path: '/booking-transfers/:bookingRef', name: 'booking-transfers', component: () => import('../pages/BookingTransfersPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/installment-payment/:bookingRef', name: 'installment-payment', component: () => import('../pages/InstallmentPaymentPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/chat/schedule/:scheduleId', name: 'trip-chat', component: () => import('../pages/TripChatPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/my-reviews', name: 'my-reviews', component: () => import('../pages/MyReviewsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
@@ -395,6 +396,7 @@ const routes = [
       { path: 'broadcasts', name: 'admin-broadcasts', component: () => import('../pages/admin/BroadcastPage.vue') },
       { path: 'rentals', name: 'admin-rentals', component: () => import('../pages/admin/RentalsPage.vue') },
       { path: 'rental-orders', name: 'admin-rental-orders', component: () => import('../pages/admin/RentalOrdersPage.vue') },
+      { path: 'transfers', name: 'admin-transfers', component: () => import('../pages/admin/TransfersPage.vue') },
       { path: 'shopping', name: 'admin-shopping', component: () => import('../pages/admin/ShoppingPage.vue') },
       { path: 'staff-reviews', name: 'admin-staff-reviews', component: () => import('../pages/admin/StaffReviewsPage.vue') },
       { path: 'settings', name: 'admin-settings', component: () => import('../pages/admin/SettingsPage.vue') },
