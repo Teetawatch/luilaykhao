@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\AdminPlaceController;
 use App\Http\Controllers\Api\V1\AdminPriceSheetController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
+use App\Http\Controllers\Api\V1\AdminTransferController;
 use App\Http\Controllers\Api\V1\AdminScheduleCrewController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\BookingDocumentController;
 use App\Http\Controllers\Api\V1\BookingMemberController;
 use App\Http\Controllers\Api\V1\BookingRentalController;
+use App\Http\Controllers\Api\V1\BookingTransferController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CharterRequestController;
 use App\Http\Controllers\Api\V1\ChatAckController;
@@ -365,6 +367,10 @@ Route::prefix('v1')->group(function () {
         Route::get('bookings/{ref}/rentals', [BookingRentalController::class, 'show']);
         Route::post('bookings/{ref}/rentals', [BookingRentalController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('bookings/{ref}/rentals/orders/{orderId}', [BookingRentalController::class, 'cancel'])->whereNumber('orderId');
+        // รถรับส่งโรงแรม ↔ สถานที่ท่องเที่ยว / สนามบิน — ขายคู่ใบจองที่ยืนยันแล้ว จ่ายผ่านยอดเพิ่มเติม
+        Route::get('bookings/{ref}/transfers', [BookingTransferController::class, 'show']);
+        Route::post('bookings/{ref}/transfers', [BookingTransferController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('bookings/{ref}/transfers/{orderId}', [BookingTransferController::class, 'cancel'])->whereNumber('orderId');
 
         // สมุดผู้ร่วมเดินทาง — เก็บคนที่พาไปบ่อยไว้กรอกซ้ำ ไม่ต้องพิมพ์ใหม่ทุกรอบ
         Route::get('saved-travellers', [SavedTravellerController::class, 'index']);
@@ -1267,6 +1273,19 @@ Route::prefix('v1')->group(function () {
         Route::get('rentals/schedules/{id}/pdf', [AdminRentalController::class, 'pdf'])->whereNumber('id');
         // ของที่ลูกค้าสั่งเช่าเพิ่มเองในแอปหลังจอง — จ่ายแล้ว/รอจ่าย/ถูกยกเลิก
         Route::get('rentals/orders', [AdminRentalController::class, 'orders']);
+
+        // รถรับส่ง (โรงแรม/สถานที่ และสนามบิน) — ตั้งบริการ แล้วจัดรถให้งานที่จ่ายแล้ว
+        Route::get('transfer-services', [AdminTransferController::class, 'services']);
+        Route::post('transfer-services', [AdminTransferController::class, 'storeService']);
+        Route::put('transfer-services/{service}', [AdminTransferController::class, 'updateService'])->whereNumber('service');
+        Route::delete('transfer-services/{service}', [AdminTransferController::class, 'destroyService'])->whereNumber('service');
+        Route::get('transfers/options', [AdminTransferController::class, 'options']);
+        Route::get('transfers/summary', [AdminTransferController::class, 'summary']);
+        Route::get('transfers', [AdminTransferController::class, 'bookings']);
+        Route::put('transfers/{transfer}', [AdminTransferController::class, 'update'])->whereNumber('transfer');
+        Route::post('transfers/{transfer}/assign', [AdminTransferController::class, 'assign'])->whereNumber('transfer');
+        Route::post('transfers/{transfer}/complete', [AdminTransferController::class, 'complete'])->whereNumber('transfer');
+        Route::post('transfers/{transfer}/cancel', [AdminTransferController::class, 'cancel'])->whereNumber('transfer');
 
         // แบบฟอร์มขออนุญาตของอุทยาน — เติมข้อมูลผู้เดินทางลง PDF ต่อคน
         Route::get('permit-forms', [AdminPermitFormController::class, 'index']);

@@ -540,7 +540,7 @@ class PartnerService
 
     /**
      * ฐานคอม = ค่าทริปที่ลูกค้าจ่ายจริงหลังส่วนลด (รวมส่วนที่จ่ายด้วยบัตรของขวัญ)
-     * ไม่รวมค่าบริการเสริม ค่าเช่าอุปกรณ์ ค่าทำ Border Pass และยอดที่ทีมงานยกเว้นให้
+     * ไม่รวมค่าบริการเสริม ค่าเช่าอุปกรณ์ ค่ารถรับส่ง ค่าทำ Border Pass และยอดที่ทีมงานยกเว้นให้
      */
     public function baseAmount(Booking $booking): float
     {
@@ -549,6 +549,7 @@ class PartnerService
             - (float) $booking->waived_amount
             - (float) $booking->addons_total
             - (float) $booking->rentals_total
+            - (float) $booking->transfers_total
             - (float) $booking->border_pass_total;
 
         return round(max(0.0, $base), 2);

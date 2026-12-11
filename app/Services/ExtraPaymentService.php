@@ -60,6 +60,8 @@ class ExtraPaymentService
 
         // อุปกรณ์ที่ลูกค้าสั่งเช่าเองจ่ายผ่านยอดเพิ่มเติม — ปิดก้อนที่รอจ่ายเมื่อไม่ค้างแล้ว
         app(RentalOrderService::class)->settle($booking);
+        // รถรับส่งที่สั่งเพิ่มก็จ่ายทางเดียวกัน
+        app(TransferBookingService::class)->settle($booking);
 
         $this->sendReceiptWhenStaffBookingSettled($booking);
 

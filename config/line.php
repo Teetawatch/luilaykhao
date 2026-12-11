@@ -69,6 +69,10 @@ return [
         // แชทกับที่พัก — แขกที่จองผ่านเว็บได้รู้ว่าที่พักตอบแล้ว · เจ้าของได้รู้ว่ามีข้อความจากแขก
         'stay_message',
         'stay_host_message',
+        // รถรับส่งสนามบิน/โรงแรม — ทะเบียนรถกับเบอร์คนขับคือสิ่งที่ลูกค้าต้องมีตอนลงเครื่อง
+        'transfer_confirmed',
+        'transfer_assigned',
+        'transfer_cancelled',
         // ผลใบสมัครสตาฟฟรีแลนซ์ — หลายคนสมัครจากเว็บ/LINE และไม่มีแอป
         'staff_application_approved',
         'staff_application_info_needed',

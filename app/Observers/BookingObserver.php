@@ -13,6 +13,7 @@ use App\Services\CustomerIntakeService;
 use App\Services\GiftVoucherService;
 use App\Services\LoyaltyService;
 use App\Services\MissionService;
+use App\Services\TransferBookingService;
 use App\Services\PartnerService;
 use App\Services\PromotionService;
 use App\Support\ClientChannel;
@@ -134,6 +135,9 @@ class BookingObserver
             if ((int) $booking->points_used > 0) {
                 $this->loyaltyService->restoreForBooking($booking);
             }
+
+            // รถรับส่งที่สั่งไว้กับใบนี้ปิดตาม (ยอดอยู่ในใบจองแล้ว คืนตามนโยบายของใบจอง)
+            app(TransferBookingService::class)->closeForBooking($booking);
 
             // ภารกิจที่ใบจองนี้ทำให้สำเร็จ (เช่น กลับมาจองภายใน 60 วัน) หักแต้มคืน
             app(MissionService::class)->revokeForBooking($booking);

@@ -30,6 +30,8 @@ class Vehicle extends Model
         'name', 'type', 'capacity', 'seat_layout',
         'license_plate', 'color', 'model', 'driver_id', 'driver_name', 'driver_phone', 'driver_user_id', 'images',
         'cutout_image', 'driver_photo', 'interior_video',
+        // ใบอนุญาตประกอบการขนส่งไม่ประจำทาง + ประกัน — งานรถรับส่ง/เหมารถตู้ใช้ได้เฉพาะรถที่ครบ
+        'transport_license_no', 'transport_license_expires_at', 'insurance_expires_at',
     ];
 
     protected function casts(): array
@@ -38,6 +40,8 @@ class Vehicle extends Model
             'seat_layout' => 'array',
             'images' => 'array',
             'capacity' => 'integer',
+            'transport_license_expires_at' => 'date',
+            'insurance_expires_at' => 'date',
         ];
     }
 

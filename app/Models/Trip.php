@@ -574,6 +574,12 @@ class Trip extends Model
     }
 
     /** ที่พักชุมชนใกล้ทริปนี้ — App\Services\StayBookingService */
+    /** บริการรถรับส่งที่ขายคู่กับทริปนี้ */
+    public function transferServices(): BelongsToMany
+    {
+        return $this->belongsToMany(TransferService::class, 'transfer_service_trip');
+    }
+
     public function stays(): BelongsToMany
     {
         return $this->belongsToMany(Stay::class, 'stay_trip')->withPivot('distance_note')->withTimestamps();

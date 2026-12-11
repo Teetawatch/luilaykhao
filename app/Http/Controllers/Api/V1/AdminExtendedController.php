@@ -316,6 +316,7 @@ class AdminExtendedController extends Controller
             (float) $booking->total_amount
                 - (float) $booking->addons_total
                 - (float) $booking->rentals_total
+                - (float) $booking->transfers_total
                 - (float) $booking->border_pass_total,
             2,
         );

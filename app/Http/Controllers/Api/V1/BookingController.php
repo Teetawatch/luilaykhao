@@ -130,6 +130,9 @@ class BookingController extends Controller
             ->with([
                 'user',
                 'schedule.trip',
+                // ปุ่ม "รถรับส่ง" (สนามบิน/โรงแรม) — BookingResource.transfer_ordering
+                'schedule.trip.transferServices',
+                'transferBookings',
                 'schedule.pickupPoints',
                 'schedule.staff',
                 'schedule.vehicle',

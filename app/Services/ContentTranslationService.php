@@ -15,6 +15,7 @@ use App\Models\SchedulePickupPoint;
 use App\Models\ScheduleVehicleOption;
 use App\Models\Stay;
 use App\Models\StayExperience;
+use App\Models\TransferService;
 use App\Models\StayRoomType;
 use App\Models\Trip;
 use App\Models\TripSchedule;
@@ -67,6 +68,7 @@ class ContentTranslationService
         'stay' => Stay::class,
         'stay-room' => StayRoomType::class,
         'stay-experience' => StayExperience::class,
+        'transfer-service' => TransferService::class,
         // หน้าเนื้อหาที่แอดมินแก้ได้ (FAQ วิธีจอง เช็คลิสต์ …) — ไม่มีตาราง ดู PageContentDocument
         'page' => PageContentDocument::class,
     ];

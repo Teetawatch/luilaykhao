@@ -32,6 +32,10 @@ class VehicleResource extends JsonResource
             'license_plate' => $this->license_plate,
             'color' => $this->color,
             'model' => $this->model,
+            // เอกสารรถ — เฉพาะหน้าทีมงาน (หน้าทริปสาธารณะไม่ต้องเห็น)
+            'transport_license_no' => $this->when($this->forTeam($request), fn () => $this->transport_license_no),
+            'transport_license_expires_at' => $this->when($this->forTeam($request), fn () => $this->transport_license_expires_at?->toDateString()),
+            'insurance_expires_at' => $this->when($this->forTeam($request), fn () => $this->insurance_expires_at?->toDateString()),
             'driver_id' => $this->driver_id,
             // ข้อมูลคนขับทั้งใบจากทะเบียน — หน้ายานพาหนะจะได้แสดงครบโดยไม่ต้องยิงซ้ำ
             // และไม่ต้องให้แอดมินกรอกอะไรของ "คน" ซ้ำอีกเลย
@@ -82,5 +86,10 @@ class VehicleResource extends JsonResource
             'is_retired' => $this->when(isset($this->schedules_count), fn () => $this->usageStatus() === 'past'),
             'created_at' => $this->created_at?->toISOString(),
         ];
+    }
+
+    private function forTeam(Request $request): bool
+    {
+        return $this->withDriverContact || (bool) $request->user()?->hasAnyRole(['admin', 'operator']);
     }
 }

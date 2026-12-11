@@ -12,6 +12,7 @@ use App\Services\PickupArrivalService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
 use App\Services\RentalOrderService;
+use App\Services\TransferBookingService;
 use App\Services\SeatHandoverService;
 use App\Services\TravelDocumentService;
 use App\Services\TripActivityViewer;
@@ -301,6 +302,14 @@ class BookingResource extends JsonResource
             'rental_ordering' => $this->when(
                 $this->relationLoaded('schedule') && $this->schedule?->relationLoaded('trip'),
                 fn () => app(RentalOrderService::class)->summaryFor($this->resource),
+            ),
+            // รถรับส่งที่สั่งเพิ่ม (อยู่ใน total_amount แล้ว)
+            'transfers_total' => (float) $this->transfers_total,
+            // รถรับส่งสนามบิน/โรงแรม — เฉพาะหน้ารายละเอียดที่โหลดบริการของทริปมา (null = ทริปไม่มีบริการ)
+            'transfer_ordering' => $this->when(
+                $this->relationLoaded('schedule') && $this->schedule?->relationLoaded('trip')
+                    && $this->schedule->trip?->relationLoaded('transferServices'),
+                fn () => app(TransferBookingService::class)->summaryFor($this->resource),
             ),
             'paid_amount' => $this->paid_amount,
             'waived_amount' => (float) $this->waived_amount,

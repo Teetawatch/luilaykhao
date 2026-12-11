@@ -31,6 +31,10 @@ class StoreVehicleRequest extends FormRequest
             'cutout_image' => ['nullable', 'string'],
             'driver_photo' => ['nullable', 'string'],
             'interior_video' => ['nullable', 'string'],
+            // ใบอนุญาตประกอบการขนส่งไม่ประจำทาง (ป้ายเหลือง) + ประกัน — งานรถรับส่ง/เหมารถตู้ต้องครบ
+            'transport_license_no' => ['nullable', 'string', 'max:80'],
+            'transport_license_expires_at' => ['nullable', 'date'],
+            'insurance_expires_at' => ['nullable', 'date'],
         ];
     }
 }

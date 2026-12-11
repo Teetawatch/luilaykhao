@@ -247,6 +247,8 @@ class ReceiptService
         $total = (float) $booking->total_amount;
         $addonsTotal = (float) $booking->addons_total;
         $rentalsTotal = (float) $booking->rentals_total;
+        // รถรับส่งที่สั่งเพิ่ม (สนามบิน/โรงแรม) — ราคาเต็มต่อเที่ยว ไม่โดนส่วนลดค่าทริป
+        $transfersTotal = (float) $booking->transfers_total;
         $borderPassTotal = (float) $booking->border_pass_total;
         $flexi = (float) $booking->flexi_surcharge;
         $discount = (float) $booking->discount_amount;
@@ -256,7 +258,7 @@ class ReceiptService
         $paxCount = $booking->passengers->count() ?: 1;
 
         // ยอดค่าทริปก่อนรวมของเสริม/เช่า/ส่วนลด (แกะกลับจากยอดรวมสุทธิ)
-        $ticketsGross = round($total + $voucher - $addonsTotal - $rentalsTotal - $borderPassTotal - $flexi + $discount, 2);
+        $ticketsGross = round($total + $voucher - $addonsTotal - $rentalsTotal - $transfersTotal - $borderPassTotal - $flexi + $discount, 2);
 
         $items = [];
         $items[] = [
@@ -283,6 +285,11 @@ class ReceiptService
                 'unit' => 'ชิ้น',
                 'amount' => (float) ($r['total_price'] ?? 0),
             ];
+        }
+        if ($transfersTotal > 0) {
+            // เที่ยวที่ยังเปิด/วิ่งแล้ว — ยอดตรงกับ transfers_total (เที่ยวที่ยกเลิกถูกถอดยอดแล้ว
+            // ยกเว้นแอดมินยกเลิกโดยไม่ถอดยอด ซึ่งเงินยังอยู่ในใบจอง จึงรวมเป็นบรรทัดเดียว)
+            $items[] = ['label' => 'รถรับส่ง (สนามบิน/โรงแรม)', 'detail' => null, 'qty' => 1, 'unit' => '', 'amount' => $transfersTotal];
         }
         if ($borderPassTotal > 0) {
             $borderPassPeople = $booking->passengers->filter(fn ($p) => (float) $p->border_pass_fee > 0)->count();
@@ -317,7 +324,7 @@ class ReceiptService
             ],
             'items' => $items,
             'summary' => [
-                'subtotal' => round($ticketsGross + $addonsTotal + $rentalsTotal + $borderPassTotal + $flexi, 2),
+                'subtotal' => round($ticketsGross + $addonsTotal + $rentalsTotal + $transfersTotal + $borderPassTotal + $flexi, 2),
                 'discount' => $discount,
                 'total' => round($total + $voucher, 2),
                 'gift_voucher' => $voucher,
