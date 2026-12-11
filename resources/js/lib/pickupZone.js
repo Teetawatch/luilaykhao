@@ -28,6 +28,26 @@ export function isHotelPickup(trip) {
 }
 
 /**
+ * หน้ารายละเอียดทริป: ให้เลือก "ภูมิภาคที่ขึ้นรถ" ก่อนเลือกรอบไหม
+ * ภูมิภาคสร้างจากจุดรับของรอบ — ทริปรับที่โรงแรมมักไม่มีจุดรับเลย ถ้าบังคับขั้นนี้
+ * หน้าจะค้างที่ "จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง" และกดจองไม่ได้
+ * ทริปรับที่โรงแรมจึงเลือกรอบได้ทันที แล้วไปปักหมุดที่พัก (หรือเลือกจุดรับ) ในหน้าจอง
+ */
+export function picksRegionFirst(trip) {
+  return trip?.type === 'trekking' && !isHotelPickup(trip);
+}
+
+/**
+ * หน้าจอง: มีขั้น "เลือกจุดรับ / ปักหมุดโรงแรม" ไหม
+ * ทริปรับที่โรงแรมต้องมีเสมอไม่ว่าอยู่หมวดไหน — เซิร์ฟเวอร์ปฏิเสธการจองที่ไม่มีหมุดที่พัก
+ * (BookingService) ยกเว้นจอยทริปกับรอบที่บินไป ซึ่งไม่มีรถไปรับ (เซิร์ฟเวอร์ยกเว้นตรงกัน)
+ */
+export function hasPickupStep(trip, { joinTrip = false, flight = false } = {}) {
+  if (joinTrip || flight) return false;
+  return trip?.type === 'trekking' || isHotelPickup(trip);
+}
+
+/**
  * หมุดนี้รับได้ไหม + ค่ารับนอกโซน (ต่อการจอง)
  * @returns {{ inside: boolean, allowed: boolean, fee: number }}
  */

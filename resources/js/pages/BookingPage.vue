@@ -1969,7 +1969,7 @@ import DocumentFilePicker from '../components/DocumentFilePicker.vue';
 import SeatMap from '../components/SeatMap.vue';
 import CountdownTimer from '../components/CountdownTimer.vue';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
-import { isHotelPickup, pickupZoneCheck } from '../lib/pickupZone';
+import { hasPickupStep, isHotelPickup, pickupZoneCheck } from '../lib/pickupZone';
 import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import VehicleOptionPicker from '../components/VehicleOptionPicker.vue';
 import PartnerCodeField from '../components/PartnerCodeField.vue';
@@ -2099,10 +2099,11 @@ const isFlightSchedule = computed(() => schedule.value?.transport_type === 'flig
 // ขั้นตอนเลือกจุดรับมีเฉพาะรอบที่รถไปรับ — รอบที่บินไปนัดเจอที่สนามบิน (backend
 // ยกเว้นให้ตรงกัน) ส่วนทริปต่างประเทศที่ขับรถตู้ไป (ลาว/กัมพูชา) ต้องเลือกจุดรับ
 // เหมือนทริปในประเทศ — เช็คจากรอบ ไม่ใช่จากปลายทาง
-const isTrekking = computed(() =>
-  schedule.value?.trip?.type === 'trekking'
-  && !isJoinTrip.value
-  && !isFlightSchedule.value);
+// ทริปรับที่โรงแรมมีขั้นนี้เสมอไม่ว่าหมวดไหน (ปักหมุดที่พัก) — ดู hasPickupStep
+const isTrekking = computed(() => hasPickupStep(schedule.value?.trip, {
+  joinTrip: isJoinTrip.value,
+  flight: isFlightSchedule.value,
+}));
 
 // วันหมดอายุพาสปอร์ตที่เร็วที่สุดที่ยังใช้เดินทางรอบนี้ได้ = วันเดินทาง + 6 เดือน
 //

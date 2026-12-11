@@ -869,7 +869,7 @@
                   </span>
                 </div>
 
-                <p v-if="isTrekking && regionOptions.length" class="text-sm font-medium text-gray-400 mb-6 sm:mb-8">
+                <p v-if="picksRegion && regionOptions.length" class="text-sm font-medium text-gray-400 mb-6 sm:mb-8">
                   {{ $t('* ราคาขึ้นอยู่กับภูมิภาคที่ขึ้นรถ') }}
                 </p>
                 <div v-else class="mb-6 sm:mb-8"></div>
@@ -878,10 +878,10 @@
                   <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-3">{{ $t('ขั้นตอนการจอง') }}</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
                     <div class="px-3 py-2 rounded-lg border"
-                      :class="!isTrekking || selectedRegion
+                      :class="!picksRegion || selectedRegion
                         ? 'bg-[var(--color-accent-tint)] border-[var(--color-accent)]/20 text-[var(--color-accent)]'
                         : 'bg-white border-gray-200 text-[var(--color-text-muted)]'">
-                      1) {{ isTrekking ? $t('เลือกภูมิภาค') : $t('เลือกวันเดินทาง') }}
+                      1) {{ picksRegion ? $t('เลือกภูมิภาค') : $t('เลือกวันเดินทาง') }}
                     </div>
                     <div class="px-3 py-2 rounded-lg border"
                       :class="selectedSchedule
@@ -890,7 +890,7 @@
                       {{ $t('2) เลือกรอบเดินทาง') }}
                     </div>
                     <div class="px-3 py-2 rounded-lg border"
-                      :class="selectedSchedule && (!isTrekking || selectedPickup || (isJoinTrip && selectedSchedule?.join_trip_enabled))
+                      :class="selectedSchedule && (!picksRegion || selectedPickup || (isJoinTrip && selectedSchedule?.join_trip_enabled))
                         ? 'bg-[var(--color-accent-tint)] border-[var(--color-accent)]/20 text-[var(--color-accent)]'
                         : 'bg-white border-gray-200 text-[var(--color-text-muted)]'">
                       {{ $t('3) ดำเนินการจอง') }}
@@ -901,7 +901,7 @@
                 <hr class="border-gray-100 mb-6 sm:mb-8" />
 
                 <!-- ── Step 1: Region Selection (Trekking only) ── -->
-                <div v-if="isTrekking" class="mb-6 sm:mb-8">
+                <div v-if="picksRegion" class="mb-6 sm:mb-8">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">location_on</span>
                     {{ $t('เลือกภูมิภาคที่จะขึ้นรถ') }}
@@ -996,7 +996,7 @@
                 </div>
 
                 <!-- ── Step 1b: Schedule Selection (non-trekking) ── -->
-                <div v-if="!isTrekking" class="mb-6 sm:mb-8">
+                <div v-if="!picksRegion" class="mb-6 sm:mb-8">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">calendar_month</span>
                     {{ $t('เลือกวันเดินทาง') }}
@@ -1023,7 +1023,7 @@
                 </div>
 
                 <!-- ── Step 2 (Trekking): Date + Pickup for selected region ── -->
-                <div v-if="isTrekking && selectedRegion" class="mb-6 sm:mb-8 animate-fade-in">
+                <div v-if="picksRegion && selectedRegion" class="mb-6 sm:mb-8 animate-fade-in">
                   <label class="flex items-center gap-2 text-sm font-extrabold text-[var(--color-text-dark)] uppercase tracking-wider mb-4">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">calendar_month</span>
                     {{ $t('เลือกวันเดินทาง') }}
@@ -1111,7 +1111,7 @@
                 <!-- ── Book Now ── -->
                 <div v-if="selectedSchedule">
                   <router-link
-                    v-if="((!isTrekking) || (isTrekking && selectedPickup) || (isJoinTrip && selectedSchedule?.join_trip_enabled)) && canBookSelectedSchedule()"
+                    v-if="((!picksRegion) || (picksRegion && selectedPickup) || (isJoinTrip && selectedSchedule?.join_trip_enabled)) && canBookSelectedSchedule()"
                     :to="{ 
                       path: `/booking/${selectedSchedule.id}`, 
                       query: { 
@@ -1125,7 +1125,7 @@
                   </router-link>
                   <button v-else disabled
                     class="w-full py-4 rounded-full font-extrabold text-lg bg-gray-100 text-gray-400 cursor-not-allowed text-center border border-gray-200">
-                    {{ selectedSchedule?.is_charter ? $t('รอบเดินทางนี้เป็นรอบเหมา') : hasScheduleDeparted(selectedSchedule) ? $t('รอบนี้ออกเดินทางไปแล้ว') : (!isScheduleBookable(selectedSchedule)) ? $t('รอบเดินทางนี้เต็มแล้ว') : joinTripFull(selectedSchedule) && !hasAvailableSeats(selectedSchedule) ? $t('จอยทริปรอบนี้เต็มแล้ว') : selectedSchedule?.join_trip_enabled && !hasAvailableSeats(selectedSchedule) && !isJoinTrip ? $t('กรุณาเปิด Enjoy Trip') : !selectedRegion && isTrekking ? $t('กรุณาเลือกภูมิภาค') : !selectedPickup && isTrekking ? $t('กรุณาเลือกจุดขึ้นรถ') : $t('กรุณาเลือกวันเดินทาง') }}
+                    {{ selectedSchedule?.is_charter ? $t('รอบเดินทางนี้เป็นรอบเหมา') : hasScheduleDeparted(selectedSchedule) ? $t('รอบนี้ออกเดินทางไปแล้ว') : (!isScheduleBookable(selectedSchedule)) ? $t('รอบเดินทางนี้เต็มแล้ว') : joinTripFull(selectedSchedule) && !hasAvailableSeats(selectedSchedule) ? $t('จอยทริปรอบนี้เต็มแล้ว') : selectedSchedule?.join_trip_enabled && !hasAvailableSeats(selectedSchedule) && !isJoinTrip ? $t('กรุณาเปิด Enjoy Trip') : !selectedRegion && picksRegion ? $t('กรุณาเลือกภูมิภาค') : !selectedPickup && picksRegion ? $t('กรุณาเลือกจุดขึ้นรถ') : $t('กรุณาเลือกวันเดินทาง') }}
                   </button>
                   <p class="text-xs font-medium text-[var(--color-text-muted)] mt-4 text-center flex items-center justify-center gap-1.5">
                     <span class="material-symbols-rounded text-[16px]">verified_user</span>
@@ -1146,7 +1146,7 @@
                     class="mt-4" />
                 </div>
                 <div v-else class="text-center py-4 bg-gray-50 rounded-[1.25rem] border border-dashed border-gray-300">
-                  <p class="text-sm font-bold text-gray-500">{{ isTrekking ? (selectedRegion ? $t('โปรดเลือกวันเดินทาง') : $t('โปรดเลือกภูมิภาคก่อน')) : $t('โปรดเลือกวันเดินทางเพื่อจอง') }}</p>
+                  <p class="text-sm font-bold text-gray-500">{{ picksRegion ? (selectedRegion ? $t('โปรดเลือกวันเดินทาง') : $t('โปรดเลือกภูมิภาคก่อน')) : $t('โปรดเลือกวันเดินทางเพื่อจอง') }}</p>
                 </div>
 
                 <!--
@@ -2108,6 +2108,7 @@ import {
 } from '../lib/scheduleHelpers';
 import { thaiShort } from '../lib/thaiDate';
 import { tripDurationLabel, tripHoursLabel, tripIsoDuration, guideLanguageLabels } from '../lib/tripDuration';
+import { picksRegionFirst } from '../lib/pickupZone';
 
 const route = useRoute();
 // ปุ่ม Translate ใต้รีวิว (หน้าอังกฤษเท่านั้น)
@@ -2366,6 +2367,9 @@ const seatMapPreviewData = ref(null);
 const seatMapPreviewLoading = ref(false);
 
 const isTrekking = computed(() => trip.value?.type === 'trekking');
+// ขั้น "เลือกภูมิภาคที่ขึ้นรถ" ก่อนเลือกรอบ — ทริปรับที่โรงแรมข้ามไป (ไม่มีภูมิภาคให้เลือก
+// หน้าจะค้างที่ "จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง") แล้วไปปักหมุดที่พักในหน้าจองแทน
+const picksRegion = computed(() => picksRegionFirst(trip.value));
 // ภาษาที่ไกด์พูดได้ (แอดมินติ๊กไว้) — ว่าง = ไม่แสดงแถวนี้
 const guideLanguages = computed(() => guideLanguageLabels(trip.value));
 const selectedModalRegion = ref(null);
@@ -2376,7 +2380,7 @@ const modalSchedules = computed(() => {
     list = list.filter(isScheduleBookable);
   }
   
-  if (isTrekking.value && selectedModalRegion.value) {
+  if (picksRegion.value && selectedModalRegion.value) {
     list = list.filter(s => (s.pickup_points || []).some(pt => pt.region === selectedModalRegion.value));
   }
   
@@ -2485,7 +2489,7 @@ const groupedPickupPointsByRegion = computed(() => {
 });
 
 const regionOptions = computed(() => {
-  if (!isTrekking.value) return [];
+  if (!picksRegion.value) return [];
   const map = new Map();
   schedules.value.forEach(s => {
     if (!hasAvailableSeats(s)) return;
@@ -2889,8 +2893,8 @@ function getPickupForRegion(schedule, region) {
 // book-now button condition, reused by the sticky mobile bar.
 const canBookNow = computed(() => {
   if (!selectedSchedule.value) return false;
-  const stepDone = !isTrekking.value
-    || (isTrekking.value && selectedPickup.value)
+  const stepDone = !picksRegion.value
+    || (picksRegion.value && selectedPickup.value)
     || (isJoinTrip.value && selectedSchedule.value?.join_trip_enabled);
   return Boolean(stepDone) && canBookSelectedSchedule();
 });
@@ -2995,7 +2999,7 @@ const installmentPlan = computed(() => {
 
   const pool = selectedSchedule.value
     ? [selectedSchedule.value]
-    : (isTrekking.value && selectedRegion.value ? schedulesForRegion.value : schedules.value);
+    : (picksRegion.value && selectedRegion.value ? schedulesForRegion.value : schedules.value);
 
   const count = pool.reduce((best, s) => Math.max(best, feasibleInstallmentCount(s)), 0);
   if (!count) return null;
@@ -3155,8 +3159,8 @@ onMounted(async () => {
       if (found) {
         selectSchedule(found);
         
-        // If region is also provided, select it
-        if (route.query.region) {
+        // If region is also provided, select it (ทริปรับที่โรงแรมไม่มีขั้นภูมิภาค)
+        if (route.query.region && picksRegion.value) {
           selectedRegion.value = route.query.region;
         }
 
@@ -3166,7 +3170,7 @@ onMounted(async () => {
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }, 800);
       }
-    } else if (route.query.region) {
+    } else if (route.query.region && picksRegion.value) {
       // If only region is provided
       selectedRegion.value = route.query.region;
     }
