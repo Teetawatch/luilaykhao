@@ -3369,5 +3369,13 @@
   "ชำระเงินภายใน 24 ชั่วโมง": "Pay within 24 hours",
   "รับชื่อคนขับและทะเบียนรถก่อนวันเดินทาง": "Get the driver’s name and plate before your trip",
   "{title} | เหมารถตู้พร้อมคนขับ | ลุยเลเขา": "{title} | Van hire with driver | Luilaykhao",
-  "บริการที่เปิดให้จอง": "services open for booking"
+  "บริการที่เปิดให้จอง": "services open for booking",
+  "แนะนำ": "Recommended",
+  "ไม่มีแพ็กเกจที่ตรงกับที่เลือก": "No packages match your filters",
+  "1–4 คน": "1–4 people",
+  "5–9 คน": "5–9 people",
+  "10 คนขึ้นไป": "10+ people",
+  "พื้นที่ให้บริการ": "Service area",
+  "จำนวนผู้โดยสาร": "Passengers",
+  "จำนวนวันเหมา": "Hire length"
 }

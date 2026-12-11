@@ -28,15 +28,74 @@
         <p class="mt-3 font-bold text-[var(--color-text-dark)]">{{ $t('ยังไม่มีแพ็กเกจเหมารถเปิดให้จองตอนนี้') }}</p>
       </div>
 
-      <template v-else>
-        <p class="mb-4 text-[15px] text-[var(--color-text-muted)]">
-          <span class="text-xl font-extrabold text-[var(--color-text-dark)] tabular-nums">{{ packages.length }}</span>
-          {{ $t('บริการที่เปิดให้จอง') }}
-        </p>
-        <section class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="van-packages">
-          <VanHireCard v-for="p in packages" :key="p.id" :pkg="p" />
-        </section>
-      </template>
+      <div v-else class="flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-12">
+        <!-- ตัวกรอง — การ์ดซ้ายแบบหน้าทริป (คงที่บนจอใหญ่ / กดปุ่ม "ตัวกรอง" เปิดบนมือถือ)
+             กรองในหน้าเลย แพ็กเกจมีไม่กี่อัน ไม่ต้องถามเซิร์ฟเวอร์ใหม่ -->
+        <aside class="lg:w-72 xl:w-80 shrink-0" :class="filtersOpen ? '' : 'hidden lg:block'" data-testid="van-filters">
+          <div class="lg:sticky lg:top-28 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6">
+            <button v-if="activeCount" type="button" @click="clearFilters"
+              class="mb-6 w-full inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[var(--color-text-muted)] hover:text-red-500 transition-colors cursor-pointer">
+              <span class="material-symbols-rounded icon-16">restart_alt</span>
+              {{ $t('ล้างตัวกรองทั้งหมด ({activeCount})', { activeCount }) }}
+            </button>
+
+            <section v-for="group in filterGroups" :key="group.key" class="mb-7 last:mb-0">
+              <h3 class="text-sm font-extrabold text-[var(--color-text-dark)] mb-3.5 flex items-center gap-2">
+                <span class="material-symbols-rounded icon-20 text-[var(--color-accent)]">{{ group.icon }}</span>
+                {{ group.title }}
+              </h3>
+              <div class="flex flex-wrap gap-2">
+                <button v-for="opt in group.options" :key="opt.value" type="button" :data-filter="`${group.key}:${opt.value}`"
+                  @click="toggle(group.key, opt.value)"
+                  :aria-pressed="filters[group.key] === opt.value"
+                  :class="chipClass(filters[group.key] === opt.value)">
+                  {{ opt.label }}
+                </button>
+              </div>
+            </section>
+          </div>
+        </aside>
+
+        <!-- ผลลัพธ์ -->
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-extrabold text-[var(--color-text-dark)] tabular-nums">{{ shown.length }}</span>
+              <span class="text-[var(--color-text-muted)] text-base font-medium">{{ $t('บริการที่เปิดให้จอง') }}</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" @click="filtersOpen = !filtersOpen"
+                class="lg:hidden inline-flex items-center gap-2 bg-white border border-gray-200 rounded-full pl-4 pr-3 py-2.5 text-sm font-bold text-[var(--color-text-dark)] cursor-pointer">
+                <span class="material-symbols-rounded icon-20">tune</span>
+                {{ $t('ตัวกรอง') }}
+                <span v-if="activeCount"
+                  class="w-5 h-5 rounded-full bg-[var(--color-accent)] text-white text-[11px] font-black flex items-center justify-center">{{ activeCount }}</span>
+              </button>
+              <div class="relative">
+                <select v-model="sort" :aria-label="$t('เรียงลำดับ')" data-field="sort"
+                  class="appearance-none bg-white pl-5 pr-10 py-2.5 rounded-full border border-gray-200 text-base sm:text-sm font-bold text-[var(--color-text-dark)] cursor-pointer hover:border-[var(--color-accent)] transition-colors outline-none focus:ring-2 focus:ring-[var(--color-accent)]/20">
+                  <option value="recommended">{{ $t('แนะนำ') }}</option>
+                  <option value="price_asc">{{ $t('ราคาจากน้อยไปมาก') }}</option>
+                  <option value="price_desc">{{ $t('ราคาจากมากไปน้อย') }}</option>
+                </select>
+                <span class="material-symbols-rounded icon-20 text-gray-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">keyboard_arrow_down</span>
+              </div>
+            </div>
+          </div>
+
+          <section v-if="shown.length" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="van-packages">
+            <VanHireCard v-for="p in shown" :key="p.id" :pkg="p" />
+          </section>
+          <div v-else class="rounded-3xl bg-white border border-[var(--color-sand-dark)] py-14 px-6 text-center" data-testid="van-no-match">
+            <span class="material-symbols-rounded icon-48 text-gray-300">filter_alt_off</span>
+            <p class="mt-3 font-bold text-[var(--color-text-dark)]">{{ $t('ไม่มีแพ็กเกจที่ตรงกับที่เลือก') }}</p>
+            <button type="button" @click="clearFilters"
+              class="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--color-accent)] px-6 py-3 text-sm font-bold text-white cursor-pointer">
+              <span class="material-symbols-rounded icon-20">refresh</span>{{ $t('ล้างตัวกรองและดูทั้งหมด') }}
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- คำขอของฉัน -->
       <section v-if="mine.length" class="mt-10 max-w-3xl space-y-3" data-testid="van-mine">
@@ -56,8 +115,8 @@
 </template>
 
 <script setup>
-import { DATE_LOCALE } from '@/i18n';
-import { onMounted, ref } from 'vue';
+import { $t, DATE_LOCALE } from '@/i18n';
+import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import PageHeader from '../components/PageHeader.vue';
@@ -74,6 +133,77 @@ const auth = useAuthStore();
 const loading = ref(true);
 const packages = ref([]);
 const mine = ref([]);
+const filtersOpen = ref(false);
+const sort = ref('recommended');
+const filters = reactive({ area: '', group: '', days: '' });
+
+// จำนวนผู้โดยสาร: แพ็กเกจผ่านเมื่อมีรถขนาดที่นั่งได้ถึงจำนวนต่ำสุดของช่วง
+const GROUPS = [
+  { value: 'small', label: $t('1–4 คน'), min: 1 },
+  { value: 'mid', label: $t('5–9 คน'), min: 5 },
+  { value: 'large', label: $t('10 คนขึ้นไป'), min: 10 },
+];
+// จำนวนวันเหมา: ช่วงที่เลือกต้องซ้อนกับ min_days–max_days ของแพ็กเกจ
+const DAYS = [
+  { value: '1', label: $t('1 วัน'), min: 1, max: 1 },
+  { value: '2-3', label: $t('2–3 วัน'), min: 2, max: 3 },
+  { value: '4', label: $t('4 วันขึ้นไป'), min: 4, max: Infinity },
+];
+
+const maxPassengers = (p) => Math.max(0, ...(p.vehicle_tiers || []).map((t) => Number(t.max_passengers) || 0));
+
+const areas = computed(() => [...new Set(packages.value.map((p) => (p.area || '').trim()).filter(Boolean))]);
+
+// ซ่อนตัวเลือกที่กดแล้วไม่เจออะไรเลย (เหมือนหน้าทริป — ไม่มีปุ่มที่พาไปหน้าว่าง)
+const filterGroups = computed(() => [
+  areas.value.length
+    ? { key: 'area', icon: 'location_on', title: $t('พื้นที่ให้บริการ'), options: areas.value.map((a) => ({ value: a, label: a })) }
+    : null,
+  {
+    key: 'group',
+    icon: 'groups',
+    title: $t('จำนวนผู้โดยสาร'),
+    options: GROUPS.filter((g) => packages.value.some((p) => maxPassengers(p) >= g.min)),
+  },
+  {
+    key: 'days',
+    icon: 'date_range',
+    title: $t('จำนวนวันเหมา'),
+    options: DAYS.filter((d) => packages.value.some((p) => p.max_days >= d.min && p.min_days <= d.max)),
+  },
+].filter((g) => g && g.options.length));
+
+const activeCount = computed(() => Object.values(filters).filter(Boolean).length);
+
+const shown = computed(() => {
+  const group = GROUPS.find((g) => g.value === filters.group);
+  const days = DAYS.find((d) => d.value === filters.days);
+  const list = packages.value.filter((p) => (!filters.area || (p.area || '').trim() === filters.area)
+    && (!group || maxPassengers(p) >= group.min)
+    && (!days || (p.max_days >= days.min && p.min_days <= days.max)));
+  if (sort.value === 'price_asc') return [...list].sort((a, b) => a.from_price - b.from_price);
+  if (sort.value === 'price_desc') return [...list].sort((a, b) => b.from_price - a.from_price);
+  return list;
+});
+
+function toggle(key, value) {
+  filters[key] = filters[key] === value ? '' : value;
+}
+
+function clearFilters() {
+  filters.area = '';
+  filters.group = '';
+  filters.days = '';
+}
+
+function chipClass(active) {
+  return [
+    'rounded-full px-4 py-2.5 text-sm font-bold border transition-colors duration-300 cursor-pointer',
+    active
+      ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
+      : 'bg-white border-gray-200 text-[var(--color-text-mid)] hover:border-[var(--color-accent)]',
+  ];
+}
 
 function formatDate(d) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
