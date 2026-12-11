@@ -3383,5 +3383,10 @@
   "คนขับค้างคืน": "Driver overnight stay",
   "คนขับค้างคืนด้วย": "The driver stays overnight",
   "คืนละ ฿{amount}": "฿{amount} per night",
-  "ค่าค้างคืนคนขับ คืนละ ฿{fee} × {nights} คืน": "Driver overnight fee ฿{fee} per night × {nights} night(s)"
+  "ค่าค้างคืนคนขับ คืนละ ฿{fee} × {nights} คืน": "Driver overnight fee ฿{fee} per night × {nights} night(s)",
+  "{range} · {count} วัน · {people} คน": "{range} · {count} days · {people} people",
+  "รอทีมงานยืนยันรถและราคา": "Waiting for our team to confirm the van and price",
+  "ยังไม่มีการเหมารถตู้": "No van hires yet",
+  "เหมารถตู้ทั้งคันพร้อมคนขับเป็นรายวัน ส่งคำขอก่อน ทีมงานยืนยันแล้วค่อยจ่าย": "Hire a whole van with a driver by the day. Send a request first and pay only after our team confirms.",
+  "ดูบริการเหมารถตู้": "See van hire"
 }

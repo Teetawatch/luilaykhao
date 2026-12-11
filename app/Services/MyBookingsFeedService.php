@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\StayBooking;
 use App\Models\TripSchedule;
+use App\Models\VanHire;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -15,8 +16,8 @@ use Illuminate\Support\Collection;
  *
  * กติกาแท็บต้องตรงกับแอป (`luilaykhao-app/lib/utils/booking_kinds.dart` + `_bucketOf`):
  * - refund   = ยกเลิกแล้วและมีเรื่องคืนเงิน (ทริป: RefundService::stateOf ไม่เป็น null ·
- *              ที่พัก: มี refund_status) — ยกเลิกที่ไม่มีเงินคืนอยู่ "ที่ผ่านมา"
- * - upcoming = ทริปที่ยังไม่จบ (whereStillCurrent) · ที่พักที่ยังเดินอยู่
+ *              ที่พัก/เหมารถตู้: มี refund_status) — ยกเลิกที่ไม่มีเงินคืนอยู่ "ที่ผ่านมา"
+ * - upcoming = ทริปที่ยังไม่จบ (whereStillCurrent) · ที่พัก/ใบเหมารถที่ยังเดินอยู่
  * - past     = ที่เหลือ
  *
  * สองตารางแบ่งหน้าด้วยกันไม่ได้ตรง ๆ จึงดึงแค่แถวเบา ๆ (id/สถานะ/วันที่) ของทุกใบ
@@ -27,7 +28,7 @@ class MyBookingsFeedService
 {
     public const TABS = ['all', 'upcoming', 'past', 'refund'];
 
-    public const KINDS = ['trip', 'flight', 'stay'];
+    public const KINDS = ['trip', 'flight', 'stay', 'van'];
 
     /** สถานะใบจองที่พักที่ยังเดินอยู่ — ตรงกับ stayActiveStatuses ของแอป */
     public const STAY_ACTIVE_STATUSES = [
@@ -35,6 +36,14 @@ class MyBookingsFeedService
         StayBooking::STATUS_AWAITING_PAYMENT,
         StayBooking::STATUS_PAYMENT_REVIEW,
         StayBooking::STATUS_CONFIRMED,
+    ];
+
+    /** ใบเหมารถตู้ที่ยังเดินอยู่ — ตรงกับ vanHireActiveStatuses ของแอป */
+    public const VAN_ACTIVE_STATUSES = [
+        VanHire::STATUS_REQUESTED,
+        VanHire::STATUS_AWAITING_PAYMENT,
+        VanHire::STATUS_PAYMENT_REVIEW,
+        VanHire::STATUS_CONFIRMED,
     ];
 
     private const CANCELLED_STATUSES = ['cancelled', 'refunded'];
@@ -82,7 +91,22 @@ class MyBookingsFeedService
                 'created_at' => $b->created_at?->toISOString(),
             ]);
 
-        $everything = $trips->concat($stays)->values();
+        // เหมารถตู้รายวัน — กติกาแท็บเดียวกับที่พัก (refund_status = แท็บคืนเงิน)
+        $vans = VanHire::where('user_id', $userId)
+            ->select('id', 'status', 'refund_status', 'start_date', 'created_at')
+            ->get()
+            ->map(fn (VanHire $h) => [
+                'type' => 'van',
+                'id' => $h->id,
+                'kind' => 'van',
+                'bucket' => filled($h->refund_status)
+                    ? 'refund'
+                    : (in_array($h->status, self::VAN_ACTIVE_STATUSES, true) ? 'upcoming' : 'past'),
+                'date' => $h->start_date?->toDateString(),
+                'created_at' => $h->created_at?->toISOString(),
+            ]);
+
+        $everything = $trips->concat($stays)->concat($vans)->values();
         $kinds = collect(self::KINDS)
             ->mapWithKeys(fn ($k) => [$k => $everything->where('kind', $k)->count()])
             ->all();

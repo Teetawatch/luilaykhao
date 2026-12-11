@@ -85,6 +85,7 @@
       <div v-else class="space-y-4">
         <template v-for="{ type, bucket, booking: b } in entries" :key="`${type}-${b.id}`">
         <StayBookingRow v-if="type === 'stay'" :booking="b" />
+        <VanHireRow v-else-if="type === 'van'" :booking="b" />
         <article
           v-else
           class="bg-white rounded-[24px] overflow-hidden flex flex-col md:flex-row group border border-[#E8EEEF] transition-all duration-300 hover:border-[var(--color-accent)]/25 hover:-translate-y-0.5 relative"
@@ -589,6 +590,7 @@ import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import SeatHandoverModal from '../components/SeatHandoverModal.vue';
 import PermitSignModal from '../components/PermitSignModal.vue';
 import StayBookingRow from '../components/StayBookingRow.vue';
+import VanHireRow from '../components/VanHireRow.vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const swal = useSwal();
@@ -602,7 +604,7 @@ const PER_PAGE = 8;
 const bookingStore = useBookingStore();
 const seatsStore = useSeatsStore();
 const TABS = ['all', 'upcoming', 'past', 'refund'];
-const KINDS = ['trip', 'flight', 'stay'];
+const KINDS = ['trip', 'flight', 'stay', 'van'];
 // แท็บ/ประเภทอยู่ใน query (?tab=&kind=) — ลิงก์ "ที่พักของฉัน" เดิมเปิดมาที่ ?kind=stay
 const activeTab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'all');
 const activeKind = ref(KINDS.includes(route.query.kind) ? route.query.kind : null);
@@ -704,6 +706,10 @@ const kindOptions = computed(() => [
   ...((feedMeta.value?.kinds?.flight > 0 || activeKind.value === 'flight')
     ? [{ key: 'flight', label: $t('เที่ยวบิน'), icon: 'flight' }]
     : []),
+  // เหมารถตู้ — ขึ้นเฉพาะคนที่เคยขอเหมา (เหมือนเที่ยวบิน)
+  ...((feedMeta.value?.kinds?.van > 0 || activeKind.value === 'van')
+    ? [{ key: 'van', label: $t('เหมารถตู้'), icon: 'airport_shuttle' }]
+    : []),
 ]);
 
 const emptyState = computed(() => {
@@ -713,6 +719,14 @@ const emptyState = computed(() => {
       title: $t('ยังไม่มีการจองที่พัก'),
       body: $t('พักคืนก่อนหรือหลังทริปกับชุมชนใกล้ ๆ ได้เลย'),
       to: '/stays', cta: $t('หาที่พัก'), ctaIcon: 'search',
+    };
+  }
+  if (activeKind.value === 'van') {
+    return {
+      icon: 'airport_shuttle',
+      title: $t('ยังไม่มีการเหมารถตู้'),
+      body: $t('เหมารถตู้ทั้งคันพร้อมคนขับเป็นรายวัน ส่งคำขอก่อน ทีมงานยืนยันแล้วค่อยจ่าย'),
+      to: '/van-hire', cta: $t('ดูบริการเหมารถตู้'), ctaIcon: 'search',
     };
   }
   const trips = { to: '/trips', cta: $t('เริ่มค้นหากิจกรรม'), ctaIcon: 'explore' };
@@ -1079,7 +1093,7 @@ function switchToRefund() {
 function onBookingUpdated(updated) {
   if (!updated?.booking_ref) return;
   entries.value = entries.value.map((entry) =>
-    entry.type !== 'stay' && entry.booking?.booking_ref === updated.booking_ref ? { ...entry, booking: updated } : entry);
+    !['stay', 'van'].includes(entry.type) && entry.booking?.booking_ref === updated.booking_ref ? { ...entry, booking: updated } : entry);
   toast.success($t('บันทึกบัญชีรับเงินคืนแล้ว'));
 }
 

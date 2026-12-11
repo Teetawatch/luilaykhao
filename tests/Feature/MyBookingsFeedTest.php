@@ -9,6 +9,8 @@ use App\Models\StayBooking;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Models\VanHire;
+use App\Models\VanHirePackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -126,7 +128,7 @@ class MyBookingsFeedTest extends TestCase
         $res = $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/bookings?per_page=30')
             ->assertOk()
             ->assertJsonPath('meta.counts', ['all' => 8, 'upcoming' => 3, 'past' => 3, 'refund' => 2])
-            ->assertJsonPath('meta.kinds', ['trip' => 4, 'flight' => 1, 'stay' => 3]);
+            ->assertJsonPath('meta.kinds', ['trip' => 4, 'flight' => 1, 'stay' => 3, 'van' => 0]);
 
         $this->assertSame([
             // เร็ว ๆ นี้: ใกล้ถึงก่อน
@@ -171,6 +173,69 @@ class MyBookingsFeedTest extends TestCase
 
         $flights = $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/bookings?kind=flight')->assertOk();
         $this->assertSame(['บินไปญี่ปุ่น'], $this->names($flights->json('data')));
+    }
+
+    private function van(User $user, string $status, int $startIn, ?string $refundStatus = null): VanHire
+    {
+        $package = VanHirePackage::firstOrCreate(['title' => 'เหมารถตู้เชียงใหม่'], [
+            'area' => 'เชียงใหม่',
+            'hours_per_day' => 10,
+            'vehicle_tiers' => [['key' => 'van', 'label' => 'รถตู้ 9 ที่', 'max_passengers' => 9, 'price' => 2500]],
+            'min_days' => 1,
+            'max_days' => 3,
+            'min_days_ahead' => 2,
+            'cover_image' => 'https://cdn.test/van.jpg',
+        ]);
+        $start = now('Asia/Bangkok')->startOfDay()->addDays($startIn);
+
+        return VanHire::create([
+            'ref' => 'LLK-VAN-T'.(++$this->seq),
+            'van_hire_package_id' => $package->id,
+            'user_id' => $user->id,
+            'start_date' => $start->toDateString(),
+            'end_date' => $start->toDateString(),
+            'days' => 1,
+            'start_time' => '08:00',
+            'pickup_name' => 'โรงแรม',
+            'pickup_lat' => 18.79,
+            'pickup_lng' => 98.98,
+            'passengers' => 4,
+            'luggage' => 2,
+            'vehicle_key' => 'van',
+            'vehicle_label' => 'รถตู้ 9 ที่',
+            'price_per_day' => 2500,
+            'total_amount' => 2500,
+            'contact_name' => 'ลูกค้า',
+            'contact_phone' => '0811111111',
+            'status' => $status,
+            'refund_status' => $refundStatus,
+        ]);
+    }
+
+    public function test_van_hires_join_the_feed_as_their_own_kind(): void
+    {
+        $user = User::factory()->create();
+        $this->seedMixed($user);
+        $this->van($user, VanHire::STATUS_AWAITING_PAYMENT, 4);
+        $this->van($user, VanHire::STATUS_COMPLETED, -10);
+        $this->van($user, VanHire::STATUS_CANCELLED, 6, VanHire::REFUND_PENDING);
+        $this->van(User::factory()->create(), VanHire::STATUS_CONFIRMED, 5);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/bookings?per_page=30')
+            ->assertOk()
+            ->assertJsonPath('meta.kinds.van', 3)
+            ->assertJsonPath('meta.counts', ['all' => 11, 'upcoming' => 4, 'past' => 4, 'refund' => 3]);
+
+        $res = $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/bookings?kind=van')
+            ->assertOk()
+            ->assertJsonPath('meta.counts', ['all' => 3, 'upcoming' => 1, 'past' => 1, 'refund' => 1]);
+        $items = $res->json('data');
+        $this->assertSame(['van', 'van', 'van'], array_column($items, 'type'));
+        $this->assertSame(['upcoming', 'refund', 'past'], array_column($items, 'bucket'));
+        // ใบที่รอจ่ายขึ้นก่อน พร้อมปุ่มจ่ายต่อและรูปแพ็กเกจ
+        $this->assertTrue($items[0]['booking']['can_pay']);
+        $this->assertSame('เหมารถตู้เชียงใหม่', $items[0]['booking']['package_title']);
+        $this->assertSame('https://cdn.test/van.jpg', $items[0]['booking']['package_image']);
     }
 
     public function test_pages_and_companion_bookings(): void

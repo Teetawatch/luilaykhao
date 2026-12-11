@@ -13,6 +13,7 @@ use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\Review;
 use App\Models\StayBooking;
+use App\Models\VanHire;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
@@ -21,6 +22,7 @@ use App\Services\ConvoyService;
 use App\Services\ForceMajeureService;
 use App\Services\ModerationService;
 use App\Services\MyBookingsFeedService;
+use App\Services\VanHireService;
 use App\Services\PartnerService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
@@ -405,11 +407,18 @@ class BookingController extends Controller
             ->whereIn('id', $slice->where('type', 'stay')->pluck('id'))
             ->get()
             ->keyBy('id');
+        $vans = VanHire::with(['package', 'vehicle', 'driver'])
+            ->whereIn('id', $slice->where('type', 'van')->pluck('id'))
+            ->get()
+            ->keyBy('id');
+        $vanHires = app(VanHireService::class);
 
-        $items = $slice->map(function (array $entry) use ($trips, $stays, $request) {
-            $booking = $entry['type'] === 'trip'
-                ? ($trips->has($entry['id']) ? (new BookingResource($trips[$entry['id']]))->resolve($request) : null)
-                : ($stays->has($entry['id']) ? StayPresenter::booking($stays[$entry['id']]) : null);
+        $items = $slice->map(function (array $entry) use ($trips, $stays, $vans, $vanHires, $request) {
+            $booking = match ($entry['type']) {
+                'trip' => $trips->has($entry['id']) ? (new BookingResource($trips[$entry['id']]))->resolve($request) : null,
+                'van' => $vans->has($entry['id']) ? $vanHires->present($vans[$entry['id']]) : null,
+                default => $stays->has($entry['id']) ? StayPresenter::booking($stays[$entry['id']]) : null,
+            };
 
             return $booking === null ? null : [
                 'type' => $entry['type'],

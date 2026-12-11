@@ -592,6 +592,8 @@ class VanHireService
             'status' => $hire->status,
             'package_id' => $hire->van_hire_package_id,
             'package_title' => $hire->package?->tr('title'),
+            // รูปปกของแพ็กเกจ (ไม่มี = รูปรถแพ็กเกจรูปแรก) — การ์ดในหน้า "การจองของฉัน"
+            'package_image' => $hire->package ? ($hire->package->cover_image ?: ($hire->package->vehiclePhotos()[0] ?? null)) : null,
             'hours_per_day' => $hire->package?->hours_per_day,
             'overtime_per_hour' => $hire->package?->overtime_per_hour !== null ? (float) $hire->package->overtime_per_hour : null,
             'start_date' => $hire->start_date->toDateString(),
