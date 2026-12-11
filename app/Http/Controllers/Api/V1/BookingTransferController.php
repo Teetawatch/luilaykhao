@@ -24,6 +24,12 @@ class BookingTransferController extends Controller
 
     public function __construct(private TransferBookingService $transfers) {}
 
+    /** ใบจองของฉันที่สั่งรถรับส่งได้ / มีรถรับส่งค้างอยู่ — หน้า "บริการรถตู้" */
+    public function mine(Request $request): JsonResponse
+    {
+        return $this->success($this->transfers->tripsFor($request->user()));
+    }
+
     public function show(Request $request, string $ref): JsonResponse
     {
         $booking = $this->booking($request, $ref);

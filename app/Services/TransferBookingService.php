@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\BookingMember;
 use App\Models\Driver;
 use App\Models\SmartNotification;
 use App\Models\TransferBooking;
@@ -127,6 +128,59 @@ class TransferBookingService
             'from_price' => $offers->map(fn (TransferService $s) => $s->fromPrice())->filter()->min(),
             'active_count' => $orders->whereIn('status', TransferBooking::OPEN_STATUSES)->count(),
         ];
+    }
+
+    /**
+     * ใบจองของคนนี้ (เจ้าของหรือเพื่อนในใบ) ที่ทริปมีบริการรถรับส่ง และยังไม่เลยช่วงสั่ง
+     * — หน้า "บริการรถตู้" ของแอปใช้ชี้ว่าสั่งรถรับส่งจากใบไหนได้บ้าง
+     *
+     * ใบที่ยกเลิกแล้วไม่ขึ้น ยกเว้นยังมีเที่ยวรถรับส่งค้างอยู่ (ให้ลูกค้าตามสถานะได้)
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function tripsFor(User $user): array
+    {
+        $lastReturn = now(self::TIMEZONE)->subDays(self::WINDOW_DAYS)->toDateString();
+
+        $bookings = Booking::query()
+            ->where(fn ($q) => $q->where('user_id', $user->id)
+                ->orWhereHas('members', fn ($m) => $m->where('status', BookingMember::STATUS_ACTIVE)->where('user_id', $user->id)))
+            ->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'refunded'])
+                ->orWhereHas('transferBookings', fn ($t) => $t->whereIn('status', TransferBooking::OPEN_STATUSES)))
+            ->whereHas('schedule', fn ($q) => $q
+                ->whereHas('trip.transferServices', fn ($t) => $t->where('is_active', true))
+                ->whereDate('return_date', '>=', $lastReturn))
+            ->with(['schedule.trip.transferServices', 'transferBookings.service'])
+            ->get()
+            ->filter(fn (Booking $b) => $this->offersFor($b)->isNotEmpty()
+                || $b->transferBookings->whereIn('status', TransferBooking::OPEN_STATUSES)->isNotEmpty())
+            ->sortBy(fn (Booking $b) => $b->schedule->departure_date->toDateString().'#'.$b->id)
+            ->values();
+
+        return $bookings->map(function (Booking $booking) {
+            $offers = $this->offersFor($booking);
+            $schedule = $booking->schedule;
+            $trip = $schedule->trip;
+            $reason = $this->closedReason($booking);
+            $open = $booking->transferBookings
+                ->whereIn('status', TransferBooking::OPEN_STATUSES)
+                ->sortBy(fn (TransferBooking $o) => $o->service_date->toDateString().' '.$o->pickup_time)
+                ->values();
+
+            return [
+                'booking_ref' => $booking->booking_ref,
+                'trip_title' => $trip?->tr('title'),
+                'trip_image' => $trip?->cardImageUrl() ?: ($trip?->thumbnail_image ?: $trip?->cover_image),
+                'departure_date' => $schedule->departure_date->toDateString(),
+                'return_date' => ($schedule->return_date ?? $schedule->departure_date)->toDateString(),
+                'open' => $reason === null,
+                'closed_reason' => $reason,
+                'service_count' => $offers->count(),
+                'has_airport' => $offers->contains(fn (TransferService $s) => $s->isAirport()),
+                'from_price' => $offers->map(fn (TransferService $s) => $s->fromPrice())->filter()->min(),
+                'orders' => $open->map(fn (TransferBooking $o) => $this->present($o))->all(),
+            ];
+        })->all();
     }
 
     /**

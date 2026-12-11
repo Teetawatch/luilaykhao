@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ExpireTransferBookingsJob;
 use App\Models\Booking;
+use App\Models\BookingMember;
 use App\Models\BookingPassenger;
 use App\Models\Driver;
 use App\Models\SmartNotification;
@@ -196,6 +197,60 @@ class TransferBookingTest extends TestCase
             ->assertJsonPath('data.transfer_ordering.open', true)
             ->assertJsonPath('data.transfer_ordering.has_airport', true)
             ->assertJsonPath('data.transfer_ordering.from_price', 450);
+    }
+
+    public function test_my_transfer_trips_lists_bookings_that_can_order_or_still_have_rides(): void
+    {
+        $this->airport();
+        $owned = $this->booking();
+        $friend = User::factory()->create();
+        BookingMember::create([
+            'booking_id' => $owned->id, 'user_id' => $friend->id,
+            'role' => BookingMember::ROLE_COMPANION, 'status' => BookingMember::STATUS_ACTIVE,
+        ]);
+        $this->order($owned, TransferService::first())->assertCreated();
+
+        // ยังไม่จ่ายค่าทริป = ขึ้น แต่สั่งไม่ได้ พร้อมเหตุผล
+        $pending = $this->booking(['user_id' => $owned->user_id, 'status' => 'pending', 'paid_amount' => 0]);
+
+        // รอบที่จบไปนานแล้ว / ทริปที่ไม่มีรถรับส่ง / ใบที่ยกเลิกไม่มีเที่ยวค้าง = ไม่ขึ้น
+        $past = TripSchedule::create([
+            'trip_id' => $this->trip->id, 'departure_date' => '2026-10-01', 'return_date' => '2026-10-02',
+            'total_seats' => 10, 'booked_seats' => 0, 'transport_type' => 'van', 'status' => 'open',
+        ]);
+        $this->booking(['user_id' => $owned->user_id, 'schedule_id' => $past->id]);
+        $this->booking(['user_id' => $owned->user_id, 'status' => 'cancelled']);
+        $otherTrip = Trip::create([
+            'title' => 'ทริปไม่มีรถรับส่ง', 'slug' => 'no-transfer-'.uniqid(), 'type' => 'trekking',
+            'location' => 'เชียงใหม่', 'difficulty' => 'easy', 'duration_days' => 1,
+            'max_participants' => 10, 'price_per_person' => 1000, 'status' => 'active',
+        ]);
+        $otherRound = TripSchedule::create([
+            'trip_id' => $otherTrip->id, 'departure_date' => '2026-10-31', 'return_date' => '2026-10-31',
+            'total_seats' => 10, 'booked_seats' => 0, 'transport_type' => 'van', 'status' => 'open',
+        ]);
+        $this->booking(['user_id' => $owned->user_id, 'schedule_id' => $otherRound->id]);
+
+        $rows = $this->actingAs($owned->user, 'sanctum')->getJson('/api/v1/me/transfer-trips')
+            ->assertOk()->json('data');
+
+        $this->assertEqualsCanonicalizing([$owned->booking_ref, $pending->booking_ref], array_column($rows, 'booking_ref'));
+        $mine = collect($rows)->firstWhere('booking_ref', $owned->booking_ref);
+        $this->assertTrue($mine['open']);
+        $this->assertTrue($mine['has_airport']);
+        $this->assertEquals(450, $mine['from_price']);
+        $this->assertSame('2026-10-31', $mine['departure_date']);
+        $this->assertCount(1, $mine['orders']);
+        $this->assertArrayNotHasKey('driver_cost', $mine['orders'][0]);
+        $waiting = collect($rows)->firstWhere('booking_ref', $pending->booking_ref);
+        $this->assertFalse($waiting['open']);
+        $this->assertNotEmpty($waiting['closed_reason']);
+
+        // เพื่อนในใบเห็นใบนั้นด้วย คนนอกไม่เห็นอะไร
+        $this->actingAs($friend, 'sanctum')->getJson('/api/v1/me/transfer-trips')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.booking_ref', $owned->booking_ref);
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/me/transfer-trips')
+            ->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_booking_list_does_not_carry_the_transfer_summary(): void

@@ -373,6 +373,7 @@ Route::prefix('v1')->group(function () {
         Route::post('bookings/{ref}/rentals', [BookingRentalController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('bookings/{ref}/rentals/orders/{orderId}', [BookingRentalController::class, 'cancel'])->whereNumber('orderId');
         // รถรับส่งโรงแรม ↔ สถานที่ท่องเที่ยว / สนามบิน — ขายคู่ใบจองที่ยืนยันแล้ว จ่ายผ่านยอดเพิ่มเติม
+        Route::get('me/transfer-trips', [BookingTransferController::class, 'mine']);
         Route::get('bookings/{ref}/transfers', [BookingTransferController::class, 'show']);
         Route::post('bookings/{ref}/transfers', [BookingTransferController::class, 'store'])->middleware('throttle:20,1');
         Route::delete('bookings/{ref}/transfers/{orderId}', [BookingTransferController::class, 'cancel'])->whereNumber('orderId');
