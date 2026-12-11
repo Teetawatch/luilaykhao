@@ -16,10 +16,14 @@
 
       <!-- แพ็กเกจ -->
       <section v-else class="space-y-3">
-        <button v-for="p in packages" :key="p.id" type="button" :data-package="p.id" @click="pick(p)"
-          class="w-full text-left bg-white rounded-3xl border overflow-hidden transition-colors"
+        <div v-for="p in packages" :key="p.id" class="bg-white rounded-3xl border overflow-hidden transition-colors"
           :class="pkg?.id === p.id ? 'border-emerald-500 ring-2 ring-emerald-100' : 'border-gray-100 hover:border-gray-200'">
-          <img v-if="p.cover_image" :src="p.cover_image" :alt="p.title" class="h-36 w-full object-cover" loading="lazy" />
+          <!-- รูปรถของแพ็กเกจ (ปุ่มดูรูปอยู่นอกปุ่มเลือกแพ็กเกจ) -->
+          <div v-if="p.vehicle_photos?.length" class="px-3 pt-3">
+            <VanHirePhotos :photos="p.vehicle_photos" :alt="p.title" :testid="`van-photos-${p.id}`" />
+          </div>
+        <button type="button" :data-package="p.id" @click="pick(p)" class="w-full text-left">
+          <img v-if="p.cover_image && !p.vehicle_photos?.length" :src="p.cover_image" :alt="p.title" class="h-36 w-full object-cover" loading="lazy" />
           <div class="p-4 sm:p-5">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -48,8 +52,21 @@
               </ul>
             </div>
             <p v-if="p.overtime_per_hour" class="text-xs text-gray-500 mt-2">{{ $t('เกินเวลา ชั่วโมงละ ฿{amount}', { amount: money(p.overtime_per_hour) }) }}</p>
+
+            <!-- คนขับของเรา — ชื่อต้น + รูป (เบอร์ขึ้นหลังจัดรถแล้ว) -->
+            <div v-if="p.drivers?.length" class="mt-3 pt-3 border-t border-gray-100" :data-testid="`van-drivers-${p.id}`">
+              <p class="text-xs font-bold text-gray-700 mb-2">{{ $t('คนขับของเรา') }}</p>
+              <div class="flex gap-3 overflow-x-auto pb-1">
+                <div v-for="(d, i) in p.drivers" :key="d.photo + i" class="flex flex-col items-center gap-1 shrink-0 w-14">
+                  <img :src="d.photo" :alt="d.name" class="w-12 h-12 rounded-full object-cover border border-gray-100" loading="lazy" />
+                  <span class="text-[11px] text-gray-600 font-semibold truncate max-w-full">{{ d.name }}</span>
+                </div>
+              </div>
+              <p class="text-[11px] text-gray-400 mt-1">{{ $t('รถและคนขับที่จะมาให้บริการ แจ้งพร้อมทะเบียนรถหลังชำระเงิน') }}</p>
+            </div>
           </div>
         </button>
+        </div>
       </section>
 
       <!-- ฟอร์มขอเหมา -->
@@ -185,6 +202,7 @@ import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
+import VanHirePhotos from '../components/VanHirePhotos.vue';
 import { vanHireStatusClass as statusClass, vanHireStatusLabel as statusLabel } from '../lib/vanHire';
 
 /**

@@ -24,7 +24,7 @@ class VanHirePackage extends Model
     protected $fillable = [
         'title', 'description', 'area', 'base_lat', 'base_lng', 'service_zone', 'hours_per_day', 'vehicle_tiers',
         'overtime_per_hour', 'includes', 'excludes', 'min_days', 'max_days', 'min_days_ahead', 'cover_image',
-        'is_active', 'sort_order',
+        'vehicle_photos', 'driver_ids', 'is_active', 'sort_order',
     ];
 
     protected function casts(): array
@@ -34,6 +34,8 @@ class VanHirePackage extends Model
             'vehicle_tiers' => 'array',
             'includes' => 'array',
             'excludes' => 'array',
+            'vehicle_photos' => 'array',
+            'driver_ids' => 'array',
             'base_lat' => 'float',
             'base_lng' => 'float',
             'hours_per_day' => 'integer',
@@ -99,6 +101,55 @@ class VanHirePackage extends Model
             array_map(fn ($line) => trim((string) $line), (array) $this->getAttribute($field)),
             fn (string $line) => $line !== '',
         ));
+    }
+
+    /** จำนวนรูปรถสูงสุดต่อแพ็กเกจ */
+    public const MAX_VEHICLE_PHOTOS = 12;
+
+    /** จำนวนคนขับที่โชว์ได้ต่อแพ็กเกจ */
+    public const MAX_DRIVERS = 12;
+
+    /** @return list<string> รูปรถ (URL) เรียงตามที่แอดมินจัด */
+    public function vehiclePhotos(): array
+    {
+        $urls = array_map(fn ($url) => trim((string) $url), (array) $this->vehicle_photos);
+
+        return array_slice(array_values(array_unique(array_filter($urls, fn (string $url) => $url !== ''))), 0, self::MAX_VEHICLE_PHOTOS);
+    }
+
+    /** @return list<int> */
+    public function driverIds(): array
+    {
+        return array_slice(array_values(array_unique(array_filter(
+            array_map('intval', (array) $this->driver_ids),
+            fn (int $id) => $id > 0,
+        ))), 0, self::MAX_DRIVERS);
+    }
+
+    /**
+     * คนขับที่โชว์ให้ลูกค้าเห็นก่อนจอง — เฉพาะคนที่ยังทำงานอยู่และมีรูป
+     * ลูกค้าเห็นแค่ชื่อต้นกับรูป ไม่เห็นเบอร์/นามสกุล (เบอร์ขึ้นหลังจัดรถแล้วเท่านั้น)
+     *
+     * @return list<array{name: string, photo: string}>
+     */
+    public function showcaseDrivers(): array
+    {
+        $ids = $this->driverIds();
+        if ($ids === []) {
+            return [];
+        }
+
+        $drivers = Driver::whereIn('id', $ids)->where('is_active', true)->whereNotNull('photo')->where('photo', '!=', '')
+            ->get(['id', 'name', 'photo'])->keyBy('id');
+
+        $out = [];
+        foreach ($ids as $id) {
+            if ($driver = $drivers->get($id)) {
+                $out[] = ['name' => Driver::firstName($driver->name), 'photo' => (string) $driver->photo];
+            }
+        }
+
+        return $out;
     }
 
     /** จุดรับอยู่ในเขตที่รับได้ไหม — ไม่ได้วาดเขต = ได้ทุกที่ */

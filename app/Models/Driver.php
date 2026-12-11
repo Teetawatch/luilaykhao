@@ -107,4 +107,14 @@ class Driver extends Model
             default => 'valid',
         };
     }
+
+    /** ชื่อต้นสำหรับโชว์ลูกค้า — ตัดคำนำหน้าและนามสกุลออก ("นายสมชาย ใจดี" → "สมชาย") */
+    public static function firstName(?string $name): string
+    {
+        $name = trim((string) $name);
+        $name = (string) preg_replace('/^(นาย|นางสาว|นาง|น\.ส\.|Mr\.?|Mrs\.?|Ms\.?)\s*/u', '', $name);
+        $first = preg_split('/\s+/u', trim($name))[0] ?? '';
+
+        return $first;
+    }
 }

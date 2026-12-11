@@ -383,6 +383,73 @@ class VanHireTest extends TestCase
             ->assertJsonPath('data.is_active', false);
     }
 
+    public function test_packages_show_van_photos_and_drivers_first_names_only(): void
+    {
+        $admin = $this->admin();
+        $somchai = Driver::create(['name' => 'นายสมชาย ใจดี', 'phone' => '0811112222', 'photo' => 'https://cdn.test/media/somchai.jpg', 'is_active' => true]);
+        $noPhoto = Driver::create(['name' => 'ลุงไม่มีรูป', 'phone' => '0811113333', 'is_active' => true]);
+        $retired = Driver::create(['name' => 'ลุงเกษียณ', 'phone' => '0811114444', 'photo' => 'https://cdn.test/media/old.jpg', 'is_active' => false]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/admin/van-hire-packages', [
+            'title' => 'เหมารถตู้กรุงเทพ',
+            'hours_per_day' => 12,
+            'vehicle_tiers' => [['label' => 'รถตู้ VIP', 'max_passengers' => 9, 'price' => 3500]],
+            'vehicle_photos' => ['https://cdn.test/media/van-front.jpg', ' ', 'https://cdn.test/media/van-seats.jpg'],
+            'driver_ids' => [$somchai->id, $noPhoto->id, $retired->id],
+            'min_days' => 1, 'max_days' => 3, 'min_days_ahead' => 1,
+        ])->assertCreated()->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/van-hire-packages')
+            ->assertJsonPath('data.0.vehicle_photos', ['https://cdn.test/media/van-front.jpg', 'https://cdn.test/media/van-seats.jpg'])
+            ->assertJsonPath('data.0.driver_ids', [$somchai->id, $noPhoto->id, $retired->id]);
+
+        $this->getJson("/api/v1/van-hire/packages/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.vehicle_photos.1', 'https://cdn.test/media/van-seats.jpg')
+            ->assertJsonPath('data.drivers', [['name' => 'สมชาย', 'photo' => 'https://cdn.test/media/somchai.jpg']])
+            ->assertJsonMissingPath('data.drivers.0.phone');
+
+        // คนขับที่ไม่มีในทะเบียนเลือกไม่ได้
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/admin/van-hire-packages/{$id}", [
+            'title' => 'เหมารถตู้กรุงเทพ', 'hours_per_day' => 12,
+            'vehicle_tiers' => [['label' => 'รถตู้ VIP', 'max_passengers' => 9, 'price' => 3500]],
+            'driver_ids' => [999999], 'min_days' => 1, 'max_days' => 3, 'min_days_ahead' => 1,
+        ])->assertStatus(422);
+    }
+
+    public function test_assigned_hire_shows_the_real_van_and_driver_photos_only_after_assignment(): void
+    {
+        $admin = $this->admin();
+        $customer = $this->customer();
+        $hire = $this->awaiting($customer);
+        app(VanHireService::class)->confirmPayment($hire);
+
+        $vehicle = $this->licensedVehicle(['images' => ['https://cdn.test/media/van-1.jpg']]);
+        $vehicle->driver->update(['photo' => 'https://cdn.test/media/lung-daeng.jpg']);
+
+        $this->actingAs($customer, 'sanctum')->getJson("/api/v1/van-hires/{$hire->ref}")
+            ->assertJsonPath('data.vehicle_photos', [])
+            ->assertJsonPath('data.driver_photo', null);
+
+        // จากทะเบียน: รูปรถในทะเบียน + รูปคนขับในทะเบียน
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/admin/van-hires/{$hire->id}/assign", ['vehicle_id' => $vehicle->id])->assertOk();
+        $this->actingAs($customer, 'sanctum')->getJson("/api/v1/van-hires/{$hire->ref}")
+            ->assertJsonPath('data.vehicle_photos', ['https://cdn.test/media/van-1.jpg'])
+            ->assertJsonPath('data.driver_photo', 'https://cdn.test/media/lung-daeng.jpg');
+
+        // รถพาร์ทเนอร์: ใช้รูปที่แนบตอนจัดรถ
+        $this->actingAs($admin, 'sanctum')->postJson("/api/v1/admin/van-hires/{$hire->id}/assign", [
+            'provider_name' => 'หจก. รถตู้เชียงใหม่', 'provider_license_no' => 'ขนส่ง 12/2566',
+            'vehicle_plate' => '40-5678', 'driver_name' => 'พี่ต้น', 'driver_phone' => '0822222222',
+            'vehicle_photo' => 'https://cdn.test/media/partner-van.jpg',
+            'driver_photo' => 'https://cdn.test/media/ton.jpg',
+        ])->assertOk()->assertJsonPath('data.assigned_driver_photo', 'https://cdn.test/media/ton.jpg');
+        $this->actingAs($customer, 'sanctum')->getJson("/api/v1/van-hires/{$hire->ref}")
+            ->assertJsonPath('data.vehicle_photos', ['https://cdn.test/media/partner-van.jpg'])
+            ->assertJsonPath('data.driver_photo', 'https://cdn.test/media/ton.jpg');
+    }
+
     public function test_beam_payment_confirms_the_hire_and_late_money_is_flagged(): void
     {
         config([

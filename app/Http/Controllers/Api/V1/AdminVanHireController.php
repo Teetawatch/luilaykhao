@@ -38,6 +38,8 @@ class AdminVanHireController extends Controller
                 'includes' => $p->listOf('includes'),
                 'excludes' => $p->listOf('excludes'),
                 'from_price' => $p->fromPrice(),
+                'vehicle_photos' => $p->vehiclePhotos(),
+                'driver_ids' => $p->driverIds(),
                 'open_count' => $p->open_count,
             ]);
 
@@ -148,6 +150,8 @@ class AdminVanHireController extends Controller
                     'vehicle_desc' => ['nullable', 'string', 'max:120'],
                     'driver_name' => ['nullable', 'string', 'max:120'],
                     'driver_phone' => ['nullable', 'string', 'max:30'],
+                    'vehicle_photo' => ['nullable', 'string', 'max:500'],
+                    'driver_photo' => ['nullable', 'string', 'max:500'],
                 ])), 'จัดรถและแจ้งลูกค้าแล้ว'],
                 'complete' => [$this->hires->complete($vanHire), 'ปิดงานแล้ว'],
                 'cancel' => [$this->hires->cancelByStaff(
@@ -201,6 +205,10 @@ class AdminVanHireController extends Controller
             'max_days' => ['required', 'integer', 'min:1', 'max:30', 'gte:min_days'],
             'min_days_ahead' => ['required', 'integer', 'min:0', 'max:60'],
             'cover_image' => ['nullable', 'string', 'max:500'],
+            'vehicle_photos' => ['nullable', 'array', 'max:'.VanHirePackage::MAX_VEHICLE_PHOTOS],
+            'vehicle_photos.*' => ['nullable', 'string', 'max:500'],
+            'driver_ids' => ['nullable', 'array', 'max:'.VanHirePackage::MAX_DRIVERS],
+            'driver_ids.*' => ['integer', 'exists:drivers,id'],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ], [
@@ -231,6 +239,8 @@ class AdminVanHireController extends Controller
             'max_days' => (int) $data['max_days'],
             'min_days_ahead' => (int) $data['min_days_ahead'],
             'cover_image' => $data['cover_image'] ?? null,
+            'vehicle_photos' => $lines($data['vehicle_photos'] ?? null),
+            'driver_ids' => array_values(array_unique(array_map('intval', $data['driver_ids'] ?? []))),
             'is_active' => (bool) ($data['is_active'] ?? true),
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ];

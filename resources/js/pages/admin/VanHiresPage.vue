@@ -91,7 +91,9 @@
           </a>
 
           <div v-if="h.assigned" class="job-assigned">
-            <span class="material-symbols-rounded">airport_shuttle</span>
+            <img v-if="h.vehicle_photos?.length" :src="h.vehicle_photos[0]" alt="รถ" class="assigned-thumb" />
+            <img v-if="h.driver_photo" :src="h.driver_photo" alt="คนขับ" class="assigned-thumb round" />
+            <span v-if="!h.vehicle_photos?.length && !h.driver_photo" class="material-symbols-rounded">airport_shuttle</span>
             {{ h.vehicle_plate }}<template v-if="h.vehicle_desc"> ({{ h.vehicle_desc }})</template> · {{ h.driver_name }} {{ h.driver_phone }}
             <template v-if="h.provider_name"> · {{ h.provider_name }}</template>
             <template v-if="h.provider_license_no"> · ใบอนุญาต {{ h.provider_license_no }}</template>
@@ -133,6 +135,7 @@
       </div>
       <div v-else class="service-list">
         <article v-for="p in packages" :key="p.id" class="service-card" :class="{ off: !p.is_active }">
+          <img v-if="p.cover_image || p.vehicle_photos?.[0]" :src="p.cover_image || p.vehicle_photos[0]" alt="" class="pkg-thumb" />
           <div class="service-main">
             <h3>{{ p.title }}</h3>
             <p class="muted">{{ p.area || 'ทุกพื้นที่' }} · วันละ {{ p.hours_per_day }} ชม. · เหมา {{ p.min_days }}–{{ p.max_days }} วัน
@@ -140,6 +143,10 @@
               <template v-if="p.service_zone"> · มีเขตให้บริการ</template></p>
             <p class="muted">
               <span v-for="t in p.vehicle_tiers" :key="t.key" class="tier-chip">{{ t.label }} ≤{{ t.max_passengers }} คน ฿{{ money(t.price) }}/วัน</span>
+            </p>
+            <p class="muted">
+              รูปรถ {{ p.vehicle_photos?.length || 0 }} รูป · คนขับที่โชว์ {{ p.driver_ids?.length || 0 }} คน
+              <template v-if="!p.vehicle_photos?.length"> — ยังไม่มีรูปรถ ลูกค้าจะไม่เห็นหน้าตารถ</template>
             </p>
           </div>
           <div class="service-side">
@@ -170,7 +177,49 @@
             <div class="form-group"><label>ถึง (วัน)</label><input v-model.number="pkgForm.max_days" type="number" min="1" max="30" /></div>
             <div class="form-group"><label>ขอล่วงหน้าอย่างน้อย (วัน)</label><input v-model.number="pkgForm.min_days_ahead" type="number" min="0" max="60" /></div>
             <div class="form-group"><label>ลำดับ</label><input v-model.number="pkgForm.sort_order" type="number" min="0" /></div>
-            <div class="form-group full-width"><label>รูปปก (URL)</label><input v-model="pkgForm.cover_image" placeholder="https://…" /></div>
+            <div class="form-group full-width">
+              <label>รูปปก</label>
+              <div class="url-upload">
+                <input v-model="pkgForm.cover_image" placeholder="https://… หรือกดอัปโหลด" />
+                <label class="btn-secondary sm upload-btn">
+                  <span class="material-symbols-rounded">upload</span> {{ uploading.cover ? 'กำลังอัปโหลด...' : 'อัปโหลด' }}
+                  <input type="file" accept="image/*" hidden :disabled="uploading.cover" @change="uploadCover" />
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group full-width">
+              <label>รูปรถ (ลูกค้าเห็นก่อนขอเหมา — ภายนอก ภายใน ที่นั่ง ที่วางกระเป๋า สูงสุด 12 รูป)</label>
+              <div class="photo-grid">
+                <div v-for="(url, i) in pkgForm.vehicle_photos" :key="url + i" class="photo-cell">
+                  <img :src="url" alt="" />
+                  <div class="photo-actions">
+                    <button v-if="i > 0" type="button" title="เลื่อนขึ้นก่อน" @click="movePhoto(i, -1)"><span class="material-symbols-rounded">arrow_back</span></button>
+                    <button type="button" title="ลบ" @click="pkgForm.vehicle_photos.splice(i, 1)"><span class="material-symbols-rounded">close</span></button>
+                  </div>
+                </div>
+                <label v-if="pkgForm.vehicle_photos.length < 12" class="photo-add">
+                  <span class="material-symbols-rounded">{{ uploading.vehicle ? 'hourglass_top' : 'add_photo_alternate' }}</span>
+                  <span>{{ uploading.vehicle ? 'กำลังอัปโหลด...' : 'เพิ่มรูปรถ' }}</span>
+                  <input type="file" accept="image/*" multiple hidden :disabled="uploading.vehicle" @change="uploadVehiclePhotos" />
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group full-width">
+              <label>คนขับที่โชว์ให้ลูกค้าเห็น (ลูกค้าเห็นแค่ชื่อต้น + รูป ไม่เห็นเบอร์ · รูปดึงจากทะเบียนคนขับ)</label>
+              <p v-if="!options.drivers.length" class="muted">ยังไม่มีคนขับในทะเบียน</p>
+              <div v-else class="driver-pick">
+                <label v-for="d in options.drivers" :key="d.id" class="driver-chip"
+                  :class="{ on: pkgForm.driver_ids.includes(d.id), off: !d.photo || d.is_active === false }"
+                  :title="!d.photo ? 'ยังไม่มีรูป — เพิ่มรูปที่หน้าคนขับก่อน' : (d.is_active === false ? 'คนขับคนนี้ปิดใช้งานอยู่' : '')">
+                  <input type="checkbox" :value="d.id" v-model="pkgForm.driver_ids" :disabled="!d.photo || d.is_active === false" />
+                  <img v-if="d.photo" :src="d.photo" alt="" />
+                  <span v-else class="material-symbols-rounded">person</span>
+                  <span>{{ d.name }}</span>
+                </label>
+              </div>
+            </div>
             <div class="form-group full-width"><label>รายละเอียด</label><textarea v-model="pkgForm.description" rows="2"></textarea></div>
             <div class="form-group"><label>ราคารวม (บรรทัดละข้อ)</label><textarea v-model="pkgForm.includes_text" rows="4" placeholder="น้ำมัน&#10;คนขับ&#10;ค่าทางด่วน"></textarea></div>
             <div class="form-group"><label>ไม่รวม (บรรทัดละข้อ)</label><textarea v-model="pkgForm.excludes_text" rows="4" placeholder="ค่าเข้าสถานที่&#10;ค่าอาหารคนขับ"></textarea></div>
@@ -293,7 +342,31 @@
             <div class="form-group"><label>ชื่อคนขับ</label><input v-model="assignForm.driver_name" /></div>
             <div class="form-group"><label>เบอร์คนขับ</label><input v-model="assignForm.driver_phone" /></div>
           </div>
-          <p class="muted">ลูกค้าจะได้รับแจ้งทะเบียนรถและเบอร์คนขับทันที</p>
+          <div class="form-grid photo-pair">
+            <div class="form-group">
+              <label>รูปรถคันนี้ {{ assignForm.mode === 'fleet' ? '(ไม่ใส่ = ใช้รูปในทะเบียนรถ)' : '(ลูกค้าเห็นรูปนี้)' }}</label>
+              <div class="single-photo">
+                <img v-if="assignForm.vehicle_photo" :src="assignForm.vehicle_photo" alt="" />
+                <label class="btn-secondary sm upload-btn">
+                  <span class="material-symbols-rounded">upload</span> {{ uploading.assignVehicle ? 'กำลังอัปโหลด...' : (assignForm.vehicle_photo ? 'เปลี่ยน' : 'อัปโหลด') }}
+                  <input type="file" accept="image/*" hidden :disabled="uploading.assignVehicle" @change="(e) => uploadAssignPhoto(e, 'vehicle_photo', 'assignVehicle')" />
+                </label>
+                <button v-if="assignForm.vehicle_photo" type="button" class="btn-icon" title="เอาออก" @click="assignForm.vehicle_photo = ''"><span class="material-symbols-rounded">close</span></button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>รูปคนขับ {{ assignForm.mode === 'fleet' ? '(ไม่ใส่ = ใช้รูปในทะเบียนคนขับ)' : '(ลูกค้าเห็นรูปนี้)' }}</label>
+              <div class="single-photo">
+                <img v-if="assignForm.driver_photo" :src="assignForm.driver_photo" alt="" class="round" />
+                <label class="btn-secondary sm upload-btn">
+                  <span class="material-symbols-rounded">upload</span> {{ uploading.assignDriver ? 'กำลังอัปโหลด...' : (assignForm.driver_photo ? 'เปลี่ยน' : 'อัปโหลด') }}
+                  <input type="file" accept="image/*" hidden :disabled="uploading.assignDriver" @change="(e) => uploadAssignPhoto(e, 'driver_photo', 'assignDriver')" />
+                </label>
+                <button v-if="assignForm.driver_photo" type="button" class="btn-icon" title="เอาออก" @click="assignForm.driver_photo = ''"><span class="material-symbols-rounded">close</span></button>
+              </div>
+            </div>
+          </div>
+          <p class="muted">ลูกค้าจะได้รับแจ้งทะเบียนรถและเบอร์คนขับทันที พร้อมเห็นรูปรถและรูปคนขับในใบเหมา</p>
           <p v-if="formError" class="form-error">{{ formError }}</p>
         </div>
         <div class="modal-footer">
@@ -392,6 +465,7 @@ const pkgForm = ref(null);
 const acceptForm = ref(null);
 const reasonForm = ref(null);
 const assignForm = ref(null);
+const uploading = reactive({ cover: false, vehicle: false, assignVehicle: false, assignDriver: false });
 const cancelForm = ref(null);
 const noteForm = ref(null);
 const refundForm = ref(null);
@@ -494,13 +568,90 @@ function openPackage(p = null) {
       includes_text: (p.includes || []).join('\n'),
       excludes_text: (p.excludes || []).join('\n'),
       service_zone: p.service_zone || [],
+      vehicle_photos: [...(p.vehicle_photos || [])],
+      driver_ids: [...(p.driver_ids || [])],
     }
     : {
       title: '', description: '', area: '', base_latlng: '', hours_per_day: 10, overtime_per_hour: null,
       min_days: 1, max_days: 7, min_days_ahead: 2, sort_order: 0, cover_image: '', is_active: true,
       includes_text: 'น้ำมัน\nคนขับ', excludes_text: 'ค่าทางด่วน\nค่าเข้าสถานที่', service_zone: [],
       vehicle_tiers: [{ label: 'รถตู้ VIP 9 ที่นั่ง', max_passengers: 9, max_luggage: 8, price: null }],
+      vehicle_photos: [], driver_ids: [],
     };
+  loadOptions();
+}
+
+/** ตัวเลือกรถ/คนขับจากทะเบียน (ใช้ทั้งฟอร์มแพ็กเกจและฟอร์มจัดรถ) */
+async function loadOptions(date = null) {
+  try {
+    const res = await api.get('/admin/transfers/options', { params: date ? { date } : {} });
+    options.value = res.data.data;
+  } catch {
+    // ฟอร์มยังใช้ได้ แค่ไม่มีตัวเลือก
+  }
+}
+
+async function uploadImage(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await api.post('/admin/upload-image', fd);
+  return res.data.data.url;
+}
+
+async function uploadCover(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  uploading.cover = true;
+  try {
+    pkgForm.value.cover_image = await uploadImage(file);
+  } catch (err) {
+    toast.error(err?.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+  } finally {
+    uploading.cover = false;
+    e.target.value = '';
+  }
+}
+
+async function uploadVehiclePhotos(e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  uploading.vehicle = true;
+  let failed = 0;
+  try {
+    for (const file of files) {
+      if (pkgForm.value.vehicle_photos.length >= 12) break;
+      try {
+        pkgForm.value.vehicle_photos.push(await uploadImage(file));
+      } catch {
+        failed++;
+      }
+    }
+    if (failed) toast.error(`อัปโหลดไม่สำเร็จ ${failed} รูป`);
+  } finally {
+    uploading.vehicle = false;
+    e.target.value = '';
+  }
+}
+
+function movePhoto(i, dir) {
+  const list = pkgForm.value.vehicle_photos;
+  const j = i + dir;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+}
+
+async function uploadAssignPhoto(e, field, flag) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  uploading[flag] = true;
+  try {
+    assignForm.value[field] = await uploadImage(file);
+  } catch (err) {
+    toast.error(err?.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+  } finally {
+    uploading[flag] = false;
+    e.target.value = '';
+  }
 }
 
 async function savePackage() {
@@ -516,6 +667,7 @@ async function savePackage() {
       overtime_per_hour: f.overtime_per_hour === '' ? null : f.overtime_per_hour,
       min_days: f.min_days, max_days: f.max_days, min_days_ahead: f.min_days_ahead, sort_order: f.sort_order || 0,
       cover_image: f.cover_image || null, is_active: f.is_active,
+      vehicle_photos: f.vehicle_photos, driver_ids: f.driver_ids,
       includes: lines(f.includes_text), excludes: lines(f.excludes_text),
       vehicle_tiers: f.vehicle_tiers.filter((t) => t.label && t.max_passengers && t.price !== null && t.price !== ''),
       service_zone: f.service_zone?.length >= 3 ? f.service_zone : null,
@@ -586,12 +738,7 @@ async function saveReason() {
 
 async function openAssign(h) {
   formError.value = '';
-  try {
-    const res = await api.get('/admin/transfers/options', { params: { date: h.end_date } });
-    options.value = res.data.data;
-  } catch {
-    // ฟอร์มยังใช้ได้ แค่ไม่มีตัวเลือก
-  }
+  await loadOptions(h.end_date);
   assignForm.value = {
     hire: h,
     mode: h.provider_name ? 'partner' : 'fleet',
@@ -603,6 +750,8 @@ async function openAssign(h) {
     vehicle_desc: h.vehicle_id ? '' : (h.vehicle_desc || ''),
     driver_name: h.vehicle_id ? '' : (h.driver_name || ''),
     driver_phone: h.vehicle_id ? '' : (h.driver_phone || ''),
+    vehicle_photo: h.assigned_vehicle_photo || '',
+    driver_photo: h.assigned_driver_photo || '',
   };
 }
 
@@ -613,11 +762,12 @@ function onVehicle() {
 
 async function saveAssign() {
   const f = assignForm.value;
+  const photos = { vehicle_photo: f.vehicle_photo || null, driver_photo: f.driver_photo || null };
   const payload = f.mode === 'fleet'
-    ? { vehicle_id: f.vehicle_id, driver_id: f.driver_id }
+    ? { vehicle_id: f.vehicle_id, driver_id: f.driver_id, ...photos }
     : {
       provider_name: f.provider_name, provider_license_no: f.provider_license_no, vehicle_plate: f.vehicle_plate,
-      vehicle_desc: f.vehicle_desc, driver_name: f.driver_name, driver_phone: f.driver_phone,
+      vehicle_desc: f.vehicle_desc, driver_name: f.driver_name, driver_phone: f.driver_phone, ...photos,
     };
   if (await post(f.hire, 'assign', payload)) assignForm.value = null;
 }
@@ -721,6 +871,30 @@ onMounted(async () => {
 .job-note { margin-top: 6px; font-size: 13px; color: #6b7280; white-space: pre-line; }
 .slip-link { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: #2563eb; }
 .slip-link img { width: 64px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb; }
+.pkg-thumb { width: 84px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
+.assigned-thumb { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; }
+.assigned-thumb.round { border-radius: 999px; }
+.url-upload { display: flex; gap: 8px; align-items: center; }
+.url-upload input { flex: 1; }
+.upload-btn { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.photo-cell { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; border: 1px solid #e5e7eb; }
+.photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 4px; }
+.photo-actions button { width: 24px; height: 24px; border-radius: 999px; background: rgba(17, 24, 39, 0.65); color: #fff; display: flex; align-items: center; justify-content: center; }
+.photo-actions .material-symbols-rounded { font-size: 16px; }
+.photo-add { aspect-ratio: 4 / 3; border: 1.5px dashed #cbd5e1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #6b7280; font-size: 12px; font-weight: 700; cursor: pointer; }
+.photo-add:hover { border-color: #2d7a4f; color: #2d7a4f; }
+.driver-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.driver-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid #e5e7eb; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; background: #fff; }
+.driver-chip input { display: none; }
+.driver-chip img, .driver-chip .material-symbols-rounded { width: 28px; height: 28px; border-radius: 999px; object-fit: cover; background: #f3f4f6; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #9ca3af; }
+.driver-chip.on { border-color: #2d7a4f; background: #f0fdf4; color: #166534; }
+.driver-chip.off { opacity: 0.5; cursor: not-allowed; }
+.photo-pair { margin-top: 12px; }
+.single-photo { display: flex; align-items: center; gap: 8px; }
+.single-photo img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; border: 1px solid #e5e7eb; }
+.single-photo img.round { border-radius: 999px; }
 .job-assigned { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border-radius: 8px; padding: 6px 10px; }
 .job-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 .sm { padding: 6px 10px !important; font-size: 13px !important; }

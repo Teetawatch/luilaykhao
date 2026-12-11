@@ -113,7 +113,7 @@
         <div v-else class="svc-list">
           <router-link v-for="p in packages" :key="p.id" class="svc-card" :class="{ off: !p.is_active }"
             :to="{ name: 'admin-van-hires', query: { tab: 'packages', edit: String(p.id) } }">
-            <img v-if="p.cover_image" :src="p.cover_image" :alt="p.title" class="svc-thumb" loading="lazy" />
+            <img v-if="p.cover_image || p.vehicle_photos?.[0]" :src="p.cover_image || p.vehicle_photos[0]" :alt="p.title" class="svc-thumb" loading="lazy" />
             <div class="svc-main">
               <div class="svc-title"><h3>{{ p.title }}</h3></div>
               <p class="muted">{{ p.area || 'ทุกพื้นที่' }} · วันละ {{ p.hours_per_day }} ชม. · เหมา {{ p.min_days }}–{{ p.max_days }} วัน

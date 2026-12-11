@@ -400,7 +400,12 @@ class VanHireService
         }
 
         $wasAssigned = $hire->isAssigned();
-        $hire->update($assignment + ['assigned_at' => now()]);
+        $photo = fn (string $key) => filled($data[$key] ?? null) ? trim((string) $data[$key]) : null;
+        $hire->update($assignment + [
+            'vehicle_photo' => $photo('vehicle_photo'),
+            'driver_photo' => $photo('driver_photo'),
+            'assigned_at' => now(),
+        ]);
 
         $this->notifyCustomer($hire, 'van_hire_assigned', $wasAssigned ? 'เปลี่ยนรถ/คนขับเหมารถตู้' : 'จัดรถเหมาให้แล้ว',
             "{$hire->ref} รถทะเบียน {$hire->vehicle_plate} คนขับ {$hire->driver_name} โทร {$hire->driver_phone}");
@@ -552,13 +557,16 @@ class VanHireService
             'min_days_ahead' => $package->min_days_ahead,
             'earliest_date' => now('Asia/Bangkok')->startOfDay()->addDays($package->min_days_ahead)->toDateString(),
             'cover_image' => $package->cover_image,
+            // รูปรถของแพ็กเกจ + คนขับที่โชว์ (ชื่อต้น + รูป ไม่มีเบอร์)
+            'vehicle_photos' => $package->vehiclePhotos(),
+            'drivers' => $package->showcaseDrivers(),
         ];
     }
 
     /** @return array<string, mixed> ใบเหมาสำหรับลูกค้า — ไม่มีต้นทุน/โน้ตภายใน */
     public function present(VanHire $hire): array
     {
-        $hire->loadMissing('package');
+        $hire->loadMissing(['package', 'vehicle', 'driver']);
         $assigned = $hire->isAssigned() && in_array($hire->status, [VanHire::STATUS_CONFIRMED, VanHire::STATUS_COMPLETED], true);
         $tiers = $hire->package ? collect($hire->package->tr('vehicle_tiers', $hire->package->vehicleTiers())) : collect();
 
@@ -603,6 +611,9 @@ class VanHireService
             'vehicle_desc' => $assigned ? $hire->vehicle_desc : null,
             'driver_name' => $assigned ? $hire->driver_name : null,
             'driver_phone' => $assigned ? $hire->driver_phone : null,
+            // รูปรถคันจริงและรูปคนขับ — ขึ้นหลังจัดรถแล้วเท่านั้น
+            'vehicle_photos' => $assigned ? $hire->vehiclePhotos() : [],
+            'driver_photo' => $assigned ? $hire->driverPhoto() : null,
             'cancelled_at' => $hire->cancelled_at?->toISOString(),
             'cancel_reason' => $hire->cancel_reason,
             'refund_amount' => $hire->refund_amount !== null ? (float) $hire->refund_amount : null,
@@ -636,6 +647,11 @@ class VanHireService
             'vehicle_desc' => $hire->vehicle_desc,
             'driver_name' => $hire->driver_name,
             'driver_phone' => $hire->driver_phone,
+            'vehicle_photos' => $hire->vehiclePhotos(),
+            'driver_photo' => $hire->driverPhoto(),
+            // รูปที่แนบเองตอนจัดรถ (ไม่รวมรูปจากทะเบียน) — ฟอร์มจัดรถใช้เติมค่าเดิม
+            'assigned_vehicle_photo' => $hire->vehicle_photo,
+            'assigned_driver_photo' => $hire->driver_photo,
             'cost' => $hire->cost !== null ? (float) $hire->cost : null,
             'admin_note' => $hire->admin_note,
             'slip_url' => MediaDisk::slipUrl($hire->slip_path),

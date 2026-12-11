@@ -3335,5 +3335,10 @@
   "เหมาทั้งคันรายวัน คนขับมีใบอนุญาต": "Whole van by the day, licensed driver",
   "เหมารถตู้พร้อมคนขับรายวัน | รถและคนขับมีใบอนุญาต": "Daily van hire with driver | Licensed vans and drivers",
   "เหมารถตู้ทั้งคันพร้อมคนขับเป็นรายวัน รถและคนขับมีใบอนุญาตขนส่งและประกันครบ ส่งคำขอก่อน ทีมงานยืนยันรถว่างและราคาแล้วค่อยจ่าย": "Hire a whole van with a driver by the day. Vans and drivers are fully licensed and insured. Send a request; pay once the team confirms availability and the price.",
-  "ใบเหมารถตู้": "Van hire"
+  "ใบเหมารถตู้": "Van hire",
+  "ดูรูปรถ {n} จาก {total}": "View van photo {n} of {total}",
+  "รูปก่อนหน้า": "Previous photo",
+  "รูปถัดไป": "Next photo",
+  "คนขับของเรา": "Our drivers",
+  "รถและคนขับที่จะมาให้บริการ แจ้งพร้อมทะเบียนรถหลังชำระเงิน": "Your actual van and driver are confirmed with the plate number after payment"
 }

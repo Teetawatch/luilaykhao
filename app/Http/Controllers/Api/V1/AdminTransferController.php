@@ -92,6 +92,8 @@ class AdminTransferController extends Controller
                     'id' => $d->id,
                     'name' => $d->name,
                     'phone' => $d->phone,
+                    'photo' => $d->photo,
+                    'is_active' => (bool) $d->is_active,
                     'problem' => TransportCompliance::driverProblem($d, $day),
                 ])->all(),
         ]);

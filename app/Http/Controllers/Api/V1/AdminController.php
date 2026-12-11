@@ -36,6 +36,8 @@ use App\Models\SmartNotification;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Models\VanHire;
+use App\Models\VanHirePackage;
 use App\Models\Vehicle;
 use App\Models\VehiclePickupPoint;
 use App\Observers\TripObserver;
@@ -4931,6 +4933,32 @@ class AdminController extends Controller
         // รูปของรางวัลแลกแต้ม — ลบจากคลังแล้วการ์ดของรางวัลในแอปจะว่าง
         foreach (LoyaltyReward::whereNotNull('image')->pluck('image') as $image) {
             $inUseFilenames->push($extractFilename($image));
+        }
+
+        // รถ/คนขับ/เหมารถตู้ — รูปที่ลูกค้าเห็น ลบจากคลังแล้วการ์ดรถและรูปคนขับจะว่าง
+        foreach (Vehicle::select('images', 'cutout_image', 'driver_photo')->get() as $vehicle) {
+            foreach ([...(array) $vehicle->images, $vehicle->cutout_image, $vehicle->driver_photo] as $img) {
+                if ($img) {
+                    $inUseFilenames->push($extractFilename($img));
+                }
+            }
+        }
+        foreach (Driver::whereNotNull('photo')->pluck('photo') as $img) {
+            $inUseFilenames->push($extractFilename($img));
+        }
+        foreach (VanHirePackage::select('cover_image', 'vehicle_photos')->get() as $package) {
+            foreach ([$package->cover_image, ...(array) $package->vehicle_photos] as $img) {
+                if ($img) {
+                    $inUseFilenames->push($extractFilename($img));
+                }
+            }
+        }
+        foreach (VanHire::select('vehicle_photo', 'driver_photo')->get() as $hire) {
+            foreach ([$hire->vehicle_photo, $hire->driver_photo] as $img) {
+                if ($img) {
+                    $inUseFilenames->push($extractFilename($img));
+                }
+            }
         }
 
         // Collect from Reviews

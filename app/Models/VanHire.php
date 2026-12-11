@@ -55,7 +55,7 @@ class VanHire extends Model
         'status', 'quote_note', 'decline_reason', 'quoted_at', 'payment_due_at', 'payment_method', 'payment_ref',
         'slip_path', 'slip_status', 'slip_uploaded_at', 'slip_reject_reason', 'paid_amount', 'paid_at',
         'payment_reviewed_by_id', 'vehicle_id', 'driver_id', 'provider_name', 'provider_license_no',
-        'vehicle_plate', 'vehicle_desc', 'driver_name', 'driver_phone', 'cost', 'admin_note', 'assigned_at',
+        'vehicle_plate', 'vehicle_desc', 'vehicle_photo', 'driver_name', 'driver_phone', 'driver_photo', 'cost', 'admin_note', 'assigned_at',
         'completed_at', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'refund_amount', 'refund_status',
         'refunded_at', 'refund_note',
     ];
@@ -127,6 +127,34 @@ class VanHire extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
+    }
+
+    /**
+     * รูปรถของงานนี้ — รูปที่แนบตอนจัดรถมาก่อน แล้วตามด้วยรูปในทะเบียนรถ
+     *
+     * @return list<string>
+     */
+    public function vehiclePhotos(): array
+    {
+        $urls = [$this->vehicle_photo];
+        if ($this->vehicle) {
+            array_push($urls, ...array_values((array) $this->vehicle->images));
+        }
+        $urls = array_map(fn ($url) => trim((string) $url), $urls);
+
+        return array_slice(array_values(array_unique(array_filter($urls, fn (string $url) => $url !== ''))), 0, 6);
+    }
+
+    /** รูปคนขับของงานนี้ — ที่แนบตอนจัดรถ → ทะเบียนคนขับ → รูปคนขับในทะเบียนรถ */
+    public function driverPhoto(): ?string
+    {
+        foreach ([$this->driver_photo, $this->driver?->photo, $this->vehicle?->driver_photo] as $url) {
+            if (filled($url)) {
+                return (string) $url;
+            }
+        }
+
+        return null;
     }
 
     public function payments(): HasMany

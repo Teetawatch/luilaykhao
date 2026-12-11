@@ -99,8 +99,15 @@
         <!-- รถและคนขับ -->
         <section v-if="h.assigned" class="bg-emerald-50 rounded-3xl border border-emerald-100 p-5 text-emerald-900" data-testid="van-driver">
           <h2 class="font-black text-lg">{{ $t('รถและคนขับ') }}</h2>
-          <p class="mt-2 font-black">{{ $t('ทะเบียน {plate}', { plate: h.vehicle_plate }) }}<template v-if="h.vehicle_desc"> · {{ h.vehicle_desc }}</template></p>
-          <p>{{ $t('คนขับ {name}', { name: h.driver_name }) }} · <a :href="`tel:${h.driver_phone}`" class="underline font-bold">{{ h.driver_phone }}</a></p>
+          <VanHirePhotos v-if="h.vehicle_photos?.length" :photos="h.vehicle_photos" :alt="h.vehicle_plate" testid="van-assigned-photos" class="mt-3" />
+          <div class="mt-3 flex items-center gap-3">
+            <img v-if="h.driver_photo" :src="h.driver_photo" :alt="h.driver_name" data-testid="van-driver-photo"
+              class="w-14 h-14 rounded-full object-cover border-2 border-white shrink-0" />
+            <div class="min-w-0">
+              <p class="font-black">{{ $t('ทะเบียน {plate}', { plate: h.vehicle_plate }) }}<template v-if="h.vehicle_desc"> · {{ h.vehicle_desc }}</template></p>
+              <p>{{ $t('คนขับ {name}', { name: h.driver_name }) }} · <a :href="`tel:${h.driver_phone}`" class="underline font-bold">{{ h.driver_phone }}</a></p>
+            </div>
+          </div>
         </section>
         <p v-else-if="h.status === 'confirmed'" class="notice">
           <span class="material-symbols-rounded">verified</span>
@@ -147,6 +154,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useSwal } from '../lib/swal';
 import BeamPayPanel from '../components/BeamPayPanel.vue';
+import VanHirePhotos from '../components/VanHirePhotos.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
 import { vanHireStatusClass as statusClass, vanHireStatusLabel as statusLabel } from '../lib/vanHire';
 
