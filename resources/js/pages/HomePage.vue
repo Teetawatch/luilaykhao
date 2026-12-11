@@ -505,6 +505,7 @@ import { bangkokToday } from '../lib/bangkokDate';
 import { thaiDayMonth } from '../lib/thaiDate';
 import { bookableSeats } from '../lib/scheduleHelpers';
 import { tripHoursLabel } from '../lib/tripDuration';
+import { categoryLink } from '../lib/serviceCategory';
 
 
 // รูปสำรอง — ใช้เฉพาะตอนแอดมินยังไม่ได้ตั้งสไลด์เลย
@@ -594,7 +595,7 @@ const tripCategories = ref([]);
 // ทางลัดบริการในแผงค้นหา: หมวดทริป (ไม่เกิน 4) แล้วตามด้วยบริการอื่นของเว็บ
 const shortcuts = computed(() => [
   ...tripCategories.value.slice(0, 4).map((c) => ({
-    to: { path: '/trips', query: { type: c.slug } },
+    to: categoryLink(c),
     icon: c.icon || 'explore',
     label: c.name,
   })),

@@ -97,6 +97,7 @@
 import { $t } from '@/i18n';
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { tripOnlyCategories } from '../lib/serviceCategory';
 import { useTripsStore } from '../stores/trips';
 import { useCategoriesStore } from '../stores/categories';
 import PackageCard from '../components/PackageCard.vue';
@@ -134,7 +135,7 @@ const dayOptions = [
 ];
 
 const typeOptions = computed(() => {
-  const cats = (categoriesStore.categories || []).map(c => ({
+  const cats = tripOnlyCategories(categoriesStore.categories).map(c => ({
     key: c.slug, label: c.name, icon: c.icon || 'category', value: c.slug,
   }));
   return [{ key: 'all', label: $t('ทั้งหมด'), desc: $t('ดูทุกประเภทกิจกรรม'), icon: 'explore', value: '' }, ...cats];

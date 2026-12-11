@@ -61,7 +61,7 @@
             <li><router-link to="/trips">{{ $t('ทริปทั้งหมด') }}</router-link></li>
             <template v-if="categories.length">
               <li v-for="cat in categories" :key="cat.id">
-                <router-link :to="`/trips?type=${cat.slug}`">{{ cat.name }}</router-link>
+                <router-link :to="categoryLink(cat)">{{ cat.name }}</router-link>
               </li>
             </template>
             <template v-else-if="loading">
@@ -162,6 +162,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import api from '../lib/axios';
+import { categoryLink } from '../lib/serviceCategory';
 import {
   SOCIAL_LINKS,
   operatorAddress, operatorName,

@@ -875,6 +875,7 @@ import { licenceNo } from '../lib/licence';
 import { addSearchHistory } from '../lib/searchHistory';
 import SearchDiscoverPanel from './search/SearchDiscoverPanel.vue';
 import { SOCIAL_LINKS, supportHours, supportPhone, supportPhoneHref, supportLineUrl } from '../lib/contact';
+import { tripOnlyCategories } from '../lib/serviceCategory';
 
 // อ่านครั้งเดียวตอนสร้างคอมโพเนนต์ — ค่ามากับ shell แล้ว ไม่เปลี่ยนระหว่างหน้า
 const licence = licenceNo();
@@ -1009,7 +1010,8 @@ const sheetLinks = computed(() => [{ to: '/', icon: 'home', label: $t('หน้
 async function fetchTripCategories() {
   try {
     const res = await api.get('/categories');
-    tripCategories.value = (res.data.data || []).slice(0, 8);
+    // บริการรถตู้มีลิงก์ "เหมารถตู้พร้อมคนขับ" ของตัวเองท้ายเมนูอยู่แล้ว
+    tripCategories.value = tripOnlyCategories(res.data.data).slice(0, 8);
   } catch {
     // เมนูยังใช้ได้ด้วยลิงก์ทริปทั้งหมด
   }

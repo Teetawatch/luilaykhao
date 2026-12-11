@@ -285,6 +285,7 @@ import TripFilters from '../components/TripFilters.vue';
 import { useTripsStore } from '../stores/trips';
 import { useCategoriesStore } from '../stores/categories';
 import { licenceNo } from '../lib/licence';
+import { opensVanServices, tripOnlyCategories } from '../lib/serviceCategory';
 
 const tripsStore = useTripsStore();
 const categoriesStore = useCategoriesStore();
@@ -316,7 +317,8 @@ const durations = [
   { key: '7', label: $t('7 วันขึ้นไป'), min: 7, max: '' },
 ];
 
-const categories = computed(() => categoriesStore.categories.map(c => ({
+// หมวดบริการรถตู้ไม่ใช่ทริป — อยู่ในแท็บ "การเดินทาง" ด้านบนแทน
+const categories = computed(() => tripOnlyCategories(categoriesStore.categories).map(c => ({
   value: c.slug,
   label: c.name,
 })));
@@ -585,6 +587,11 @@ onUnmounted(() => {
 });
 
 onMounted(() => {
+  // ลิงก์เก่า /trips?type=van-service → หน้าบริการรถตู้ (หมวดนี้ไม่มีทริปแล้ว)
+  if (opensVanServices(route.query.type)) {
+    router.replace('/van-hire');
+    return;
+  }
   categoriesStore.fetchCategories();
   tripsStore.fetchDestinations();
 

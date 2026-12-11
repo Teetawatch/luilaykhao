@@ -109,4 +109,15 @@ class CategoryShowcaseTest extends TestCase
         $this->postJson('/api/v1/admin/categories', ['name' => 'X'])
             ->assertStatus(401);
     }
+
+    public function test_van_service_category_tells_clients_to_open_van_services(): void
+    {
+        Category::create(['name' => 'บริการรถตู้', 'slug' => 'van-service', 'is_active' => true]);
+        Category::create(['name' => 'เดินป่า', 'slug' => 'trekking', 'is_active' => true]);
+
+        $rows = collect($this->getJson('/api/v1/categories')->assertOk()->json('data'))->keyBy('slug');
+
+        $this->assertSame('van_services', $rows['van-service']['opens']);
+        $this->assertNull($rows['trekking']['opens']);
+    }
 }
