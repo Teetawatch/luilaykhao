@@ -147,6 +147,7 @@
                       <span class="material-symbols-rounded icon-xs">schedule</span>
                       {{ departsTimeLabel(sch) }}
                     </div>
+                    <span v-if="slotLabelFor(sch)" class="slot-pill" :class="`slot-pill--${slotKeyOf(sch)}`">{{ slotLabelFor(sch) }}</span>
                   </td>
                   <td class="date">
                     <span v-if="isDayTrip(sch)" class="daytrip-pill">
@@ -175,7 +176,10 @@
                     </button>
                   </td>
                   <td>
-                    <div v-if="sch.pickup_points?.length" style="display:flex;flex-wrap:wrap;gap:3px;">
+                    <div v-if="sch.pickup_points?.length || isHotelPickupTrip(sch.trip)" style="display:flex;flex-wrap:wrap;gap:3px;">
+                      <span v-if="isHotelPickupTrip(sch.trip)" class="region-pill hotel-pill" title="ลูกค้าปักหมุดโรงแรมตอนจอง ดูหมุดได้ที่หน้าภาพรวมรอบ">
+                        <span class="material-symbols-rounded icon-xs">hotel</span> รับที่โรงแรม
+                      </span>
                       <span v-for="pt in sch.pickup_points" :key="pt.id" class="region-pill">{{ pt.region_label }}</span>
                     </div>
                     <span v-else class="text-muted-sm">—</span>
@@ -743,6 +747,10 @@
         <div class="modal-header">
           <div>
             <h2><span class="material-symbols-rounded" style="color:var(--color-accent);margin-right:8px;">location_on</span>จุดรับผู้โดยสาร</h2>
+            <p class="modal-subtitle" v-if="pickupSchedule && isHotelPickupTrip(pickupSchedule.trip)" style="color:#0369a1;">
+              <span class="material-symbols-rounded icon-xs">hotel</span>
+              ทริปนี้รับที่โรงแรม ไม่ต้องตั้งจุดรับ — เพิ่มเฉพาะเมื่ออยากมีจุดนัดให้ลูกค้าเลือกแทนการรับที่โรงแรม
+            </p>
             <p class="modal-subtitle" v-if="pickupSchedule">
               {{ pickupSchedule.trip?.title }} — {{ pickupSchedule.departure_date }}
               <span v-if="pickupSchedule.vehicle?.license_plate" style="color:var(--color-accent); font-weight:700; margin-left:4px;">
@@ -1446,7 +1454,26 @@
               <div class="form-group" v-if="batchForm.departs_time">
                 <label>เวลากลับถึง (โดยประมาณ)</label>
                 <input v-model="batchForm.return_time" type="time" style="max-width:140px;" />
-                <p class="text-muted-sm">ทัวร์ครึ่งวันที่มีรอบเช้า/บ่าย: สร้างทีละช่วงเวลา เช่น 05:30–13:30 แล้ว 12:30–18:30</p>
+              </div>
+              <!-- ทัวร์ครึ่งวัน: หลายช่วงเวลาต่อวัน = วันละหลายรอบ (วัน × ช่วงเวลา) -->
+              <div class="form-group full-width" v-if="batchForm.departs_time && !batchForm.departs_night_before">
+                <label>ช่วงเวลาเพิ่มเติมในวันเดียวกัน <span class="text-muted-sm">(ทัวร์ครึ่งวัน เช่น รอบบ่าย)</span></label>
+                <div v-for="(slot, i) in batchForm.extra_slots" :key="i" class="batch-slot-row">
+                  <span class="batch-slot-no">ช่วงที่ {{ i + 2 }}</span>
+                  <input v-model="slot.departs_time" type="time" style="max-width:140px;" aria-label="เวลาออกรถ" />
+                  <span class="text-muted-sm">ถึง</span>
+                  <input v-model="slot.return_time" type="time" style="max-width:140px;" aria-label="เวลากลับถึง" />
+                  <button type="button" class="btn-icon" @click="batchForm.extra_slots.splice(i, 1)" title="ลบช่วงเวลานี้">
+                    <span class="material-symbols-rounded">close</span>
+                  </button>
+                </div>
+                <button type="button" class="btn-sm btn-secondary" @click="batchForm.extra_slots.push({ departs_time: '', return_time: '' })">
+                  <span class="material-symbols-rounded">add</span> เพิ่มช่วงเวลา
+                </button>
+                <p class="text-muted-sm" style="margin-top:6px;">
+                  ช่วงแรก {{ batchForm.departs_time }}{{ batchForm.return_time ? `–${batchForm.return_time}` : '' }} น.
+                  <template v-if="batchSlots.length > 1"> · ทุกวันที่เลือกจะได้ {{ batchSlots.length }} รอบ ({{ batchSlots.map(s => s.departs_time).join(', ') }})</template>
+                </p>
               </div>
             </div>
 
@@ -1486,7 +1513,7 @@
           <div class="batch-section">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
               <h3 class="section-label" style="margin:0;">
-                <span class="material-symbols-rounded">calendar_month</span> วันเดินทาง ({{ batchForm.dates.length }} รอบ)
+                <span class="material-symbols-rounded">calendar_month</span> วันเดินทาง ({{ batchForm.dates.length }} วัน{{ batchSlots.length > 1 ? ` × ${batchSlots.length} ช่วงเวลา` : '' }})
                 <span v-if="batchMonthsCovered > 1" class="batch-months-chip">{{ batchMonthsCovered }} เดือน</span>
               </h3>
               <label class="daytrip-toggle">
@@ -1619,7 +1646,7 @@
             <button type="button" class="btn-secondary" @click="showBatchForm = false">ยกเลิก</button>
             <button type="submit" class="btn-primary" :disabled="batchSubmitting">
               <span class="material-symbols-rounded" :class="{ 'animate-spin': batchSubmitting }" v-if="batchSubmitting">sync</span>
-              {{ batchSubmitting ? 'กำลังสร้าง...' : `สร้าง ${batchForm.dates.length} รอบ` }}
+              {{ batchSubmitting ? 'กำลังสร้าง...' : `สร้าง ${batchRoundCount} รอบ` }}
             </button>
           </div>
         </form>
@@ -2707,7 +2734,38 @@ const departsTimeLabel = (sch) => {
   if (!sch.departs_at) return '';
   const time = sch.departs_at.slice(11, 16);
   const nightBefore = sch.departs_at.slice(0, 10) < sch.departure_date;
-  return `ออกรถ ${time} น.${nightBefore ? ' (คืนก่อนวันทริป)' : ''}`;
+  // ทัวร์ครึ่งวันมีเวลากลับ — แสดงเป็นช่วง "08:00–13:30" ให้แยกรอบเช้า/บ่ายออก
+  const range = sch.return_time ? `${time}–${String(sch.return_time).slice(0, 5)}` : time;
+  return `ออกรถ ${range} น.${nightBefore ? ' (คืนก่อนวันทริป)' : ''}`;
+};
+
+// ── ช่วงเวลาของรอบ (เช้า/บ่าย/เย็น) ─────────────────────────────
+// ขึ้นป้ายเฉพาะวันที่ทริปเดียวกันมีรอบหลายช่วงเวลา (ทัวร์ครึ่งวันเปิดเช้า+บ่าย)
+// วันที่มีรอบเดียวหรือหลายคันเวลาเดียวกัน (ขบวนรถ) ไม่ต้องมีป้าย
+const slotKeyOf = (sch) => {
+  if (!sch?.departs_at || sch.departs_at.slice(0, 10) !== sch.departure_date) return null;
+  const hour = Number(sch.departs_at.slice(11, 13));
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'afternoon';
+  return 'evening';
+};
+const SLOT_LABELS = { morning: 'รอบเช้า', afternoon: 'รอบบ่าย', evening: 'รอบเย็น' };
+const slotsPerDay = computed(() => {
+  const map = new Map();
+  for (const sch of admin.schedules.data || []) {
+    if (sch.status === 'cancelled') continue;
+    const key = slotKeyOf(sch);
+    if (!key) continue;
+    const day = `${sch.trip_id}|${sch.departure_date}`;
+    if (!map.has(day)) map.set(day, new Set());
+    map.get(day).add(key);
+  }
+  return map;
+});
+const slotLabelFor = (sch) => {
+  const key = slotKeyOf(sch);
+  if (!key) return '';
+  return (slotsPerDay.value.get(`${sch.trip_id}|${sch.departure_date}`)?.size || 0) > 1 ? SLOT_LABELS[key] : '';
 };
 
 const statusLabels = {
@@ -2770,6 +2828,14 @@ const transportTypeOptions = [
   { value: 'boat', label: 'เรือ', icon: 'directions_boat' },
   { value: 'flight', label: 'เครื่องบิน', icon: 'flight' },
 ];
+
+// ทริปครึ่งวัน/เดย์ทริป (1 วัน หรือมีระยะเวลาเป็นชั่วโมง) — เลือกทริปแล้วตั้งเป็น
+// "เดย์ทริป" ให้เลย ไม่ต้องกดเองทุกครั้ง (ยังเปลี่ยนกลับเองได้)
+const tripById = (id) => tripOptions.value.find((t) => Number(t.id) === Number(id)) || null;
+const isSameDayTrip = (trip) => !!trip && (
+  Number(trip.duration_days) === 1 || trip.duration_hours_min != null || trip.duration_hours_max != null
+);
+const isHotelPickupTrip = (trip) => trip?.pickup_mode === 'hotel';
 
 const formTripTitle = computed(() => tripOptions.value.find((t) => t.id === form.trip_id)?.title || '');
 
@@ -2953,6 +3019,7 @@ const batchForm = reactive({
   departs_time: '',
   departs_night_before: false,
   return_time: '',
+  extra_slots: [],
   min_seats: null,
   dates: [{ departure_date: '', return_date: '' }],
   pickups: [],
@@ -3348,6 +3415,7 @@ const openBatchForm = (presetTripId = '') => {
     departs_time: '',
     departs_night_before: false,
     return_time: '',
+    extra_slots: [],
     min_seats: null,
     dates: [{ departure_date: '', return_date: '' }],
     pickups: [],
@@ -3375,6 +3443,37 @@ const deleteTripGroup = async (group) => {
     alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
   }
 };
+
+// ช่วงเวลาที่จะสร้างต่อวัน — ช่วงแรกคือช่องเวลาหลัก ตามด้วยช่วงเพิ่มเติม (ตัดช่วงว่าง/ซ้ำ)
+// ไม่ตั้งเวลา = วันละหนึ่งรอบแบบเดิม; รถออกคืนก่อนวันทริปใช้ได้ช่วงเดียว
+const batchSlots = computed(() => {
+  const main = { departs_time: batchForm.departs_time, return_time: batchForm.return_time };
+  if (!batchForm.departs_time || batchForm.departs_night_before) return [main];
+  const seen = new Set();
+  return [main, ...(batchForm.extra_slots || [])].filter((slot) => {
+    if (!slot.departs_time || seen.has(slot.departs_time)) return false;
+    seen.add(slot.departs_time);
+    return true;
+  });
+});
+// เวลานัดที่จุดรับกรอกไว้ตามช่วงแรก — ช่วงอื่นเลื่อนตามระยะห่างของเวลาออกรถ
+// (ช่วงแรก 08:00 จุดรับ 07:30 → ช่วง 13:00 ได้ 12:30)
+const clockToMinutes = (hhmm) => {
+  const [h, m] = String(hhmm || '').split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+const slotOffsetMinutes = (slot) => {
+  const base = clockToMinutes(batchForm.departs_time);
+  const own = clockToMinutes(slot.departs_time);
+  return base === null || own === null ? 0 : own - base;
+};
+const shiftClock = (hhmm, minutes) => {
+  const t = clockToMinutes(hhmm);
+  if (t === null || !minutes) return hhmm;
+  const total = ((t + minutes) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+const batchRoundCount = computed(() => batchForm.dates.filter((d) => d.departure_date).length * batchSlots.value.length);
 
 const addDateRow = () => batchForm.dates.push({ departure_date: '', return_date: '' });
 const removeDateRow = (i) => { if (batchForm.dates.length > 1) batchForm.dates.splice(i, 1); };
@@ -3413,6 +3512,14 @@ const generateDates = () => {
   toast.success(`สร้าง ${rows.length} วันเดินทางแล้ว`);
 };
 
+// เลือกทริปครึ่งวัน/เดย์ทริป = ตั้งเดย์ทริปให้ (ดูทั้งตอนเลือกทริปและตอนรายการทริปโหลดเสร็จ)
+watch(() => tripById(batchForm.trip_id), (trip) => {
+  if (trip) batchForm.is_day_trip = isSameDayTrip(trip);
+});
+watch(() => tripById(form.trip_id), (trip) => {
+  if (trip && !editing.value) form.is_day_trip = isSameDayTrip(trip);
+});
+
 // Keep return_date in sync with departure when day-trip mode is on
 watch(() => batchForm.is_day_trip, (on) => {
   if (on) batchForm.dates.forEach(d => { d.return_date = d.departure_date; });
@@ -3433,46 +3540,49 @@ const submitBatchForm = async () => {
   const results = [];
   let failure = null;
   try {
+    const slots = batchSlots.value;
     for (const d of batchForm.dates) {
       if (!d.departure_date) continue;
       const returnDate = batchForm.is_day_trip ? d.departure_date : d.return_date;
-      const scheduleRes = await api.post('/admin/schedules', {
-        trip_id: batchForm.trip_id,
-        transport_type: batchForm.transport_type,
-        vehicle_id: batchForm.vehicle_id,
-        total_seats: batchForm.total_seats,
-        price_override: batchForm.price_override || null,
-        departure_date: d.departure_date,
-        departs_at: buildDepartsAt(d.departure_date, batchForm.departs_time, batchForm.departs_night_before),
-        return_time: batchForm.departs_time && batchForm.return_time ? batchForm.return_time : null,
-        min_seats: Number(batchForm.min_seats) > 0 ? Number(batchForm.min_seats) : null,
-        return_date: returnDate,
-        status: 'open',
-        // ทุกรอบสร้างแบบเงียบ — ถ้าเลือก "แจ้งครั้งเดียว" จะประกาศรวมหลังสร้างครบ
-        notify_customers: false,
-        join_trip_enabled: batchForm.join_trip_enabled || false,
-        join_trip_price: batchForm.join_trip_enabled ? batchForm.join_trip_price : null,
-        join_trip_seats: batchForm.join_trip_enabled ? (batchForm.join_trip_seats || null) : null,
-        deposit_enabled: batchForm.deposit_enabled || false,
-        deposit_type: batchForm.deposit_enabled ? batchForm.deposit_type : null,
-        deposit_amount: batchForm.deposit_enabled && batchForm.deposit_type === 'amount' ? batchForm.deposit_amount : null,
-        deposit_percent: batchForm.deposit_enabled && batchForm.deposit_type === 'percent' ? batchForm.deposit_percent : null,
-      });
-      const scheduleId = scheduleRes.data.data.id;
-      for (const pt of batchForm.pickups) {
-        if (!pt.region || !pt.pickup_location || pt.price === '') continue;
-        await api.post(`/admin/schedules/${scheduleId}/pickup-points`, {
-          region: pt.region,
-          region_label: pt.region_label,
-          pickup_location: pt.pickup_location,
-          price: pt.price,
-          notes: pt.notes || null,
-          pickup_time: pt.pickup_time || null,
-          map_url: pt.map_url || null,
-          image_url: pt.image_url || null,
+      for (const slot of slots) {
+        const scheduleRes = await api.post('/admin/schedules', {
+          trip_id: batchForm.trip_id,
+          transport_type: batchForm.transport_type,
+          vehicle_id: batchForm.vehicle_id,
+          total_seats: batchForm.total_seats,
+          price_override: batchForm.price_override || null,
+          departure_date: d.departure_date,
+          departs_at: buildDepartsAt(d.departure_date, slot.departs_time, batchForm.departs_night_before),
+          return_time: slot.departs_time && slot.return_time ? slot.return_time : null,
+          min_seats: Number(batchForm.min_seats) > 0 ? Number(batchForm.min_seats) : null,
+          return_date: returnDate,
+          status: 'open',
+          // ทุกรอบสร้างแบบเงียบ — ถ้าเลือก "แจ้งครั้งเดียว" จะประกาศรวมหลังสร้างครบ
+          notify_customers: false,
+          join_trip_enabled: batchForm.join_trip_enabled || false,
+          join_trip_price: batchForm.join_trip_enabled ? batchForm.join_trip_price : null,
+          join_trip_seats: batchForm.join_trip_enabled ? (batchForm.join_trip_seats || null) : null,
+          deposit_enabled: batchForm.deposit_enabled || false,
+          deposit_type: batchForm.deposit_enabled ? batchForm.deposit_type : null,
+          deposit_amount: batchForm.deposit_enabled && batchForm.deposit_type === 'amount' ? batchForm.deposit_amount : null,
+          deposit_percent: batchForm.deposit_enabled && batchForm.deposit_type === 'percent' ? batchForm.deposit_percent : null,
         });
+        const scheduleId = scheduleRes.data.data.id;
+        for (const pt of batchForm.pickups) {
+          if (!pt.region || !pt.pickup_location || pt.price === '') continue;
+          await api.post(`/admin/schedules/${scheduleId}/pickup-points`, {
+            region: pt.region,
+            region_label: pt.region_label,
+            pickup_location: pt.pickup_location,
+            price: pt.price,
+            notes: pt.notes || null,
+            pickup_time: shiftClock(pt.pickup_time, slotOffsetMinutes(slot)) || null,
+            map_url: pt.map_url || null,
+            image_url: pt.image_url || null,
+          });
+        }
+        results.push(scheduleId);
       }
-      results.push(scheduleId);
     }
   } catch (e) {
     failure = e.response?.data?.message || 'เกิดข้อผิดพลาด';
@@ -5033,6 +5143,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.slot-pill { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.slot-pill--morning { background: #fef3c7; color: #92400e; }
+.slot-pill--afternoon { background: #e0f2fe; color: #075985; }
+.slot-pill--evening { background: #ede9fe; color: #5b21b6; }
+.hotel-pill { background: #e0f2fe !important; color: #075985 !important; display: inline-flex; align-items: center; gap: 3px; }
+.batch-slot-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.batch-slot-no { font-size: 12px; font-weight: 700; color: #6b7280; min-width: 56px; }
+
 @import url('./admin-shared.css');
 
 .btn-active {
