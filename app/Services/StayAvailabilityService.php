@@ -41,6 +41,59 @@ class StayAvailabilityService
     }
 
     /**
+     * ห้องหนึ่งแบบรับคนกลุ่มนี้ได้ไหมในวันที่เลือก — ต้องใช้กี่ห้อง ว่างกี่ห้อง ราคาเท่าไหร่
+     * ใช้ทั้งหน้าห้องว่างของที่พัก และหน้ารายการที่พักตอนค้นหาด้วยวันที่
+     *
+     * @return array{free: int, units_needed: int, quote: array<string, mixed>|null}
+     */
+    public function roomOffer(Stay $stay, StayRoomType $room, string $checkIn, string $checkOut, int $guests): array
+    {
+        $free = $this->availableUnits($room, $checkIn, $checkOut);
+        // ห้องที่ต้องใช้อย่างน้อยกี่ห้องให้พอคน
+        $unitsNeeded = max(1, (int) ceil($guests / max(1, $room->max_guests)));
+        $quote = null;
+        if ($free >= $unitsNeeded) {
+            try {
+                $quote = $this->quote($stay, $room, $checkIn, $checkOut, $unitsNeeded, $guests);
+            } catch (\Exception) {
+                $quote = null;
+            }
+        }
+
+        return ['free' => $free, 'units_needed' => $unitsNeeded, 'quote' => $quote];
+    }
+
+    /**
+     * ห้องที่ถูกที่สุดที่ยังว่างพอสำหรับคนกลุ่มนี้ — null = ที่พักนี้เต็มหรือรับไม่พอในวันนั้น
+     *
+     * @return array{room_type_id: int, room_name: string, units: int, nights: int, total_amount: float, rooms_left: int}|null
+     */
+    public function bestOffer(Stay $stay, string $checkIn, string $checkOut, int $guests): ?array
+    {
+        $rooms = $stay->relationLoaded('roomTypes') ? $stay->roomTypes : $stay->roomTypes()->get();
+        $best = null;
+
+        foreach ($rooms->where('is_active', true) as $room) {
+            $offer = $this->roomOffer($stay, $room, $checkIn, $checkOut, $guests);
+            if (! $offer['quote']) {
+                continue;
+            }
+            if ($best === null || $offer['quote']['total_amount'] < $best['total_amount']) {
+                $best = [
+                    'room_type_id' => $room->id,
+                    'room_name' => $room->tr('name'),
+                    'units' => $offer['units_needed'],
+                    'nights' => $offer['quote']['nights'],
+                    'total_amount' => (float) $offer['quote']['total_amount'],
+                    'rooms_left' => $offer['free'],
+                ];
+            }
+        }
+
+        return $best;
+    }
+
+    /**
      * ห้องว่างรายคืนในช่วง [from, to] (รวมทั้งสองฝั่ง)
      *
      * @return array<string, int> night(Y-m-d) => ห้องว่าง

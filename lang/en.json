@@ -1848,5 +1848,7 @@
     "มีจุดให้เติมน้ำระหว่างทริป": "Water refills available during the trip",
     "ไม่มีจุดเติมน้ำระหว่างทาง": "No refill points along the way",
     "แนะนำพกน้ำเพิ่มเองอย่างน้อย :amount": "We suggest bringing at least :amount extra",
-    "น้ำดื่ม · :water": "Drinking water · :water"
+    "น้ำดื่ม · :water": "Drinking water · :water",
+    "วันออกต้องอยู่หลังวันเข้าพัก": "Check-out must be after check-in",
+    "วันเข้าพักต้องไม่ใช่วันที่ผ่านมาแล้ว": "Check-in can't be in the past"
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\SavedStay;
 use App\Models\Stay;
 use App\Models\StayBooking;
@@ -47,7 +48,22 @@ class StayController extends Controller
             'type' => ['nullable', 'string', 'max:20'],
             'trip' => ['nullable', 'string', 'max:200'],
             'q' => ['nullable', 'string', 'max:100'],
+            // ค้นหาด้วยวันที่ — ส่งมาคู่กันเท่านั้น แล้วได้เฉพาะที่พักที่ยังว่างพอ พร้อมราคารวมทั้งช่วง
+            'check_in' => ['nullable', 'required_with:check_out', 'date_format:Y-m-d', 'after_or_equal:'.now('Asia/Bangkok')->toDateString()],
+            'check_out' => ['nullable', 'required_with:check_in', 'date_format:Y-m-d', 'after:check_in'],
+            'guests' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ], [
+            'check_out.after' => 'วันออกต้องอยู่หลังวันเข้าพัก',
+            'check_in.after_or_equal' => 'วันเข้าพักต้องไม่ใช่วันที่ผ่านมาแล้ว',
         ]);
+
+        $checkIn = $data['check_in'] ?? null;
+        $checkOut = $data['check_out'] ?? null;
+        $guests = (int) ($data['guests'] ?? 2);
+        $maxNights = (int) config('stays.max_nights', 14);
+        if ($checkIn && $checkOut && count($this->availability->nightsBetween($checkIn, $checkOut)) > $maxNights) {
+            return $this->error(__('จองได้ครั้งละไม่เกิน :nights คืน', ['nights' => $maxNights]), 422);
+        }
 
         $tripId = null;
         if (filled($data['trip'] ?? null)) {
@@ -56,27 +72,124 @@ class StayController extends Controller
 
         $stays = Stay::active()
             ->with('roomTypes')
+            ->when($tripId, fn ($q, $id) => $q->with(['trips' => fn ($t) => $t->where('trips.id', $id)]))
             ->when($data['province'] ?? null, fn ($q, $p) => $q->where('province', $p))
             ->when($data['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($tripId, fn ($q, $id) => $q->whereHas('trips', fn ($t) => $t->where('trips.id', $id)))
             ->when($data['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w
                 ->where('name', 'like', '%'.$term.'%')
                 ->orWhere('community_name', 'like', '%'.$term.'%')
-                ->orWhere('province', 'like', '%'.$term.'%')))
+                ->orWhere('province', 'like', '%'.$term.'%')
+                ->orWhere('district', 'like', '%'.$term.'%')
+                // พิมพ์ชื่อทริปก็เจอที่พักใกล้ทริปนั้น
+                ->orWhereHas('trips', fn ($t) => $t->where('title', 'like', '%'.$term.'%'))))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $saved = $this->savedIds($request);
 
+        $cards = $stays->map(function (Stay $s) use ($saved, $tripId, $checkIn, $checkOut, $guests) {
+            $offer = null;
+            if ($checkIn && $checkOut) {
+                $offer = $this->availability->bestOffer($s, $checkIn, $checkOut, $guests);
+                if (! $offer) {
+                    return null; // เต็มหรือรับคนไม่พอในวันนั้น — ไม่โชว์ให้กดเข้าไปเจอว่าเต็ม
+                }
+            }
+            $note = $tripId ? $s->trips->first()?->pivot?->distance_note : null;
+
+            return StayPresenter::card($s, $note) + ['is_saved' => isset($saved[$s->id]), 'offer' => $offer];
+        })->filter()->values();
+
         return $this->success([
-            'stays' => $stays->map(fn (Stay $s) => StayPresenter::card($s) + ['is_saved' => isset($saved[$s->id])])->values()->all(),
+            'stays' => $cards->all(),
+            'search' => $checkIn && $checkOut ? [
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'nights' => count($this->availability->nightsBetween($checkIn, $checkOut)),
+                'guests' => $guests,
+                // ที่พักที่ตรงตัวกรองอื่นแต่เต็มในวันนั้น — บอกลูกค้าว่าลองเลื่อนวันได้
+                'full_count' => $stays->count() - $cards->count(),
+            ] : null,
             'filters' => [
                 'provinces' => Stay::active()->whereNotNull('province')->distinct()->orderBy('province')->pluck('province')->values()->all(),
-                'types' => collect(Stay::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
+                'types' => collect(Stay::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => __($label)])->values()->all(),
+                'trips' => $this->tripsWithStays(),
+                'max_nights' => $maxNights,
             ],
+            'my_trips' => $this->myTripsWithStays($request),
             'impact' => self::impact(),
         ]);
+    }
+
+    /**
+     * ทริปที่มีที่พักชุมชนผูกไว้ พร้อมรอบที่กำลังจะออก — ช่อง "ใกล้ทริปไหน" ในกล่องค้นหา
+     * เลือกรอบแล้วหน้าเว็บ/แอปเติมวันให้เอง (คืนก่อนออกเดินทาง หรือคืนวันที่กลับ)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function tripsWithStays(): array
+    {
+        $today = now('Asia/Bangkok')->toDateString();
+
+        return Trip::query()
+            ->where('status', 'active')
+            ->whereHas('stays', fn ($q) => $q->active())
+            ->with(['schedules' => fn ($q) => $q->withoutPrivate()
+                ->where('status', '!=', 'cancelled')
+                ->whereDate('departure_date', '>=', $today)
+                ->orderBy('departure_date')])
+            ->orderBy('title')
+            ->get()
+            ->map(fn (Trip $trip) => [
+                'slug' => $trip->slug,
+                'title' => $trip->tr('title'),
+                'province' => $trip->province,
+                'rounds' => $trip->schedules->take(8)->map(fn ($s) => [
+                    'id' => $s->id,
+                    'departure_date' => $s->departure_date?->toDateString(),
+                    'return_date' => ($s->return_date ?? $s->departure_date)?->toDateString(),
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * ทริปที่ลูกค้าจองไว้และยังไม่ถึงวันกลับ ที่มีที่พักชุมชนใกล้ ๆ — ขึ้นบนสุดในช่อง "ใกล้ทริปไหน"
+     * ส่ง booking_ref ไปด้วย หน้าที่พักจะผูกใบจองที่พักกับทริปนี้ (StayBooking.trip_booking_id)
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function myTripsWithStays(Request $request): array
+    {
+        $user = $request->user() ?? $request->user('sanctum');
+        if (! $user) {
+            return [];
+        }
+        $today = now('Asia/Bangkok')->toDateString();
+
+        return Booking::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereHas('schedule', fn ($q) => $q->where(fn ($w) => $w
+                ->whereDate('return_date', '>=', $today)
+                ->orWhere(fn ($x) => $x->whereNull('return_date')->whereDate('departure_date', '>=', $today))))
+            ->whereHas('schedule.trip.stays', fn ($q) => $q->active())
+            ->with('schedule.trip')
+            ->get()
+            ->sortBy(fn (Booking $b) => $b->schedule->departure_date)
+            ->take(5)
+            ->map(fn (Booking $b) => [
+                'booking_ref' => $b->booking_ref,
+                'trip_slug' => $b->schedule->trip->slug,
+                'trip_title' => $b->schedule->trip->tr('title'),
+                'departure_date' => $b->schedule->departure_date?->toDateString(),
+                'return_date' => ($b->schedule->return_date ?? $b->schedule->departure_date)?->toDateString(),
+            ])
+            ->values()
+            ->all();
     }
 
     public function show(Request $request, string $slug): JsonResponse
@@ -100,17 +213,7 @@ class StayController extends Controller
         $guests = (int) ($data['guests'] ?? 2);
 
         $rooms = $stay->roomTypes->where('is_active', true)->map(function (StayRoomType $room) use ($stay, $data, $guests) {
-            $free = $this->availability->availableUnits($room, $data['check_in'], $data['check_out']);
-            // ห้องที่ต้องใช้อย่างน้อยกี่ห้องให้พอคน
-            $unitsNeeded = max(1, (int) ceil($guests / max(1, $room->max_guests)));
-            $quote = null;
-            if ($free >= $unitsNeeded) {
-                try {
-                    $quote = $this->availability->quote($stay, $room, $data['check_in'], $data['check_out'], $unitsNeeded, $guests);
-                } catch (\Exception) {
-                    $quote = null;
-                }
-            }
+            ['free' => $free, 'units_needed' => $unitsNeeded, 'quote' => $quote] = $this->availability->roomOffer($stay, $room, $data['check_in'], $data['check_out'], $guests);
 
             return StayPresenter::room($room) + [
                 'available_units' => $free,
