@@ -376,6 +376,11 @@ class AdminController extends Controller
             );
         }
 
+        // ลำดับแพ็กเกจในกลุ่ม — ช่องว่าง = 0 (คอลัมน์ไม่รับ null)
+        if (array_key_exists('package_sort', $data)) {
+            $data['package_sort'] = (int) ($data['package_sort'] ?? 0);
+        }
+
         if (array_key_exists('water_plan', $data)) {
             $data['water_plan'] = TripWaterPlan::normalize($data['water_plan']);
         }
@@ -3386,6 +3391,8 @@ class AdminController extends Controller
             $p->is_join_trip = $p->booking->is_join_trip ?? false;
             // รอบที่วิ่งทั้งบัสและตู้ — ใบรายชื่อต้องบอกได้ว่าใครขึ้นคันไหน
             $p->vehicle_option_label = $p->booking->vehicle_option_label;
+            // ภาษาไกด์ที่ใบจองนี้เลือก (ทัวร์ครึ่งวัน) — ทีมงานเตรียมไกด์ให้ตรง
+            $p->guide_language = $p->booking->guide_language;
 
             return $p;
         });

@@ -135,9 +135,9 @@
               </div>
             </template>
 
-            <button type="button" class="hero-cta ml-auto" @click="scrollToBooking">
+            <button type="button" class="hero-cta ml-auto" @click="isHalfDay ? openHalfDaySheet() : scrollToBooking()">
               <span class="material-symbols-rounded text-[20px]">event_available</span>
-              {{ $t('เลือกวันเดินทาง') }}
+              {{ isHalfDay ? $t('เลือกตัวเลือก') : $t('เลือกวันเดินทาง') }}
             </button>
           </div>
         </div>
@@ -874,6 +874,34 @@
                 </p>
                 <div v-else class="mb-6 sm:mb-8"></div>
 
+                <!-- ทัวร์ครึ่งวัน: เลือกทุกอย่างในหน้าตัวเลือกแบบ Klook (HalfDayOptionsSheet) แทนปฏิทินรอบ -->
+                <div v-if="isHalfDay" class="mb-2">
+                  <div v-if="schedulesLoading" class="py-6 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
+                    <div class="w-8 h-8 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin mx-auto mb-3"></div>
+                    <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
+                  </div>
+                  <div v-else-if="!halfDayOpenRounds.length && !(trip.packages || []).length" class="bg-[var(--color-sand)] rounded-[1.5rem] p-6 text-center border border-gray-100">
+                    <span class="material-symbols-rounded text-gray-400 text-4xl mb-3 block">event_busy</span>
+                    <p class="text-[var(--color-text-dark)] font-bold text-base">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
+                    <p class="text-gray-500 font-medium text-sm mt-1">{{ $t('กรุณาตรวจสอบอีกครั้งในภายหลัง') }}</p>
+                  </div>
+                  <template v-else>
+                    <div v-if="halfDayTimes.length" class="mb-4">
+                      <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-2">{{ $t('รอบเวลา') }}</p>
+                      <div class="flex flex-wrap gap-2">
+                        <span v-for="t in halfDayTimes" :key="t" class="px-3 py-1.5 rounded-full bg-[var(--color-sand)] border border-gray-100 text-sm font-bold text-[var(--color-text-dark)] tabular-nums">{{ t }}</span>
+                      </div>
+                    </div>
+                    <button type="button" class="book-cta w-full" @click="openHalfDaySheet">
+                      {{ $t('เลือกตัวเลือกและจอง') }}
+                    </button>
+                    <p class="text-xs font-medium text-[var(--color-text-muted)] mt-3 text-center">
+                      {{ $t('เลือกวันที่ รอบเวลา ภาษาไกด์ และแพ็กเกจได้ในหน้าเดียว') }}
+                    </p>
+                  </template>
+                </div>
+
+                <template v-if="!isHalfDay">
                 <div class="mb-6 sm:mb-8 p-4 rounded-[1.25rem] bg-[var(--color-sand)] border border-gray-100">
                   <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-3">{{ $t('ขั้นตอนการจอง') }}</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
@@ -1148,6 +1176,7 @@
                 <div v-else class="text-center py-4 bg-gray-50 rounded-[1.25rem] border border-dashed border-gray-300">
                   <p class="text-sm font-bold text-gray-500">{{ picksRegion ? (selectedRegion ? $t('โปรดเลือกวันเดินทาง') : $t('โปรดเลือกภูมิภาคก่อน')) : $t('โปรดเลือกวันเดินทางเพื่อจอง') }}</p>
                 </div>
+                </template>
 
                 <!--
                   วิธีจ่ายจริงของระบบ ไม่ใช่ตรารับรอง
@@ -1498,6 +1527,15 @@
 
       </div>
 
+      <HalfDayOptionsSheet
+        v-if="isHalfDay"
+        :open="halfDaySheetOpen"
+        :trip="trip"
+        :schedules="schedules"
+        :initial-schedule-id="selectedSchedule?.id ?? null"
+        @close="halfDaySheetOpen = false"
+      />
+
       <!-- Sticky mobile booking bar (desktop uses the sticky side panel instead) -->
       <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-100 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div class="flex items-center gap-3">
@@ -1515,8 +1553,16 @@
               {{ $t('ผ่อน 0% {count} งวด · งวดละ ฿{toLocaleString}', { count: installmentPlan.count, toLocaleString: installmentPlan.perInstallment.toLocaleString() }) }}
             </p>
           </div>
+          <button
+            v-if="isHalfDay"
+            type="button"
+            @click="openHalfDaySheet"
+            class="shrink-0 inline-flex items-center gap-1.5 bg-[var(--color-accent)] text-white px-6 py-3.5 rounded-full font-extrabold text-base active:scale-95 transition-transform"
+          >
+            {{ $t('เลือกตัวเลือก') }}
+          </button>
           <router-link
-            v-if="canBookNow"
+            v-else-if="canBookNow"
             :to="{ path: `/booking/${selectedSchedule.id}`, query: bookingQuery }"
             class="shrink-0 inline-flex items-center gap-1.5 bg-[var(--color-accent)] text-white px-6 py-3.5 rounded-full font-extrabold text-base active:scale-95 transition-transform"
           >
@@ -2088,6 +2134,7 @@ import WaitlistJoinCard from '../components/WaitlistJoinCard.vue';
 import TripReadinessCard from '../components/TripReadinessCard.vue';
 import GroupPlanCreateCard from '../components/GroupPlanCreateCard.vue';
 import PrivateTourCard from '../components/PrivateTourCard.vue';
+import HalfDayOptionsSheet from '../components/HalfDayOptionsSheet.vue';
 import ReviewMediaLightbox from '../components/ReviewMediaLightbox.vue';
 import { reviewMedia } from '../lib/reviewMedia';
 import { useReviewTranslation } from '../composables/useReviewTranslation';
@@ -2903,6 +2950,19 @@ const bookingQuery = computed(() => ({
   ...(selectedRegion.value && !isJoinTrip.value ? { region: selectedRegion.value } : {}),
   ...(isJoinTrip.value ? { join_trip: 1 } : {}),
 }));
+
+// ── ทัวร์ครึ่งวัน: หน้าตัวเลือกแบบ Klook ──
+const isHalfDay = computed(() => Boolean(trip.value?.is_half_day ?? tripHoursLabel(trip.value)));
+const halfDaySheetOpen = ref(false);
+const halfDayOpenRounds = computed(() => schedules.value
+  .filter((s) => !s.is_charter && !s.is_private && hasAvailableSeats(s) && !hasScheduleDeparted(s)));
+// ช่วงเวลารอบที่ขายอยู่ (ไม่ซ้ำ) — โชว์บนการ์ดก่อนเปิดหน้าตัวเลือก
+const halfDayTimes = computed(() => [...new Set(halfDayOpenRounds.value
+  .map((s) => s.time_label || String(s.departs_at || '').slice(11, 16))
+  .filter(Boolean))].sort().slice(0, 4));
+function openHalfDaySheet() {
+  halfDaySheetOpen.value = true;
+}
 
 const scrollToBooking = () => {
   const el = document.getElementById('booking-section');

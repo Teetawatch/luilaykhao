@@ -1769,6 +1769,7 @@
     ":name โทรหาทีมงาน · :trip": ":name called the team · :trip",
     ":hours ชม.": ":hours hr",
     ":min–:max ชม.": ":min–:max hr",
+    "ยกเลิกฟรี (ล่วงหน้า :days วัน)": "Free cancellation (:days days in advance)",
     "กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ": "Please pin the hotel or place where we should pick you up.",
     "ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน": "This place is outside the pickup area for this trip. Please choose a place inside the area shown on the map, or message our team.",
     "ทัวร์ส่วนตัวรอบนี้เป็นของลูกค้าท่านอื่น กรุณาเลือกวันและเวลาใหม่": "This private tour belongs to another customer. Please choose a new date and time.",

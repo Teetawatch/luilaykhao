@@ -493,6 +493,21 @@ class TripController extends Controller
         $trip->schedules->each(fn ($s) => $s->setRelation('trip', $lite));
         $trip->schedules->each(fn ($s) => $this->weatherService->attach($s, $trip));
 
+        // แพ็กเกจในกลุ่มเดียวกัน (ทัวร์ครึ่งวันแบบ Klook) — ราคาเริ่มต้นของแต่ละแพ็กเกจ
+        // จากรอบที่ยังเปิดขาย (ทริปนี้ใช้รอบที่โหลดมาแล้ว) ไม่มีรอบ = ราคาตั้งต้นของทริป
+        $packages = $trip->packageSiblings()->map(function (Trip $p) use ($trip) {
+            $rounds = $p->id === $trip->id
+                ? $trip->schedules
+                : $p->schedules()->withoutPrivate()->where('status', 'open')->notDeparted()->get()
+                    ->each(fn ($s) => $s->setRelation('trip', $p->withoutRelations()));
+            $p->setAttribute('package_from_price', $rounds->isNotEmpty()
+                ? (float) $rounds->min(fn ($s) => (float) $s->effective_price)
+                : (float) $p->price_per_person);
+
+            return $p;
+        });
+        $trip->setRelation('packageSiblings', $packages);
+
         return $this->success(new TripResource($trip->loadCount(['schedules' => function ($q) {
             $q->withoutPrivate()->where('status', 'open')->notDeparted();
         }])));

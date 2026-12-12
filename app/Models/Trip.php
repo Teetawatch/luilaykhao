@@ -24,7 +24,7 @@ class Trip extends Model
     use HasContentTranslations, HasFactory;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan', 'water_plan'];
+    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan', 'water_plan', 'package_label'];
 
     /**
      * Match the DB column default in-memory too, so freshly-created models
@@ -46,6 +46,7 @@ class Trip extends Model
         'title', 'slug', 'type', 'location', 'region', 'province', 'description',
         'destination_type', 'country_code', 'timezone', 'travel_document_mode', 'border_pass_fee',
         'difficulty', 'duration_days', 'duration_hours_min', 'duration_hours_max', 'guide_languages',
+        'package_group', 'package_label', 'package_sort',
         'distance_km', 'elevation_gain_m', 'max_participants',
         'medal_name', 'medal_icon', 'medal_color', 'medal_image',
         'price_per_person', 'departure_point', 'latitude', 'longitude',
@@ -428,6 +429,39 @@ class Trip extends Model
         $chosen = array_map('strval', (array) ($this->guide_languages ?? []));
 
         return array_values(array_filter(self::GUIDE_LANGUAGES, fn ($code) => in_array($code, $chosen, true)));
+    }
+
+    /**
+     * ทัวร์ครึ่งวัน/เดย์ทริป — หน้าเว็บ/แอปเปิดหน้าตัวเลือกแบบ Klook (วันที่ ภาษาไกด์
+     * รอบเวลา แพ็กเกจ) แทนปฏิทินรอบปกติ
+     */
+    public function isHalfDay(): bool
+    {
+        return (int) $this->duration_hours_min > 0 || (int) $this->duration_hours_max > 0;
+    }
+
+    /**
+     * แพ็กเกจอื่นในกลุ่มเดียวกัน (รวมทริปนี้) ที่ยังเปิดขาย เรียงตาม package_sort
+     * — ว่างเมื่อไม่ได้อยู่ในกลุ่มหรือกลุ่มมีทริปเดียว
+     *
+     * @return \Illuminate\Support\Collection<int, Trip>
+     */
+    public function packageSiblings(): \Illuminate\Support\Collection
+    {
+        $group = trim((string) $this->package_group);
+        if ($group === '') {
+            return collect();
+        }
+
+        $trips = self::query()
+            ->where('package_group', $group)
+            ->where(fn ($q) => $q->where('status', 'active')->orWhere('id', $this->id))
+            ->orderBy('package_sort')
+            ->orderBy('price_per_person')
+            ->orderBy('id')
+            ->get();
+
+        return $trips->count() > 1 ? $trips : collect();
     }
 
     /** ต้องกรอกพาสปอร์ตตอนจอง — ค่าเดิมของทุกทริปต่างประเทศ */

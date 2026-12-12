@@ -81,6 +81,8 @@ class BookingService
         // ลูกค้าจองเอง (เว็บ/แอป/LIFF) — ทริปรับที่โรงแรมต้องมีหมุดที่พักในเขตที่รับได้
         // ช่องทางอื่น (แอดมินจองแทน ฟอร์ม intake กลุ่ม) ทีมงานจัดจุดรับให้ภายหลัง
         bool $requireHotelPickup = false,
+        // ภาษาไกด์ที่ลูกค้าเลือก (หน้าตัวเลือกทัวร์ครึ่งวัน) — ภาษาที่ทริปไม่มีถูกทิ้งเงียบ ๆ
+        ?string $guideLanguage = null,
     ): Booking {
         // Whether THIS booking is the one that sold out the schedule — drives
         // the "trip is now full" admin push sent after the transaction commits.
@@ -109,7 +111,7 @@ class BookingService
         // ทุกฐานข้อมูล ไม่ใช่แค่บน MySQL ที่เทียบแบบไม่สนตัวพิมพ์ให้
         $promotionCode = filled($promotionCode) ? Promotion::normalizeCode($promotionCode) : null;
 
-        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, $requireHotelPickup, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking) {
+        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, $requireHotelPickup, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking, $guideLanguage) {
             $schedule = TripSchedule::with('trip')->lockForUpdate()->findOrFail($scheduleId);
             $schedule->syncBookedSeats();
 
@@ -621,6 +623,9 @@ class BookingService
                 'vehicle_option_id' => $vehicleOption?->id,
                 'vehicle_option_label' => $vehicleOption?->label,
                 'vehicle_option_adjustment' => $vehicleOption ? (float) $vehicleOption->price_adjustment : null,
+                'guide_language' => $guideLanguage !== null
+                    && in_array($guideLanguage, $schedule->trip->guideLanguages(), true)
+                    ? $guideLanguage : null,
                 'custom_pickup_label' => $useCustomPickup ? $customPickup['label'] : null,
                 'custom_pickup_lat' => $useCustomPickup ? $customPickup['lat'] : null,
                 'custom_pickup_lng' => $useCustomPickup ? $customPickup['lng'] : null,

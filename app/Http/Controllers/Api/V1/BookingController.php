@@ -93,6 +93,7 @@ class BookingController extends Controller
                 coinsToUse: (int) $request->input('coins_to_use', 0),
                 pointsToUse: (int) $request->input('points_to_use', 0),
                 requireHotelPickup: ! $skipPayment,
+                guideLanguage: $request->filled('guide_language') ? (string) $request->guide_language : null,
             );
 
             if ($request->filled('partner_code')) {

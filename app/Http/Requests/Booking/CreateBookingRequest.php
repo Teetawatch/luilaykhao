@@ -309,6 +309,8 @@ class CreateBookingRequest extends FormRequest
             // ประเภทรถที่เลือก (รอบที่วิ่งทั้งบัสและตู้) — ความเป็นเจ้าของของรอบ
             // ตรวจใน BookingService ที่เดียว เพราะต้องอ่านโควตาที่นั่งพร้อมกัน
             'vehicle_option_id' => ['nullable', 'integer', 'exists:schedule_vehicle_options,id'],
+            // ภาษาไกด์ที่เลือก — BookingService เก็บเฉพาะภาษาที่ทริปนี้มีจริง
+            'guide_language' => ['nullable', 'string', 'in:'.implode(',', Trip::GUIDE_LANGUAGES)],
             'is_gift' => ['nullable', 'boolean'],
             'gift_from_name' => ['nullable', 'string', 'max:100', 'required_if:is_gift,true'],
             'gift_message' => ['nullable', 'string', 'max:500'],

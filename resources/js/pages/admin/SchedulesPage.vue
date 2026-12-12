@@ -1319,6 +1319,11 @@
                           <span class="material-symbols-rounded" style="font-size:14px;color:var(--color-accent);">directions_bus</span>
                           {{ p.vehicle_option_label }}
                         </div>
+                        <!-- ทัวร์ครึ่งวัน: ภาษาไกด์ที่ใบจองนี้เลือก -->
+                        <div class="p-pickup" v-if="p.guide_language">
+                          <span class="material-symbols-rounded" style="font-size:14px;color:var(--color-accent);">record_voice_over</span>
+                          ไกด์{{ guideLanguageLabel(p.guide_language) || p.guide_language }}
+                        </div>
                       </div>
                     </td>
                     <td>{{ p.phone || p.booking?.user?.phone || '—' }}</td>
@@ -2562,6 +2567,7 @@ import AdminCompensationModal from '../../components/AdminCompensationModal.vue'
 import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { useToast } from '../../lib/toast';
+import { guideLanguageLabel } from '../../lib/tripDuration';
 const toast = useToast();
 const route = useRoute();
 

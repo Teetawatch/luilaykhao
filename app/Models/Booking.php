@@ -66,7 +66,7 @@ class Booking extends Model
 
     protected $fillable = [
         'booking_ref', 'user_id', 'schedule_id', 'pickup_region', 'pickup_point_id', 'status', 'source',
-        'vehicle_option_id', 'vehicle_option_label', 'vehicle_option_adjustment',
+        'vehicle_option_id', 'vehicle_option_label', 'vehicle_option_adjustment', 'guide_language',
         'custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note',
         'custom_pickup_status', 'custom_pickup_price', 'custom_pickup_reject_reason', 'custom_pickup_resolved_at',
         'is_group', 'group_name', 'group_notes',

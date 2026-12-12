@@ -108,6 +108,8 @@ class BookingResource extends JsonResource
                 'label' => $this->vehicle_option_label,
                 'price_adjustment' => (float) $this->vehicle_option_adjustment,
             ]),
+            // ภาษาไกด์ที่ลูกค้าเลือกตอนจอง (รหัส th/en/zh/ja/ko) — null = ไม่ได้เลือก
+            'guide_language' => $this->guide_language,
             'custom_pickup' => $this->when($this->custom_pickup_status !== null, fn () => [
                 'label' => $this->custom_pickup_label,
                 'lat' => $this->custom_pickup_lat,

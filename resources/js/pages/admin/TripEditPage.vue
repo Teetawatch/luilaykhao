@@ -1232,6 +1232,19 @@
               </div>
               <p class="text-xs text-gray-500 mt-1">ไม่ติ๊ก = ไม่แสดงบนหน้าทริป</p>
             </div>
+            <!-- แพ็กเกจแบบ Klook: ทริปที่ใส่กลุ่มเดียวกันขึ้นเป็นปุ่มสลับกันในหน้าตัวเลือกทัวร์ครึ่งวัน -->
+            <div class="form-group">
+              <label>แพ็กเกจ (ทัวร์ครึ่งวัน)</label>
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_90px] gap-3">
+                <input v-model.trim="form.package_group" type="text" maxlength="60" placeholder="รหัสกลุ่ม เช่น cm-raintree" />
+                <input v-model.trim="form.package_label" type="text" maxlength="120" placeholder="ชื่อบนปุ่ม เช่น ทัวร์ชมต้นจามจุรียักษ์" />
+                <input v-model.number="form.package_sort" type="number" min="0" max="999" placeholder="ลำดับ" />
+              </div>
+              <p class="text-xs text-gray-500 mt-1">
+                ทริปที่ใส่รหัสกลุ่มเดียวกันจะขึ้นเป็นปุ่มแพ็กเกจให้ลูกค้าสลับกันในหน้าเลือกตัวเลือก
+                แต่ละแพ็กเกจมีราคาและรอบของตัวเอง · ชื่อบนปุ่มว่าง = ใช้ชื่อทริป · ลำดับน้อยขึ้นก่อน
+              </p>
+            </div>
             <div class="grid grid-cols-2 gap-3">
               <div class="form-group">
                 <label>ระยะทางรวม (กม.)</label>
@@ -1575,6 +1588,7 @@ const form = reactive({
   title: '', type: 'trekking', location: '', region: '', province: '', description: '',
   destination_type: 'domestic', country_code: '', timezone: '', travel_document_mode: 'passport', border_pass_fee: null,
   difficulty: 'medium', duration_days: 1, duration_hours_min: null, duration_hours_max: null, guide_languages: [],
+  package_group: '', package_label: '', package_sort: 0,
   pickup_mode: 'points', pickup_zone: [], pickup_outside_fee: null,
   private_enabled: false, private_price_tiers: [], private_max_people: null,
   private_departure_times: [], private_daily_limit: 1, private_min_days_ahead: 1,
@@ -1909,6 +1923,9 @@ const buildTripPayload = () => {
     duration_hours_min: Number(form.duration_hours_min) > 0 ? Number(form.duration_hours_min) : null,
     duration_hours_max: Number(form.duration_hours_max) > 0 ? Number(form.duration_hours_max) : null,
     guide_languages: normalizeArray(form.guide_languages),
+    package_group: String(form.package_group || '').trim() || null,
+    package_label: String(form.package_label || '').trim() || null,
+    package_sort: Number(form.package_sort) > 0 ? Number(form.package_sort) : 0,
     pickup_mode: form.pickup_mode === 'hotel' ? 'hotel' : 'points',
     // โซนไม่ถึง 3 จุด = ไม่มีโซน (รับฟรีทุกที่) — ส่ง null แทนรายการครึ่ง ๆ กลาง ๆ
     pickup_zone: normalizeArray(form.pickup_zone).length >= 3 ? normalizeArray(form.pickup_zone) : null,
@@ -2878,6 +2895,9 @@ const initData = async () => {
       form.duration_hours_min = trip.duration_hours_min ?? null;
       form.duration_hours_max = trip.duration_hours_max ?? null;
       form.guide_languages = Array.isArray(trip.guide_languages) ? [...trip.guide_languages] : [];
+      form.package_group = trip.package_group || '';
+      form.package_label = trip.package_label || '';
+      form.package_sort = trip.package_sort ?? 0;
       form.pickup_mode = trip.pickup_mode || 'points';
       form.pickup_zone = Array.isArray(trip.pickup_zone) ? trip.pickup_zone : [];
       form.pickup_outside_fee = trip.pickup_outside_fee ?? null;

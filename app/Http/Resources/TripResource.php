@@ -128,6 +128,24 @@ class TripResource extends JsonResource
             'duration_hours_label' => $this->resource->durationHoursLabel(),
             // ภาษาที่ไกด์พูดได้ (รหัส th/en/zh/ja/ko) — ว่าง = ไม่ระบุ ไม่ต้องแสดง
             'guide_languages' => $this->resource->guideLanguages(),
+            // ทัวร์ครึ่งวัน → หน้าเว็บ/แอปเปิดหน้าตัวเลือกแบบ Klook แทนปฏิทินรอบปกติ
+            'is_half_day' => $this->resource->isHalfDay(),
+            // แพ็กเกจ: กลุ่ม/ชื่อปุ่ม/ลำดับ (ฟอร์มแอดมิน) + `packages` = ปุ่มสลับแพ็กเกจ
+            // มีเฉพาะหน้าทริปเดี่ยว (TripController::show โหลดให้) และกลุ่มที่มี ≥ 2 ทริป
+            'package_group' => $this->package_group,
+            'package_label' => $this->package_label ? $trip->tr('package_label') : null,
+            'package_sort' => (int) $this->package_sort,
+            'packages' => $this->when(
+                $this->resource->relationLoaded('packageSiblings'),
+                fn () => $this->resource->getRelation('packageSiblings')->map(fn (Trip $p) => [
+                    'id' => $p->id,
+                    'slug' => $p->slug,
+                    'label' => $p->package_label ? $p->tr('package_label') : $p->tr('title'),
+                    'title' => $p->tr('title'),
+                    'from_price' => $p->getAttribute('package_from_price'),
+                    'is_current' => $p->id === $this->id,
+                ])->values(),
+            ),
             // รับที่โรงแรม — แอป/เว็บบังคับปักหมุดโรงแรม วาดโซนรับฟรีบนแผนที่ และพรีวิว
             // ค่ารับนอกโซน (null = ไม่รับนอกโซน) เซิร์ฟเวอร์ตัดสินจริงตอนจอง
             'pickup_mode' => $this->pickup_mode ?: Trip::PICKUP_POINTS,
@@ -352,6 +370,14 @@ class TripResource extends JsonResource
         if (isset($policy['note'])) {
             $policy['note'] = __($policy['note']);
         }
+
+        // ป้ายสั้นบนหน้าตัวเลือก ("ยกเลิกฟรี (ล่วงหน้า 45 วัน)") — มาจากขั้นแรกของ
+        // นโยบายชุดเดียวกับที่หน้าทริปแสดง null = ขั้นแรกไม่ได้คืนเต็มจำนวน
+        $first = $policy['tiers'][0] ?? null;
+        $days = (int) ($policy['free_change_days'] ?? 0);
+        $policy['summary'] = ($first && (int) ($first['percent'] ?? 0) >= 100 && $days > 0)
+            ? __('ยกเลิกฟรี (ล่วงหน้า :days วัน)', ['days' => $days])
+            : null;
 
         return $policy;
     }

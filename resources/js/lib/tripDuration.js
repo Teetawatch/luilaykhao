@@ -26,8 +26,8 @@ export function tripIsoDuration(trip) {
   return days > 0 ? `P${days}D` : '';
 }
 
-/** ภาษาไกด์ — รหัสต้องตรงกับ Trip::GUIDE_LANGUAGES */
-export function guideLanguageLabels(trip) {
+/** ภาษาไกด์ภาษาเดียว — รหัสต้องตรงกับ Trip::GUIDE_LANGUAGES ('' = รหัสที่ไม่รู้จัก) */
+export function guideLanguageLabel(code) {
   const labels = {
     th: $t('ภาษาไทย'),
     en: $t('ภาษาอังกฤษ'),
@@ -35,7 +35,12 @@ export function guideLanguageLabels(trip) {
     ja: $t('ภาษาญี่ปุ่น'),
     ko: $t('ภาษาเกาหลี'),
   };
+  return labels[code] || '';
+}
+
+/** ภาษาไกด์ — รหัสต้องตรงกับ Trip::GUIDE_LANGUAGES */
+export function guideLanguageLabels(trip) {
   return (Array.isArray(trip?.guide_languages) ? trip.guide_languages : [])
-    .map((code) => labels[code])
+    .map((code) => guideLanguageLabel(code))
     .filter(Boolean);
 }

@@ -74,6 +74,10 @@ class StoreTripRequest extends FormRequest
             'private_min_days_ahead' => ['sometimes', 'integer', 'min:0', 'max:60'],
             'guide_languages' => ['nullable', 'array'],
             'guide_languages.*' => ['string', Rule::in(Trip::GUIDE_LANGUAGES)],
+            // แพ็กเกจ: ทริปที่ใส่กลุ่มเดียวกันขึ้นเป็นปุ่มสลับกันในหน้าตัวเลือก
+            'package_group' => ['nullable', 'string', 'max:60'],
+            'package_label' => ['nullable', 'string', 'max:120'],
+            'package_sort' => ['nullable', 'integer', 'min:0', 'max:999'],
             'distance_km' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'elevation_gain_m' => ['nullable', 'integer', 'min:0', 'max:99999'],
             // เหรียญพิชิต — เว้นว่างทุกช่องได้ ระบบเดาค่าให้ (ดู MedalDesign)

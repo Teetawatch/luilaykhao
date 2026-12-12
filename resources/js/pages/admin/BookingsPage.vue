@@ -507,6 +507,7 @@
               <InfoItem label="วันเดินทาง" :value="formatScheduleRange(detailBooking.schedule)" />
               <InfoItem label="พาหนะ" :value="vehicleName(detailBooking)" />
               <InfoItem label="ประเภทการจอง" :value="detailBooking.is_join_trip ? 'จอยทริป' : 'จองปกติ'" />
+              <InfoItem v-if="detailBooking.guide_language" label="ภาษาไกด์ที่เลือก" :value="guideLanguageLabel(detailBooking.guide_language) || detailBooking.guide_language" />
               <InfoItem label="จองผ่าน" :value="detailBooking.source ? sourceLabel(detailBooking.source) : 'ไม่ทราบ (ใบจองเก่า)'" />
               <InfoItem label="QR เช็คอิน" :value="detailBooking.qr_code || '-'" />
               <InfoItem label="ใบเดินทาง" :value="briefStatusLabel(detailBooking)" wide />
@@ -2470,6 +2471,7 @@ import api from '../../lib/axios';
 import CustomPickupModal from '../../components/CustomPickupModal.vue';
 import AdminSeatHandoverSection from '../../components/AdminSeatHandoverSection.vue';
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
+import { guideLanguageLabel } from '../../lib/tripDuration';
 
 const admin = useAdminStore();
 const toast = useToast();

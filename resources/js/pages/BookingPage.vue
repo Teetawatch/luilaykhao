@@ -629,6 +629,21 @@
               </div>
             </div>
 
+            <!-- ภาษาไกด์ — เลือกได้เมื่อทริปมีไกด์หลายภาษา (มาจากหน้าตัวเลือกทัวร์ครึ่งวันก็เลือกไว้แล้ว) -->
+            <div v-if="guideLanguageOptions.length > 1" class="mb-6 sm:mb-8 p-6 bg-white rounded-3xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <label class="flex items-center gap-2 text-base font-bold text-gray-900">
+                <span class="material-symbols-rounded text-accent">record_voice_over</span>
+                {{ $t('ภาษาของไกด์ทัวร์') }}
+              </label>
+              <div class="relative">
+                <select v-model="guideLanguage"
+                  class="w-full md:w-48 appearance-none border-2 border-gray-200 rounded-2xl px-5 py-3 text-base font-bold bg-white text-gray-900 focus:ring-4 focus:ring-accent/10 focus:border-accent outline-none">
+                  <option v-for="code in guideLanguageOptions" :key="code" :value="code">{{ guideLanguageLabel(code) }}</option>
+                </select>
+                <span class="material-symbols-rounded absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">expand_more</span>
+              </div>
+            </div>
+
             <div v-if="optionalAddons.length" class="mb-6 sm:mb-8 bg-white rounded-3xl border border-gray-100 p-6">
               <div class="flex items-center justify-between gap-4 mb-5">
                 <label class="flex items-center gap-2 text-base font-bold text-gray-900">
@@ -1956,7 +1971,7 @@
 </template>
 
 <script setup>
-import { $t, isForeign, localePath } from '@/i18n';
+import { $t, isForeign, localePath, LOCALE } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -1970,6 +1985,7 @@ import SeatMap from '../components/SeatMap.vue';
 import CountdownTimer from '../components/CountdownTimer.vue';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
 import { hasPickupStep, isHotelPickup, pickupZoneCheck } from '../lib/pickupZone';
+import { guideLanguageLabel } from '../lib/tripDuration';
 import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import VehicleOptionPicker from '../components/VehicleOptionPicker.vue';
 import PartnerCodeField from '../components/PartnerCodeField.vue';
@@ -2132,6 +2148,17 @@ const maxPassengers = computed(() => {
 });
 
 const preselectedRegion = route.query.region || null;
+
+// ภาษาไกด์ที่ลูกค้าเลือก — มาจาก ?guide_language= ของหน้าตัวเลือกทัวร์ครึ่งวัน
+// ไม่มี/ไม่ตรงกับทริป = ภาษาหน้าเว็บถ้าไกด์พูดได้ ไม่งั้นภาษาแรกของทริป
+const guideLanguageOptions = computed(() => (Array.isArray(schedule.value?.trip?.guide_languages)
+  ? schedule.value.trip.guide_languages : []));
+const guideLanguage = ref(null);
+watch(guideLanguageOptions, (list) => {
+  if (list.includes(guideLanguage.value)) return;
+  const asked = String(route.query.guide_language || '');
+  guideLanguage.value = list.includes(asked) ? asked : (list.includes(LOCALE) ? LOCALE : (list[0] || null));
+}, { immediate: true });
 const pickupPoints = computed(() => {
   // Join-trip (Enjoy Trip) bookings don't pick a pickup point — travellers
   // arrange their own way to the meeting spot — so expose none. This cascades
@@ -3287,6 +3314,7 @@ async function createBooking() {
       pickup_region: usingCustomPickup ? null : (selectedPickup.value?.region || preselectedRegion || null),
       pickup_point_id: usingCustomPickup ? null : (selectedPickup.value?.id || null),
       vehicle_option_id: selectedVehicleOptionId.value,
+      guide_language: guideLanguageOptions.value.length ? (guideLanguage.value || null) : null,
       is_group: isGroup.value,
       group_name: isGroup.value ? groupName.value : null,
       group_notes: isGroup.value ? groupNotes.value : null,
@@ -3442,6 +3470,12 @@ onMounted(async () => {
       if (pickupPoints.value.length === 1 || (!isTrekking.value && !selectedPickup.value)) {
         selectedPickup.value = pickupPoints.value[0];
       }
+    }
+
+    // หน้าตัวเลือกทัวร์ครึ่งวันเลือก "ไปที่จุดนัดรับ" มา และรอบมีจุดเดียว — เลือกให้เลย
+    // ("บริการรับที่โรงแรม" ไม่ต้องทำอะไร ขั้นจุดรับให้ปักหมุดโรงแรมอยู่แล้ว)
+    if (route.query.pickup === 'point' && !selectedPickup.value && pickupPoints.value.length === 1) {
+      selectedPickup.value = pickupPoints.value[0];
     }
 
     // ── Session isolation: clear stale session from a different schedule/region ──
