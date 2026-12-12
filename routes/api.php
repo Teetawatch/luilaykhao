@@ -1449,6 +1449,8 @@ Route::prefix('v1')->group(function () {
         Route::post('stay-threads/{thread}/messages', [AdminStayController::class, 'threadReply'])->whereNumber('thread')->middleware('throttle:chat');
         Route::get('stay-bookings/{ref}', [AdminStayController::class, 'showBooking']);
         Route::put('stay-bookings/{ref}/note', [AdminStayController::class, 'bookingNote']);
+        // ลบประวัติใบจองถาวร — แอดมินเท่านั้น (ใบที่ยังไม่จบต้องยกเลิกก่อน)
+        Route::delete('stay-bookings/{ref}', [AdminStayController::class, 'destroyBooking'])->middleware('role:admin');
         Route::post('stay-bookings/{ref}/{action}', [AdminStayController::class, 'bookingAction'])
             ->whereIn('action', ['approve', 'decline', 'confirm-payment', 'reject-slip', 'cancel', 'refunded']);
         Route::get('payments/{ref}/qr/{payment}', [AdminPaymentController::class, 'qrStatus']);

@@ -21,6 +21,7 @@ use Carbon\CarbonPeriod;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * ใบจองที่พักชุมชน — ทุกการเปลี่ยนสถานะผ่านที่นี่ ทุกเมธอดตรวจสถานะใต้ lock
@@ -304,6 +305,46 @@ class StayBookingService
             'rating_count' => (int) ($stats->c ?? 0),
             'rating_avg' => ($stats->c ?? 0) > 0 ? round((float) $stats->a, 2) : null,
         ]);
+    }
+
+    /**
+     * ลบประวัติใบจองถาวร (แอดมินเท่านั้น) — ใบที่ยังไม่จบหรือมีเงินคืนค้างลบไม่ได้
+     * ลบไฟล์สลิปทิ้งด้วย; payments/รีวิวหายตาม foreign key (cascade) แล้วคำนวณคะแนนที่พักใหม่
+     *
+     * @param  iterable<StayBooking>  $bookings
+     *
+     * @throws \Exception
+     */
+    public function deleteBookings(iterable $bookings): int
+    {
+        $bookings = collect($bookings);
+
+        foreach ($bookings as $booking) {
+            if ($problem = $booking->deletionProblem()) {
+                throw new \Exception($problem);
+            }
+        }
+
+        $slips = $bookings->pluck('slip_path')->filter()->values();
+        $stayIds = $bookings->pluck('stay_id')->unique();
+
+        DB::transaction(fn () => StayBooking::whereIn('id', $bookings->pluck('id'))->delete());
+
+        foreach ($slips as $path) {
+            try {
+                Storage::disk(MediaDisk::slipDisk())->delete($path);
+            } catch (\Throwable $e) {
+                Log::warning('ลบสลิปที่พักไม่สำเร็จ — '.$e->getMessage(), ['path' => $path]);
+            }
+        }
+
+        foreach ($stayIds as $stayId) {
+            if (Stay::whereKey($stayId)->exists()) {
+                $this->refreshRating((int) $stayId);
+            }
+        }
+
+        return $bookings->count();
     }
 
     // ── เจ้าของที่พัก / ทีมงาน ───────────────────────────────────────

@@ -60,6 +60,12 @@ class StayBooking extends Model
         self::STATUS_CONFIRMED, self::STATUS_COMPLETED,
     ];
 
+    /** ใบจองที่ยังไม่จบ — ลบไม่ได้จนกว่าจะยกเลิก (ลูกค้ายังรอห้อง / เงินยังอยู่กลางทาง) */
+    public const OPEN_STATUSES = [
+        self::STATUS_REQUESTED, self::STATUS_AWAITING_PAYMENT,
+        self::STATUS_PAYMENT_REVIEW, self::STATUS_CONFIRMED,
+    ];
+
     public const REFUND_PENDING = 'pending';
 
     public const REFUND_REFUNDED = 'refunded';
@@ -203,6 +209,23 @@ class StayBooking extends Model
 
         // วันเข้าพักมาถึงแล้ว — ยกเลิกเองไม่ได้ ติดต่อทีมงาน
         return $this->check_in->toDateString() > now('Asia/Bangkok')->toDateString();
+    }
+
+    /**
+     * เหตุผลที่ยังลบใบจองนี้ไม่ได้ — null = ลบได้
+     * ลบได้เฉพาะใบที่จบแล้ว (เข้าพักแล้ว / ยกเลิก / ห้องไม่ว่าง / หมดเวลา) และไม่มีเงินคืนค้าง
+     */
+    public function deletionProblem(): ?string
+    {
+        if (in_array($this->status, self::OPEN_STATUSES, true)) {
+            return 'ใบจอง '.$this->ref.' ยังไม่จบ ('.$this->statusLabel().') กรุณายกเลิกก่อนลบ';
+        }
+
+        if ($this->refund_status === self::REFUND_PENDING) {
+            return 'ใบจอง '.$this->ref.' ยังมีเงินคืนลูกค้าค้างอยู่ กรุณาบันทึกการคืนเงินก่อนลบ';
+        }
+
+        return null;
     }
 
     public function canReview(): bool

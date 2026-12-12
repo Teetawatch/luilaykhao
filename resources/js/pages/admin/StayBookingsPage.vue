@@ -55,7 +55,12 @@
                 <div v-if="b.status === 'awaiting_payment' && b.payment_due_at" class="muted-sub">ภายใน {{ dateTime(b.payment_due_at) }}</div>
                 <div v-if="b.refund_status === 'pending'" class="muted-sub warn">รอคืน {{ baht(b.refund_amount) }}</div>
               </td>
-              <td><span class="material-symbols-rounded">chevron_right</span></td>
+              <td class="row-actions">
+                <button v-if="canDelete(b)" type="button" class="btn-icon btn-danger" title="ลบประวัติใบจองนี้" @click.stop="deleteBooking(b)">
+                  <span class="material-symbols-rounded">delete</span>
+                </button>
+                <span class="material-symbols-rounded">chevron_right</span>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -179,8 +184,14 @@
             </template>
             <button v-if="detail.status === 'awaiting_payment'" class="btn-secondary" @click="act('confirm-payment')">ยืนยันว่าได้รับเงินแล้ว</button>
             <button v-if="detail.refund_status === 'pending'" class="btn-primary" @click="askAndAct('refunded', 'note', 'เลขอ้างอิงการโอนคืน (ไม่บังคับ)', false)">บันทึกว่าคืนเงินแล้ว</button>
-            <button v-if="['requested','awaiting_payment','payment_review','confirmed'].includes(detail.status)" class="btn-secondary btn-danger-text" @click="cancelBooking">ยกเลิกใบจอง</button>
+            <button v-if="OPEN_STATUSES.includes(detail.status)" class="btn-secondary btn-danger-text" @click="cancelBooking">ยกเลิกใบจอง</button>
+            <button v-if="canDelete(detail)" class="btn-secondary btn-danger-text" @click="deleteBooking(detail)">
+              <span class="material-symbols-rounded">delete</span> ลบประวัติใบจอง
+            </button>
           </div>
+          <p v-if="isAdmin && !canDelete(detail)" class="muted-sub delete-hint">
+            ต้องการลบใบจองนี้? ยกเลิกใบจอง<template v-if="detail.refund_status === 'pending'"> และบันทึกการคืนเงิน</template>ก่อน แล้วปุ่มลบจะขึ้น
+          </p>
         </div>
       </div>
     </div>
@@ -194,6 +205,7 @@ import Swal from 'sweetalert2';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import StayThreadPanel from '../../components/stays/StayThreadPanel.vue';
+import { useAuthStore } from '../../stores/auth';
 
 const FILTERS = [
   { key: '', label: 'ทั้งหมด' },
@@ -227,6 +239,13 @@ const OCR_LABEL = {
 };
 
 const toast = useToast();
+const auth = useAuthStore();
+
+/** ใบจองที่ยังไม่จบ — ต้องยกเลิกก่อนถึงจะลบได้ (ตรงกับ StayBooking::OPEN_STATUSES) */
+const OPEN_STATUSES = ['requested', 'awaiting_payment', 'payment_review', 'confirmed'];
+
+/** ลบประวัติใบจองได้เฉพาะแอดมิน (operator ไม่เห็นปุ่ม) */
+const isAdmin = computed(() => (auth.user?.roles || []).map((r) => (typeof r === 'string' ? r : r.name)).includes('admin'));
 const route = useRoute();
 const router = useRouter();
 const stayId = ref(route.query.stay_id ? String(route.query.stay_id) : '');
@@ -409,6 +428,34 @@ async function cancelBooking() {
   await act('cancel', value);
 }
 
+function canDelete(b) {
+  return isAdmin.value && b && !OPEN_STATUSES.includes(b.status) && b.refund_status !== 'pending';
+}
+
+async function deleteBooking(b) {
+  const { isConfirmed } = await Swal.fire({
+    title: `ลบใบจอง ${b.ref}?`,
+    html: '<p style="font-size:13px;color:#6b7280">ลบถาวร กู้คืนไม่ได้ — ข้อมูลการจ่ายเงิน สลิป และรีวิวของใบนี้จะหายไปด้วย'
+      + '<br>ลูกค้าจะไม่เห็นใบจองนี้ในประวัติอีก</p>',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'ลบถาวร',
+    cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#dc2626',
+    focusCancel: true,
+  });
+  if (!isConfirmed) return;
+  try {
+    const res = await api.delete(`/admin/stay-bookings/${b.ref}`);
+    toast.success(res.data.message);
+    if (detail.value?.ref === b.ref) detail.value = null;
+    const page = rows.value.length === 1 && meta.value.current_page > 1 ? meta.value.current_page - 1 : meta.value.current_page;
+    fetchPage(page);
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+  }
+}
+
 async function saveNote() {
   if ((detail.value.admin_note || '') === note.value) return;
   try {
@@ -464,7 +511,12 @@ onMounted(async () => {
 .slip { max-width: 240px; border-radius: 12px; border: 1px solid #e5e7eb; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
 .inline-input { padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 10px; width: 200px; }
-.btn-danger-text { color: #b42318 !important; }
+.btn-danger-text { color: #b42318 !important; display: inline-flex; align-items: center; gap: 4px; }
+.btn-danger-text .material-symbols-rounded { font-size: 18px; }
+.row-actions { white-space: nowrap; text-align: right; }
+.row-actions .btn-icon { display: inline-flex; vertical-align: middle; margin-right: 4px; }
+.row-actions > .material-symbols-rounded { vertical-align: middle; }
+.delete-hint { margin-top: 8px; font-size: 12px; }
 @media (max-width: 640px) {
   .search-row { flex-wrap: wrap; }
   .search-row select { max-width: none; flex: 1; }

@@ -510,15 +510,16 @@ class StayBookingTest extends TestCase
         $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/admin/stays')->assertForbidden();
     }
 
-    public function test_deleting_a_stay_with_bookings_pauses_it_instead(): void
+    /** ลบจริงพร้อมประวัติได้แล้ว (StayAdminDeleteTest) — แต่ใบที่ยังไม่จบต้องยกเลิกก่อน ไม่พักการขายเงียบ ๆ */
+    public function test_deleting_a_stay_with_an_open_booking_is_refused(): void
     {
         $admin = $this->admin();
         $stay = $this->stay();
         $room = $this->room($stay);
         $this->book(User::factory()->create(), $stay, $this->payload($room, $this->monday()))->assertCreated();
 
-        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/stays/{$stay->id}")->assertOk();
-        $this->assertSame(Stay::STATUS_PAUSED, $stay->fresh()->status);
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/stays/{$stay->id}")->assertStatus(422);
+        $this->assertSame(Stay::STATUS_ACTIVE, $stay->fresh()->status);
     }
 
     public function test_shared_stay_link_unfurls_with_the_stay_and_is_in_the_sitemap(): void

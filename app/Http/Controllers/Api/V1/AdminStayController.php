@@ -41,6 +41,7 @@ class AdminStayController extends Controller
     {
         $stays = Stay::withCount([
             'roomTypes',
+            'bookings',
             'bookings as open_requests_count' => fn ($q) => $q->where('status', StayBooking::STATUS_REQUESTED),
             'bookings as upcoming_count' => fn ($q) => $q->where('status', StayBooking::STATUS_CONFIRMED),
             'bookings as slip_review_count' => fn ($q) => $q->where('status', StayBooking::STATUS_PAYMENT_REVIEW),
@@ -73,6 +74,7 @@ class AdminStayController extends Controller
                 'open_requests_count' => $s->open_requests_count,
                 'slip_review_count' => $s->slip_review_count,
                 'upcoming_count' => $s->upcoming_count,
+                'bookings_count' => $s->bookings_count,
                 'pending_payout' => round((float) ($pendingPayout[$s->id] ?? 0), 2),
                 'map_ready' => $s->latitude !== null && $s->longitude !== null,
                 'payout_account_ready' => filled($s->payout_account['number'] ?? null),
@@ -132,19 +134,38 @@ class AdminStayController extends Controller
         return $this->success($this->full($stay->fresh()), 'บันทึกแล้ว');
     }
 
-    public function destroy(int $id): JsonResponse
+    /**
+     * ลบที่พักถาวร พร้อมห้อง ปฏิทิน กิจกรรม แชท รีวิว และประวัติใบจองทั้งหมด
+     * ใบจองที่ยังไม่จบต้องยกเลิกก่อน; ที่พักที่มีประวัติการจองลบได้เฉพาะแอดมิน
+     */
+    public function destroy(Request $request, int $id): JsonResponse
     {
         $stay = Stay::findOrFail($id);
+        $history = $stay->bookings()->get();
 
-        if ($stay->bookings()->exists()) {
-            $stay->update(['status' => Stay::STATUS_PAUSED]);
+        if ($history->isNotEmpty() && ! $request->user()->hasRole('admin')) {
+            return $this->error('ที่พักนี้มีประวัติการจอง ลบได้เฉพาะแอดมิน', 403);
+        }
 
-            return $this->success(null, 'ที่พักนี้มีประวัติการจอง จึงพักการขายแทนการลบ');
+        $open = $history->filter(fn (StayBooking $b) => $b->deletionProblem() !== null);
+        if ($open->isNotEmpty()) {
+            return $this->error(
+                'ยังมีใบจองที่ไม่จบ '.$open->count().' ใบ ('.$open->take(3)->pluck('ref')->implode(', ').($open->count() > 3 ? ' …' : '').') กรุณายกเลิก/บันทึกคืนเงินก่อนลบที่พัก',
+                422,
+            );
+        }
+
+        try {
+            $this->bookings->deleteBookings($history);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
         }
 
         $stay->delete();
 
-        return $this->success(null, 'ลบที่พักแล้ว');
+        return $this->success(null, $history->isEmpty()
+            ? 'ลบที่พักแล้ว'
+            : 'ลบที่พักและประวัติการจอง '.$history->count().' ใบแล้ว');
     }
 
     public function regenerateHostToken(int $id): JsonResponse
@@ -175,14 +196,18 @@ class AdminStayController extends Controller
         return $this->success(StayPresenter::room($model) + ['is_active' => $model->is_active, 'sort_order' => $model->sort_order], 'บันทึกแล้ว');
     }
 
+    /** ลบห้องถาวร — ใบจองเก่ายังเก็บชื่อห้องไว้ (room_name) ส่วนใบที่ยังไม่จบต้องยกเลิกก่อน */
     public function destroyRoom(int $room): JsonResponse
     {
         $model = StayRoomType::findOrFail($room);
 
-        if (StayBooking::where('room_type_id', $model->id)->exists()) {
-            $model->update(['is_active' => false]);
+        $open = StayBooking::where('room_type_id', $model->id)
+            ->where(fn ($q) => $q->whereIn('status', StayBooking::OPEN_STATUSES)
+                ->orWhere('refund_status', StayBooking::REFUND_PENDING))
+            ->count();
 
-            return $this->success(null, 'ห้องนี้มีประวัติการจอง จึงปิดการขายแทนการลบ');
+        if ($open > 0) {
+            return $this->error('ห้องนี้ยังมีใบจองที่ไม่จบ '.$open.' ใบ กรุณายกเลิกก่อน หรือปิดการขายห้องแทน', 422);
         }
 
         $model->delete();
@@ -436,6 +461,20 @@ class AdminStayController extends Controller
         }
 
         return $this->success($this->detail($this->findBooking($booking->ref)), $message);
+    }
+
+    /** ลบประวัติใบจองถาวร (route จำกัด role:admin) */
+    public function destroyBooking(string $ref): JsonResponse
+    {
+        $booking = $this->findBooking($ref);
+
+        try {
+            $this->bookings->deleteBookings([$booking]);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(null, 'ลบใบจอง '.$booking->ref.' แล้ว');
     }
 
     public function bookingNote(Request $request, string $ref): JsonResponse

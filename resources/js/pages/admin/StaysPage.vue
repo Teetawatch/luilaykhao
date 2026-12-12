@@ -173,7 +173,8 @@
     </div>
 
     <!-- ตัวแก้ไข -->
-    <div class="modal-overlay" v-if="showForm" @click.self="closeForm">
+    <!-- ไม่ปิดเมื่อคลิกพื้นหลัง — เคยทำให้ข้อมูลที่กรอกหายทั้งหน้า (ปิดได้จากปุ่ม × / ปิด เท่านั้น) -->
+    <div class="modal-overlay" v-if="showForm">
       <div class="modal-card stay-modal">
         <div class="modal-header">
           <h3>{{ form.id ? form.name || 'แก้ไขที่พัก' : 'เพิ่มที่พัก' }}</h3>
@@ -549,7 +550,7 @@
       </div>
     </div>
     <!-- คำแปลภาษาอังกฤษ (เว็บ /en) -->
-    <div class="modal-overlay" v-if="translating" @click.self="translating = null">
+    <div class="modal-overlay" v-if="translating">
       <div class="modal-card" style="max-width:860px">
         <div class="modal-header">
           <h2>English · {{ translating.name }}</h2>
@@ -571,6 +572,7 @@ import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { uploadMedia } from '../../lib/mediaUpload';
 import StayCalendarEditor from '../../components/StayCalendarEditor.vue';
+import { useAuthStore } from '../../stores/auth';
 
 const STATUS_LABEL = { draft: 'ฉบับร่าง', active: 'เปิดขาย', paused: 'พักการขาย' };
 const TABS = [
@@ -583,6 +585,9 @@ const TABS = [
 
 const toast = useToast();
 const swal = useSwal();
+const auth = useAuthStore();
+/** ที่พักที่มีประวัติการจองลบได้เฉพาะแอดมิน — ตรงกับ AdminStayController::destroy */
+const isAdmin = computed(() => (auth.user?.roles || []).map((r) => (typeof r === 'string' ? r : r.name)).includes('admin'));
 
 const loading = ref(true);
 // แถวที่กำลังเปิดดูคำแปลภาษาอังกฤษ (null = ปิด)
@@ -724,8 +729,34 @@ function pickHost(user) {
   hostResults.value = [];
 }
 
+/**
+ * ค่าที่บันทึกแล้วล่าสุด — ใช้เตือนก่อนปิดฟอร์มถ้ายังมีอะไรไม่ได้บันทึก
+ * ข้อมูลที่พัก ห้อง และกิจกรรมบันทึกแยกปุ่มกัน จึงจำแยกทีละส่วน
+ */
+let saved = { info: '', rooms: {}, experiences: {} };
+function snapshotForm() {
+  const f = form.value;
+  saved = {
+    info: JSON.stringify(stayPayload()),
+    rooms: Object.fromEntries((f.rooms || []).filter((r) => r.id).map((r) => [r.id, JSON.stringify(r)])),
+    experiences: Object.fromEntries((f.experiences || []).filter((x) => x.id).map((x) => [x.id, JSON.stringify(x)])),
+  };
+}
+function markSaved(kind, item) {
+  saved[kind][item.id] = JSON.stringify(item);
+}
+function hasUnsavedChanges() {
+  const f = form.value;
+  if (JSON.stringify(stayPayload()) !== saved.info) return true;
+  const changed = (list, kind, label) => (list || []).some((it) => (it.id
+    ? saved[kind][it.id] !== JSON.stringify(it)
+    : String(it[label] || '').trim() !== ''));
+  return changed(f.rooms, 'rooms', 'name') || changed(f.experiences, 'experiences', 'title');
+}
+
 function openCreate() {
   form.value = emptyForm();
+  snapshotForm();
   tab.value = 'info';
   showForm.value = true;
 }
@@ -742,6 +773,7 @@ function hydrate(data) {
     rooms: (data.rooms || []).map(r => ({ ...r, weekend_price: r.weekend_price ?? '', photos_raw: [...(r.photos_raw || [])] })),
     experiences: (data.experiences || []).map(x => ({ ...x, image_raw: x.image_raw || '' })),
   };
+  snapshotForm();
 }
 
 async function openEdit(id) {
@@ -755,7 +787,18 @@ async function openEdit(id) {
   }
 }
 
-function closeForm() {
+async function closeForm() {
+  if (hasUnsavedChanges()) {
+    const ok = await swal.confirm({
+      title: 'ปิดโดยไม่บันทึก?',
+      text: 'ข้อมูลที่กรอกหรือแก้ไว้และยังไม่ได้กดบันทึกจะหายไป',
+      icon: 'warning',
+      confirmText: 'ปิดเลย',
+      cancelText: 'กลับไปกรอกต่อ',
+      focusCancel: true,
+    });
+    if (!ok.isConfirmed) return;
+  }
   showForm.value = false;
   payouts.value = null;
   fetchStays();
@@ -832,6 +875,7 @@ async function saveRoom(room) {
       ? await api.put(`/admin/stay-rooms/${room.id}`, body)
       : await api.post(`/admin/stays/${form.value.id}/rooms`, body);
     room.id = res.data.data.id;
+    markSaved('rooms', room);
     toast.success(res.data.message);
   } catch (err) {
     toast.error(err.response?.data?.message || 'บันทึกห้องไม่สำเร็จ');
@@ -840,7 +884,7 @@ async function saveRoom(room) {
 
 async function deleteRoom(room) {
   if (!room.id) { form.value.rooms.splice(form.value.rooms.indexOf(room), 1); return; }
-  const ok = await swal.confirm({ title: `ลบ "${room.name}"?`, text: 'ห้องที่มีประวัติการจองจะถูกปิดการขายแทน', confirmText: 'ลบ' });
+  const ok = await swal.confirm({ title: `ลบ "${room.name}"?`, text: 'ลบถาวร ใบจองเก่ายังเก็บชื่อห้องไว้ ถ้ามีใบจองที่ยังไม่จบต้องยกเลิกก่อน', icon: 'warning', confirmText: 'ลบถาวร' });
   if (!ok.isConfirmed) return;
   try {
     const res = await api.delete(`/admin/stay-rooms/${room.id}`);
@@ -865,6 +909,7 @@ async function saveExperience(x) {
       ? await api.put(`/admin/stay-experiences/${x.id}`, body)
       : await api.post(`/admin/stays/${form.value.id}/experiences`, body);
     x.id = res.data.data.id;
+    markSaved('experiences', x);
     toast.success(res.data.message);
   } catch (err) {
     toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
@@ -938,7 +983,25 @@ async function toggleReview(review) {
 }
 
 async function confirmDelete(stay) {
-  const ok = await swal.confirm({ title: `ลบ "${stay.name}"?`, text: 'ถ้ามีประวัติการจอง ระบบจะพักการขายแทนการลบ', confirmText: 'ลบ' });
+  const count = stay.bookings_count || 0;
+  if (count && !isAdmin.value) {
+    toast.error('ที่พักนี้มีประวัติการจอง ลบได้เฉพาะแอดมิน');
+    return;
+  }
+  const lines = ['ลบถาวร กู้คืนไม่ได้ — ห้อง ปฏิทินราคา กิจกรรม แชท และรีวิวจะหายไปด้วย'];
+  if (count) lines.push(`<strong>ประวัติการจอง ${count} ใบจะถูกลบด้วย</strong> (ลูกค้าจะไม่เห็นในประวัติอีก)`);
+  if (stay.pending_payout) lines.push(`มียอดรอโอนให้เจ้าของ ${baht(stay.pending_payout)} — ลบแล้วยอดนี้จะหายจากระบบ`);
+  if (stay.open_requests_count || stay.slip_review_count || stay.upcoming_count) {
+    lines.push('มีใบจองที่ยังไม่จบ ต้องยกเลิกให้หมดก่อน ระบบจะไม่ยอมลบ');
+  }
+  const ok = await swal.confirm({
+    title: `ลบ "${stay.name}"?`,
+    html: `<p style="font-size:13px;color:#6b7280;line-height:1.7">${lines.join('<br>')}</p>`,
+    icon: 'warning',
+    confirmText: 'ลบถาวร',
+    confirmButtonColor: '#dc2626',
+    focusCancel: true,
+  });
   if (!ok.isConfirmed) return;
   try {
     const res = await api.delete(`/admin/stays/${stay.id}`);
