@@ -103,23 +103,24 @@ class StayPresenter
     }
 
     /**
-     * ช่องทางติดต่อที่พัก — แชทได้เสมอ (เจ้าของตอบจากลิงก์ลับ ทีมงานตอบแทนได้)
+     * ช่องทางติดต่อที่พัก — LINE และเบอร์ของที่พักเองโชว์บนหน้าที่พักเลย (เจ้าของสั่ง 2026-12-12)
      *
-     * เบอร์เจ้าของโชว์ก่อนจองเฉพาะที่ทีมงานเปิด public_phone ไว้ ที่เหลือปุ่มโทรไปหาทีมงาน
-     * ซึ่งช่วยประสานให้ หลังยืนยันการจองแล้วเห็นเบอร์เจ้าของเสมอ (เหมือนเดิม)
+     * ที่พักที่ไม่มี LINE = ปุ่มแชทในระบบแทน; ไม่มีเบอร์เจ้าของ = โทรหาทีมงานที่ช่วยประสานให้
+     * `$confirmed` เก็บไว้ให้ผู้เรียกเดิม ผลเหมือนกันแล้ว
      */
     public static function contact(Stay $stay, bool $confirmed = false): array
     {
-        $hostVisible = ($confirmed || $stay->public_phone) && filled($stay->host_phone);
+        $hostPhone = filled($stay->host_phone);
         $supportPhone = SiteSettings::supportPhone();
 
         return [
             'chat' => true,
-            'phone' => $hostVisible ? $stay->host_phone : ($supportPhone ?: null),
-            'phone_owner' => $hostVisible ? 'host' : 'team',
-            'phone_label' => $hostVisible ? __('โทรหาที่พัก') : __('โทรหาทีมงาน (ช่วยประสานที่พักให้)'),
-            'host_name' => $hostVisible ? $stay->host_name : null,
-            'line_id' => $hostVisible ? $stay->host_line_id : null,
+            'phone' => $hostPhone ? $stay->host_phone : ($supportPhone ?: null),
+            'phone_owner' => $hostPhone ? 'host' : 'team',
+            'phone_label' => $hostPhone ? __('โทรหาที่พัก') : __('โทรหาทีมงาน (ช่วยประสานที่พักให้)'),
+            'host_name' => $stay->host_name ?: null,
+            'line_id' => filled($stay->host_line_id) ? $stay->host_line_id : null,
+            'line_url' => $stay->hostLineUrl(),
             'support_line_url' => SiteSettings::supportLineUrl() ?: null,
             'support_hours' => SiteSettings::supportHours(),
         ];

@@ -329,19 +329,12 @@
               <input v-model="form.host_name" />
             </div>
             <div class="form-group">
-              <label>เบอร์โทร <span class="hint">(ลูกค้าเห็นหลังยืนยัน)</span></label>
+              <label>เบอร์โทร <span class="hint">(ลูกค้าเห็นบนหน้าที่พัก ปุ่ม "โทรหาที่พัก" · ว่าง = โทรหาทีมงาน)</span></label>
               <input v-model="form.host_phone" />
             </div>
             <div class="form-group">
-              <label>LINE ID</label>
-              <input v-model="form.host_line_id" />
-            </div>
-            <div class="form-group full-width">
-              <label class="check-row">
-                <input type="checkbox" v-model="form.public_phone" />
-                โชว์เบอร์/LINE เจ้าของบนหน้าที่พักก่อนจอง
-                <span class="hint">(ปิด = ปุ่มโทรบนหน้าที่พักโทรหาทีมงาน · แชทกับที่พักใช้ได้เสมอ)</span>
-              </label>
+              <label>LINE <span class="hint">(@ไอดี OA, ไอดีส่วนตัว หรือลิงก์ lin.ee — ปุ่ม "LINE ที่พัก" · ว่าง = แชทในระบบ)</span></label>
+              <input v-model="form.host_line_id" placeholder="@baandin หรือ https://lin.ee/…" />
             </div>
             <div class="form-group">
               <label>บัญชีในระบบของเจ้าของ <span class="hint">(ไม่บังคับ — ได้แจ้งเตือน)</span></label>

@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Mail\StayBookingMail;
+use App\Models\PublicHoliday;
 use App\Models\SavedStay;
 use App\Models\Setting;
-use App\Models\SmartNotification;
 use App\Models\Stay;
 use App\Models\StayBooking;
 use App\Models\StayRoomType;
@@ -120,24 +120,44 @@ class StayContactSavedRefundTest extends TestCase
 
     // ── 1. ติดต่อที่พัก ────────────────────────────────────────────────
 
-    public function test_detail_offers_team_phone_until_the_stay_opens_its_own_number(): void
+    public function test_detail_shows_the_stays_own_line_and_phone(): void
     {
         Setting::put(SiteSettings::KEY, ['support_phone' => '021234567']);
         $stay = $this->stay();
 
         $this->getJson("/api/v1/stays/{$stay->slug}")
             ->assertOk()
+            ->assertJsonPath('data.contact.phone', '0811111111')
+            ->assertJsonPath('data.contact.phone_owner', 'host')
+            ->assertJsonPath('data.contact.line_id', 'lungkham')
+            ->assertJsonPath('data.contact.line_url', 'https://line.me/ti/p/~lungkham');
+
+        // ไม่มีเบอร์/LINE ของที่พัก — โทรหาทีมงาน และใช้แชทในระบบแทน
+        $stay->update(['host_phone' => null, 'host_line_id' => null]);
+
+        $this->getJson("/api/v1/stays/{$stay->slug}")
             ->assertJsonPath('data.contact.chat', true)
             ->assertJsonPath('data.contact.phone', '021234567')
             ->assertJsonPath('data.contact.phone_owner', 'team')
-            ->assertJsonPath('data.contact.line_id', null);
+            ->assertJsonPath('data.contact.line_url', null);
+    }
 
-        $stay->update(['public_phone' => true]);
+    public function test_line_url_accepts_official_ids_personal_ids_and_links(): void
+    {
+        $stay = $this->stay();
+        $cases = [
+            '@baandin' => 'https://line.me/R/ti/p/%40baandin',
+            ' @baan din ' => 'https://line.me/R/ti/p/%40baandin',
+            'lungkham' => 'https://line.me/ti/p/~lungkham',
+            'https://lin.ee/AbC123' => 'https://lin.ee/AbC123',
+            'lin.ee/AbC123' => 'https://lin.ee/AbC123',
+            'line.me/R/ti/p/@baandin' => 'https://line.me/R/ti/p/@baandin',
+        ];
 
-        $this->getJson("/api/v1/stays/{$stay->slug}")
-            ->assertJsonPath('data.contact.phone', '0811111111')
-            ->assertJsonPath('data.contact.phone_owner', 'host')
-            ->assertJsonPath('data.contact.line_id', 'lungkham');
+        foreach ($cases as $input => $expected) {
+            $stay->host_line_id = $input;
+            $this->assertSame($expected, $stay->hostLineUrl(), $input);
+        }
     }
 
     public function test_confirmed_booking_always_shows_the_host_phone(): void
@@ -442,7 +462,7 @@ class StayContactSavedRefundTest extends TestCase
         $friday = Carbon::parse('2027-03-05 09:00', 'Asia/Bangkok');
         $this->assertSame('2027-03-16', StayPolicySchedule::refundExpectedBy($friday)->toDateString());
 
-        \App\Models\PublicHoliday::create(['date' => '2027-03-15', 'name' => 'ทดสอบ', 'source' => 'manual', 'is_active' => true]);
+        PublicHoliday::create(['date' => '2027-03-15', 'name' => 'ทดสอบ', 'source' => 'manual', 'is_active' => true]);
         $this->assertSame('2027-03-17', StayPolicySchedule::refundExpectedBy($friday)->toDateString());
     }
 

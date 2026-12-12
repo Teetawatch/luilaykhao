@@ -170,4 +170,30 @@ class Stay extends Model
     {
         return $this->host_token ? url('/host/'.$this->host_token) : null;
     }
+
+    /**
+     * ลิงก์เปิดแชท LINE ของที่พักจาก host_line_id ที่แอดมินกรอก
+     * รับได้ทั้ง "@ไอดี OA", ไอดีส่วนตัว และลิงก์ (line.me / lin.ee)
+     */
+    public function hostLineUrl(): ?string
+    {
+        $id = trim((string) $this->host_line_id);
+        if ($id === '') {
+            return null;
+        }
+
+        if (preg_match('~^https?://~i', $id)) {
+            return $id;
+        }
+
+        if (preg_match('~^(line\.me|lin\.ee)/~i', $id)) {
+            return 'https://'.$id;
+        }
+
+        $id = preg_replace('/\s+/', '', $id);
+
+        return str_starts_with($id, '@')
+            ? 'https://line.me/R/ti/p/'.rawurlencode($id)
+            : 'https://line.me/ti/p/~'.rawurlencode($id);
+    }
 }

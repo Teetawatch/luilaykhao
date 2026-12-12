@@ -138,7 +138,8 @@ class StayBookingTest extends TestCase
         $detail = $this->getJson("/api/v1/stays/{$active->slug}")->assertOk();
         $body = json_encode($detail->json());
         $this->assertStringNotContainsString($active->host_token, $body);
-        $this->assertStringNotContainsString('0811111111', $body);
+        // เบอร์ที่พักโชว์ในการ์ดติดต่อตั้งแต่ก่อนจอง (เจ้าของสั่ง 2026-12-12) — ลิงก์ลับเจ้าของยังซ่อน
+        $this->assertSame('0811111111', $detail->json('data.contact.phone'));
         $this->assertNotEmpty($detail->json('data.cancellation_policy.lines'));
     }
 
