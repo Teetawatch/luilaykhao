@@ -62,6 +62,8 @@ return [
         'stay_payment_rejected',
         'stay_booking_cancelled',
         'stay_refunded',
+        // เจ้าของ/ทีมงานย้ายห้องบนผัง — แขกต้องรู้ว่าห้องที่ต้องไปคือห้องไหน
+        'stay_rooms_moved',
         'stay_host_new_request',
         'stay_host_new_booking',
         'stay_host_cancelled',

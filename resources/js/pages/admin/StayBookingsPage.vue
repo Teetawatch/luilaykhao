@@ -43,7 +43,7 @@
           <tbody>
             <tr v-for="b in rows" :key="b.ref" class="clickable" @click="open(b.ref)">
               <td><strong>{{ b.ref }}</strong><div class="muted-sub">{{ shortDate(b.created_at) }}</div></td>
-              <td>{{ b.stay?.name }}<div class="muted-sub">{{ b.room_name }} × {{ b.units }}</div></td>
+              <td>{{ b.stay?.name }}<div class="muted-sub">{{ b.room_name }} × {{ b.units }}<template v-if="b.rooms?.length"> · {{ b.rooms.map(r => r.name).join(', ') }}</template></div></td>
               <td>{{ shortDate(b.check_in) }} – {{ shortDate(b.check_out) }}<div class="muted-sub">{{ b.nights }} คืน · {{ b.guests }} คน</div></td>
               <td>{{ b.guest_name }}<div class="muted-sub">{{ b.guest_phone }}</div></td>
               <td>
@@ -88,6 +88,20 @@
               <a v-if="detail.stay?.slug" :href="'/stays/' + encodeURIComponent(detail.stay.slug)" target="_blank" class="inline-link">หน้าที่พัก ↗</a>
               <button v-if="detail.host_url" type="button" class="inline-link" @click="copy(detail.host_url)">คัดลอกลิงก์เจ้าของ</button>
             </strong>
+            <template v-if="detail.rooms?.length">
+              <span>ห้องบนผัง</span>
+              <strong>
+                {{ detail.rooms.map(r => r.name).join(', ') || '— ยังไม่ได้ระบุห้อง' }}
+                <button v-if="canMoveRooms && !moveOpen" type="button" class="inline-link" @click="moveOpen = true">ย้ายห้อง</button>
+                <StayMoveRoomsPanel
+                  v-if="moveOpen"
+                  :units="detail.units"
+                  :load="loadRoomOptions"
+                  :move="moveRooms"
+                  @close="moveOpen = false"
+                  @moved="onMoved" />
+              </strong>
+            </template>
             <span>วันที่</span><strong>{{ shortDate(detail.check_in) }} – {{ shortDate(detail.check_out) }} ({{ detail.nights }} คืน) · {{ detail.guests }} คน</strong>
             <span>แขก</span><strong>{{ detail.guest_name }} · <a :href="'tel:' + detail.guest_phone" class="inline-link">{{ detail.guest_phone }}</a><template v-if="detail.guest_email"> · {{ detail.guest_email }}</template></strong>
             <span>บัญชี</span><strong>{{ detail.user?.name || '—' }} <template v-if="detail.user">({{ detail.user.phone || detail.user.email }})</template></strong>
@@ -205,6 +219,7 @@ import Swal from 'sweetalert2';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import StayThreadPanel from '../../components/stays/StayThreadPanel.vue';
+import StayMoveRoomsPanel from '../../components/stays/StayMoveRoomsPanel.vue';
 import { useAuthStore } from '../../stores/auth';
 
 const FILTERS = [
@@ -372,7 +387,30 @@ async function fetchPage(page = 1) {
   }
 }
 
+// ── ย้ายห้องบนผัง ──────────────────────────────────────────────────
+const moveOpen = ref(false);
+const canMoveRooms = computed(() => !!detail.value?.rooms?.length
+  && ['requested', 'awaiting_payment', 'payment_review', 'confirmed'].includes(detail.value.status));
+
+async function loadRoomOptions() {
+  const res = await api.get(`/admin/stay-bookings/${detail.value.ref}/room-options`);
+  return res.data.data;
+}
+
+async function moveRooms(roomIds) {
+  const res = await api.post(`/admin/stay-bookings/${detail.value.ref}/move-rooms`, { room_ids: roomIds });
+  return res.data;
+}
+
+function onMoved(result) {
+  detail.value = result.data;
+  moveOpen.value = false;
+  toast.success(result.message);
+  fetchPage(meta.value.current_page);
+}
+
 async function open(ref) {
+  moveOpen.value = false;
   try {
     const res = await api.get(`/admin/stay-bookings/${ref}`);
     detail.value = res.data.data;

@@ -47,6 +47,12 @@ class StayRoomType extends Model
         return $this->hasMany(StayRoomNight::class, 'room_type_id');
     }
 
+    /** ห้องจริงบนผัง — มีอย่างน้อยหนึ่งห้องที่เปิดขาย = ลูกค้าเลือกห้องเองได้ */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(StayRoom::class, 'room_type_id')->orderBy('sort_order')->orderBy('id');
+    }
+
     /** @return array<int, string> */
     public function photoUrls(): array
     {

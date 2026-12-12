@@ -87,6 +87,8 @@ class StayPresenter
             'license_no' => $stay->license_no,
             'cancellation_policy' => self::policy($stay->cancellation_policy),
             'room_types' => $stay->roomTypes->where('is_active', true)->map(fn (StayRoomType $r) => self::room($r))->values()->all(),
+            // ผังห้องจากมุมสูง — null = ไม่มีผัง ลูกค้าเลือกแค่แบบห้อง (ดู StayRoomMapService)
+            'room_map' => app(StayRoomMapService::class)->present($stay),
             'experiences' => $stay->experiences->where('is_active', true)->map(fn (StayExperience $e) => self::experience($e))->values()->all(),
             'trips' => $stay->trips->where('status', 'active')->map(fn ($t) => [
                 'id' => $t->id,
@@ -423,6 +425,8 @@ class StayPresenter
             'check_out' => $b->check_out?->toDateString(),
             'nights' => (int) $b->nights,
             'units' => (int) $b->units,
+            // ห้องจริงที่ใบนี้ถือ (ที่พักที่มีผังห้อง) — ว่าง = ไม่ได้ระบุห้อง
+            'rooms' => self::bookingRooms($b),
             'guests' => (int) $b->guests,
             'guest_name' => $b->guest_name,
             'guest_phone' => $b->guest_phone,
@@ -430,6 +434,19 @@ class StayPresenter
             'total_amount' => (float) $b->total_amount,
             'created_at' => $b->created_at?->toISOString(),
         ];
+    }
+
+    /**
+     * @return array<int, array{id: int|null, name: string}>
+     */
+    public static function bookingRooms(StayBooking $b): array
+    {
+        $foreign = ContentLocale::active();
+
+        return $b->bookingRooms->map(fn ($row) => [
+            'id' => $row->stay_room_id,
+            'name' => $foreign && $row->room ? (string) $row->room->tr('name', $row->room_label) : $row->room_label,
+        ])->values()->all();
     }
 
     /**

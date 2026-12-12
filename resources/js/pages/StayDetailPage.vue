@@ -148,6 +148,21 @@
                 <span class="material-symbols-rounded icon-16">edit</span>
               </button>
             </div>
+            <!-- ผังห้องจากมุมสูง — แตะห้องเพื่อเลือกแบบเลือกที่นั่งในรถ -->
+            <div v-if="stay.room_map" class="map-block mt-4" data-testid="stay-room-map">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p class="sub-title">{{ $t('ผังห้องพัก') }}</p>
+                <p class="text-[13px] text-[var(--color-text-muted)]">{{ availability ? $t('แตะห้องที่ว่างเพื่อเลือก เลือกได้หลายห้องในแบบเดียวกัน') : $t('เลือกวันก่อน แล้วแตะห้องที่อยากพักบนผัง') }}</p>
+              </div>
+              <StayRoomMap class="mt-3" :map="stay.room_map" :statuses="mapStatuses" :selected="selectedRoomIds" :types="stay.room_types" @toggle="onMapRoom" />
+              <p v-if="selectedMapRooms.length" class="map-picked mt-3">
+                <span class="material-symbols-rounded icon-18">bed</span>
+                <span>
+                  <strong>{{ selectedMapRooms.map(r => r.name).join(', ') }}</strong> · {{ picked?.name }}
+                  <span v-for="r in selectedMapRooms.filter(x => x.note)" :key="r.id" class="block text-[13px] text-[var(--color-text-muted)]">{{ r.name }}: {{ r.note }}</span>
+                </span>
+              </p>
+            </div>
             <div class="mt-4 grid gap-3">
               <article v-for="room in roomRows" :key="room.id" class="room" :class="{ 'room--picked': picked?.id === room.id, 'room--full': availability && room.available_units < room.units_needed }">
                 <button v-if="room.photos[0]" type="button" class="room__img" @click="openRoomPhotos(room)">
@@ -354,10 +369,12 @@
               <div class="mt-5 border-t border-[var(--color-sand-dark)] pt-4">
                 <div class="flex items-center justify-between gap-2">
                   <p class="font-semibold text-[var(--color-text-dark)]">{{ picked.name }}</p>
-                  <select v-model.number="units" @change="refreshQuote" class="rounded-lg border border-[var(--color-sand-dark)] bg-white px-2 py-1 text-[13px]" :aria-label="$t('{n} ห้อง', { n: units })">
+                  <button v-if="pickedUsesMap" type="button" class="text-link text-[13px]" @click="jump('rooms')">{{ $t('เปลี่ยนห้องบนผัง') }}</button>
+                  <select v-else v-model.number="units" @change="refreshQuote" class="rounded-lg border border-[var(--color-sand-dark)] bg-white px-2 py-1 text-[13px]" :aria-label="$t('{n} ห้อง', { n: units })">
                     <option v-for="n in unitOptions" :key="n" :value="n">{{ $t('{n} ห้อง', { n }) }}</option>
                   </select>
                 </div>
+                <p v-if="pickedUsesMap && selectedMapRooms.length" class="mt-1 text-[13.5px] text-[var(--color-text-mid)]">{{ $t('ห้อง {rooms}', { rooms: selectedMapRooms.map(r => r.name).join(', ') }) }}</p>
                 <div v-if="quote" class="mt-3 space-y-1.5 text-[14px]">
                   <div class="row"><span>{{ $t('ค่าห้อง {nights} คืน × {units} ห้อง', { nights: quote.nights, units }) }}</span><span>฿{{ money(quote.room_amount) }}</span></div>
                   <div v-if="quote.extra_guest_amount" class="row"><span>{{ $t('คนเพิ่ม {extra_guests} คน', { extra_guests: quote.extra_guests }) }}</span><span>฿{{ money(quote.extra_guest_amount) }}</span></div>
@@ -430,6 +447,7 @@ import StayContactCard from '../components/stays/StayContactCard.vue';
 import StayDateRangePicker from '../components/stays/StayDateRangePicker.vue';
 import StayPolicyTimeline from '../components/stays/StayPolicyTimeline.vue';
 import StaySaveButton from '../components/stays/StaySaveButton.vue';
+import StayRoomMap from '../components/stays/StayRoomMap.vue';
 import { useSavedStaysStore } from '../stores/savedStays';
 
 const route = useRoute();
@@ -449,6 +467,8 @@ const availability = ref(null);
 const availError = ref('');
 const picked = ref(null);
 const units = ref(1);
+// ห้องที่แตะเลือกบนผัง (ที่พักที่มีผังห้อง) — ห้องแบบเดียวกันทั้งหมด
+const selectedRoomIds = ref([]);
 const chosenExperiences = ref([]);
 const quote = ref(null);
 const quoteError = ref('');
@@ -620,12 +640,58 @@ const unitOptions = computed(() => {
   return Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
 });
 
+// ── ผังห้อง ──────────────────────────────────────────────────────
+const mapRooms = computed(() => stay.value?.room_map?.rooms || []);
+const typeUsesMap = (typeId) => mapRooms.value.some(r => r.room_type_id === typeId);
+const pickedUsesMap = computed(() => !!picked.value && typeUsesMap(picked.value.id));
+const mapStatuses = computed(() => {
+  if (!availability.value) return null;
+  return Object.fromEntries((availability.value.room_statuses || []).map(r => [r.id, r.status]));
+});
+const selectedMapRooms = computed(() => selectedRoomIds.value.map(id => mapRooms.value.find(r => r.id === id)).filter(Boolean));
+
+/** ห้องว่างของแบบนี้ตามลำดับบนผัง — กด "เลือกห้องนี้" จากการ์ดแล้วระบบเลือกห้องให้ก่อน แตะเปลี่ยนได้ */
+function freeMapRoomIds(typeId) {
+  return mapRooms.value
+    .filter(r => r.room_type_id === typeId && (mapStatuses.value?.[r.id] || 'free') === 'free')
+    .map(r => r.id);
+}
+
+function onMapRoom(mapRoom) {
+  if (!availability.value) {
+    openDates();
+    return;
+  }
+  if ((mapStatuses.value?.[mapRoom.id] || 'free') !== 'free') return;
+  const type = availability.value.rooms.find(r => r.id === mapRoom.room_type_id);
+  if (!type) return;
+
+  if (picked.value?.id !== type.id) {
+    // แตะห้องของอีกแบบ = เปลี่ยนไปแบบนั้น (ใบจองหนึ่งใบเป็นห้องแบบเดียวกัน)
+    picked.value = type;
+    selectedRoomIds.value = [mapRoom.id];
+  } else if (selectedRoomIds.value.includes(mapRoom.id)) {
+    selectedRoomIds.value = selectedRoomIds.value.filter(id => id !== mapRoom.id);
+    if (!selectedRoomIds.value.length) {
+      picked.value = null;
+      quote.value = null;
+      quoteError.value = '';
+      return;
+    }
+  } else if (selectedRoomIds.value.length < 10) {
+    selectedRoomIds.value = [...selectedRoomIds.value, mapRoom.id];
+  }
+  units.value = selectedRoomIds.value.length;
+  refreshQuote();
+}
+
 function money(n) {
   return Math.round(Number(n || 0)).toLocaleString(DATE_LOCALE);
 }
 
 async function onDates() {
   picked.value = null;
+  selectedRoomIds.value = [];
   quote.value = null;
   availError.value = '';
   if (!checkIn.value || !checkOut.value) { availability.value = null; return; }
@@ -644,6 +710,12 @@ async function onDates() {
 function pick(room) {
   picked.value = room;
   units.value = room.units_needed || 1;
+  if (typeUsesMap(room.id)) {
+    selectedRoomIds.value = freeMapRoomIds(room.id).slice(0, units.value);
+    units.value = Math.max(1, selectedRoomIds.value.length);
+  } else {
+    selectedRoomIds.value = [];
+  }
   refreshQuote();
 }
 
@@ -662,6 +734,7 @@ async function refreshQuote() {
 function bookingBody() {
   return {
     room_type_id: picked.value.id,
+    room_ids: pickedUsesMap.value ? selectedRoomIds.value : undefined,
     check_in: checkIn.value,
     check_out: checkOut.value,
     units: units.value,
@@ -862,4 +935,7 @@ watch(() => route.params.slug, (slug) => slug && load(slug), { immediate: true }
   .room { flex-direction: column; gap: 1rem; }
   .room__img { width: 100%; }
 }
+.map-block { padding-bottom: 1.25rem; border-bottom: 1px solid var(--color-sand-dark); }
+.map-picked { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.7rem 0.85rem; border-radius: 14px; background: var(--color-sand); font-size: 14.5px; color: var(--color-text-dark); }
+.map-picked > .material-symbols-rounded { color: var(--color-accent); margin-top: 1px; }
 </style>

@@ -290,6 +290,9 @@ Route::prefix('v1')->group(function () {
         Route::post('nights', [StayHostController::class, 'setNights']);
         Route::post('bookings/{ref}/approve', [StayHostController::class, 'approve']);
         Route::post('bookings/{ref}/decline', [StayHostController::class, 'decline']);
+        // ย้ายแขกไปห้องอื่นบนผัง (แบบห้องเดียวกัน)
+        Route::get('bookings/{ref}/room-options', [StayHostController::class, 'roomOptions']);
+        Route::post('bookings/{ref}/move-rooms', [StayHostController::class, 'moveRooms']);
         Route::post('reviews/{review}/reply', [StayHostController::class, 'replyReview'])->whereNumber('review');
         Route::get('threads', [StayHostController::class, 'threads']);
         Route::get('threads/{thread}', [StayHostController::class, 'thread'])->whereNumber('thread');
@@ -1430,6 +1433,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('stays/{id}', [AdminStayController::class, 'destroy'])->whereNumber('id');
         Route::post('stays/{id}/host-token', [AdminStayController::class, 'regenerateHostToken'])->whereNumber('id');
         Route::post('stays/{id}/rooms', [AdminStayController::class, 'storeRoom'])->whereNumber('id');
+        // ผังห้องจากมุมสูง — บันทึกทั้งผังในครั้งเดียว (StayRoomMapService::saveMap)
+        Route::put('stays/{id}/room-map', [AdminStayController::class, 'saveRoomMap'])->whereNumber('id');
         Route::put('stay-rooms/{room}', [AdminStayController::class, 'updateRoom'])->whereNumber('room');
         Route::delete('stay-rooms/{room}', [AdminStayController::class, 'destroyRoom'])->whereNumber('room');
         Route::post('stays/{id}/experiences', [AdminStayController::class, 'storeExperience'])->whereNumber('id');
@@ -1448,11 +1453,12 @@ Route::prefix('v1')->group(function () {
         Route::get('stay-threads/{thread}', [AdminStayController::class, 'thread'])->whereNumber('thread');
         Route::post('stay-threads/{thread}/messages', [AdminStayController::class, 'threadReply'])->whereNumber('thread')->middleware('throttle:chat');
         Route::get('stay-bookings/{ref}', [AdminStayController::class, 'showBooking']);
+        Route::get('stay-bookings/{ref}/room-options', [AdminStayController::class, 'roomOptions']);
         Route::put('stay-bookings/{ref}/note', [AdminStayController::class, 'bookingNote']);
         // ลบประวัติใบจองถาวร — แอดมินเท่านั้น (ใบที่ยังไม่จบต้องยกเลิกก่อน)
         Route::delete('stay-bookings/{ref}', [AdminStayController::class, 'destroyBooking'])->middleware('role:admin');
         Route::post('stay-bookings/{ref}/{action}', [AdminStayController::class, 'bookingAction'])
-            ->whereIn('action', ['approve', 'decline', 'confirm-payment', 'reject-slip', 'cancel', 'refunded']);
+            ->whereIn('action', ['approve', 'decline', 'confirm-payment', 'reject-slip', 'cancel', 'refunded', 'move-rooms']);
         Route::get('payments/{ref}/qr/{payment}', [AdminPaymentController::class, 'qrStatus']);
 
         // Drivers (ทะเบียนคนขับ)

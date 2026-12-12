@@ -19,7 +19,7 @@ class Stay extends Model
     use HasContentTranslations;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['name', 'community_name', 'province', 'district', 'summary', 'description', 'community_story', 'highlights', 'house_rules'];
+    protected array $translatableContent = ['name', 'community_name', 'province', 'district', 'summary', 'description', 'community_story', 'highlights', 'house_rules', 'room_map'];
 
     public const TYPES = [
         'homestay' => 'โฮมสเตย์',
@@ -50,7 +50,7 @@ class Stay extends Model
         'name', 'slug', 'type', 'community_name', 'province', 'district', 'address',
         'latitude', 'longitude', 'map_url', 'summary', 'description', 'community_story',
         'highlights', 'amenities', 'house_rules', 'check_in_time', 'check_out_time',
-        'cover_image', 'gallery', 'booking_mode', 'cancellation_policy', 'commission_percent',
+        'cover_image', 'gallery', 'room_map', 'booking_mode', 'cancellation_policy', 'commission_percent',
         'host_user_id', 'host_name', 'host_phone', 'host_line_id', 'public_phone', 'host_token',
         'license_type', 'license_no', 'payout_account', 'status', 'sort_order',
         'rating_avg', 'rating_count', 'admin_note',
@@ -66,6 +66,7 @@ class Stay extends Model
             'highlights' => 'array',
             'amenities' => 'array',
             'gallery' => 'array',
+            'room_map' => 'array',
             'commission_percent' => 'decimal:2',
             'payout_account' => 'encrypted:array',
             'sort_order' => 'integer',
@@ -84,6 +85,12 @@ class Stay extends Model
     public function roomTypes(): HasMany
     {
         return $this->hasMany(StayRoomType::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** ห้องจริงบนผังทุกแบบห้อง (StayRoomMapService) */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(StayRoom::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function experiences(): HasMany
@@ -153,6 +160,27 @@ class Stay extends Model
         return collect($this->gallery ?? [])
             ->map(fn ($path) => MediaDisk::url(is_array($path) ? ($path['url'] ?? null) : $path))
             ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * ส่งไปแปลเฉพาะชื่อจุดสังเกตบนผังห้อง (ทางเข้า ห้องน้ำรวม …) ไม่ใช่ทั้ง JSON ที่มี path รูป
+     */
+    public function translationSource(string $field): mixed
+    {
+        if ($field === 'room_map') {
+            return self::roomMapLabels($this->room_map);
+        }
+
+        return $this->getAttribute($field);
+    }
+
+    /** @return list<string> ชื่อจุดสังเกตที่แอดมินพิมพ์เอง เรียงตามลำดับบนผัง */
+    public static function roomMapLabels(?array $map): array
+    {
+        return collect($map['landmarks'] ?? [])
+            ->map(fn ($l) => trim((string) ($l['label'] ?? '')))
             ->values()
             ->all();
     }

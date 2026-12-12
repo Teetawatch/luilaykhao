@@ -3456,5 +3456,15 @@
   "เลือกวันเพื่อดูราคา": "Select dates for prices",
   "เลือกห้อง": "Choose a room",
   "ไปจอง": "Book",
-  "กฎของที่พัก": "House rules"
+  "กฎของที่พัก": "House rules",
+  "ผังห้องพักจากมุมสูง": "Bird’s-eye room map",
+  "ที่คุณเลือก": "Your pick",
+  "ไม่ว่าง": "Not available",
+  "มีคนจองแล้ว": "Already booked",
+  "ปิดในวันที่เลือก": "Closed on your dates",
+  "ผังห้องพัก": "Room map",
+  "แตะห้องที่ว่างเพื่อเลือก เลือกได้หลายห้องในแบบเดียวกัน": "Tap a free room to pick it — you can pick several rooms of the same type",
+  "เลือกวันก่อน แล้วแตะห้องที่อยากพักบนผัง": "Pick your dates first, then tap the room you want on the map",
+  "เปลี่ยนห้องบนผัง": "Change room on the map",
+  "ห้อง {rooms}": "Room {rooms}"
 }

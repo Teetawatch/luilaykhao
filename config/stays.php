@@ -64,4 +64,24 @@ return [
         'pickup' => ['รับส่งจากจุดนัด', 'airport_shuttle'],
         'electricity_limited' => ['ไฟฟ้าจำกัดเวลา', 'power_off'],
     ],
+
+    // จุดสังเกตบนผังห้อง (คีย์ => [ป้ายตั้งต้น, ไอคอน Material Symbols]) — แอปแปลงคีย์เป็นไอคอนเอง
+    // เพิ่มคีย์ใหม่ต้องเพิ่มใน luilaykhao-app lib/screens/stay_room_map.dart ด้วย
+    'map_landmarks' => [
+        'entrance' => ['ทางเข้า', 'door_front'],
+        'reception' => ['จุดต้อนรับ', 'concierge'],
+        'parking' => ['ลานจอดรถ', 'local_parking'],
+        'toilet' => ['ห้องน้ำรวม', 'wc'],
+        'shower' => ['ห้องอาบน้ำ', 'shower'],
+        'kitchen' => ['ครัว', 'soup_kitchen'],
+        'dining' => ['ลานกินข้าว', 'restaurant'],
+        'campfire' => ['ลานรอบกองไฟ', 'local_fire_department'],
+        'river' => ['ลำธาร', 'water'],
+        'tree' => ['ต้นไม้ใหญ่', 'park'],
+        'viewpoint' => ['จุดชมวิว', 'landscape'],
+        'info' => ['จุดสังเกต', 'location_on'],
+    ],
+
+    // ห้องบนผังได้ไม่เกินนี้ต่อที่พัก — ผังใหญ่กว่านี้อ่านไม่ออกบนมือถืออยู่แล้ว
+    'map_max_rooms' => 80,
 ];

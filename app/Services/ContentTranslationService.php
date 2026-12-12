@@ -17,6 +17,7 @@ use App\Models\Stay;
 use App\Models\StayExperience;
 use App\Models\TransferService;
 use App\Models\VanHirePackage;
+use App\Models\StayRoom;
 use App\Models\StayRoomType;
 use App\Models\Trip;
 use App\Models\TripSchedule;
@@ -68,6 +69,8 @@ class ContentTranslationService
         'place' => Place::class,
         'stay' => Stay::class,
         'stay-room' => StayRoomType::class,
+        // ห้องจริงบนผังที่พัก (ชื่อห้อง + หมายเหตุ) — คนละอย่างกับ stay-room ที่เป็นแบบห้อง
+        'stay-room-unit' => StayRoom::class,
         'stay-experience' => StayExperience::class,
         'transfer-service' => TransferService::class,
         'van-hire-package' => VanHirePackage::class,

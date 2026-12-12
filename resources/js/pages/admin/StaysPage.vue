@@ -417,7 +417,10 @@
           <div v-for="room in form.rooms" :key="room.id" class="sub-card" :class="{ 'sub-card--off': !room.is_active }">
             <div class="form-grid">
               <div class="form-group full-width"><label>ชื่อห้อง</label><input v-model="room.name" /></div>
-              <div class="form-group"><label>จำนวนห้อง</label><input v-model.number="room.units" type="number" min="1" /></div>
+              <div class="form-group">
+                <label>จำนวนห้อง <span v-if="room.map_rooms_count" class="hint">(นับจากผังห้อง)</span></label>
+                <input v-model.number="room.units" type="number" min="1" :disabled="room.map_rooms_count > 0" :title="room.map_rooms_count ? 'แก้จำนวนห้องที่แท็บผังห้อง' : null" />
+              </div>
               <div class="form-group"><label>ราคาต่อคืน (บาท)</label><input v-model.number="room.price_per_night" type="number" min="0" /></div>
               <div class="form-group"><label>ราคาคืนศุกร์/เสาร์ <span class="hint">(ว่าง = เท่าวันธรรมดา)</span></label><input v-model="room.weekend_price" type="number" min="0" /></div>
               <div class="form-group"><label>คนที่รวมในราคา</label><input v-model.number="room.base_guests" type="number" min="1" /></div>
@@ -480,6 +483,16 @@
           <button type="button" class="btn-secondary" @click="addExperience">
             <span class="material-symbols-rounded">add</span> เพิ่มกิจกรรม
           </button>
+        </div>
+
+        <!-- ── ผังห้องจากมุมสูง ── -->
+        <div v-else-if="tab === 'map'" class="modal-body">
+          <AdminStayRoomMapEditor
+            ref="mapEditor"
+            :stay-id="form.id"
+            :room-types="form.rooms.filter(r => r.id).map(r => ({ id: r.id, name: r.name }))"
+            :initial="form.room_map"
+            @saved="onMapSaved" />
         </div>
 
         <!-- ── ปฏิทิน ── -->
@@ -565,12 +578,14 @@ import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { uploadMedia } from '../../lib/mediaUpload';
 import StayCalendarEditor from '../../components/StayCalendarEditor.vue';
+import AdminStayRoomMapEditor from '../../components/AdminStayRoomMapEditor.vue';
 import { useAuthStore } from '../../stores/auth';
 
 const STATUS_LABEL = { draft: 'ฉบับร่าง', active: 'เปิดขาย', paused: 'พักการขาย' };
 const TABS = [
   { key: 'info', label: 'ข้อมูล', icon: 'info' },
   { key: 'rooms', label: 'ห้อง', icon: 'bed' },
+  { key: 'map', label: 'ผังห้อง', icon: 'map' },
   { key: 'experiences', label: 'กิจกรรมชุมชน', icon: 'diversity_3' },
   { key: 'calendar', label: 'ปฏิทินห้องว่าง', icon: 'calendar_month' },
   { key: 'money', label: 'โอนเงิน & รีวิว', icon: 'payments' },
@@ -781,6 +796,7 @@ async function openEdit(id) {
 }
 
 async function closeForm() {
+  if (!(await confirmLeaveMap())) return;
   if (hasUnsavedChanges()) {
     const ok = await swal.confirm({
       title: 'ปิดโดยไม่บันทึก?',
@@ -797,7 +813,34 @@ async function closeForm() {
   fetchStays();
 }
 
+// ตัวแก้ผังห้อง — ถามก่อนออกจากแท็บถ้ายังไม่ได้บันทึกผัง (ออกแล้วของที่ลากไว้หาย)
+const mapEditor = ref(null);
+async function confirmLeaveMap() {
+  if (tab.value !== 'map' || !mapEditor.value?.isDirty?.()) return true;
+  const ok = await swal.confirm({
+    title: 'ยังไม่ได้บันทึกผังห้อง',
+    text: 'ห้องที่ลากหรือแก้ไว้จะหายไป',
+    icon: 'warning',
+    confirmText: 'ออกโดยไม่บันทึก',
+    cancelText: 'กลับไปแก้ผัง',
+    focusCancel: true,
+  });
+  return ok.isConfirmed;
+}
+
+function onMapSaved(data) {
+  form.value.room_map = data.room_map;
+  (data.rooms || []).forEach((r) => {
+    const row = form.value.rooms.find((x) => x.id === r.id);
+    if (!row) return;
+    row.units = r.units;
+    row.map_rooms_count = r.map_rooms_count;
+    markSaved('rooms', row);
+  });
+}
+
 async function switchTab(key) {
+  if (key !== tab.value && !(await confirmLeaveMap())) return;
   tab.value = key;
   if (key === 'money') await loadPayouts();
 }

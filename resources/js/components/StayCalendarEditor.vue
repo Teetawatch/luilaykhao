@@ -21,7 +21,7 @@
     <p v-else-if="!room" class="cal-hint">ยังไม่มีห้อง — เพิ่มห้องก่อนแล้วค่อยจัดปฏิทิน</p>
 
     <template v-else>
-      <p class="cal-hint">แตะวันแรกแล้วแตะวันสุดท้ายเพื่อเลือกช่วง · ตัวเลขใหญ่ = ห้องว่างจาก {{ room.units }} ห้อง</p>
+      <p class="cal-hint">แตะวันแรกแล้วแตะวันสุดท้ายเพื่อเลือกช่วง · ตัวเลขใหญ่ = ห้องว่างจาก {{ room.units }} ห้อง<template v-if="mapRooms.length"> · ห้องแบบนี้มีผังห้อง ปิดได้ทีละห้อง</template></p>
       <div class="cal-grid">
         <span v-for="d in WEEKDAYS" :key="d" class="cal-wd">{{ d }}</span>
         <span v-for="n in leading" :key="'b' + n"></span>
@@ -38,8 +38,19 @@
         <p class="cal-sel">
           {{ rangeLabel }}
         </p>
-        <div class="cal-actions">
-          <label>
+        <!-- แบบห้องที่มีผัง — ปิดเป็นรายห้อง ลูกค้าจะเห็นห้องนั้นเป็นสีเทาบนผัง -->
+        <div v-if="mapRooms.length" class="cal-units">
+          <p class="cal-units-label">ห้องที่ปิดในช่วงนี้ <span>(แตะเพื่อปิด/เปิด · ห้องที่มีแขกปิดไม่ได้)</span></p>
+          <div class="cal-units-list">
+            <button v-for="u in mapRooms" :key="u.id" type="button" class="cal-unit"
+              :class="{ on: closedRoomIds.includes(u.id), busy: bookedInRange.includes(u.id) }"
+              :disabled="bookedInRange.includes(u.id)" @click="toggleUnit(u.id)">
+              <span class="material-symbols-rounded">{{ closedRoomIds.includes(u.id) ? 'block' : bookedInRange.includes(u.id) ? 'person' : 'check' }}</span>{{ u.name }}
+            </button>
+          </div>
+        </div>
+        <div class="cal-actions" :class="{ 'cal-actions--one': mapRooms.length }">
+          <label v-if="!mapRooms.length">
             ปิดห้อง (จาก {{ room.units }})
             <input v-model.number="closedUnits" type="number" min="0" :max="room.units" />
           </label>
@@ -50,7 +61,7 @@
         </div>
         <div class="cal-buttons">
           <button type="button" class="cal-btn ghost" @click="clearSel">ยกเลิก</button>
-          <button type="button" class="cal-btn ghost" @click="apply({ closed_units: 0, clear_price: true })">เปิดทุกห้อง + ราคาปกติ</button>
+          <button type="button" class="cal-btn ghost" @click="apply(mapRooms.length ? { closed_room_ids: [], clear_price: true } : { closed_units: 0, clear_price: true })">เปิดทุกห้อง + ราคาปกติ</button>
           <button type="button" class="cal-btn" :disabled="saving" @click="applyForm">บันทึก</button>
         </div>
         <p v-if="message" class="cal-hint" :class="{ err: error }">{{ message }}</p>
@@ -89,6 +100,22 @@ const message = ref('');
 const error = ref(false);
 
 const room = computed(() => data.value?.rooms?.find(r => r.room_type_id === roomId.value) || null);
+// ห้องจริงบนผังของแบบห้องนี้ (ว่าง = ปิดเป็นจำนวนห้องแบบเดิม)
+const mapRooms = computed(() => room.value?.map_rooms || []);
+const closedRoomIds = ref([]);
+// ห้องที่มีแขกในคืนใดคืนหนึ่งของช่วงที่เลือก — ปิดไม่ได้
+const bookedInRange = computed(() => {
+  if (!range.value || !room.value) return [];
+  return [...new Set(room.value.days
+    .filter(d => d.date >= range.value[0] && d.date <= range.value[1])
+    .flatMap(d => d.booked_rooms || []))];
+});
+
+function toggleUnit(id) {
+  closedRoomIds.value = closedRoomIds.value.includes(id)
+    ? closedRoomIds.value.filter(x => x !== id)
+    : [...closedRoomIds.value, id];
+}
 
 const monthLabel = computed(() => {
   const [y, m] = month.value.split('-').map(Number);
@@ -134,6 +161,7 @@ function pick(date) {
   }
   const first = room.value.days.find(d => d.date === (range.value?.[0] || date));
   closedUnits.value = first?.closed ?? 0;
+  closedRoomIds.value = [...(first?.closed_rooms || [])];
   price.value = first?.price_override ?? '';
 }
 
@@ -164,7 +192,9 @@ function shift(delta) {
 }
 
 function applyForm() {
-  const body = { closed_units: Number(closedUnits.value || 0) };
+  const body = mapRooms.value.length
+    ? { closed_room_ids: closedRoomIds.value }
+    : { closed_units: Number(closedUnits.value || 0) };
   if (price.value !== '' && price.value !== null) body.price = Number(price.value);
   apply(body);
 }
@@ -220,4 +250,15 @@ onMounted(fetchMonth);
 .cal-btn { padding: 8px 14px; border-radius: 10px; border: 0; background: var(--color-accent); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
 .cal-btn.ghost { background: #f3f4f6; color: #374151; }
 .cal-btn:disabled { opacity: .5; }
+.cal-actions--one { grid-template-columns: 1fr; }
+.cal-units { display: grid; gap: 6px; }
+.cal-units-label { margin: 0; font-size: 12px; font-weight: 700; color: #374151; }
+.cal-units-label span { font-weight: 400; color: #9ca3af; }
+.cal-units-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.cal-unit { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; font-size: 13px; font-weight: 700; color: #1f2937; cursor: pointer; }
+.cal-unit .material-symbols-rounded { font-size: 16px; color: #16a34a; }
+.cal-unit.on { background: #fef3f2; border-color: #fda29b; color: #b42318; }
+.cal-unit.on .material-symbols-rounded { color: #b42318; }
+.cal-unit.busy { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+.cal-unit.busy .material-symbols-rounded { color: #9ca3af; }
 </style>

@@ -20,6 +20,7 @@ use App\Services\MailService;
 use App\Services\StayBookingService;
 use App\Services\StayMessageService;
 use App\Services\StayPresenter;
+use App\Services\StayRoomMapService;
 use App\Support\StayPolicySchedule;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +38,7 @@ class StayController extends Controller
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
         private StayMessageService $messages,
+        private StayRoomMapService $roomMap,
     ) {}
 
     // ── สาธารณะ ─────────────────────────────────────────────────────
@@ -194,7 +196,7 @@ class StayController extends Controller
 
     public function show(Request $request, string $slug): JsonResponse
     {
-        $stay = Stay::active()->where('slug', $slug)->with(['roomTypes', 'experiences', 'trips'])->firstOrFail();
+        $stay = Stay::active()->where('slug', $slug)->with(['roomTypes', 'experiences', 'trips', 'rooms'])->firstOrFail();
         $stay->increment('views_count');
 
         return $this->success(StayPresenter::detail($stay) + ['is_saved' => isset($this->savedIds($request)[$stay->id])]);
@@ -233,6 +235,8 @@ class StayController extends Controller
             'check_out' => $data['check_out'],
             'guests' => $guests,
             'rooms' => $rooms,
+            // ที่พักที่มีผังห้อง: ห้องไหนว่าง/มีคนจอง/ปิด — ไม่มีผัง = []
+            'room_statuses' => $this->roomMap->statuses($stay, $data['check_in'], $data['check_out']),
             // นโยบายยกเลิกเป็นวันที่จริงของวันที่เลือก — โชว์ก่อนกดจอง
             'policy_schedule' => StayPolicySchedule::for($stay->cancellation_policy, $data['check_in']),
         ]);
@@ -245,11 +249,20 @@ class StayController extends Controller
         $stay = Stay::active()->where('slug', $slug)->firstOrFail();
         $room = StayRoomType::where('stay_id', $stay->id)->where('is_active', true)->findOrFail($data['room_type_id']);
 
+        // เลือกห้องบนผังแล้ว — จำนวนห้อง = ห้องที่เลือก และห้องต้องว่างจริง
+        $roomIds = collect($data['room_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        $units = $roomIds !== [] ? count($roomIds) : (int) ($data['units'] ?? 1);
+
         try {
-            $quote = $this->availability->quote($stay, $room, $data['check_in'], $data['check_out'], (int) ($data['units'] ?? 1), (int) $data['guests'], $data['experiences'] ?? []);
+            if ($roomIds !== []) {
+                $this->roomMap->resolveRooms($room, $roomIds, $units, $data['check_in'], $data['check_out']);
+            }
+            $quote = $this->availability->quote($stay, $room, $data['check_in'], $data['check_out'], $units, (int) $data['guests'], $data['experiences'] ?? []);
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }
+
+        $quote['units'] = $units;
 
         $quote['available_units'] = $this->availability->availableUnits($room, $data['check_in'], $data['check_out']);
         $quote['policy_schedule'] = StayPolicySchedule::for($stay->cancellation_policy, $data['check_in']);
@@ -293,7 +306,7 @@ class StayController extends Controller
 
     public function myBookings(Request $request): JsonResponse
     {
-        $items = StayBooking::with(['stay', 'roomType', 'review', 'tripBooking'])
+        $items = StayBooking::with(['stay', 'roomType', 'review', 'tripBooking', 'bookingRooms.room'])
             ->where('user_id', $request->user()->id)
             ->orderByDesc('created_at')
             ->limit(100)
@@ -591,7 +604,7 @@ class StayController extends Controller
 
     private function own(Request $request, string $ref): StayBooking
     {
-        return StayBooking::with(['stay', 'review', 'tripBooking'])
+        return StayBooking::with(['stay', 'review', 'tripBooking', 'bookingRooms.room'])
             ->where('ref', $ref)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
@@ -607,6 +620,9 @@ class StayController extends Controller
             'check_in' => ['required', 'date_format:Y-m-d'],
             'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in'],
             'units' => ['nullable', 'integer', 'min:1', 'max:'.config('stays.max_units', 10)],
+            // ห้องที่แตะเลือกบนผัง (ที่พักที่มีผังห้อง) — ห้องแบบเดียวกันทั้งหมด
+            'room_ids' => ['nullable', 'array', 'max:'.config('stays.max_units', 10)],
+            'room_ids.*' => ['integer', 'distinct'],
             'guests' => ['required', 'integer', 'min:1', 'max:100'],
             'guest_name' => [$req, 'string', 'max:150'],
             'guest_phone' => [$req, 'string', 'max:30', 'regex:/^[0-9+\-\s()]{8,30}$/'],

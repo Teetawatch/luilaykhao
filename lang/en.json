@@ -1850,5 +1850,19 @@
     "แนะนำพกน้ำเพิ่มเองอย่างน้อย :amount": "We suggest bringing at least :amount extra",
     "น้ำดื่ม · :water": "Drinking water · :water",
     "วันออกต้องอยู่หลังวันเข้าพัก": "Check-out must be after check-in",
-    "วันเข้าพักต้องไม่ใช่วันที่ผ่านมาแล้ว": "Check-in can't be in the past"
+    "วันเข้าพักต้องไม่ใช่วันที่ผ่านมาแล้ว": "Check-in can't be in the past",
+    "ห้องที่เลือกไม่ได้อยู่ในแบบห้อง :type หรือปิดการขายไปแล้ว กรุณาเลือกใหม่": "The room you picked is not a :type room or is no longer for sale. Please pick again.",
+    "ห้อง :rooms เพิ่งถูกจองหรือปิดในวันที่เลือก กรุณาเลือกห้องอื่นบนผัง": "Room :rooms was just booked or closed on your dates. Please pick another room on the map.",
+    "ห้องนี้เต็มในวันที่เลือกแล้ว ลองเปลี่ยนวันหรือเลือกห้องอื่นนะครับ": "This room is full on your dates. Try other dates or another room.",
+    "ห้องนี้เหลือว่างแค่ :free ห้องในวันที่เลือก": "Only :free rooms of this type are free on your dates.",
+    "ทางเข้า": "Entrance",
+    "จุดต้อนรับ": "Reception",
+    "ลานจอดรถ": "Parking",
+    "ห้องอาบน้ำ": "Showers",
+    "ครัว": "Kitchen",
+    "ลานกินข้าว": "Dining area",
+    "ลานรอบกองไฟ": "Campfire area",
+    "ลำธาร": "Stream",
+    "ต้นไม้ใหญ่": "Big tree",
+    "จุดสังเกต": "Landmark"
 }

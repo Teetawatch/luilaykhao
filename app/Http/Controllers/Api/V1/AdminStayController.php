@@ -16,6 +16,7 @@ use App\Services\StayAvailabilityService;
 use App\Services\StayBookingService;
 use App\Services\StayMessageService;
 use App\Services\StayPresenter;
+use App\Services\StayRoomMapService;
 use App\Support\ThaiSlug;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,7 @@ class AdminStayController extends Controller
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
         private StayMessageService $messages,
+        private StayRoomMapService $roomMap,
     ) {}
 
     // ── ที่พัก ───────────────────────────────────────────────────────
@@ -191,7 +193,12 @@ class AdminStayController extends Controller
     public function updateRoom(Request $request, int $room): JsonResponse
     {
         $model = StayRoomType::findOrFail($room);
-        $model->update($this->validatedRoom($request, false));
+        $data = $this->validatedRoom($request, false);
+        // แบบห้องที่มีผัง — จำนวนห้องมาจากห้องบนผังเสมอ แก้ที่ช่องตัวเลขไม่ได้
+        if ($this->roomMap->typeUsesMap($model)) {
+            unset($data['units']);
+        }
+        $model->update($data);
 
         return $this->success(StayPresenter::room($model) + ['is_active' => $model->is_active, 'sort_order' => $model->sort_order], 'บันทึกแล้ว');
     }
@@ -213,6 +220,46 @@ class AdminStayController extends Controller
         $model->delete();
 
         return $this->success(null, 'ลบห้องแล้ว');
+    }
+
+    /**
+     * PUT /admin/stays/{id}/room-map — บันทึกผังห้องทั้งชุด (รูปพื้นหลัง จุดสังเกต ห้องทุกห้อง)
+     */
+    public function saveRoomMap(Request $request, int $id): JsonResponse
+    {
+        $stay = Stay::findOrFail($id);
+        $data = $request->validate([
+            'image' => ['nullable', 'string', 'max:2048'],
+            'aspect' => ['nullable', 'numeric', 'min:0.5', 'max:3'],
+            'landmarks' => ['nullable', 'array', 'max:40'],
+            'landmarks.*.kind' => ['required', 'string', 'max:30'],
+            'landmarks.*.label' => ['nullable', 'string', 'max:60'],
+            'landmarks.*.x' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'landmarks.*.y' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'rooms' => ['nullable', 'array', 'max:'.config('stays.map_max_rooms', 80)],
+            'rooms.*.id' => ['nullable', 'integer'],
+            'rooms.*.room_type_id' => ['required', 'integer'],
+            'rooms.*.name' => ['required', 'string', 'max:60'],
+            'rooms.*.x' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'rooms.*.y' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'rooms.*.w' => ['required', 'numeric', 'min:20', 'max:1000'],
+            'rooms.*.h' => ['required', 'numeric', 'min:20', 'max:1000'],
+            'rooms.*.rotation' => ['nullable', 'integer', 'min:-180', 'max:180'],
+            'rooms.*.shape' => ['nullable', Rule::in(\App\Models\StayRoom::SHAPES)],
+            'rooms.*.note' => ['nullable', 'string', 'max:200'],
+            'rooms.*.is_active' => ['nullable', 'boolean'],
+        ], [
+            'rooms.*.name.required' => 'ตั้งชื่อห้องบนผังให้ครบทุกห้อง',
+            'rooms.*.room_type_id.required' => 'เลือกแบบห้องให้ครบทุกห้องบนผัง',
+        ]);
+
+        try {
+            $this->roomMap->saveMap($stay, $data);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success($this->full($stay->fresh()), 'บันทึกผังห้องแล้ว');
     }
 
     public function storeExperience(Request $request, int $id): JsonResponse
@@ -257,17 +304,15 @@ class AdminStayController extends Controller
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d'],
             'closed_units' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'closed_room_ids' => ['nullable', 'array', 'max:200'],
+            'closed_room_ids.*' => ['integer'],
             'price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'clear_price' => ['nullable', 'boolean'],
         ]);
         $room = StayRoomType::where('stay_id', $stay->id)->findOrFail($data['room_type_id']);
 
         try {
-            $count = $this->bookings->setNights(
-                $room, $data['from'], $data['to'],
-                isset($data['closed_units']) ? (int) $data['closed_units'] : null,
-                ! empty($data['clear_price']) ? null : (isset($data['price']) ? (float) $data['price'] : false),
-            );
+            $count = StayHostController::applyNights($this->bookings, $this->roomMap, $room, $data, $request->has('closed_room_ids'));
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }
@@ -390,7 +435,7 @@ class AdminStayController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $page = StayBooking::with(['stay:id,name,slug', 'user:id,name,email,phone'])
+        $page = StayBooking::with(['stay:id,name,slug', 'user:id,name,email,phone', 'bookingRooms'])
             ->when($data['status'] ?? null, fn ($q, $s) => $s === 'refund_pending'
                 ? $q->where('refund_status', StayBooking::REFUND_PENDING)
                 : $q->where('status', $s))
@@ -454,6 +499,13 @@ class AdminStayController extends Controller
                     $this->bookings->markRefunded($booking, $request->validate(['note' => ['nullable', 'string', 'max:300']])['note'] ?? null),
                     'บันทึกการคืนเงินแล้ว',
                 ],
+                'move-rooms' => [
+                    $this->bookings->moveRooms($booking, $request->validate([
+                        'room_ids' => ['required', 'array', 'min:1', 'max:50'],
+                        'room_ids.*' => ['integer', 'distinct'],
+                    ], ['room_ids.required' => 'เลือกห้องที่จะย้ายไป'])['room_ids'], 'staff'),
+                    'ย้ายห้องแล้ว',
+                ],
                 default => abort(404),
             };
         } catch (\Exception $e) {
@@ -461,6 +513,12 @@ class AdminStayController extends Controller
         }
 
         return $this->success($this->detail($this->findBooking($booking->ref)), $message);
+    }
+
+    /** GET /admin/stay-bookings/{ref}/room-options — ห้องบนผังของแบบห้องนี้ พร้อมสถานะในวันของใบนี้ */
+    public function roomOptions(string $ref): JsonResponse
+    {
+        return $this->success($this->roomMap->roomOptions($this->findBooking($ref)));
     }
 
     /** ลบประวัติใบจองถาวร (route จำกัด role:admin) */
@@ -546,7 +604,7 @@ class AdminStayController extends Controller
 
     private function findBooking(string $ref): StayBooking
     {
-        return StayBooking::with(['stay', 'user', 'tripBooking'])->where('ref', $ref)->firstOrFail();
+        return StayBooking::with(['stay', 'user', 'tripBooking', 'bookingRooms'])->where('ref', $ref)->firstOrFail();
     }
 
     /**
@@ -574,7 +632,7 @@ class AdminStayController extends Controller
 
     private function full(Stay $stay): array
     {
-        $stay->load(['roomTypes', 'experiences', 'trips:id,title,slug', 'hostUser:id,name,email,phone']);
+        $stay->load(['roomTypes', 'experiences', 'trips:id,title,slug', 'hostUser:id,name,email,phone', 'rooms']);
 
         return array_merge($stay->makeVisible(['payout_account', 'admin_note'])->only([
             'id', 'name', 'slug', 'type', 'community_name', 'province', 'district', 'address',
@@ -592,7 +650,10 @@ class AdminStayController extends Controller
                 'is_active' => (bool) $r->is_active,
                 'sort_order' => (int) $r->sort_order,
                 'photos_raw' => $r->photos ?? [],
+                // มีห้องบนผัง = จำนวนห้องนับจากผัง แก้ที่ช่องตัวเลขไม่ได้
+                'map_rooms_count' => $stay->rooms->where('room_type_id', $r->id)->where('is_active', true)->count(),
             ])->values()->all(),
+            'room_map' => $this->roomMap->presentAdmin($stay),
             'experiences' => $stay->experiences->map(fn (StayExperience $e) => StayPresenter::experience($e) + [
                 'is_active' => (bool) $e->is_active,
                 'image_raw' => $e->image,

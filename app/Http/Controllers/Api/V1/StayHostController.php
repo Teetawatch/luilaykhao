@@ -13,6 +13,7 @@ use App\Services\StayAvailabilityService;
 use App\Services\StayBookingService;
 use App\Services\StayMessageService;
 use App\Services\StayPresenter;
+use App\Services\StayRoomMapService;
 use App\Traits\ApiResponse;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,7 @@ class StayHostController extends Controller
         private StayBookingService $bookings,
         private StayAvailabilityService $availability,
         private StayMessageService $messages,
+        private StayRoomMapService $roomMap,
     ) {}
 
     public function show(Request $request, string $token): JsonResponse
@@ -39,19 +41,19 @@ class StayHostController extends Controller
         $stay = $this->stay($token);
         $today = now('Asia/Bangkok')->toDateString();
 
-        $requests = StayBooking::where('stay_id', $stay->id)
+        $requests = StayBooking::with('bookingRooms')->where('stay_id', $stay->id)
             ->where('status', StayBooking::STATUS_REQUESTED)
             ->orderBy('check_in')
             ->get();
 
-        $upcoming = StayBooking::where('stay_id', $stay->id)
+        $upcoming = StayBooking::with('bookingRooms')->where('stay_id', $stay->id)
             ->whereIn('status', [StayBooking::STATUS_AWAITING_PAYMENT, StayBooking::STATUS_PAYMENT_REVIEW, StayBooking::STATUS_CONFIRMED])
             ->where('check_out', '>=', $today)
             ->orderBy('check_in')
             ->limit(100)
             ->get();
 
-        $recent = StayBooking::where('stay_id', $stay->id)
+        $recent = StayBooking::with('bookingRooms')->where('stay_id', $stay->id)
             ->whereIn('status', [StayBooking::STATUS_COMPLETED, StayBooking::STATUS_CANCELLED])
             ->orderByDesc('check_in')
             ->limit(20)
@@ -160,6 +162,8 @@ class StayHostController extends Controller
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d'],
             'closed_units' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'closed_room_ids' => ['nullable', 'array', 'max:200'],
+            'closed_room_ids.*' => ['integer'],
             'price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'clear_price' => ['nullable', 'boolean'],
         ]);
@@ -167,18 +171,68 @@ class StayHostController extends Controller
         $room = StayRoomType::where('stay_id', $stay->id)->findOrFail($data['room_type_id']);
 
         try {
-            $count = $this->bookings->setNights(
-                $room,
-                $data['from'],
-                $data['to'],
-                isset($data['closed_units']) ? (int) $data['closed_units'] : null,
-                ! empty($data['clear_price']) ? null : (isset($data['price']) ? (float) $data['price'] : false),
-            );
+            $count = self::applyNights($this->bookings, $this->roomMap, $room, $data, $request->has('closed_room_ids'));
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }
 
         return $this->success(['nights' => $count], 'บันทึกแล้ว');
+    }
+
+    /**
+     * ปิดห้อง/ราคาพิเศษเป็นช่วง — หลังบ้านใช้ตัวเดียวกัน
+     * แบบห้องที่มีผัง ปิดเป็นรายห้อง (closed_room_ids) ส่งจำนวนห้องมาเฉย ๆ ไม่ได้ เพราะไม่รู้ว่าห้องไหน
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws \Exception
+     */
+    public static function applyNights(StayBookingService $bookings, StayRoomMapService $roomMap, StayRoomType $room, array $data, bool $hasRoomIds): int
+    {
+        $price = ! empty($data['clear_price']) ? null : (isset($data['price']) ? (float) $data['price'] : false);
+
+        if ($roomMap->typeUsesMap($room)) {
+            if (isset($data['closed_units']) && ! $hasRoomIds) {
+                throw new \Exception('ห้องแบบนี้มีผังห้อง เลือกห้องที่จะปิดเป็นรายห้องนะครับ');
+            }
+            $count = 0;
+            if ($hasRoomIds) {
+                if ($data['to'] < $data['from']) {
+                    throw new \Exception('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม');
+                }
+                $count = $roomMap->setClosures($room, $data['from'], $data['to'], $data['closed_room_ids'] ?? []);
+            }
+            if ($price !== false) {
+                $count = $bookings->setNights($room, $data['from'], $data['to'], null, $price);
+            }
+
+            return $count;
+        }
+
+        return $bookings->setNights($room, $data['from'], $data['to'], isset($data['closed_units']) ? (int) $data['closed_units'] : null, $price);
+    }
+
+    /** GET bookings/{ref}/room-options — ห้องของแบบเดียวกันพร้อมสถานะในวันของแขกคนนี้ */
+    public function roomOptions(string $token, string $ref): JsonResponse
+    {
+        return $this->success($this->roomMap->roomOptions($this->booking($token, $ref)));
+    }
+
+    public function moveRooms(Request $request, string $token, string $ref): JsonResponse
+    {
+        $data = $request->validate([
+            'room_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'room_ids.*' => ['integer', 'distinct'],
+        ], ['room_ids.required' => 'เลือกห้องที่จะย้ายไป']);
+        $booking = $this->booking($token, $ref);
+
+        try {
+            $booking = $this->bookings->moveRooms($booking, $data['room_ids'], 'host');
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(StayPresenter::hostBooking($booking), 'ย้ายห้องแล้ว ระบบแจ้งแขกแล้วครับ');
     }
 
     public function approve(string $token, string $ref): JsonResponse

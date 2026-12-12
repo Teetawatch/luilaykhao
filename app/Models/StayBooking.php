@@ -148,6 +148,12 @@ class StayBooking extends Model
         return $this->belongsTo(StayRoomType::class, 'room_type_id');
     }
 
+    /** ห้องจริงที่ใบนี้ถือ (ที่พักที่มีผังห้อง) */
+    public function bookingRooms(): HasMany
+    {
+        return $this->hasMany(StayBookingRoom::class)->orderBy('id');
+    }
+
     public function tripBooking(): BelongsTo
     {
         return $this->belongsTo(Booking::class, 'trip_booking_id');

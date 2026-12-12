@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Models\Stay;
 use App\Models\StayBooking;
 use App\Models\StayExperience;
+use App\Models\StayRoom;
 use App\Models\StayRoomNight;
 use App\Models\StayRoomType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -119,16 +121,8 @@ class StayAvailabilityService
      */
     public function usageByNight(StayRoomType $room, string $from, string $to, ?int $exceptBookingId = null): array
     {
-        $bookings = StayBooking::query()
+        $bookings = self::holdingQuery($from, $to, $exceptBookingId)
             ->where('room_type_id', $room->id)
-            ->whereIn('status', StayBooking::HOLDING_STATUSES)
-            // ใบที่รอจ่ายแต่เลยเวลาแล้ว ไม่ถือห้องอีกต่อไป
-            ->where(fn ($q) => $q->where('status', '!=', StayBooking::STATUS_AWAITING_PAYMENT)
-                ->orWhereNull('payment_due_at')
-                ->orWhere('payment_due_at', '>', now()))
-            ->where('check_in', '<=', $to)
-            ->where('check_out', '>', $from)
-            ->when($exceptBookingId, fn ($q, $id) => $q->where('id', '!=', $id))
             ->get(['id', 'check_in', 'check_out', 'units']);
 
         $usage = [];
@@ -144,6 +138,22 @@ class StayAvailabilityService
         }
 
         return $usage;
+    }
+
+    /**
+     * ใบจองที่ถือห้องอยู่ในคืนใดคืนหนึ่งของช่วง [from, to] (รวมทั้งสองฝั่ง)
+     * ใบที่รอจ่ายแต่เลยเวลาแล้วไม่ถือห้องอีกต่อไป — ผังห้อง (StayRoomMapService) ใช้กติกาเดียวกัน
+     */
+    public static function holdingQuery(string $from, string $to, ?int $exceptBookingId = null): Builder
+    {
+        return StayBooking::query()
+            ->whereIn('status', StayBooking::HOLDING_STATUSES)
+            ->where(fn ($q) => $q->where('status', '!=', StayBooking::STATUS_AWAITING_PAYMENT)
+                ->orWhereNull('payment_due_at')
+                ->orWhere('payment_due_at', '>', now()))
+            ->where('check_in', '<=', $to)
+            ->where('check_out', '>', $from)
+            ->when($exceptBookingId, fn ($q, $id) => $q->where('id', '!=', $id));
     }
 
     /**
@@ -239,10 +249,17 @@ class StayAvailabilityService
      */
     public function calendar(Stay $stay, string $from, string $to): array
     {
-        return $stay->roomTypes()->get()->map(function (StayRoomType $room) use ($from, $to) {
+        $roomMap = app(StayRoomMapService::class);
+        $mapRooms = StayRoom::where('stay_id', $stay->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get()->groupBy('room_type_id');
+
+        return $stay->roomTypes()->get()->map(function (StayRoomType $room) use ($from, $to, $roomMap, $mapRooms) {
             $usage = $this->usageByNight($room, $from, $to);
             $overrides = $this->overrides($room, $from, $to);
             $prices = $this->nightlyPrices($room, $from, CarbonImmutable::parse($to)->addDay()->toDateString());
+            // แบบห้องที่มีผัง — ปฏิทินบอกด้วยว่าห้องไหนปิด ห้องไหนมีแขก
+            $units = $mapRooms->get($room->id, collect());
+            $closedRooms = $units->isNotEmpty() ? $roomMap->closuresByNight($room, $from, $to) : [];
+            $bookedRooms = $units->isNotEmpty() ? $roomMap->bookedByNight($room, $from, $to) : [];
 
             $days = [];
             foreach (CarbonPeriod::create($from, $to) as $day) {
@@ -258,7 +275,10 @@ class StayAvailabilityService
                     'price' => $prices[$night] ?? (float) $room->price_per_night,
                     'price_override' => isset($overrides[$night]) && $overrides[$night]->price_override !== null
                         ? (float) $overrides[$night]->price_override : null,
-                ];
+                ] + ($units->isNotEmpty() ? [
+                    'closed_rooms' => $closedRooms[$night] ?? [],
+                    'booked_rooms' => array_values(array_unique($bookedRooms[$night] ?? [])),
+                ] : []);
             }
 
             return [
@@ -266,6 +286,8 @@ class StayAvailabilityService
                 'name' => $room->name,
                 'units' => (int) $room->units,
                 'is_active' => (bool) $room->is_active,
+                // ห้องจริงบนผัง — มี = ปิดเป็นรายห้อง (StayRoomMapService::setClosures)
+                'map_rooms' => $units->map(fn (StayRoom $r) => ['id' => $r->id, 'name' => $r->name])->values()->all(),
                 'days' => $days,
             ];
         })->values()->all();

@@ -38,7 +38,9 @@
           <p v-if="!data.requests.length" class="card text-center text-sm text-[var(--color-text-muted)]">ไม่มีคำขอรอตอบ</p>
           <article v-for="b in data.requests" :key="b.ref" class="card">
             <BookingLines :b="b" />
-            <p class="mt-2 text-[13px] text-[var(--color-text-muted)]">ถ้ายืนยัน ระบบจะกันห้องให้และแจ้งแขกให้โอนเงินภายใน 24 ชม.</p>
+            <p class="mt-2 text-[13px] text-[var(--color-text-muted)]">ถ้ายืนยัน ระบบจะกันห้องให้และแจ้งแขกให้โอนเงินภายใน 24 ชม.<template v-if="b.rooms?.length"> ถ้าห้องที่แขกเลือกถูกจองไปก่อน ระบบจัดห้องว่างแบบเดียวกันให้แทน</template></p>
+            <button v-if="b.rooms?.length && moving !== b.ref" class="mt-2 text-[13px] font-bold text-[var(--color-accent)] underline" @click="moving = b.ref">จัดห้องอื่นให้แขก</button>
+            <StayMoveRoomsPanel v-if="moving === b.ref" :units="b.units" :load="() => roomOptions(b)" :move="(ids) => moveRooms(b, ids)" @close="moving = null" @moved="onMoved" />
             <div class="mt-3 grid grid-cols-2 gap-2">
               <button class="btn btn--ghost" :disabled="busy" @click="decline(b)">ห้องไม่ว่าง</button>
               <button class="btn" :disabled="busy" @click="approve(b)">ห้องว่าง ยืนยัน</button>
@@ -52,9 +54,15 @@
           <article v-for="b in data.upcoming" :key="b.ref" class="card">
             <span class="pill" :class="b.paid ? 'pill--good' : 'pill--wait'">{{ b.paid ? 'จ่ายแล้ว' : 'รอแขกชำระเงิน' }}</span>
             <BookingLines :b="b" class="mt-2" />
-            <a :href="'tel:' + b.guest_phone" class="mt-2 inline-flex items-center gap-1 text-sm font-bold text-[var(--color-accent)]">
-              <span class="material-symbols-rounded icon-18">call</span>{{ b.guest_phone }}
-            </a>
+            <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a :href="'tel:' + b.guest_phone" class="inline-flex items-center gap-1 text-sm font-bold text-[var(--color-accent)]">
+                <span class="material-symbols-rounded icon-18">call</span>{{ b.guest_phone }}
+              </a>
+              <button v-if="b.rooms?.length && moving !== b.ref" class="inline-flex items-center gap-1 text-sm font-bold text-[var(--color-text-mid)]" @click="moving = b.ref">
+                <span class="material-symbols-rounded icon-18">swap_horiz</span>ย้ายห้อง
+              </button>
+            </div>
+            <StayMoveRoomsPanel v-if="moving === b.ref" :units="b.units" :load="() => roomOptions(b)" :move="(ids) => moveRooms(b, ids)" @close="moving = null" @moved="onMoved" />
           </article>
           <template v-if="data.recent.length">
             <p class="mt-2 px-1 text-[13px] font-bold text-[var(--color-text-muted)]">ล่าสุด</p>
@@ -104,6 +112,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import StayCalendarEditor from '../components/StayCalendarEditor.vue';
 import StayThreadPanel from '../components/stays/StayThreadPanel.vue';
+import StayMoveRoomsPanel from '../components/stays/StayMoveRoomsPanel.vue';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${String(y + 543).slice(2)}`; };
@@ -114,6 +123,7 @@ const BookingLines = defineComponent({
     return () => h('div', [
       h('p', { class: 'font-extrabold text-[var(--color-text-dark)]' }, `${props.b.guest_name} · ${props.b.guests} คน`),
       h('p', { class: 'text-[14px] text-[var(--color-text-mid)]' }, `${props.b.room_name} × ${props.b.units} · ${short(props.b.check_in)} – ${short(props.b.check_out)} (${props.b.nights} คืน)`),
+      props.b.rooms?.length ? h('p', { class: 'text-[14px] font-extrabold text-[var(--color-text-dark)]' }, `ห้อง ${props.b.rooms.map(r => r.name).join(', ')}`) : null,
       h('p', { class: 'text-[14px] font-bold text-[var(--color-accent)]' }, `คุณได้รับ ฿${Number(props.b.host_amount).toLocaleString(DATE_LOCALE)}`),
       props.b.note ? h('p', { class: 'mt-1 rounded-xl bg-[var(--color-sand)] p-2 text-[13px]' }, `ถึงคุณ: ${props.b.note}`) : null,
     ]);
@@ -137,6 +147,24 @@ const data = ref(null);
 const tab = ref(route.query.tab === 'messages' ? 'messages' : 'requests');
 const busy = ref(false);
 const replies = reactive({});
+// ใบจองที่กำลังเปิดแผงย้ายห้องอยู่ (ref)
+const moving = ref(null);
+
+async function roomOptions(b) {
+  const res = await api.get(`${base}/bookings/${b.ref}/room-options`);
+  return res.data.data;
+}
+
+async function moveRooms(b, roomIds) {
+  const res = await api.post(`${base}/bookings/${b.ref}/move-rooms`, { room_ids: roomIds });
+  return res.data;
+}
+
+async function onMoved(result) {
+  moving.value = null;
+  toast.success(result.message);
+  await load();
+}
 
 function money(n) {
   return Math.round(Number(n || 0)).toLocaleString(DATE_LOCALE);

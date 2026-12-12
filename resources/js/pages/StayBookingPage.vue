@@ -22,6 +22,9 @@
             <p class="mt-3 text-[14px] text-[var(--color-text-mid)]">
               {{ $t('{room_name} × {units} ห้อง · {guests} คน · {nights} คืน · ใบจอง', { room_name: b.room_name, units: b.units, guests: b.guests, nights: b.nights }) }} <strong>{{ b.ref }}</strong>
             </p>
+            <p v-if="b.rooms?.length" class="mt-1 inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--color-text-dark)]">
+              <span class="material-symbols-rounded icon-18 text-[var(--color-accent)]">bed</span>{{ $t('ห้อง {rooms}', { rooms: b.rooms.map(r => r.name).join(', ') }) }}
+            </p>
             <p v-if="b.trip_booking_ref" class="text-[13px] text-[var(--color-text-muted)]">{{ $t('พ่วงกับทริป {trip_booking_ref}', { trip_booking_ref: b.trip_booking_ref }) }}</p>
           </div>
         </section>

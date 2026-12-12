@@ -46,12 +46,16 @@ class StayBookingService
         private StayAvailabilityService $availability,
         private PromptPayService $promptPay,
         private MailService $mail,
+        private StayRoomMapService $roomMap,
     ) {}
 
     // ── ลูกค้า ──────────────────────────────────────────────────────
 
     /**
-     * @param  array{room_type_id: int, check_in: string, check_out: string, units?: int, guests: int, guest_name: string, guest_phone: string, guest_email?: ?string, note?: ?string, experiences?: array, trip_booking_ref?: ?string}  $data
+     * room_ids = ห้องที่ลูกค้าแตะเลือกบนผัง (ที่พักที่มีผังห้อง) — ส่งมาแล้ว units = จำนวนห้องที่เลือก
+     * ไม่ส่งมา = ระบบเลือกห้องว่างตามลำดับบนผังให้ (แอปรุ่นเก่า)
+     *
+     * @param  array{room_type_id: int, room_ids?: ?array, check_in: string, check_out: string, units?: int, guests: int, guest_name: string, guest_phone: string, guest_email?: ?string, note?: ?string, experiences?: array, trip_booking_ref?: ?string}  $data
      *
      * @throws \Exception
      */
@@ -77,11 +81,12 @@ class StayBookingService
                 ->value('id');
         }
 
-        $units = max(1, (int) ($data['units'] ?? 1));
+        $roomIds = collect($data['room_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        $units = $roomIds !== [] ? count($roomIds) : max(1, (int) ($data['units'] ?? 1));
         $guests = (int) $data['guests'];
         $instant = $stay->booking_mode === Stay::MODE_INSTANT;
 
-        $booking = DB::transaction(function () use ($user, $stay, $data, $units, $guests, $instant, $tripBookingId) {
+        $booking = DB::transaction(function () use ($user, $stay, $data, $units, $roomIds, $guests, $instant, $tripBookingId) {
             // ล็อกแถวห้องไว้ — สองคนกดจองห้องสุดท้ายพร้อมกัน คนที่สองต้องเห็นว่าเต็ม
             $room = StayRoomType::where('stay_id', $stay->id)
                 ->where('is_active', true)
@@ -99,9 +104,14 @@ class StayBookingService
                     : "ห้องนี้เหลือว่างแค่ {$free} ห้องในวันที่เลือก");
             }
 
+            // ที่พักที่มีผังห้อง — ห้องที่เลือกต้องว่างจริง (หรือให้ระบบเลือกห้องว่างให้)
+            $chosen = $this->roomMap->typeUsesMap($room)
+                ? $this->roomMap->resolveRooms($room, $roomIds ?: null, $units, $data['check_in'], $data['check_out'])
+                : null;
+
             $quote = $this->availability->quote($stay, $room, $data['check_in'], $data['check_out'], $units, $guests, $data['experiences'] ?? []);
 
-            return StayBooking::create([
+            $booking = StayBooking::create([
                 'ref' => StayBooking::generateRef(),
                 'user_id' => $user->id,
                 'stay_id' => $stay->id,
@@ -131,6 +141,12 @@ class StayBookingService
                 'cancellation_policy' => $stay->cancellation_policy,
                 'payment_due_at' => $instant ? now()->addMinutes((int) config('stays.instant_payment_minutes', 30)) : null,
             ]);
+
+            if ($chosen) {
+                $this->roomMap->assign($booking, $chosen);
+            }
+
+            return $booking;
         });
 
         $booking->setRelation('stay', $stay);
@@ -142,7 +158,7 @@ class StayBookingService
             $this->notifyTeam($booking, 'stay_request_new', 'คำขอจองที่พักใหม่',
                 "{$booking->guest_name} · {$stay->name} · ".$this->dateRange($booking).' · '.$booking->guests.' คน');
             $this->notifyHost($stay, 'stay_host_new_request', 'มีคำขอจองที่พักใหม่ 🛎️',
-                $booking->room_name.' · '.$this->dateRange($booking).' · '.$booking->guests.' คน — กดยืนยันว่าห้องว่างได้ที่ลิงก์');
+                $booking->room_name.$this->roomSuffix($booking).' · '.$this->dateRange($booking).' · '.$booking->guests.' คน — กดยืนยันว่าห้องว่างได้ที่ลิงก์');
         }
 
         return $booking;
@@ -359,7 +375,8 @@ class StayBookingService
      */
     public function approveRequest(StayBooking $booking, string $by, ?float $adjustedTotal = null): StayBooking
     {
-        $approved = DB::transaction(function () use ($booking, $by, $adjustedTotal) {
+        $roomsChanged = false;
+        $approved = DB::transaction(function () use ($booking, $by, $adjustedTotal, &$roomsChanged) {
             $locked = StayBooking::lockForUpdate()->findOrFail($booking->id);
             if ($locked->status !== StayBooking::STATUS_REQUESTED) {
                 throw new \Exception('คำขอนี้ตอบไปแล้ว');
@@ -373,6 +390,12 @@ class StayBookingService
             $free = $this->availability->availableUnits($room, $locked->check_in->toDateString(), $locked->check_out->toDateString(), $locked->id);
             if ($free < $locked->units) {
                 throw new \Exception('ห้องในวันนั้นเต็มแล้ว (มีใบอื่นจองไปก่อน) กรุณาปฏิเสธคำขอนี้แทน');
+            }
+
+            // ห้องที่แขกขอบนผังอาจถูกจองไปแล้วระหว่างรอ — จัดห้องว่างแบบเดียวกันให้แทน
+            if ($this->roomMap->typeUsesMap($room)) {
+                ['rooms' => $rooms, 'changed' => $roomsChanged] = $this->roomMap->resolveForApproval($locked, $room);
+                $this->roomMap->assign($locked, $rooms);
             }
 
             $updates = [
@@ -395,6 +418,7 @@ class StayBookingService
         $approved->load('stay');
         $this->notifyCustomer($approved, 'stay_request_approved', 'ที่พักยืนยันห้องว่างแล้ว ✅',
             "{$approved->stay->name} · ".$this->dateRange($approved).' · ยอด ฿'.number_format((float) $approved->total_amount)
+                .($roomsChanged ? ' · ห้องที่ขอถูกจองไปก่อน ที่พักจัดห้อง '.$this->roomLabels($approved).' ให้แทน' : '')
                 .' — ชำระภายใน '.config('stays.request_payment_hours', 24).' ชั่วโมงเพื่อยืนยันห้อง');
 
         return $approved->fresh();
@@ -471,7 +495,7 @@ class StayBookingService
         $this->notifyCustomer($confirmed, 'stay_booking_confirmed', 'ยืนยันที่พักแล้ว 🏡',
             "{$stay->name} · ".$this->dateRange($confirmed).' · เช็คอินตั้งแต่ '.$stay->check_in_time.' น.');
         $this->notifyHost($stay, 'stay_host_new_booking', 'มีแขกจองที่พักแล้ว 🎉',
-            "{$confirmed->guest_name} · {$confirmed->room_name} · ".$this->dateRange($confirmed).' · '.$confirmed->guests.' คน');
+            "{$confirmed->guest_name} · {$confirmed->room_name}".$this->roomSuffix($confirmed).' · '.$this->dateRange($confirmed).' · '.$confirmed->guests.' คน');
 
         // ใบยืนยันฉบับเต็มเข้าอีเมล — คิว ไม่บล็อก webhook/การอนุมัติสลิป
         $this->mail->sendStayBookingEmail($confirmed, 'confirmed');
@@ -565,6 +589,54 @@ class StayBookingService
         $this->notifyTeam($booking, 'stay_refund_account', 'ลูกค้าแจ้งบัญชีรับเงินคืนค่าที่พัก', "{$booking->ref} พร้อมโอนคืนแล้ว");
 
         return $booking->fresh();
+    }
+
+    /**
+     * เจ้าของ/ทีมงานย้ายแขกไปห้องอื่นของแบบเดียวกัน (ห้องเสีย ปิดห้อง สลับให้ครอบครัวอยู่ติดกัน)
+     * จำนวนห้องต้องเท่าเดิม ยอดเงินไม่เปลี่ยน — แจ้งลูกค้าเมื่อใบนั้นลูกค้ารู้ห้องแล้ว
+     *
+     * @param  array<int, int|string>  $roomIds
+     * @param  string  $by  host | staff
+     *
+     * @throws \Exception
+     */
+    public function moveRooms(StayBooking $booking, array $roomIds, string $by): StayBooking
+    {
+        $changed = false;
+        $moved = DB::transaction(function () use ($booking, $roomIds, &$changed) {
+            $locked = StayBooking::lockForUpdate()->findOrFail($booking->id);
+            if (! in_array($locked->status, StayBooking::OPEN_STATUSES, true)) {
+                throw new \Exception('ใบจองนี้จบไปแล้ว ย้ายห้องไม่ได้');
+            }
+            if ($locked->check_out->toDateString() <= now('Asia/Bangkok')->toDateString()) {
+                throw new \Exception('แขกเช็คเอาต์ไปแล้ว ย้ายห้องไม่ได้');
+            }
+
+            $room = StayRoomType::lockForUpdate()->find($locked->room_type_id);
+            if (! $room || ! $this->roomMap->typeUsesMap($room)) {
+                throw new \Exception('ห้องแบบนี้ยังไม่มีผังห้อง');
+            }
+
+            $ids = collect($roomIds)->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+            if (count($ids) !== (int) $locked->units) {
+                throw new \Exception('เลือกห้องให้ครบ '.$locked->units.' ห้องเท่ากับที่แขกจองไว้');
+            }
+
+            $before = $locked->bookingRooms()->pluck('stay_room_id')->filter()->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $rooms = $this->roomMap->resolveRooms($room, $ids, count($ids), $locked->check_in->toDateString(), $locked->check_out->toDateString(), $locked->id);
+            $this->roomMap->assign($locked, $rooms);
+            $changed = $rooms->pluck('id')->sort()->values()->all() !== $before;
+
+            return $locked;
+        });
+
+        if ($changed && $moved->status !== StayBooking::STATUS_REQUESTED) {
+            $moved->load('stay');
+            $this->notifyCustomer($moved, 'stay_rooms_moved', 'ที่พักเปลี่ยนห้องให้คุณ',
+                "{$moved->stay->name} · ".$this->dateRange($moved).' · ห้องของคุณคือ '.$this->roomLabels($moved).($by === 'host' ? ' (เจ้าของที่พักจัดให้)' : ''));
+        }
+
+        return $moved->fresh();
     }
 
     /**
@@ -830,6 +902,20 @@ class StayBookingService
         }
 
         return 0;
+    }
+
+    /** "A1, A2" — ห้องจริงที่ใบนี้ถือ (ว่าง = ที่พักไม่มีผังห้อง) */
+    private function roomLabels(StayBooking $booking): string
+    {
+        return $booking->bookingRooms()->pluck('room_label')->implode(', ');
+    }
+
+    /** " (A1, A2)" ต่อท้ายชื่อแบบห้องในข้อความแจ้งเตือน */
+    private function roomSuffix(StayBooking $booking): string
+    {
+        $labels = $this->roomLabels($booking);
+
+        return $labels !== '' ? ' ('.$labels.')' : '';
     }
 
     private function dateRange(StayBooking $booking): string
