@@ -10,7 +10,7 @@
         class="rv-lightbox"
         role="dialog"
         aria-modal="true"
-        :aria-label="$t('รูปและวิดีโอจากรีวิว')"
+        :aria-label="label || $t('รูปและวิดีโอจากรีวิว')"
         @click.self="close"
         @touchstart.passive="onTouchStart"
         @touchend="onTouchEnd"
@@ -46,6 +46,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   modelValue: { type: Object, default: null },
+  /** ชื่อหน้าต่างสำหรับโปรแกรมอ่านหน้าจอ (ค่าตั้งต้น = รูปจากรีวิว) */
+  label: { type: String, default: '' },
 });
 const emit = defineEmits(['update:modelValue']);
 
