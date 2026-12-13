@@ -38,26 +38,145 @@
             <button class="flex-1 min-w-[130px] bg-white text-[#4c1d95] py-2.5 px-4 rounded-full font-extrabold text-sm hover:bg-white/90 transition flex items-center justify-center gap-1.5" @click="share">
               <span class="material-symbols-rounded text-[18px]">share</span> แชร์ลิงก์
             </button>
-            <button class="bg-white/20 hover:bg-white/30 text-white py-2.5 px-4 rounded-full font-bold text-sm transition flex items-center justify-center gap-1.5" @click="copy(data.share_url, 'url')">
+            <button class="bg-white/20 hover:bg-white/30 text-white py-2.5 px-4 rounded-full font-bold text-sm transition flex items-center justify-center gap-1.5" @click="copy(data.share_url, 'url'); logShare('copy')">
               <span class="material-symbols-rounded text-[18px]">{{ copied === 'url' ? 'check' : 'link' }}</span> ลิงก์เว็บ
             </button>
-            <button v-if="data.liff_url" class="bg-white/20 hover:bg-white/30 text-white py-2.5 px-4 rounded-full font-bold text-sm transition flex items-center justify-center gap-1.5" @click="copy(data.liff_url, 'liff')">
+            <button v-if="data.liff_url" class="bg-white/20 hover:bg-white/30 text-white py-2.5 px-4 rounded-full font-bold text-sm transition flex items-center justify-center gap-1.5" @click="copy(data.liff_url, 'liff'); logShare('line')">
               <span class="material-symbols-rounded text-[18px]">{{ copied === 'liff' ? 'check' : 'chat' }}</span> ลิงก์ LINE
             </button>
           </div>
         </div>
 
-        <!-- ลิงก์ทริปเฉพาะ -->
+        <!-- ผลของลิงก์: แชร์ → ถูกวาง → คนกด → จอง (App\Services\PartnerLinkTracker) -->
         <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
-          <p class="font-bold text-[#1a1c1c] text-sm mb-1">ทำลิงก์ของทริปที่จะโพสต์</p>
-          <p class="text-xs text-[#889696] mb-3">วางลิงก์หน้าทริปจากเว็บของเรา ระบบจะต่อโค้ดของคุณให้</p>
-          <div class="flex gap-2">
-            <input v-model="tripLink" type="url" placeholder="https://.../trips/..." class="min-w-0 flex-1 rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
-            <button :disabled="!taggedTripLink" class="shrink-0 rounded-xl bg-[#1a1c1c] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40" @click="copy(taggedTripLink, 'trip')">
-              {{ copied === 'trip' ? 'คัดลอกแล้ว' : 'คัดลอก' }}
-            </button>
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="min-w-0">
+              <p class="font-bold text-[#1a1c1c] text-sm">ลิงก์ของคุณได้ผลแค่ไหน</p>
+              <p class="text-xs text-[#889696]">นับคนจริง ไม่นับบอท ไม่นับตอนคุณกดเอง</p>
+            </div>
+            <div class="flex shrink-0 gap-1 rounded-full bg-[#F1F4F4] p-1">
+              <button
+                v-for="d in [7, 30, 90]"
+                :key="d"
+                class="rounded-full px-3 py-1 text-xs font-bold transition"
+                :class="days === d ? 'bg-white text-[#4c1d95] shadow-sm' : 'text-[#505E5E]'"
+                @click="setDays(d)"
+              >{{ d }} วัน</button>
+            </div>
           </div>
-          <p v-if="tripLink && !taggedTripLink" class="mt-1 text-xs font-bold text-red-500">ใช้ได้เฉพาะลิงก์ในเว็บของเรา</p>
+
+          <div v-if="statsLoading && !stats" class="py-8 text-center text-sm text-[#889696]">กำลังโหลด...</div>
+          <template v-else-if="stats">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div v-for="step in funnelSteps" :key="step.key" class="rounded-2xl bg-[#F8F7FD] p-3">
+                <div class="flex items-center gap-1.5 text-[#4c1d95]">
+                  <span class="material-symbols-rounded text-[18px]">{{ step.icon }}</span>
+                  <span class="text-[11px] font-bold text-[#505E5E]">{{ step.label }}</span>
+                </div>
+                <p class="mt-1 text-2xl font-black text-[#1a1c1c]">{{ step.value.toLocaleString() }}</p>
+                <p class="text-[11px] leading-snug text-[#889696]">{{ step.hint }}</p>
+              </div>
+            </div>
+
+            <p class="mt-3 text-xs text-[#505E5E]">
+              <template v-if="stats.funnel.conversion !== null">คนกด 100 คน จองประมาณ <b class="text-[#1a1c1c]">{{ stats.funnel.conversion }}</b> คน · </template>
+              ยืนยันแล้ว {{ stats.funnel.confirmed }} ใบ ({{ stats.funnel.seats }} ที่นั่ง) · ค่าคอมจากช่วงนี้ <b class="text-[#1a1c1c]">฿{{ money(stats.funnel.commission) }}</b>
+            </p>
+            <p v-if="stats.clicks_detail.self || stats.clicks_detail.suspect" class="mt-1 text-[11px] text-[#889696]">
+              ไม่นับ: <template v-if="stats.clicks_detail.self">คุณเปิดลิงก์เอง {{ stats.clicks_detail.self }} ครั้ง</template>
+              <template v-if="stats.clicks_detail.self && stats.clicks_detail.suspect"> · </template>
+              <template v-if="stats.clicks_detail.suspect">คลิกซ้ำจากที่เดียวกันผิดปกติ {{ stats.clicks_detail.suspect }} ครั้ง</template>
+            </p>
+
+            <!-- คนกดรายวัน -->
+            <div class="mt-4">
+              <div class="flex items-baseline justify-between">
+                <p class="text-xs font-bold text-[#505E5E]">คนกดลิงก์รายวัน</p>
+                <p class="text-[11px] text-[#889696] h-4">{{ hoverDay ? `${thaiDate(hoverDay.date)} · กด ${hoverDay.clicks} คน${hoverDay.bookings ? ` · จอง ${hoverDay.bookings} ใบ` : ''}` : '' }}</p>
+              </div>
+              <div class="mt-2 flex h-24 items-end gap-[2px] border-b border-[#E8EEEF]" @mouseleave="hoverDay = null">
+                <div
+                  v-for="d in stats.daily"
+                  :key="d.date"
+                  class="group relative flex h-full flex-1 cursor-default items-end"
+                  :title="`${thaiDate(d.date)}: กด ${d.clicks} คน · จอง ${d.bookings} ใบ`"
+                  @mouseenter="hoverDay = d"
+                  @click="hoverDay = d"
+                >
+                  <div
+                    class="w-full rounded-t-[4px] transition-colors"
+                    :class="hoverDay?.date === d.date ? 'bg-[#4c1d95]' : 'bg-[#7c3aed]'"
+                    :style="{ height: d.clicks ? `${Math.max(4, (d.clicks / maxDaily) * 100)}%` : '0' }"
+                  ></div>
+                  <span v-if="d.bookings" class="absolute -bottom-3 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#1a1c1c]"></span>
+                </div>
+              </div>
+              <div class="mt-3 flex justify-between text-[10px] text-[#889696]">
+                <span>{{ thaiDate(stats.from) }}</span>
+                <span v-if="stats.daily.some((d) => d.bookings)" class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-[#1a1c1c]"></span>วันที่มีคนจอง</span>
+                <span>วันนี้</span>
+              </div>
+            </div>
+
+            <!-- ที่มา -->
+            <div v-if="stats.platforms.length" class="mt-5">
+              <p class="text-xs font-bold text-[#505E5E] mb-2">คนกดมาจากไหน</p>
+              <div v-for="p in stats.platforms" :key="p.platform" class="mb-2 last:mb-0">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-[#1a1c1c]">{{ p.label }}</span>
+                  <span class="text-[#505E5E]">กด {{ p.clicks }} คน<template v-if="p.previews"> · พบลิงก์ถูกวาง {{ p.previews }}</template><template v-if="p.shares"> · คุณแชร์ {{ p.shares }}</template></span>
+                </div>
+                <div class="mt-1 h-1.5 rounded-full bg-[#F1F4F4]">
+                  <div class="h-1.5 rounded-full bg-[#7c3aed]" :style="{ width: `${maxPlatform ? (p.clicks / maxPlatform) * 100 : 0}%` }"></div>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="stats.seen_in.length" class="mt-4 rounded-2xl bg-[#F0FDF4] p-3 text-xs text-green-800">
+              <p class="font-bold">ลิงก์ของคุณถูกวางใน{{ stats.seen_in.map((x) => x.label).join(', ') }} จริง</p>
+              <p class="mt-0.5 text-green-700">ระบบเห็นแอปเหล่านี้มาดึงพรีวิวลิงก์ ครั้งแรก {{ thaiDateTime(stats.seen_in[0].first_at) }}</p>
+            </div>
+          </template>
+        </div>
+
+        <!-- ลิงก์แยกตามที่โพสต์ -->
+        <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
+          <p class="font-bold text-[#1a1c1c] text-sm mb-1">ลิงก์แยกตามที่โพสต์</p>
+          <p class="text-xs text-[#889696] mb-3">ทำลิงก์คนละอันสำหรับแต่ละกลุ่ม/เพจ จะรู้ว่าที่ไหนมีคนกดและจองจริง · วางลิงก์หน้าทริปจากเว็บเรา (เว้นว่าง = หน้าแรก)</p>
+          <form class="space-y-2" @submit.prevent="createLink">
+            <input v-model="newLink.url" type="text" placeholder="https://.../trips/... (ไม่ใส่ก็ได้)" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+            <div class="flex gap-2">
+              <input v-model="newLink.label" maxlength="80" placeholder="โพสต์ไว้ที่ไหน เช่น กลุ่มเฟซบุ๊กเดินป่า" class="min-w-0 flex-1 rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+              <button type="submit" :disabled="creatingLink" class="shrink-0 rounded-xl bg-[#1a1c1c] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">สร้างลิงก์</button>
+            </div>
+          </form>
+
+          <div v-if="stats?.links?.length" class="mt-4 divide-y divide-[#F1F4F4]">
+            <div v-for="l in stats.links" :key="l.id || 'main'" class="py-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ l.id ? (l.label || l.trip_title || 'ลิงก์ติดตาม') : 'ลิงก์หลัก' }}<span v-if="l.archived" class="ml-1 text-[11px] font-normal text-[#889696]">(เอาออกแล้ว)</span></p>
+                  <p class="truncate text-[11px] text-[#889696]">{{ l.id && l.label && l.trip_title ? `${l.trip_title} · ` : '' }}{{ l.url }}</p>
+                </div>
+                <button v-if="l.id && !l.archived" class="shrink-0 text-[#889696] hover:text-red-500" title="เอาออกจากรายการ" @click="archiveLink(l)">
+                  <span class="material-symbols-rounded text-[18px]">delete</span>
+                </button>
+              </div>
+              <div class="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <span class="rounded-full bg-[#F1F4F4] px-2 py-0.5 text-[#505E5E]">แชร์ {{ l.shares }}</span>
+                <span class="rounded-full bg-[#F1F4F4] px-2 py-0.5 text-[#505E5E]">ถูกวาง {{ l.previews }}</span>
+                <span class="rounded-full bg-[#f5f3ff] px-2 py-0.5 text-[#4c1d95]">กด {{ l.clicks }} คน</span>
+                <span class="rounded-full px-2 py-0.5" :class="l.bookings ? 'bg-green-50 text-green-700' : 'bg-[#F1F4F4] text-[#505E5E]'">จอง {{ l.bookings }}<template v-if="l.bookings"> (ยืนยัน {{ l.confirmed }})</template></span>
+              </div>
+              <div v-if="!l.archived" class="mt-2 flex flex-wrap gap-1.5">
+                <button class="rounded-full border border-[#E8EEEF] px-3 py-1 text-xs font-bold text-[#1a1c1c]" @click="copyLink(l)">
+                  {{ copied === `link-${l.id}` ? 'คัดลอกแล้ว' : 'คัดลอก' }}
+                </button>
+                <button class="rounded-full border border-[#E8EEEF] px-3 py-1 text-xs font-bold text-[#06C755]" @click="shareTo('line', l)">LINE</button>
+                <button class="rounded-full border border-[#E8EEEF] px-3 py-1 text-xs font-bold text-[#1877F2]" @click="shareTo('facebook', l)">Facebook</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ยอด -->
@@ -155,7 +274,12 @@ const toast = useToast();
 const loading = ref(true);
 const data = ref(null);
 const copied = ref('');
-const tripLink = ref('');
+const days = ref(30);
+const stats = ref(null);
+const statsLoading = ref(false);
+const hoverDay = ref(null);
+const newLink = ref({ url: '', label: '' });
+const creatingLink = ref(false);
 const editingAccount = ref(false);
 const saving = ref(false);
 const account = ref({ bank: '', number: '', name: '' });
@@ -192,27 +316,94 @@ const badgeClass = (c) => ({
   void: 'bg-gray-100 text-gray-500',
 }[c.status] || 'bg-gray-100 text-gray-500');
 
-// ต่อ ?partner= ให้ลิงก์ในโดเมนของเราเท่านั้น
-const taggedTripLink = computed(() => {
-  const raw = tripLink.value.trim();
-  if (!raw || !data.value) return '';
-  try {
-    const url = new URL(raw);
-    const ours = new URL(data.value.share_url);
-    if (url.host !== ours.host) return '';
-    url.searchParams.set('partner', data.value.code);
-    return url.toString();
-  } catch {
-    return '';
-  }
+function thaiDateTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(DATE_LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+const funnelSteps = computed(() => {
+  const f = stats.value?.funnel;
+  if (!f) return [];
+  return [
+    { key: 'shares', icon: 'share', label: 'คุณกดแชร์', value: f.shares, hint: 'ครั้ง จากหน้านี้/แอป' },
+    { key: 'previews', icon: 'forum', label: 'ลิงก์ถูกวาง', value: f.previews, hint: 'LINE/Facebook มาดึงพรีวิว' },
+    { key: 'clicks', icon: 'ads_click', label: 'คนกดลิงก์', value: f.clicks, hint: 'คน (เปิดซ้ำวันเดียวกันนับครั้งเดียว)' },
+    { key: 'bookings', icon: 'confirmation_number', label: 'จองแล้ว', value: f.bookings, hint: `ใบ · ยืนยันแล้ว ${f.confirmed} ใบ` },
+  ];
 });
+
+const maxDaily = computed(() => Math.max(1, ...(stats.value?.daily || []).map((d) => d.clicks)));
+const maxPlatform = computed(() => Math.max(0, ...(stats.value?.platforms || []).map((p) => p.clicks)));
+
+async function loadStats() {
+  statsLoading.value = true;
+  try {
+    const res = await api.get('/partner/stats', { params: { days: days.value } });
+    stats.value = res.data.data;
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'โหลดผลของลิงก์ไม่สำเร็จ');
+  } finally {
+    statsLoading.value = false;
+  }
+}
+
+function setDays(d) {
+  if (days.value === d) return;
+  days.value = d;
+  hoverDay.value = null;
+  loadStats();
+}
+
+// จดว่าพาร์ทเนอร์กดแชร์ — หลักฐานว่าตั้งใจแชร์ (ไม่รอผล)
+function logShare(platform, link = null) {
+  api.post('/partner/share', { platform, ...(link?.id ? { link_id: link.id } : {}) }).catch(() => {});
+}
+
+async function createLink() {
+  creatingLink.value = true;
+  try {
+    await api.post('/partner/links', { url: newLink.value.url.trim() || null, label: newLink.value.label.trim() || null });
+    newLink.value = { url: '', label: '' };
+    toast.success('สร้างลิงก์แล้ว คัดลอกไปโพสต์ได้เลย');
+    await loadStats();
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'สร้างลิงก์ไม่สำเร็จ');
+  } finally {
+    creatingLink.value = false;
+  }
+}
+
+async function archiveLink(link) {
+  if (!window.confirm('เอาลิงก์นี้ออกจากรายการ? คนที่กดลิงก์เดิมยังจองแล้วได้คอมตามปกติ')) return;
+  try {
+    await api.delete(`/partner/links/${link.id}`);
+    await loadStats();
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+  }
+}
+
+function copyLink(link) {
+  copy(link.url, `link-${link.id}`);
+  logShare('copy', link);
+}
+
+function shareTo(platform, link) {
+  const url = encodeURIComponent(link.url);
+  const target = platform === 'line'
+    ? `https://social-plugins.line.me/lineit/share?url=${url}`
+    : `https://www.facebook.com/sharer/sharer.php?u=${url}`;
+  window.open(target, '_blank', 'noopener,width=600,height=640');
+  logShare(platform, link);
+}
 
 async function load() {
   loading.value = true;
   try {
     const res = await api.get('/partner');
     data.value = res.data.data;
-    if (data.value) await loadRows(1);
+    if (data.value) await Promise.all([loadRows(1), loadStats()]);
   } catch (e) {
     toast.error(e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
   } finally {
@@ -271,6 +462,7 @@ async function share() {
   if (navigator.share) {
     try {
       await navigator.share({ title: 'ทริปเที่ยวกับลุยเลเขา', url });
+      logShare('other');
       return;
     } catch {
       // ผู้ใช้กดยกเลิก
@@ -278,6 +470,7 @@ async function share() {
     }
   }
   copy(url, 'url');
+  logShare('copy');
 }
 
 onMounted(load);

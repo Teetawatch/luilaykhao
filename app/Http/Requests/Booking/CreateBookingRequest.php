@@ -305,6 +305,8 @@ class CreateBookingRequest extends FormRequest
             'partner_source' => ['nullable', 'string', 'in:link,code,post'],
             // โพสต์ของครีเอเตอร์ที่พาลูกค้ามา (กด "ดูทริปนี้" จากโพสต์)
             'partner_post_id' => ['nullable', 'integer', 'min:1'],
+            // ลิงก์ติดตามของพาร์ทเนอร์ (?pl=) — ผิดก็แค่ไม่ผูกลิงก์
+            'partner_link' => ['nullable', 'string', 'max:20'],
             'is_join_trip' => ['nullable', 'boolean'],
             // ประเภทรถที่เลือก (รอบที่วิ่งทั้งบัสและตู้) — ความเป็นเจ้าของของรอบ
             // ตรวจใน BookingService ที่เดียว เพราะต้องอ่านโควตาที่นั่งพร้อมกัน

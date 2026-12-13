@@ -102,6 +102,7 @@ class BookingController extends Controller
                     $request->partner_code,
                     $request->input('partner_source', 'link'),
                     $request->filled('partner_post_id') ? (int) $request->input('partner_post_id') : null,
+                    $request->filled('partner_link') ? (string) $request->input('partner_link') : null,
                 );
             }
 

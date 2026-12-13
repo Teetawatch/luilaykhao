@@ -325,6 +325,8 @@ Route::prefix('v1')->group(function () {
     Route::get('promotions/active', [PromotionController::class, 'publicActive']);
     // หน้าจองเช็คโค้ดพาร์ทเนอร์ (ลูกค้าอาจยังไม่ล็อกอินตอนเปิดลิงก์)
     Route::get('partners/check', [PartnerController::class, 'check'])->middleware('throttle:promotion');
+    // มีคนเปิดลิงก์พาร์ทเนอร์ (เว็บ/แอป) — นับคนกดจริง ดู PartnerLinkTracker
+    Route::post('partners/click', [PartnerController::class, 'click'])->middleware('throttle:30,1');
 
     // แคมเปญวันพิเศษที่กำลังลดราคาอยู่ (9.9 / 10.10) — คืน data: null เมื่อไม่มี
     Route::get('sale-campaign/active', [SaleCampaignController::class, 'publicActive']);
@@ -966,6 +968,11 @@ Route::prefix('v1')->group(function () {
         Route::get('partner/commissions', [PartnerController::class, 'commissions']);
         Route::get('partner/payouts', [PartnerController::class, 'payouts']);
         Route::put('partner/payout-account', [PartnerController::class, 'updatePayoutAccount']);
+        Route::get('partner/stats', [PartnerController::class, 'stats']);
+        Route::post('partner/links', [PartnerController::class, 'createLink'])->middleware('throttle:30,1');
+        Route::put('partner/links/{link}', [PartnerController::class, 'updateLink'])->whereNumber('link');
+        Route::delete('partner/links/{link}', [PartnerController::class, 'archiveLink'])->whereNumber('link');
+        Route::post('partner/share', [PartnerController::class, 'share'])->middleware('throttle:60,1');
 
         // ครีเอเตอร์ "เล่าทริป" — สมัครเองได้ (เคยเดินทางแล้ว) ใช้แถวพาร์ทเนอร์ชนิด creator
         Route::get('me/creator', [CreatorController::class, 'show']);
@@ -1420,6 +1427,7 @@ Route::prefix('v1')->group(function () {
         Route::post('partners', [AdminPartnerController::class, 'store']);
         Route::get('partners/{partner}', [AdminPartnerController::class, 'show'])->whereNumber('partner');
         Route::put('partners/{partner}', [AdminPartnerController::class, 'update'])->whereNumber('partner');
+        Route::get('partners/{partner}/stats', [AdminPartnerController::class, 'stats'])->whereNumber('partner');
         Route::post('partner-commissions/{commission}/void', [AdminPartnerController::class, 'voidCommission'])->whereNumber('commission');
         Route::post('partner-commissions/{commission}/clear-flag', [AdminPartnerController::class, 'clearFlag'])->whereNumber('commission');
         Route::put('bookings/{ref}/partner', [AdminPartnerController::class, 'assignBooking']);

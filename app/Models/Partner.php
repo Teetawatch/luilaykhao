@@ -59,6 +59,11 @@ class Partner extends Model
         return $this->hasMany(PartnerPayout::class);
     }
 
+    public function links(): HasMany
+    {
+        return $this->hasMany(PartnerLink::class);
+    }
+
     public function isCreator(): bool
     {
         return $this->kind === self::KIND_CREATOR;

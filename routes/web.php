@@ -33,6 +33,7 @@ use App\Models\Place;
 use App\Models\Stay;
 use App\Models\Tag;
 use App\Models\Trip;
+use App\Services\PartnerLinkTracker;
 use App\Support\CalendarShell;
 use App\Support\HomeFeaturedShell;
 use App\Support\MediaDisk;
@@ -489,6 +490,10 @@ Route::get('/storage/{path}', function (string $path) {
 // (App\Support\TripShell). The trip is resolved here and handed to both halves
 // so the <head> and the body cost one query between them, not two.
 Route::get('/{any?}', function (?string $any = null) {
+    // ลิงก์พาร์ทเนอร์ (?partner=) ที่บอทพรีวิวของ LINE/Facebook มาดึง = ลิงก์ถูกวางในแชท/โพสต์จริง
+    // บอทไม่รัน JavaScript จึงจดได้ที่นี่ที่เดียว (คนจริงนับจาก POST partners/click ของเว็บ)
+    app(PartnerLinkTracker::class)->capturePreview(request());
+
     // หน้าอังกฤษอยู่ใต้ /en/… และหน้าจีนใต้ /zh/… — shell เดียวกัน แต่ <head> เป็น
     // ภาษานั้น และหาหน้า (ทริป ปฏิทิน) จาก path ที่ตัด prefix ออกแล้ว ดู App\Support\SiteLocale
     SiteLocale::serve(SiteLocale::fromPath($any ?? '/'));

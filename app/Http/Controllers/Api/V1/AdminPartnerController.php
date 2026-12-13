@@ -8,6 +8,7 @@ use App\Models\Partner;
 use App\Models\PartnerCommission;
 use App\Models\PartnerPayout;
 use App\Models\User;
+use App\Services\PartnerLinkTracker;
 use App\Services\PartnerService;
 use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
@@ -130,6 +131,15 @@ class AdminPartnerController extends Controller
         $model = Partner::with('user:id,name,email,phone')->findOrFail($partner);
 
         return $this->success($this->row($model, detail: true));
+    }
+
+    /** ผลของลิงก์: แชร์ → ถูกวาง → คนกด → จอง (+ รายการใบจอง และคลิกที่ไม่นับ) */
+    public function stats(Request $request, int $partner, PartnerLinkTracker $tracker): JsonResponse
+    {
+        $model = Partner::findOrFail($partner);
+        $data = $request->validate(['days' => ['nullable', 'integer', 'in:'.implode(',', PartnerLinkTracker::PERIODS)]]);
+
+        return $this->success($tracker->stats($model, (int) ($data['days'] ?? 30), forAdmin: true));
     }
 
     public function payout(Request $request, int $partner): JsonResponse

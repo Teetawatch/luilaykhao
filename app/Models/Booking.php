@@ -94,7 +94,7 @@ class Booking extends Model
         'promotion_id', 'promotion_code', 'discount_amount', 'coins_used', 'points_used', 'points_discount',
         'gift_voucher_id', 'voucher_amount', 'voucher_restored_amount',
         'sale_campaign_id', 'campaign_discount',
-        'partner_id', 'partner_source',
+        'partner_id', 'partner_source', 'partner_link_id',
         'is_join_trip', 'flexi_surcharge',
         'is_gift', 'gift_code', 'gift_from_name', 'gift_message',
         'gifted_by_user_id', 'gift_claimed_at',
@@ -211,6 +211,12 @@ class Booking extends Model
     public function partner(): BelongsTo
     {
         return $this->belongsTo(Partner::class);
+    }
+
+    /** ลิงก์ติดตามของพาร์ทเนอร์ที่พาใบนี้มา (PartnerLinkTracker) */
+    public function partnerLink(): BelongsTo
+    {
+        return $this->belongsTo(PartnerLink::class);
     }
 
     /**

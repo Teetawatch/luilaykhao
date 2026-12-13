@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Partner;
 use App\Models\PartnerCommission;
+use App\Models\PartnerLink;
 use App\Models\PartnerPayout;
+use App\Services\PartnerLinkTracker;
 use App\Services\PartnerService;
+use App\Support\ClientChannel;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +24,7 @@ class PartnerController extends Controller
 {
     use ApiResponse;
 
-    public function __construct(private PartnerService $partners) {}
+    public function __construct(private PartnerService $partners, private PartnerLinkTracker $tracker) {}
 
     /** ข้อมูลพาร์ทเนอร์ของบัญชีนี้ (null = ไม่ใช่พาร์ทเนอร์) */
     public function show(Request $request): JsonResponse
@@ -103,6 +106,129 @@ class PartnerController extends Controller
         $partner = $this->partners->updatePayoutAccount($partner, $data);
 
         return $this->success(['payout_account' => self::maskedAccount($partner)], 'บันทึกบัญชีรับเงินแล้ว');
+    }
+
+    // ── ติดตามลิงก์ (PartnerLinkTracker) ────────────────────────────
+
+    /** แชร์ → ลิงก์ถูกวาง → คนกด → จอง ในช่วง 7/30/90 วัน */
+    public function stats(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $data = $request->validate(['days' => ['nullable', 'integer', 'in:'.implode(',', PartnerLinkTracker::PERIODS)]]);
+
+        return $this->success($this->tracker->stats($partner, (int) ($data['days'] ?? 30)));
+    }
+
+    /** ทำลิงก์ติดตามแยกตามที่โพสต์ (ทริปไหน + ตั้งชื่อว่าโพสต์ไว้ที่ไหน) */
+    public function createLink(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $data = $request->validate([
+            'url' => ['nullable', 'string', 'max:500'],
+            'label' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        try {
+            $link = $this->tracker->createLink($partner, $data);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(self::linkRow($link->load('trip:id,title'), $partner), 'สร้างลิงก์แล้ว', 201);
+    }
+
+    public function updateLink(Request $request, int $link): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+        $model = PartnerLink::where('partner_id', $partner->id)->findOrFail($link);
+
+        $data = $request->validate(['label' => ['nullable', 'string', 'max:80']]);
+        $model->update(['label' => filled($data['label'] ?? null) ? trim($data['label']) : null]);
+
+        return $this->success(self::linkRow($model->load('trip:id,title'), $partner), 'บันทึกแล้ว');
+    }
+
+    /** เก็บลิงก์ออกจากรายการ — คนที่กดลิงก์เก่ายังจองแล้วได้คอมตามเดิม */
+    public function archiveLink(Request $request, int $link): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+        $model = PartnerLink::where('partner_id', $partner->id)->findOrFail($link);
+        $model->update(['archived_at' => now()]);
+
+        return $this->success(null, 'เอาลิงก์ออกจากรายการแล้ว คนที่กดลิงก์นี้ยังจองแล้วได้คอมตามปกติ');
+    }
+
+    /** พาร์ทเนอร์กดแชร์/คัดลอก — จดไว้เป็นหลักฐานว่าตั้งใจแชร์ */
+    public function share(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $data = $request->validate([
+            'link_id' => ['nullable', 'integer'],
+            'platform' => ['nullable', 'string', 'max:16'],
+        ]);
+        $link = filled($data['link_id'] ?? null)
+            ? PartnerLink::where('partner_id', $partner->id)->findOrFail($data['link_id'])
+            : null;
+
+        $this->tracker->recordShare($partner, $link, $data['platform'] ?? null, ClientChannel::fromRequest($request));
+
+        return $this->success(null);
+    }
+
+    /**
+     * มีคนเปิดลิงก์พาร์ทเนอร์ (เว็บ/แอป) — ไม่ต้องล็อกอิน ตอบสำเร็จเสมอ ไม่บอกว่าโค้ดมีจริงไหม
+     */
+    public function click(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:30'],
+            'link' => ['nullable', 'string', 'max:20'],
+            'visitor_id' => ['nullable', 'string', 'max:64'],
+            'referrer' => ['nullable', 'string', 'max:500'],
+            'client' => ['nullable', 'string', 'in:web,app,liff'],
+        ]);
+
+        try {
+            $this->tracker->recordClick($data['code'], $data['link'] ?? null, [
+                'visitor_id' => $data['visitor_id'] ?? null,
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'referrer' => $data['referrer'] ?? null,
+                'client' => $data['client'] ?? 'web',
+                'user' => auth('sanctum')->user(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $this->success(null);
+    }
+
+    public static function linkRow(PartnerLink $link, Partner $partner): array
+    {
+        return [
+            'id' => $link->id,
+            'label' => $link->label,
+            'url' => $link->url($partner),
+            'path' => $link->path,
+            'trip_title' => $link->trip?->title,
+            'archived' => (bool) $link->archived_at,
+            'shares' => 0,
+            'previews' => 0,
+            'clicks' => 0,
+            'bookings' => 0,
+            'confirmed' => 0,
+            'last_click_at' => null,
+            'created_at' => $link->created_at?->toISOString(),
+        ];
     }
 
     /** หน้าจองเช็คโค้ดก่อนส่ง — บอกชื่อพาร์ทเนอร์ให้ลูกค้ามั่นใจว่าพิมพ์ถูก */

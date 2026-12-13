@@ -157,6 +157,72 @@
           <button v-if="detail.liff_url" class="ghost-btn sm" @click="copy(detail.liff_url)"><i class="fab fa-line"></i> ลิงก์ LINE</button>
         </div>
 
+        <!-- ผลของลิงก์ (PartnerLinkTracker) — แชร์จริงไหม คนกดจริงไหม จองจริงไหม -->
+        <div class="link-stats">
+          <div class="ls-head">
+            <h4>ผลของลิงก์</h4>
+            <div class="tabs">
+              <button v-for="d in [7, 30, 90]" :key="d" class="tab" :class="{ active: statsDays === d }" @click="setStatsDays(d)">{{ d }} วัน</button>
+            </div>
+          </div>
+          <div v-if="!linkStats" class="empty-hint sm">{{ statsLoading ? 'กำลังโหลด...' : 'โหลดไม่สำเร็จ' }}</div>
+          <template v-else>
+            <div class="funnel">
+              <div><span>กดแชร์</span><b>{{ linkStats.funnel.shares }}</b><small>ครั้ง</small></div>
+              <div><span>ลิงก์ถูกวาง</span><b>{{ linkStats.funnel.previews }}</b><small>LINE/FB ดึงพรีวิว</small></div>
+              <div><span>คนกดจริง</span><b>{{ linkStats.funnel.clicks }}</b><small>คน · เปิด {{ linkStats.clicks_detail.opens }} ครั้ง</small></div>
+              <div><span>จอง</span><b>{{ linkStats.funnel.bookings }}</b><small>ยืนยัน {{ linkStats.funnel.confirmed }} · {{ linkStats.funnel.conversion ?? '–' }}%</small></div>
+            </div>
+            <p class="hint">
+              ค่าคอมจากใบจองช่วงนี้ ฿{{ money(linkStats.funnel.commission) }} ·
+              ที่มา: ลิงก์ {{ linkStats.bookings_detail.by_source.link }} · พิมพ์โค้ด {{ linkStats.bookings_detail.by_source.code }} · โพสต์ {{ linkStats.bookings_detail.by_source.post }} · ทีมงานผูก {{ linkStats.bookings_detail.by_source.admin }}
+            </p>
+            <p v-if="linkStats.clicks_detail.self || linkStats.clicks_detail.suspect" class="flag-note">
+              <i class="fas fa-shield-alt"></i>
+              ไม่นับ: พาร์ทเนอร์กดเอง {{ linkStats.clicks_detail.self }} · IP เดียวกันหลายเครื่องผิดปกติ {{ linkStats.clicks_detail.suspect }}
+              <span v-if="linkStats.clicks_detail.suspect" class="flag-hint">— ถ้าเยอะ อาจมีการปั๊มคลิก (ค่าคอมไม่ได้คิดจากคลิก จึงไม่เสียเงิน)</span>
+            </p>
+            <p v-if="linkStats.seen_in.length" class="hint">
+              <i class="fas fa-check-circle pos"></i> พบลิงก์ถูกวางใน {{ linkStats.seen_in.map((x) => x.label).join(', ') }}
+            </p>
+            <table v-if="linkStats.platforms.length" class="ledger">
+              <thead><tr><th>มาจาก</th><th class="num">แชร์</th><th class="num">ถูกวาง</th><th class="num">คนกด</th></tr></thead>
+              <tbody>
+                <tr v-for="p in linkStats.platforms" :key="p.platform">
+                  <td>{{ p.label }}</td><td class="num">{{ p.shares }}</td><td class="num">{{ p.previews }}</td><td class="num"><b>{{ p.clicks }}</b></td>
+                </tr>
+              </tbody>
+            </table>
+            <table class="ledger">
+              <thead><tr><th>ลิงก์</th><th class="num">คนกด</th><th class="num">จอง</th></tr></thead>
+              <tbody>
+                <tr v-for="l in linkStats.links" :key="l.id || 'main'">
+                  <td>
+                    <b>{{ l.id ? (l.label || l.trip_title || 'ลิงก์ติดตาม') : 'ลิงก์หลัก' }}</b>
+                    <div class="note">{{ l.trip_title && l.label ? l.trip_title + ' · ' : '' }}แชร์ {{ l.shares }} · ถูกวาง {{ l.previews }}<template v-if="l.archived"> · เอาออกแล้ว</template></div>
+                  </td>
+                  <td class="num">{{ l.clicks }}</td>
+                  <td class="num">{{ l.bookings }}<span v-if="l.bookings" class="note"> (ยืนยัน {{ l.confirmed }})</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <details v-if="linkStats.bookings?.length" class="edit-box">
+              <summary>ใบจองจากพาร์ทเนอร์นี้ในช่วงนี้ ({{ linkStats.bookings.length }})</summary>
+              <table class="ledger">
+                <tbody>
+                  <tr v-for="b in linkStats.bookings" :key="b.booking_ref">
+                    <td>
+                      <router-link :to="{ path: '/admin/bookings', query: { search: b.booking_ref } }"><b>{{ b.booking_ref }}</b></router-link>
+                      <div class="note">{{ b.trip_title }} · {{ b.seats }} ที่นั่ง · {{ sourceLabel(b) }}</div>
+                    </td>
+                    <td class="num"><span class="badge" :class="bookingBadge(b.status)">{{ b.status }}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </details>
+          </template>
+        </div>
+
         <!-- โอนคอม -->
         <div v-if="detail.summary.approved > 0" class="pay-box">
           <b>โอนคอม ฿{{ money(detail.summary.approved) }}</b>
@@ -471,8 +537,42 @@ async function create() {
   }
 }
 
+const linkStats = ref(null);
+const statsDays = ref(30);
+const statsLoading = ref(false);
+
+async function loadLinkStats() {
+  const id = detail.value?.id;
+  if (!id) return;
+  statsLoading.value = true;
+  try {
+    const res = await api.get(`/admin/partners/${id}/stats`, { params: { days: statsDays.value } });
+    if (detail.value?.id === id) linkStats.value = res.data.data;
+  } catch {
+    if (detail.value?.id === id) linkStats.value = null;
+  } finally {
+    statsLoading.value = false;
+  }
+}
+
+function setStatsDays(d) {
+  statsDays.value = d;
+  loadLinkStats();
+}
+
+const sourceLabel = (b) => ({
+  link: b.link_label ? `ลิงก์ "${b.link_label}"` : 'ลิงก์หลัก',
+  code: 'พิมพ์โค้ด',
+  post: 'จากโพสต์',
+  admin: 'ทีมงานผูก',
+}[b.source] || b.source);
+
+const bookingBadge = (status) => ({ confirmed: 'approved', completed: 'paid', pending: 'pending', cancelled: 'void', refunded: 'void' }[status] || '');
+
 function openDetail(data) {
+  if (detail.value?.id !== data.id) linkStats.value = null;
   detail.value = data;
+  loadLinkStats();
   edit.value = {
     display_name: data.display_name,
     code: data.code,
@@ -689,7 +789,19 @@ b.due { color: #2D7A4F; }
 .ledger .pos { color: #2D7A4F; }
 .ledger .note { font-size: 12px; color: #6b7280; }
 
+.link-stats { display: flex; flex-direction: column; gap: 10px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; }
+.ls-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ls-head h4 { margin: 0; }
+.ls-head .tab { padding: 4px 10px; font-size: 12px; }
+.funnel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.funnel div { display: flex; flex-direction: column; gap: 1px; background: #f9fafb; border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.funnel span { font-size: 11.5px; font-weight: 700; color: #6b7280; }
+.funnel b { font-size: 20px; color: #111827; }
+.funnel small { font-size: 11px; color: #9ca3af; }
+.pos { color: #2D7A4F; }
+
 @media (max-width: 640px) {
+  .funnel { grid-template-columns: 1fr 1fr; }
   .kv { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; }
   .row-amount { grid-column: 1; grid-row: auto; align-items: flex-start; flex-direction: row; gap: 8px; flex-wrap: wrap; }

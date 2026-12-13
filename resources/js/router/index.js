@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import { pageView } from '../lib/analytics';
-import { rememberPartnerCode } from '../lib/partnerRef';
+import { rememberPartnerCode, reportPartnerClick } from '../lib/partnerRef';
 import { ROUTER_BASE, localePath } from '../i18n';
 
 // Home stays eagerly bundled so the most common landing renders without a
@@ -488,7 +488,12 @@ router.beforeEach((to, from, next) => {
   const auth = useAuthStore();
 
   // ลิงก์ของพาร์ทเนอร์ช่วยขาย — จำไว้ก่อนเรื่องอื่น (เด้งไปล็อกอินแล้วก็ยังไม่หาย)
-  if (to.query.partner) rememberPartnerCode(String(to.query.partner));
+  // + นับว่ามีคนกดลิงก์จริง (?pl= = ลิงก์ติดตามที่พาร์ทเนอร์ทำแยกตามที่โพสต์)
+  if (to.query.partner) {
+    const link = to.query.pl ? String(to.query.pl) : null;
+    rememberPartnerCode(String(to.query.partner), 'link', link);
+    reportPartnerClick(String(to.query.partner), link);
+  }
 
   // กดเข้าสู่ระบบ/สมัคร หรือไปหน้าที่ต้องล็อกอินจากในเว็บ = เด้งหน้าต่างทับหน้าเดิม
   // ไม่เปลี่ยนหน้า เปิดลิงก์ตรง (อีเมล, LINE, รีเฟรช) ยังได้หน้า /login เต็มแบบเดิม

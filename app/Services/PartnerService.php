@@ -141,7 +141,7 @@ class PartnerService
      *
      * ไม่เคยทำให้การจองล้ม — โค้ดผิด/หยุดใช้/จองให้ตัวเอง แค่ไม่ผูก
      */
-    public function attributeFromCode(Booking $booking, ?string $code, string $source = 'link', ?int $postId = null): bool
+    public function attributeFromCode(Booking $booking, ?string $code, string $source = 'link', ?int $postId = null, ?string $linkToken = null): bool
     {
         if ($booking->partner_id || blank($code)) {
             return false;
@@ -166,10 +166,15 @@ class PartnerService
             $source = 'link';
         }
 
+        $source = $post ? 'post' : (in_array($source, self::SOURCES, true) ? $source : 'link');
+        // ลิงก์ติดตามของพาร์ทเนอร์คนนี้เท่านั้น (ลิงก์ที่ลบไปแล้วยังนับ — โพสต์เก่ายังมีคนกด)
+        $link = $source === 'link' ? app(PartnerLinkTracker::class)->linkFor($partner, $linkToken) : null;
+
         $booking->forceFill([
             'partner_id' => $partner->id,
-            'partner_source' => $post ? 'post' : (in_array($source, self::SOURCES, true) ? $source : 'link'),
+            'partner_source' => $source,
             'partner_post_id' => $post?->id,
+            'partner_link_id' => $link?->id,
         ])->saveQuietly();
 
         // บัตรของขวัญจ่ายครบ = ใบยืนยันไปแล้วก่อนมาถึงตรงนี้ ไม่มีการเปลี่ยนสถานะให้จับอีก
@@ -210,6 +215,7 @@ class PartnerService
                 'partner_id' => $partner?->id,
                 'partner_source' => $partner ? 'admin' : null,
                 'partner_post_id' => null,
+                'partner_link_id' => null,
             ])->saveQuietly();
 
             $this->ensureCommission($booking, notify: false);
