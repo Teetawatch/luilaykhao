@@ -9,6 +9,7 @@ use App\Models\TripPost;
 use App\Models\TripPostComment;
 use App\Models\TripPostLike;
 use App\Models\TripPostReport;
+use App\Models\TripSchedule;
 use App\Models\User;
 use App\Support\MediaDisk;
 use App\Support\SiteSettings;
@@ -65,6 +66,66 @@ class TripPostService
                         ->where('status', 'active'));
             })
             ->exists();
+    }
+
+    /**
+     * ทริปที่ผู้ใช้โพสต์ได้ (กติกาเดียวกับ [canPost]) — ให้ปุ่ม "+" บนฟีดรวม
+     * เลือกทริปก่อนเปิดหน้าเขียนโพสต์ เรียงจากทริปที่เพิ่งไปล่าสุด
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function postableTrips(User $user, int $limit = 50): array
+    {
+        $rows = TripSchedule::query()
+            ->select('trip_id')
+            ->selectRaw('MAX(departure_date) as last_departure')
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('departure_date', '<=', now('Asia/Bangkok')->toDateString())
+            ->whereHas('bookings', function ($q) use ($user) {
+                $q->where('status', 'confirmed')
+                    ->where(function ($q) use ($user) {
+                        $q->where('user_id', $user->id)
+                            ->orWhereHas('members', fn ($m) => $m
+                                ->where('user_id', $user->id)
+                                ->where('status', 'active'));
+                    });
+            })
+            ->groupBy('trip_id')
+            ->orderByDesc('last_departure')
+            ->limit($limit)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $trips = Trip::whereIn('id', $rows->pluck('trip_id'))->get()->keyBy('id');
+        $postCounts = TripPost::where('user_id', $user->id)
+            ->whereIn('trip_id', $rows->pluck('trip_id'))
+            ->selectRaw('trip_id, COUNT(*) as aggregate')
+            ->groupBy('trip_id')
+            ->pluck('aggregate', 'trip_id');
+
+        return $rows
+            ->map(function ($row) use ($trips, $postCounts) {
+                $trip = $trips->get($row->trip_id);
+                if (! $trip) {
+                    return null;
+                }
+
+                return [
+                    'id' => $trip->id,
+                    'slug' => $trip->slug,
+                    'title' => $trip->tr('title'),
+                    'province' => $trip->province,
+                    'image' => $trip->cardImageUrl() ?: $trip->cardImageSource(),
+                    'last_travelled_on' => substr((string) $row->last_departure, 0, 10),
+                    'my_posts_count' => (int) ($postCounts[$trip->id] ?? 0),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**

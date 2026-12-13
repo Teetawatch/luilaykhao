@@ -609,4 +609,55 @@ class TripPostTest extends TestCase
         $html = $this->get("/feed/{$id}")->assertOk()->getContent();
         $this->assertStringNotContainsString('ทะเลหมอกที่รอคอย', $html);
     }
+
+    /** ปุ่ม "+" บนฟีดรวม — ได้เฉพาะทริปที่เคยไปจริง (เจ้าของหรือสมาชิก) ใหม่สุดก่อน */
+    public function test_postable_trips_lists_only_trips_the_user_travelled(): void
+    {
+        $older = $this->makeTrip('older-trip');
+        $newer = $this->makeTrip('newer-trip');
+        $future = $this->makeTrip('future-trip');
+        $cancelled = $this->makeTrip('cancelled-trip');
+
+        [$user] = $this->makeTraveler($older, now()->subDays(30)->toDateString());
+
+        // สมาชิกในใบจองของเพื่อน ก็นับว่าไปมาแล้ว
+        [, $friendBooking] = $this->makeTraveler($newer, now()->subDays(3)->toDateString());
+        BookingMember::create([
+            'booking_id' => $friendBooking->id,
+            'user_id' => $user->id,
+            'role' => BookingMember::ROLE_COMPANION,
+            'status' => BookingMember::STATUS_ACTIVE,
+            'invited_by' => $friendBooking->user_id,
+            'accepted_at' => now(),
+        ]);
+
+        // ยังไม่ถึงวันเดินทาง / รอบที่ยกเลิก — ยังโพสต์ไม่ได้
+        foreach ([[$future, now()->addDays(5)->toDateString(), 'open'], [$cancelled, now()->subDays(5)->toDateString(), 'cancelled']] as [$trip, $date, $status]) {
+            $schedule = $this->makeSchedule($trip, $date);
+            $schedule->update(['status' => $status]);
+            Booking::create([
+                'booking_ref' => Booking::generateRef(),
+                'user_id' => $user->id,
+                'schedule_id' => $schedule->id,
+                'qr_code' => Booking::generateQrCode(),
+                'status' => 'confirmed',
+                'total_amount' => 2000,
+            ]);
+        }
+
+        $this->makePost($user, $older);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/me/trip-posts/trips')
+            ->assertOk();
+
+        $this->assertSame(['newer-trip', 'older-trip'], array_column($response->json('data'), 'slug'));
+        $this->assertSame([0, 1], array_column($response->json('data'), 'my_posts_count'));
+
+        // คนที่ยังไม่เคยไป — รายการว่าง (แอป/เว็บบอกว่าโพสต์ได้หลังกลับจากทริป)
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->getJson('/api/v1/me/trip-posts/trips')
+            ->assertOk()
+            ->assertJsonPath('data', []);
+    }
 }

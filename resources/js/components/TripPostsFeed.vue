@@ -1,13 +1,25 @@
 <template>
-  <!-- ฟีดรูปหลังทริป (UGC) — โพสต์จริงจากลูกค้าที่เคยเดินทาง อ่านอย่างเดียวบนเว็บ -->
-  <section v-if="posts.length > 0" class="mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
-    <div class="mb-7 sm:mb-10">
-      <h3 class="text-2xl md:text-4xl font-extrabold text-[var(--color-text-dark)] tracking-tight mb-2">
-        {{ $t('ฟีดจากนักเดินทาง') }}
-      </h3>
-      <p class="text-[var(--color-text-muted)] font-semibold">
-        {{ $t('รูปจริงจากลูกค้าที่เพิ่งกลับจากทริปนี้ · {total} โพสต์', { total }) }}
-      </p>
+  <!-- ฟีดรูปหลังทริป (UGC) — โพสต์จริงจากลูกค้าที่เคยเดินทาง; คนที่เคยไปทริปนี้มีปุ่ม "+ เขียนโพสต์" -->
+  <section v-if="posts.length > 0 || canPost" class="mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
+    <div class="mb-7 sm:mb-10 flex flex-wrap items-end gap-4">
+      <div class="flex-1 min-w-0">
+        <h3 class="text-2xl md:text-4xl font-extrabold text-[var(--color-text-dark)] tracking-tight mb-2">
+          {{ $t('ฟีดจากนักเดินทาง') }}
+        </h3>
+        <p class="text-[var(--color-text-muted)] font-semibold">
+          {{ posts.length
+            ? $t('รูปจริงจากลูกค้าที่เพิ่งกลับจากทริปนี้ · {total} โพสต์', { total })
+            : $t('คุณเคยไปทริปนี้แล้ว เป็นคนแรกที่เล่าให้คนอื่นฟังเลย') }}
+        </p>
+      </div>
+      <button
+        v-if="canPost"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-[14px] font-bold text-white hover:opacity-90 transition-opacity"
+        @click="composerOpen = true"
+      >
+        <span class="material-symbols-rounded text-[20px]">add</span>{{ $t('เขียนโพสต์') }}
+      </button>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -147,6 +159,15 @@
         </div>
       </div>
     </Teleport>
+
+    <TripPostComposer
+      v-if="canPost"
+      :open="composerOpen"
+      :slug="slug"
+      :trip-title="title"
+      @close="composerOpen = false"
+      @posted="reload"
+    />
   </section>
 </template>
 
@@ -157,10 +178,15 @@ import { computed, ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../lib/axios';
 import TierBadge from './TierBadge.vue';
+import TripPostComposer from './feed/TripPostComposer.vue';
 
 const props = defineProps({
   slug: { type: String, required: true },
+  title: { type: String, default: '' },
 });
+
+const canPost = ref(false);
+const composerOpen = ref(false);
 
 const posts = ref([]);
 const total = ref(0);
@@ -211,6 +237,8 @@ async function fetchPage(target) {
   page.value = Number(meta.current_page || target);
   lastPage.value = Number(meta.last_page || 1);
   total.value = Number(meta.total || data.length);
+  // ส่งมาเฉพาะตอนล็อกอิน — เคยเดินทางทริปนี้จริงถึงจะโพสต์ได้
+  canPost.value = meta.can_post === true;
   return data;
 }
 
@@ -227,11 +255,13 @@ async function loadMore() {
   }
 }
 
-onMounted(async () => {
+async function reload() {
   try {
     posts.value = await fetchPage(1);
   } catch {
     // ส่วนเสริมของหน้า — โหลดไม่ได้ก็ไม่แสดง section
   }
-});
+}
+
+onMounted(reload);
 </script>

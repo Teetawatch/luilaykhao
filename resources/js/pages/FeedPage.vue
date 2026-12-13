@@ -15,8 +15,9 @@
         <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[#505E5E]">· {{ $t('เล่าทริปที่ไปมา ได้โบนัสและค่าคอมจริง') }}</span></span>
         <span class="material-symbols-rounded text-[20px] text-[#B45309]">chevron_right</span>
       </router-link>
-      <!-- ทั้งหมด / เรื่องเล่า / รูปจากทริป -->
-      <div class="flex gap-2 mb-5 overflow-x-auto">
+      <!-- ทั้งหมด / เรื่องเล่า / รูปจากทริป + ปุ่มเขียนโพสต์ -->
+      <div class="flex items-center gap-2 mb-5">
+      <div class="flex gap-2 overflow-x-auto flex-1 min-w-0">
         <button
           v-for="tab in tabs"
           :key="tab.value"
@@ -27,6 +28,14 @@
             : 'bg-white border-[#E8EEEF] text-[#505E5E]'"
           @click="setKind(tab.value)"
         >{{ tab.label }}</button>
+      </div>
+        <button
+          type="button"
+          class="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-4 py-2 text-[13px] font-bold text-white hover:opacity-90 transition-opacity"
+          @click="openComposer"
+        >
+          <span class="material-symbols-rounded text-[20px]">add</span>{{ $t('เขียนโพสต์') }}
+        </button>
       </div>
 
       <div v-if="loading" class="columns-2 lg:columns-3 gap-3 sm:gap-4">
@@ -47,6 +56,13 @@
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">photo_library</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีโพสต์ในฟีด') }}</p>
         <p class="text-[#505E5E] text-sm">{{ $t('พอมีคนกลับจากทริปและแชร์รูป จะขึ้นที่นี่') }}</p>
+        <button
+          type="button"
+          class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-[13px] font-bold text-white"
+          @click="openComposer"
+        >
+          <span class="material-symbols-rounded text-[20px]">add</span>{{ $t('เขียนโพสต์') }}
+        </button>
       </div>
 
       <template v-else>
@@ -129,14 +145,38 @@
         </div>
       </template>
     </div>
+
+    <!-- ปุ่ม "+" ลอยมุมขวาล่าง — เริ่มโพสต์ได้ทันทีไม่ว่าเลื่อนไปถึงไหน -->
+    <button
+      type="button"
+      class="feed-fab"
+      :aria-label="$t('เขียนโพสต์')"
+      :title="$t('เขียนโพสต์')"
+      @click="openComposer"
+    >
+      <span class="material-symbols-rounded">add</span>
+    </button>
+
+    <TripPostComposer
+      :open="composerOpen"
+      :initial-story="kind === 'story'"
+      @close="composerOpen = false"
+      @posted="onPosted"
+    />
   </div>
 </template>
 
 <script setup>
 import { $t } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
+import TripPostComposer from '../components/feed/TripPostComposer.vue';
 import { computed, onMounted, ref } from 'vue';
 import api from '../lib/axios';
+import { useAuthStore } from '../stores/auth';
+import { useAuthModal } from '../stores/authModal';
+
+const auth = useAuthStore();
+const composerOpen = ref(false);
 
 const posts = ref([]);
 const page = ref(1);
@@ -199,5 +239,46 @@ async function loadMore() {
   }
 }
 
+/** ปุ่ม "+" — แขกเข้าสู่ระบบก่อน (หน้าต่างเด้งทับ ไม่ต้องเปลี่ยนหน้า) แล้วเปิดต่อให้เลย */
+async function openComposer() {
+  if (!auth.isLoggedIn) {
+    const ok = await useAuthModal().show({ redirect: null });
+    if (!ok) return;
+  }
+  composerOpen.value = true;
+}
+
+/** โพสต์ใหม่ขึ้นบนสุดของฟีด — โหลดหน้าแรกใหม่ให้เห็นโพสต์ของตัวเองทันที */
+function onPosted(post) {
+  if (post && kind.value && post.kind !== kind.value) kind.value = '';
+  reload();
+}
+
 onMounted(reload);
 </script>
+
+<style scoped>
+/* แนวเดียวกับปุ่มกลับขึ้นบน (App.vue: right-8 bottom-24 ขนาด 56px) ที่โผล่เหนือปุ่มนี้ */
+.feed-fab {
+  position: fixed;
+  right: 2rem;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 140;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+  transition: transform 0.15s ease;
+}
+.feed-fab:hover {
+  transform: scale(1.06);
+}
+.feed-fab .material-symbols-rounded {
+  font-size: 32px;
+}
+</style>

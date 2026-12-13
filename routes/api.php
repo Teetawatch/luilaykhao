@@ -565,6 +565,7 @@ Route::prefix('v1')->group(function () {
 
         // Trip posts / ฟีดรูปหลังทริป (เขียน — โพสต์ได้เฉพาะคนที่เคยเดินทาง)
         Route::post('trips/{slug}/posts', [TripPostController::class, 'store'])->middleware('throttle:10,60');
+        Route::get('me/trip-posts/trips', [TripPostController::class, 'postableTrips']);
         Route::delete('trip-posts/{postId}', [TripPostController::class, 'destroy']);
         Route::post('trip-posts/{postId}/like', [TripPostController::class, 'like'])->middleware('throttle:60,1');
         Route::post('trip-posts/{postId}/comments', [TripPostController::class, 'storeComment'])->middleware('throttle:20,1');

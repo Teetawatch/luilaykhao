@@ -125,6 +125,15 @@ class TripPostController extends Controller
     }
 
     /**
+     * ทริปที่ผู้ใช้โพสต์ลงฟีดได้ — ปุ่ม "+" บนฟีดรวม (เว็บ/แอป) เลือกทริปจากรายการนี้
+     * ว่าง = ยังไม่เคยเดินทางกับเรา (โพสต์ได้หลังกลับจากทริป)
+     */
+    public function postableTrips(Request $request): JsonResponse
+    {
+        return $this->success($this->posts->postableTrips($request->user()));
+    }
+
+    /**
      * โพสต์เดียว (หน้าเรื่องเล่า / ลิงก์ที่แชร์) — สาธารณะ
      * เจ้าของยังเปิดโพสต์ตัวเองที่ถูกซ่อนได้ คนอื่นเห็นเฉพาะที่เผยแพร่อยู่
      */

@@ -1292,7 +1292,7 @@
         </div>
 
         <!-- ฟีดรูปหลังทริป — UGC จากลูกค้าที่เดินทางจริง (ซ่อนตัวเองเมื่อไม่มีโพสต์) -->
-        <TripPostsFeed v-if="trip.slug" :slug="trip.slug" />
+        <TripPostsFeed v-if="trip.slug" :slug="trip.slug" :title="trip.title" />
 
         <!-- Reviews Section (Moved to bottom for Mobile flow) -->
         <section id="reviews" class="scroll-mt-32 mt-10 sm:mt-16 pt-10 sm:pt-16 border-t border-gray-200">
