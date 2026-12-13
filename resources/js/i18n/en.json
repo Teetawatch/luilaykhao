@@ -3466,5 +3466,13 @@
   "แตะห้องที่ว่างเพื่อเลือก เลือกได้หลายห้องในแบบเดียวกัน": "Tap a free room to pick it — you can pick several rooms of the same type",
   "เลือกวันก่อน แล้วแตะห้องที่อยากพักบนผัง": "Pick your dates first, then tap the room you want on the map",
   "เปลี่ยนห้องบนผัง": "Change room on the map",
-  "ห้อง {rooms}": "Room {rooms}"
+  "ห้อง {rooms}": "Room {rooms}",
+  "เลือกจังหวัด": "Choose a province",
+  "ค้นหาจังหวัด": "Search provinces",
+  "ยังไม่มีทริปในจังหวัดที่ค้นหา": "No trips in that province yet",
+  "จังหวัดยอดนิยม": "Popular provinces",
+  "ทริป{province}": "Trips in {province}",
+  "ทุกทริปในจังหวัดนี้ที่เปิดรับจองอยู่ตอนนี้ กรองต่อตามประเภทหรือระยะเวลาได้": "Every trip in this province open for booking now. Narrow it down by type or length.",
+  "เลือกปลายทาง": "Choose a destination",
+  "เลือกจังหวัดหรือภาค": "Choose a province or region"
 }

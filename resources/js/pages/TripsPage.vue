@@ -52,11 +52,27 @@
            แถบปลายทางย่อย — ในประเทศเลือกภาค ต่างประเทศเลือกประเทศ
            แสดงเฉพาะที่มีทริปอยู่จริง จะได้ไม่มีปุ่มที่กดแล้วเจอหน้าว่าง
       ══════════════════════════════════════════ -->
-      <section v-if="subRail.items.length">
+      <section v-if="subRail.items.length || showProvincePill">
         <h2 class="text-xs font-extrabold tracking-[0.14em] uppercase text-[var(--color-text-muted)] mb-3">
           {{ subRail.label }}
         </h2>
         <div class="flex gap-2.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-1">
+          <!-- เลือกตามจังหวัด — ปุ่มแรกของแถบ เปิดแผ่นรายการจังหวัดที่มีทริปอยู่จริง -->
+          <template v-if="showProvincePill">
+            <button type="button" @click="provinceOpen = true"
+              :aria-pressed="Boolean(tripsStore.filters.province)"
+              aria-haspopup="dialog"
+              class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-bold transition-colors duration-300 cursor-pointer"
+              :class="tripsStore.filters.province
+                ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
+                : 'bg-white border-[var(--color-accent)]/40 text-[var(--color-accent)] hover:border-[var(--color-accent)]'">
+              <span class="material-symbols-rounded text-[18px]">location_on</span>
+              {{ activeProvince ? activeProvince.label : $t('จังหวัด') }}
+              <span v-if="activeProvince" class="text-[11px] font-black tabular-nums opacity-60">{{ activeProvince.count }}</span>
+              <span class="material-symbols-rounded text-[18px] -mr-1">keyboard_arrow_down</span>
+            </button>
+            <span v-if="subRail.items.length" class="shrink-0 w-px my-2 bg-gray-200" aria-hidden="true"></span>
+          </template>
           <button v-for="item in subRail.items" :key="item.key" type="button"
             @click="selectSubDestination(item.key)"
             :aria-pressed="subRail.active === item.key"
@@ -272,6 +288,13 @@
         </div>
       </div>
     </Teleport>
+
+    <ProvincePicker
+      :open="provinceOpen"
+      :provinces="provinces"
+      :selected="tripsStore.filters.province"
+      @pick="selectProvince"
+      @close="provinceOpen = false" />
   </div>
 </template>
 
@@ -281,6 +304,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PackageCard from '../components/PackageCard.vue';
 import PageHeader from '../components/PageHeader.vue';
+import ProvincePicker from '../components/ProvincePicker.vue';
 import ServiceTabs from '../components/ServiceTabs.vue';
 import TripFilters from '../components/TripFilters.vue';
 import { useTripsStore } from '../stores/trips';
@@ -294,6 +318,7 @@ const route = useRoute();
 const router = useRouter();
 
 const filtersOpen = ref(false);
+const provinceOpen = ref(false);
 const resultsTop = ref(null);
 
 /* ── ตัวเลือกคงที่ ────────────────────────────────────────── */
@@ -336,6 +361,13 @@ const heroCopy = computed(() => {
       subtitle: $t('เลือกวัน เวลา และจำนวนคนเองได้ ราคาต่อคนถูกลงเมื่อไปกันหลายคน ไม่ต้องรวมกับคนอื่น'),
     };
   }
+  if (activeProvince.value) {
+    return {
+      eyebrow: activeProvince.value.region_label || $t('ในประเทศ'),
+      title: $t('ทริป{province}', { province: activeProvince.value.label }),
+      subtitle: $t('ทุกทริปในจังหวัดนี้ที่เปิดรับจองอยู่ตอนนี้ กรองต่อตามประเภทหรือระยะเวลาได้'),
+    };
+  }
   if (dest === 'domestic') {
     return {
       eyebrow: $t('ในประเทศ'),
@@ -369,6 +401,16 @@ function tabCount(value) {
 
 /* ── แถบปลายทางย่อย ─────────────────────────────────────── */
 
+// จังหวัดที่มีทริปอยู่จริง (มากสุดก่อน) — ทริปต่างประเทศไม่มีจังหวัด
+const provinces = computed(() => tripsStore.destinations?.domestic?.provinces || []);
+const activeProvince = computed(() => {
+  const key = tripsStore.filters.province;
+  if (!key) return null;
+  return provinces.value.find(p => p.key === key) || { key, label: key, count: '', region_label: '' };
+});
+const showProvincePill = computed(() =>
+  provinces.value.length > 0 && tripsStore.filters.destination !== 'international');
+
 const regionIcons = {
   north: 'filter_hdr', northeast: 'grass', central: 'apartment',
   east: 'waves', west: 'forest', south: 'beach_access',
@@ -383,7 +425,9 @@ const subRail = computed(() => {
 
   if (showCountries) {
     return {
-      label: tripsStore.filters.destination === 'international' ? $t('เลือกประเทศ') : $t('บินไปกับเรา'),
+      label: tripsStore.filters.destination === 'international'
+        ? $t('เลือกประเทศ')
+        : (showProvincePill.value ? $t('เลือกปลายทาง') : $t('บินไปกับเรา')),
       active: tripsStore.filters.country,
       items: facets.international.countries.map(c => ({
         key: c.code, label: c.name, flag: c.flag, count: c.count,
@@ -392,7 +436,7 @@ const subRail = computed(() => {
   }
 
   return {
-    label: $t('เลือกภาค'),
+    label: showProvincePill.value ? $t('เลือกจังหวัดหรือภาค') : $t('เลือกภาค'),
     active: tripsStore.filters.region,
     items: facets.domestic.regions.map(r => ({
       key: r.key, label: r.label, icon: regionIcons[r.key] || 'place', count: r.count,
@@ -415,6 +459,13 @@ const activeFilters = computed(() => {
       key: 'country',
       label: country ? `${country.flag} ${country.name}` : f.country,
       clear: () => { f.country = ''; applyFilters(); },
+    });
+  }
+  if (f.province) {
+    chips.push({
+      key: 'province',
+      label: `📍 ${activeProvince.value?.label || f.province}`,
+      clear: () => { f.province = ''; applyFilters(); },
     });
   }
   if (f.region) {
@@ -487,7 +538,7 @@ function applyFilters(page = 1) {
 function syncUrl() {
   const f = tripsStore.filters;
   const query = {};
-  for (const key of ['destination', 'region', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days']) {
+  for (const key of ['destination', 'region', 'province', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days']) {
     if (f[key]) query[key] = f[key];
   }
   if (f.private) query.private = '1';
@@ -502,11 +553,15 @@ function selectDestination(value) {
   tripsStore.filters.destination = value;
   tripsStore.filters.region = '';
   tripsStore.filters.country = '';
+  tripsStore.filters.province = '';
   applyFilters();
 }
 
 function selectSubDestination(key) {
   const f = tripsStore.filters;
+  // ภาคกับจังหวัดเลือกได้ทีละอย่าง — ภาคของทริป (trips.region) กับภาคของจังหวัด
+  // มาจากคนละที่ ถ้าซ้อนกันอาจได้หน้าว่างทั้งที่จังหวัดนั้นมีทริป
+  f.province = '';
   if (f.destination === 'domestic') {
     f.region = f.region === key ? '' : key;
   } else {
@@ -514,6 +569,18 @@ function selectSubDestination(key) {
     // เลือกประเทศจากแท็บ "ทั้งหมด" = ตั้งใจดูทริปต่างประเทศ ย้ายแท็บให้ตรงกัน
     if (f.country) f.destination = 'international';
   }
+  applyFilters();
+}
+
+// เลือกจังหวัด = ดูทริปในประเทศ ย้ายแท็บให้ตรงกัน (เหมือนเลือกประเทศจากแท็บ "ทั้งหมด")
+function selectProvince(key) {
+  provinceOpen.value = false;
+  const f = tripsStore.filters;
+  if (f.province === key) return;
+  f.province = key;
+  f.region = '';
+  f.country = '';
+  if (key) f.destination = 'domestic';
   applyFilters();
 }
 
@@ -579,8 +646,8 @@ const paginationPages = computed(() => {
 /* ── เริ่มต้น ────────────────────────────────────────────── */
 
 // แผ่นตัวกรองเปิดอยู่แล้วหน้าข้างหลังยังเลื่อนได้ = เลื่อนผิดชั้น ล็อกไว้ก่อน
-watch(filtersOpen, (open) => {
-  document.body.style.overflow = open ? 'hidden' : '';
+watch([filtersOpen, provinceOpen], ([filters, province]) => {
+  document.body.style.overflow = filters || province ? 'hidden' : '';
 });
 onUnmounted(() => {
   clearTimeout(searchTimer);
@@ -603,11 +670,14 @@ onMounted(() => {
   if (q.difficulty) f.difficulty = q.difficulty;
   if (q.search) f.search = q.search;
   if (q.region) f.region = q.region;
+  if (q.province) f.province = String(q.province);
   if (q.country) f.country = String(q.country).toUpperCase();
   if (q.min_days) f.min_days = q.min_days;
   if (q.max_days) f.max_days = q.max_days;
   if (['price_asc', 'price_desc', 'popular'].includes(q.sort)) f.sort = q.sort;
   if (['domestic', 'international'].includes(q.destination)) f.destination = q.destination;
+  // ลิงก์ ?province=… อย่างเดียว (เช่นจากหน้าสถานที่) = ทริปในประเทศ
+  if (f.province && !f.destination) f.destination = 'domestic';
   f.private = Boolean(q.private);
 
   searchTerm.value = f.search;
