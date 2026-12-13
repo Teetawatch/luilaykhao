@@ -17,7 +17,7 @@
 
       <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div class="min-w-0 max-w-3xl">
-          <h1 class="text-[1.75rem] sm:text-3xl md:text-[2.4rem] font-bold leading-tight tracking-tight text-[var(--color-text-dark)]">
+          <h1 class="text-[1.5rem] sm:text-[1.75rem] md:text-[2rem] font-bold leading-tight tracking-tight text-[var(--color-text-dark)]">
             <slot name="title">{{ title }}</slot>
           </h1>
           <p v-if="subtitle" class="mt-2 text-[15px] md:text-[1.1rem] leading-relaxed text-[var(--color-text-muted)]">{{ subtitle }}</p>

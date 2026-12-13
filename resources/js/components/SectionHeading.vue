@@ -7,7 +7,7 @@
       class="text-[14px] font-bold"
       :class="tone === 'gold' ? 'text-[var(--color-gold-dark)]' : 'text-[var(--color-accent)]'"
     >{{ eyebrow }}</p>
-    <h2 class="mt-2 text-[1.75rem] sm:text-3xl md:text-[2.4rem] font-bold text-[var(--color-text-dark)] leading-tight tracking-tight">
+    <h2 class="mt-2 text-[1.5rem] sm:text-[1.75rem] md:text-[2rem] font-bold text-[var(--color-text-dark)] leading-tight tracking-tight">
       <slot>{{ title }}</slot>
     </h2>
     <p v-if="lead" class="mt-3 text-base md:text-[1.1rem] text-[var(--color-text-muted)] leading-relaxed">{{ lead }}</p>

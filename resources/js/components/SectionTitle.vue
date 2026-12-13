@@ -12,14 +12,14 @@
     <div :class="align === 'left' ? 'max-w-2xl' : 'max-w-3xl mx-auto'">
       <component
         :is="tag"
-        class="text-[1.75rem] sm:text-3xl md:text-[2.4rem] font-bold leading-tight tracking-tight"
+        class="text-[1.5rem] sm:text-[1.75rem] md:text-[2rem] font-bold leading-tight tracking-tight"
         :class="dark ? 'text-white' : 'text-[var(--color-text-dark)]'"
       >
         <slot>{{ title }}</slot>
       </component>
       <p
         v-if="subtitle"
-        class="mt-2 text-base md:text-[1.2rem] leading-relaxed"
+        class="mt-2 text-base md:text-[1.1rem] leading-relaxed"
         :class="dark ? 'text-white/70' : 'text-[var(--color-text-muted)]'"
       >{{ subtitle }}</p>
       <span

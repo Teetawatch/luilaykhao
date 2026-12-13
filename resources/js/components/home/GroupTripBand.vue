@@ -14,7 +14,7 @@
 
         <div>
           <p class="text-[14px] font-bold text-[var(--color-accent)]">{{ $t('เหมาทริปส่วนตัว') }}</p>
-          <h2 class="mt-2 text-[1.75rem] sm:text-3xl md:text-[2.4rem] font-bold leading-tight tracking-tight text-[var(--color-text-dark)]">
+          <h2 class="mt-2 text-[1.5rem] sm:text-[1.75rem] md:text-[2rem] font-bold leading-tight tracking-tight text-[var(--color-text-dark)]">
             {{ $t('ไปเป็นกลุ่ม เลือกวันเองได้') }}
           </h2>
           <p class="mt-4 text-base md:text-[1.1rem] leading-relaxed text-[var(--color-text-mid)]">

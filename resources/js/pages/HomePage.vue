@@ -48,7 +48,7 @@
             </p>
             <component
               :is="index === 0 ? 'h1' : 'h2'"
-              class="hero-title text-white text-[1.5rem] sm:text-[2rem] lg:text-[2.5rem] font-bold leading-[1.18] tracking-tight"
+              class="hero-title text-white text-[1.25rem] sm:text-[1.6rem] lg:text-[2rem] font-bold leading-[1.2] tracking-tight"
             >
               {{ slide.title }}
               <span v-if="slide.accent" class="block text-[var(--color-accent-light)]">{{ slide.accent }}</span>
@@ -107,7 +107,7 @@
                   {{ $t('เริ่มต้น') }}
                   <s v-if="slide.originalPrice" class="ml-1 text-white/60">{{ slide.originalPrice }}</s>
                 </span>
-                <span class="mt-1 text-[22px] sm:text-[26px] font-extrabold tracking-tight tabular-nums">
+                <span class="mt-1 text-[18px] sm:text-[22px] font-extrabold tracking-tight tabular-nums">
                   {{ slide.price }}<span class="ml-1 text-[13px] font-semibold text-white/80">{{ $t('บาท/ท่าน') }}</span>
                 </span>
               </p>
@@ -276,7 +276,7 @@
           >
             <span class="material-symbols-rounded icon-32 text-[var(--color-accent-light)] mb-3">{{ stat.icon }}</span>
             <div class="flex items-baseline gap-1 mb-1.5">
-              <span class="text-3xl lg:text-[2.6rem] font-extrabold text-white tracking-tight leading-none tabular-nums">
+              <span class="text-[1.6rem] lg:text-[2.1rem] font-extrabold text-white tracking-tight leading-none tabular-nums">
                 {{ stat.displayValue }}
               </span>
               <span v-if="stat.suffix" class="text-base lg:text-lg font-bold text-white/60">{{ stat.suffix }}</span>
@@ -416,7 +416,7 @@
             </div>
 
             <div class="relative z-10 flex flex-col items-center h-full">
-              <h3 class="text-xl md:text-2xl font-bold text-[var(--color-text-dark)] mb-3 group-hover:text-[var(--color-accent)] transition-colors">{{ trust.title }}</h3>
+              <h3 class="text-lg md:text-xl font-bold text-[var(--color-text-dark)] mb-3 group-hover:text-[var(--color-accent)] transition-colors">{{ trust.title }}</h3>
               <p class="text-[var(--color-text-mid)] text-base font-medium leading-relaxed mx-auto max-w-xs">{{ trust.desc }}</p>
               <!-- Decorative Line mimicking AboutPage -->
               <div class="mt-auto pt-6 sm:pt-8">

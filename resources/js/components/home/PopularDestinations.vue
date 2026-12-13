@@ -21,7 +21,7 @@
           <span class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></span>
           <span class="absolute inset-x-0 bottom-0 p-4 md:p-5 flex items-end justify-between gap-3">
             <span class="min-w-0">
-              <span class="block truncate font-bold text-white leading-tight" :class="i === 0 ? 'text-[26px] md:text-[32px]' : 'text-[19px] md:text-[21px]'">
+              <span class="block truncate font-bold text-white leading-tight" :class="i === 0 ? 'text-[22px] md:text-[26px]' : 'text-[17px] md:text-[19px]'">
                 {{ place.name }}
               </span>
               <span class="mt-1 block text-[13px] font-medium text-white/85">{{ $t('{count} ทริป · เริ่มต้น ฿{from}', { count: place.count, from: place.from }) }}</span>
