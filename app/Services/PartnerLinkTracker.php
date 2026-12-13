@@ -107,6 +107,11 @@ class PartnerLinkTracker
             ->when($link, fn ($q) => $q->where('partner_link_id', $link->id), fn ($q) => $q->whereNull('partner_link_id'))
             ->first();
 
+        if ($user) {
+            // บัญชีที่ล็อกอินอยู่ — จองจากเครื่อง/แอปอื่นภายหลังยังผูกกับคลิกล่าสุดนี้ได้
+            app(PartnerRewardService::class)->rememberAttribution($user, $partner, $link?->id);
+        }
+
         if ($existing) {
             $existing->increment('hits');
 
@@ -123,6 +128,8 @@ class PartnerLinkTracker
             'platform' => self::platformOf($ua, $referrerHost, $client),
             'visitor_hash' => $visitorHash,
             'ip_hash' => $ipHash,
+            'ua_hash' => $ua !== '' ? self::hash('ua:'.$ua) : null,
+            'trip_id' => $link?->trip_id,
             'referrer_host' => $referrerHost,
             'client' => $client,
             'user_id' => $user?->id,
@@ -241,7 +248,7 @@ class PartnerLinkTracker
     /**
      * ทำลิงก์ติดตามใหม่ — url = ลิงก์หน้าไหนก็ได้ในเว็บของเรา (ว่าง = หน้าแรก)
      *
-     * @param  array{url?: ?string, label?: ?string}  $data
+     * @param  array{url?: ?string, label?: ?string, utm_source?: ?string, utm_medium?: ?string, utm_campaign?: ?string, utm_content?: ?string}  $data
      */
     public function createLink(Partner $partner, array $data): PartnerLink
     {
@@ -258,7 +265,26 @@ class PartnerLinkTracker
             'path' => $path,
             'trip_id' => $trip?->id,
             'label' => filled($data['label'] ?? null) ? Str::limit(trim($data['label']), 80, '') : null,
-        ]);
+        ] + self::cleanUtm($data));
+    }
+
+    /**
+     * UTM ที่พาร์ทเนอร์ตั้งให้ลิงก์ (ไว้แยกผลตามช่องทางในเครื่องมือวิเคราะห์) — ตัวอักษรปลอดภัยเท่านั้น
+     *
+     * @return array<string, ?string>
+     */
+    public static function cleanUtm(array $data): array
+    {
+        $out = [];
+        foreach (PartnerLink::UTM_FIELDS as $field) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+            $value = Str::limit(trim(preg_replace('/[^\p{L}\p{N}_.\-]+/u', '_', (string) $data[$field]), '_'), 60, '');
+            $out[$field] = $value === '' ? null : Str::lower($value);
+        }
+
+        return $out;
     }
 
     /** ตัดเหลือแค่ path ในเว็บของเรา (ไม่รับลิงก์เว็บอื่น) */
@@ -322,7 +348,7 @@ class PartnerLinkTracker
 
         $events = PartnerLinkEvent::where('partner_id', $partner->id)
             ->whereDate('day', '>=', $from->toDateString())
-            ->get(['id', 'partner_link_id', 'kind', 'day', 'platform', 'flag', 'hits', 'created_at']);
+            ->get(['id', 'partner_link_id', 'kind', 'day', 'platform', 'flag', 'hits', 'quality', 'created_at']);
 
         $clicks = $events->where('kind', PartnerLinkEvent::KIND_CLICK);
         $counted = $clicks->whereNull('flag');
@@ -367,6 +393,15 @@ class PartnerLinkTracker
                 'opens' => (int) $counted->sum('hits'),
                 'self' => $clicks->where('flag', PartnerLinkEvent::FLAG_SELF)->count(),
                 'suspect' => $clicks->where('flag', PartnerLinkEvent::FLAG_SUSPECT)->count(),
+                // ขั้นของคลิก (QualifiedClickService) — raw = ทุกการเปิด รวมที่ไม่นับ
+                'raw' => (int) $clicks->sum('hits'),
+                'unique' => $clickCount,
+                'pending' => $counted->whereNull('quality')->count(),
+                'qualified' => $clicks->whereIn('quality', [
+                    PartnerLinkEvent::QUALITY_QUALIFIED, PartnerLinkEvent::QUALITY_REWARDED, PartnerLinkEvent::QUALITY_REVIEW,
+                ])->count(),
+                'rewarded' => $clicks->whereIn('quality', [PartnerLinkEvent::QUALITY_REWARDED, PartnerLinkEvent::QUALITY_REVIEW])->count(),
+                'rejected' => $clicks->where('quality', PartnerLinkEvent::QUALITY_REJECTED)->count(),
             ],
             'bookings_detail' => [
                 'pending' => $bookings->where('status', 'pending')->count(),
@@ -456,6 +491,10 @@ class PartnerLinkTracker
                 'id' => $id,
                 'label' => $link?->label,
                 'url' => $link ? $link->url($partner) : $partner->shareUrl(),
+                'short_url' => $link?->shortUrl(),
+                'qualified' => $mine->where('kind', PartnerLinkEvent::KIND_CLICK)->whereIn('quality', [
+                    PartnerLinkEvent::QUALITY_QUALIFIED, PartnerLinkEvent::QUALITY_REWARDED, PartnerLinkEvent::QUALITY_REVIEW,
+                ])->count(),
                 'path' => $link?->path ?? '/',
                 'trip_title' => $link?->trip?->title,
                 'archived' => (bool) $link?->archived_at,

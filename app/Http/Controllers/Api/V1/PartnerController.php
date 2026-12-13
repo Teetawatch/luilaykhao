@@ -6,13 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\Partner;
 use App\Models\PartnerCommission;
 use App\Models\PartnerLink;
+use App\Models\PartnerLinkEvent;
 use App\Models\PartnerPayout;
 use App\Services\PartnerLinkTracker;
+use App\Services\PartnerRewardService;
 use App\Services\PartnerService;
+use App\Services\QualifiedClickService;
 use App\Support\ClientChannel;
+use App\Support\PartnerRewardSettings;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * หน้าของพาร์ทเนอร์เอง — โค้ด ลิงก์ ยอดคอม และประวัติการโอน
@@ -24,7 +29,12 @@ class PartnerController extends Controller
 {
     use ApiResponse;
 
-    public function __construct(private PartnerService $partners, private PartnerLinkTracker $tracker) {}
+    public function __construct(
+        private PartnerService $partners,
+        private PartnerLinkTracker $tracker,
+        private PartnerRewardService $rewards,
+        private QualifiedClickService $qualified,
+    ) {}
 
     /** ข้อมูลพาร์ทเนอร์ของบัญชีนี้ (null = ไม่ใช่พาร์ทเนอร์) */
     public function show(Request $request): JsonResponse
@@ -48,6 +58,8 @@ class PartnerController extends Controller
             'liff_url' => $partner->liffUrl(),
             'payout_account' => self::maskedAccount($partner),
             'summary' => $this->partners->summary($partner),
+            // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง — เพดานวันนี้เหลือเท่าไร งบเดือนนี้หมดหรือยัง
+            'activity_rewards' => $this->rewards->partnerSummary($partner),
             'recent_commissions' => $partner->commissions()->latest('id')->limit(10)->get()
                 ->map(fn (PartnerCommission $c) => self::commissionRow($c))->values(),
             'rules' => $partner->isCreator() ? self::creatorRules($this->partners->minimumPayout($partner)) : [
@@ -130,6 +142,7 @@ class PartnerController extends Controller
         $data = $request->validate([
             'url' => ['nullable', 'string', 'max:500'],
             'label' => ['nullable', 'string', 'max:80'],
+            ...self::utmRules(),
         ]);
 
         try {
@@ -147,8 +160,10 @@ class PartnerController extends Controller
         abort_unless($partner, 404);
         $model = PartnerLink::where('partner_id', $partner->id)->findOrFail($link);
 
-        $data = $request->validate(['label' => ['nullable', 'string', 'max:80']]);
-        $model->update(['label' => filled($data['label'] ?? null) ? trim($data['label']) : null]);
+        $data = $request->validate(['label' => ['nullable', 'string', 'max:80'], ...self::utmRules()]);
+        $model->update([
+            'label' => filled($data['label'] ?? null) ? trim($data['label']) : null,
+        ] + PartnerLinkTracker::cleanUtm($data));
 
         return $this->success(self::linkRow($model->load('trip:id,title'), $partner), 'บันทึกแล้ว');
     }
@@ -196,8 +211,10 @@ class PartnerController extends Controller
             'client' => ['nullable', 'string', 'in:web,app,liff'],
         ]);
 
+        $clickId = null;
+
         try {
-            $this->tracker->recordClick($data['code'], $data['link'] ?? null, [
+            $event = $this->tracker->recordClick($data['code'], $data['link'] ?? null, [
                 'visitor_id' => $data['visitor_id'] ?? null,
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
@@ -205,11 +222,78 @@ class PartnerController extends Controller
                 'client' => $data['client'] ?? 'web',
                 'user' => auth('sanctum')->user(),
             ]);
+
+            // คนจริง (ไม่ใช่บอทพรีวิว) — ออก click_id ให้หน้าทริปส่งสัญญาณ "ดูจริง" กลับมา
+            if ($event && $event->kind === PartnerLinkEvent::KIND_CLICK) {
+                $clickId = $this->qualified->issue($event, filled($data['visitor_id'] ?? null));
+            }
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return $this->success(null);
+        // ตอบรูปเดียวกันเสมอ ไม่บอกว่าโค้ดมีจริงไหม (click_id = null ก็ได้)
+        return $this->success([
+            'click_id' => $clickId,
+            'engage_after' => PartnerRewardSettings::int('click_min_seconds'),
+        ]);
+    }
+
+    /**
+     * หน้าทริปบอกว่าคนที่เปิดลิงก์ดูหน้าจริง (อยู่ครบเวลาตอนหน้าเปิดอยู่ + เลื่อน/แตะ)
+     * ไม่ต้องล็อกอิน — เซิร์ฟเวอร์ตัดสินเองทั้งหมด (QualifiedClickService)
+     */
+    public function engage(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'click_id' => ['required', 'string', 'max:64'],
+            'trip' => ['required', 'string', 'max:255'],
+            'active_seconds' => ['required', 'integer', 'min:0', 'max:86400'],
+            'interactions' => ['required', 'integer', 'min:0', 'max:100000'],
+            'webdriver' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $result = $this->qualified->engage($data['click_id'], $data, [
+                'user' => auth('sanctum')->user(),
+                'user_agent' => $request->userAgent(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            $result = ['status' => 'pending', 'note' => 'error'];
+        }
+
+        // ผู้เข้าชมไม่ต้องรู้ว่าได้เงินไหม — บอกแค่ว่าส่งต่อได้อีกหรือจบแล้ว
+        return $this->success(['done' => $result['status'] !== 'pending']);
+    }
+
+    /**
+     * ลิงก์สั้น /go/{token} ที่เปิดในแอป — แปลงเป็นโค้ด + หน้าปลายทาง (แอปจัดการต่อเหมือน ?partner=)
+     */
+    public function resolveShortLink(string $token): JsonResponse
+    {
+        $link = PartnerLink::with(['partner', 'trip:id,slug'])
+            ->where('token', Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $token)))
+            ->first();
+
+        if (! $link || ! $link->partner) {
+            return $this->error('ไม่พบลิงก์นี้', 404);
+        }
+
+        return $this->success([
+            'code' => $link->partner->code,
+            'link' => $link->token,
+            'path' => $link->path ?: '/',
+            'trip_slug' => $link->trip?->slug,
+            'url' => $link->url($link->partner),
+        ]);
+    }
+
+    /** @return array<string, list<string>> */
+    private static function utmRules(): array
+    {
+        return collect(PartnerLink::UTM_FIELDS)
+            ->mapWithKeys(fn ($f) => [$f => ['nullable', 'string', 'max:60']])
+            ->all();
     }
 
     public static function linkRow(PartnerLink $link, Partner $partner): array
@@ -218,7 +302,12 @@ class PartnerController extends Controller
             'id' => $link->id,
             'label' => $link->label,
             'url' => $link->url($partner),
+            'short_url' => $link->shortUrl(),
             'path' => $link->path,
+            'utm_source' => $link->utm_source,
+            'utm_medium' => $link->utm_medium,
+            'utm_campaign' => $link->utm_campaign,
+            'utm_content' => $link->utm_content,
             'trip_title' => $link->trip?->title,
             'archived' => (bool) $link->archived_at,
             'shares' => 0,
@@ -273,9 +362,11 @@ class PartnerController extends Controller
             'status' => $c->status,
             'seats' => $c->seats,
             'base_amount' => (float) $c->base_amount,
-            'rate_label' => $c->rate_type === PartnerCommission::RATE_FIXED
+            'rate_label' => in_array($c->type, PartnerCommission::ACTIVITY_TYPES, true)
+                ? number_format($c->seats).' รายการ'
+                : ($c->rate_type === PartnerCommission::RATE_FIXED
                 ? 'โบนัส'
-                : Partner::formatRate($c->rate_type, (float) $c->rate).($c->rate_cap !== null ? ' (สูงสุด ฿'.number_format((float) $c->rate_cap).')' : ''),
+                : Partner::formatRate($c->rate_type, (float) $c->rate).($c->rate_cap !== null ? ' (สูงสุด ฿'.number_format((float) $c->rate_cap).')' : '')),
             'amount' => (float) $c->amount,
             'approved_at' => $c->approved_at?->toISOString(),
             'void_reason' => $c->void_reason,

@@ -29,6 +29,7 @@ use App\Http\Controllers\TripStoryController;
 use App\Models\Article;
 use App\Models\ArticleCategory;
 use App\Models\ContentTranslation;
+use App\Models\PartnerLink;
 use App\Models\Place;
 use App\Models\Stay;
 use App\Models\Tag;
@@ -43,6 +44,7 @@ use App\Support\SeoMeta;
 use App\Support\SiteLocale;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 // Google Search Console verification
 Route::get('/google2a5171f00ca2654e.html', function () {
@@ -221,6 +223,8 @@ Route::get('/.well-known/apple-app-site-association', function () {
                     // /feed/*: โพสต์/เรื่องเล่าในฟีดนักเดินทางที่ถูกแชร์ — มีแอปก็อ่านในแอป
                     '/feed/*',
                     config('app.claim_opens_app') ? '/claim/*' : null,
+                    // /go/*: ลิงก์สั้นของพาร์ทเนอร์/ครีเอเตอร์ — มีแอปก็เปิดหน้าทริปในแอป
+                    config('app.partner_go_opens_app') ? '/go/*' : null,
                 ])),
             ]],
         ],
@@ -489,6 +493,30 @@ Route::get('/storage/{path}', function (string $path) {
 // On a trip page the body is not the same either — the shell prints the trip
 // (App\Support\TripShell). The trip is resolved here and handed to both halves
 // so the <head> and the body cost one query between them, not two.
+// ลิงก์สั้นของพาร์ทเนอร์ /go/{token} — ไม่มีแอป (หรือแอปยังไม่รู้จัก) = พาไปหน้าปลายทางบนเว็บ
+// พร้อม ?partner=&pl=&utm_* แล้วเว็บนับคลิกตามปกติ · บอทพรีวิว (LINE/Facebook) ที่มาดึงลิงก์นี้
+// = หลักฐานว่าลิงก์ถูกวางจริง บันทึกที่นี่เลย แล้วตามไปดึงพรีวิวของหน้าทริปต่อ
+Route::get('/go/{token}', function (string $token) {
+    $link = PartnerLink::with('partner')
+        ->where('token', Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $token)))
+        ->first();
+    $base = rtrim((string) config('app.frontend_url', config('app.url')), '/');
+
+    if (! $link || ! $link->partner) {
+        return redirect()->away($base.'/', 302);
+    }
+
+    if ($platform = PartnerLinkTracker::previewPlatform(request()->userAgent())) {
+        try {
+            app(PartnerLinkTracker::class)->recordPreview($link->partner, $link, $platform);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    return redirect()->away($link->url($link->partner), 302);
+})->where('token', '[A-Za-z0-9]{4,16}')->name('partner.short-link');
+
 Route::get('/{any?}', function (?string $any = null) {
     // ลิงก์พาร์ทเนอร์ (?partner=) ที่บอทพรีวิวของ LINE/Facebook มาดึง = ลิงก์ถูกวางในแชท/โพสต์จริง
     // บอทไม่รัน JavaScript จึงจดได้ที่นี่ที่เดียว (คนจริงนับจาก POST partners/click ของเว็บ)

@@ -15,6 +15,16 @@ class PartnerCommission extends Model
     /** โบนัสโพสต์ที่ทีมงานคัดเลือก (ครีเอเตอร์) — ไม่มีใบจอง อนุมัติทันที */
     public const TYPE_BONUS = 'bonus';
 
+    /** รายได้จากกิจกรรม (PartnerRewardService) — ยอดรวมต่อวันที่ผ่านช่วงตรวจสอบแล้ว ไม่มีใบจอง
+     *  seats = จำนวนรายการ · อนุมัติแล้วตั้งแต่สร้าง */
+    public const TYPE_CLICK = 'click';
+
+    public const TYPE_FAVORITE = 'favorite';
+
+    public const TYPE_BOOKING_START = 'booking_start';
+
+    public const ACTIVITY_TYPES = [self::TYPE_CLICK, self::TYPE_FAVORITE, self::TYPE_BOOKING_START];
+
     /** rate_type ของโบนัส — ยอดคงที่ต่อโพสต์ */
     public const RATE_FIXED = 'fixed';
 

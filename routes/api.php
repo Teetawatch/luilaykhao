@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
 use App\Http\Controllers\Api\V1\AdminPageContentController;
 use App\Http\Controllers\Api\V1\AdminPartnerApplicationController;
 use App\Http\Controllers\Api\V1\AdminPartnerController;
+use App\Http\Controllers\Api\V1\AdminPartnerRewardController;
 use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
 use App\Http\Controllers\Api\V1\AdminPlaceController;
@@ -329,6 +330,11 @@ Route::prefix('v1')->group(function () {
     Route::get('partners/check', [PartnerController::class, 'check'])->middleware('throttle:promotion');
     // มีคนเปิดลิงก์พาร์ทเนอร์ (เว็บ/แอป) — นับคนกดจริง ดู PartnerLinkTracker
     Route::post('partners/click', [PartnerController::class, 'click'])->middleware('throttle:30,1');
+    // หน้าทริปบอกว่าคนที่เปิดลิงก์ดูจริง → ตัดสินคลิกคุณภาพ (QualifiedClickService)
+    Route::post('partners/engage', [PartnerController::class, 'engage'])->middleware('throttle:30,1');
+    // ลิงก์สั้น /go/{token} ที่แอปรับมา → โค้ด + หน้าปลายทาง
+    Route::get('partners/go/{token}', [PartnerController::class, 'resolveShortLink'])
+        ->where('token', '[A-Za-z0-9]{4,16}')->middleware('throttle:60,1');
     // หน้าชวนสมัครพาร์ทเนอร์ — อ่านได้โดยไม่ล็อกอิน ล็อกอินอยู่ = แนบใบสมัครของตัวเอง
     Route::get('partner-program', [PartnerApplicationController::class, 'show']);
 
@@ -1447,6 +1453,14 @@ Route::prefix('v1')->group(function () {
         // การโอนเงินจริง — operator ต้องมีบทบาท finance ด้วย (กติกาเดียวกับหน้างบ)
         Route::post('partners/{partner}/payouts', [AdminPartnerController::class, 'payout'])
             ->whereNumber('partner')->middleware('role:admin|finance');
+        // Creator Partner: ค่าคลิกคุณภาพ — ดูได้ทั้งทีม แก้ตัวเลข/ตัดสินรายได้ = admin|finance
+        Route::get('partner-rewards', [AdminPartnerRewardController::class, 'overview']);
+        Route::get('partner-rewards/events', [AdminPartnerRewardController::class, 'events']);
+        Route::middleware('role:admin|finance')->group(function () {
+            Route::put('partner-rewards/settings', [AdminPartnerRewardController::class, 'updateSettings']);
+            Route::post('partner-rewards/events/{event}/clear', [AdminPartnerRewardController::class, 'clear'])->whereNumber('event');
+            Route::post('partner-rewards/events/{event}/reject', [AdminPartnerRewardController::class, 'reject'])->whereNumber('event');
+        });
 
         // ที่พักชุมชน — ที่พัก ห้อง กิจกรรม ปฏิทิน ใบจอง จ่ายเจ้าของ
         Route::get('stays', [AdminStayController::class, 'index']);

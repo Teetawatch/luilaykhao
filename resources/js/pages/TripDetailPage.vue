@@ -2124,6 +2124,7 @@ import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useHead } from '@unhead/vue';
 import { viewTrip } from '../lib/analytics';
+import { trackTripEngagement } from '../lib/partnerEngagement';
 import SeatMap from '../components/SeatMap.vue';
 import ScheduleCalendar from '../components/ScheduleCalendar.vue';
 import TripPostsFeed from '../components/TripPostsFeed.vue';
@@ -3179,11 +3180,16 @@ async function refreshSchedules() {
   }
 }
 
+let stopPartnerEngagement = () => {};
+let tripPageGone = false;
+
 onMounted(async () => {
   try {
     const res = await api.get(`/trips/${route.params.slug}`);
     trip.value = res.data.data;
     viewTrip(trip.value);
+    // มาจากลิงก์พาร์ทเนอร์ = นับว่าดูหน้าทริปจริงไหม (คลิกคุณภาพ) — ไม่มีลิงก์ก็ไม่ส่งอะไร
+    if (!tripPageGone) stopPartnerEngagement = trackTripEngagement(String(route.params.slug));
     typeLabel.value = typeMap[trip.value.type]?.label || trip.value.type;
 
     // Related trips — non-blocking, never breaks the page if it fails
@@ -3262,6 +3268,8 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  tripPageGone = true;
+  stopPartnerEngagement();
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('scroll', onReadProgressScroll);
   window.removeEventListener('resize', updatePageNavInk);

@@ -4,6 +4,8 @@ use App\Jobs\AbandonedBookingWinbackJob;
 use App\Jobs\AnnounceDepartedTripsJob;
 use App\Jobs\AnnounceSaleCampaignJob;
 use App\Jobs\ApprovePartnerCommissionsJob;
+use App\Jobs\PrunePartnerTrafficJob;
+use App\Jobs\ValidatePartnerRewardsJob;
 use App\Jobs\AskTripAttendanceJob;
 use App\Jobs\AwardTripMedalsJob;
 use App\Jobs\BroadcastLowSeatsJob;
@@ -179,6 +181,10 @@ Schedule::job(new ReleasePrivateTourHoldsJob)->everyFifteenMinutes()->withoutOve
 Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // คอมพาร์ทเนอร์ของรอบที่กลับมาแล้วและจ่ายครบ → รอโอน
 Schedule::job(new ApprovePartnerCommissionsJob)->dailyAt('06:30')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง ที่ครบช่วงตรวจสอบ → รอโอน (รวมแถวเดียวต่อวัน)
+Schedule::job(new ValidatePartnerRewardsJob)->dailyAt('06:40')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ลบ hash ระบุเครื่องของคลิกเก่า (PDPA) — เหลือแค่ยอดนับ
+Schedule::job(new PrunePartnerTrafficJob)->dailyAt('04:20')->timezone('Asia/Bangkok')->withoutOverlapping();
 
 // ที่พักชุมชน: ปิดใบที่ไม่จ่ายตามเวลา / คำขอที่ไม่มีใครตอบ / ใบที่เข้าพักจบแล้ว (ถึงรอบจ่ายเจ้าของ)
 Schedule::job(new ProcessStayBookingsJob)->everyFiveMinutes()->withoutOverlapping();

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\Partner;
+use App\Models\PartnerAuditLog;
 use App\Models\PartnerCommission;
 use App\Models\PartnerPayout;
 use App\Models\SmartNotification;
@@ -75,10 +76,19 @@ class PartnerService
             }
         }
 
-        foreach (['display_name', 'commission_type', 'commission_rate', 'status', 'note'] as $field) {
+        foreach (['display_name', 'commission_type', 'commission_rate', 'status', 'note', 'click_rewards_enabled'] as $field) {
             if (array_key_exists($field, $data)) {
                 $partner->{$field} = $data[$field];
             }
+        }
+
+        if ($partner->isDirty('click_rewards_enabled')) {
+            PartnerAuditLog::record(
+                $partner->click_rewards_enabled ? 'click_rewards_on' : 'click_rewards_off',
+                auth()->id(),
+                $partner->id,
+                $partner,
+            );
         }
 
         if (array_key_exists('payout_account', $data)) {
@@ -181,6 +191,30 @@ class PartnerService
         $this->ensureCommission($booking);
 
         return true;
+    }
+
+    /**
+     * ไม่มีโค้ดแนบมากับการจอง แต่บัญชีนี้เพิ่งกดลิงก์พาร์ทเนอร์ (ตอนล็อกอินอยู่ ภายในช่วง attribution)
+     * จากเครื่องหรือแอปอื่น — ผูกตามคลิกล่าสุดนั้น (กติกาเดียวกับ attributeFromCode)
+     */
+    public function attributeFromAccount(Booking $booking): bool
+    {
+        if ($booking->partner_id || ! $booking->user) {
+            return false;
+        }
+
+        try {
+            $attribution = app(PartnerRewardService::class)->attributionFor($booking->user);
+            if (! $attribution) {
+                return false;
+            }
+
+            return $this->attributeFromCode($booking, $attribution->partner->code, 'link', null, $attribution->link?->token);
+        } catch (\Throwable $e) {
+            Log::warning('Partner account attribution failed', ['message' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     /**

@@ -104,6 +104,13 @@ class BookingController extends Controller
                     $request->filled('partner_post_id') ? (int) $request->input('partner_post_id') : null,
                     $request->filled('partner_link') ? (string) $request->input('partner_link') : null,
                 );
+            } elseif (! $skipPayment) {
+                // เครื่องนี้ไม่ได้จำโค้ดไว้ (จองจากอีกเครื่อง/แอป) — ใช้คลิกล่าสุดของบัญชีที่ยังอยู่ในช่วง
+                $this->partnerService->attributeFromAccount($booking);
+            }
+
+            if (! $skipPayment && $booking->partner_id) {
+                app(\App\Services\PartnerRewardService::class)->bookingStarted($booking);
             }
 
             return $this->success(

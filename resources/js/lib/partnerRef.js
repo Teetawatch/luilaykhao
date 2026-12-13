@@ -8,6 +8,7 @@
 // แต่ไม่ทับลิงก์/รหัสพาร์ทเนอร์ที่จำไว้แล้ว — คนที่พาลูกค้ามาก่อนได้คอม
 
 import api from './axios';
+import { rememberClickId } from './partnerEngagement';
 
 const KEY = 'llk_partner_ref';
 const VISITOR_KEY = 'llk_vid';
@@ -112,5 +113,8 @@ export function reportPartnerClick(code, link = null) {
   } catch {
     // ignore
   }
-  api.post('/partners/click', body).catch(() => {});
+  // click_id = ให้หน้าทริปส่งสัญญาณ "ดูจริง" กลับไป (คลิกคุณภาพ — lib/partnerEngagement.js)
+  api.post('/partners/click', body)
+    .then((res) => rememberClickId(res?.data?.data?.click_id, res?.data?.data?.engage_after))
+    .catch(() => {});
 }

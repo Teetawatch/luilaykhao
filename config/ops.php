@@ -4,11 +4,12 @@ use App\Jobs\ProcessStayBookingsJob;
 use App\Jobs\SendBalanceDueRemindersJob;
 use App\Jobs\SendBookingRemindersJob;
 use App\Jobs\SendCheckInRemindersJob;
+use App\Jobs\SendDailyPicksJob;
 use App\Jobs\SendInstallmentRemindersJob;
 use App\Jobs\SendPendingSmsJob;
 use App\Jobs\SendTripReminderNotificationsJob;
-use App\Jobs\SendDailyPicksJob;
 use App\Jobs\SendUnderfilledTripWarningsJob;
+use App\Jobs\ValidatePartnerRewardsJob;
 
 // เฝ้าระบบเบื้องหลัง (คิว, scheduler, Horizon) — ดู OpsHealthService
 //
@@ -52,5 +53,7 @@ return [
         SendTripReminderNotificationsJob::class => 26 * 60,
         SendUnderfilledTripWarningsJob::class => 15 * 60, // ทุกชม. 09–20 เว้นช่วงกลางคืน 13 ชม.
         SendDailyPicksJob::class => 18 * 60,           // 12:00 + 19:30 — ช่วงห่างยาวสุด 16.5 ชม.
+        // รายได้ค่าคลิกครีเอเตอร์ที่ครบช่วงตรวจสอบ → ยอดรอโอน (06:40) — ค้าง = พาร์ทเนอร์ไม่ได้เงิน
+        ValidatePartnerRewardsJob::class => 26 * 60,
     ],
 ];

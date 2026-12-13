@@ -233,6 +233,8 @@ class AdminPartnerController extends Controller
             'commission_rate' => [$sometimes, 'numeric', 'min:0', 'max:100000'],
             'status' => $creating ? ['prohibited'] : ['sometimes', Rule::in([Partner::STATUS_ACTIVE, Partner::STATUS_PAUSED])],
             'note' => ['nullable', 'string', 'max:1000'],
+            // ปิดค่าคลิก/หัวใจ/เริ่มจองเป็นรายคน (ค่าคอมการจองไม่เกี่ยว)
+            'click_rewards_enabled' => ['sometimes', 'boolean'],
             'payout_account' => ['nullable', 'array'],
             'payout_account.bank' => ['nullable', 'string', 'max:60'],
             'payout_account.number' => ['nullable', 'string', 'max:30'],
@@ -248,6 +250,7 @@ class AdminPartnerController extends Controller
             'code' => $partner->code,
             'display_name' => $partner->display_name,
             'status' => $partner->status,
+            'click_rewards_enabled' => (bool) $partner->click_rewards_enabled,
             'commission_type' => $partner->commission_type,
             'commission_rate' => (float) $partner->commission_rate,
             'rate_label' => $partner->rateLabel(),

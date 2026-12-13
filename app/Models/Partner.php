@@ -29,7 +29,7 @@ class Partner extends Model
 
     protected $fillable = [
         'user_id', 'kind', 'code', 'display_name', 'commission_type', 'commission_rate',
-        'status', 'payout_account', 'note', 'terms_accepted_at', 'created_by_id',
+        'status', 'click_rewards_enabled', 'payout_account', 'note', 'terms_accepted_at', 'created_by_id',
     ];
 
     /** บัญชีรับเงินอ่านผ่าน payoutAccountSummary() / หน้าทีมงานเท่านั้น */
@@ -41,6 +41,7 @@ class Partner extends Model
             'commission_rate' => 'decimal:2',
             'payout_account' => 'encrypted:array',
             'terms_accepted_at' => 'datetime',
+            'click_rewards_enabled' => 'boolean',
         ];
     }
 

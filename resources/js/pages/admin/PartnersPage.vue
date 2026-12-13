@@ -86,9 +86,10 @@
           {{ t.label }}
           <span v-if="t.key === 'due' && dueCount" class="tab-count">{{ dueCount }}</span>
           <span v-if="t.key === 'applications' && appPending" class="tab-count">{{ appPending }}</span>
+          <span v-if="t.key === 'rewards' && rewardsHeld" class="tab-count">{{ rewardsHeld }}</span>
         </button>
       </div>
-      <input v-if="status !== 'applications'" v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
+      <input v-if="!['applications', 'rewards'].includes(status)" v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
     </div>
 
     <p v-if="status === 'due' && items.length" class="due-banner">
@@ -98,6 +99,7 @@
     </p>
 
     <AdminPartnerApplications v-if="status === 'applications'" @changed="loadAppPending" />
+    <AdminPartnerRewards v-else-if="status === 'rewards'" @held="(n) => (rewardsHeld = n)" />
     <div v-else-if="loading" class="empty-hint">กำลังโหลด...</div>
     <div v-else-if="!items.length" class="empty-hint">
       {{ status === 'due' ? 'ยังไม่มีใครถึงยอดโอนรอบนี้' : status === 'creator' ? 'ยังไม่มีครีเอเตอร์ — ลูกค้าสมัครเองได้ในแอป/เว็บ' : 'ยังไม่มีพาร์ทเนอร์ — กด "เปิดบัญชีพาร์ทเนอร์" เพื่อเริ่ม' }}
@@ -265,6 +267,10 @@
             <input v-model="edit.paused" type="checkbox" />
             หยุดชั่วคราว (ไม่รับใบจองใหม่ ใบเดิมยังได้คอมตามปกติ)
           </label>
+          <label class="check">
+            <input v-model="edit.click_rewards" type="checkbox" />
+            รับค่าคลิกคุณภาพ / กดถูกใจ / เริ่มจอง (ปิด = ได้แค่ค่าคอมการจอง)
+          </label>
           <button class="primary-btn sm" :disabled="busy" @click="save"><i class="fas fa-save"></i> บันทึก</button>
         </details>
 
@@ -333,6 +339,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import AdminPartnerApplications from '../../components/admin/AdminPartnerApplications.vue';
+import AdminPartnerRewards from '../../components/admin/AdminPartnerRewards.vue';
 
 // พาร์ทเนอร์ช่วยขาย (หลังบ้าน) — ดู App\Services\PartnerService
 // ยอดคอมคำนวณฝั่งเซิร์ฟเวอร์ทั้งหมด หน้านี้แค่แสดงและสั่งงาน
@@ -349,7 +356,10 @@ const tabs = [
   { key: 'due', label: 'ถึงยอดโอน' },
   // ใบสมัครที่คนสมัครเองจากหน้า /partner (เว็บ/แอป)
   { key: 'applications', label: 'ใบสมัคร' },
+  // Creator Partner: ค่าคลิกคุณภาพ — ตัวเลข งบเดือนนี้ คิวรายได้ที่พักไว้ตรวจ
+  { key: 'rewards', label: 'ค่าคลิก' },
 ];
+const rewardsHeld = ref(0);
 
 const status = ref(null);
 const dueCount = computed(() => summary.value?.due_count || 0);
@@ -477,8 +487,18 @@ async function load() {
 
 function setStatus(key) {
   status.value = key;
-  if (key === 'applications') return;
+  if (key === 'applications' || key === 'rewards') return;
   load();
+}
+
+// รายได้ค่าคลิกที่พักไว้ให้ตรวจ (ความเสี่ยงสูง) — ตัวเลขบนแท็บ "ค่าคลิก"
+async function loadRewardsHeld() {
+  try {
+    const res = await api.get('/admin/partner-rewards');
+    rewardsHeld.value = res.data.data.held?.count || 0;
+  } catch {
+    rewardsHeld.value = 0;
+  }
 }
 
 // ใบสมัครที่รอพิจารณา — ตัวเลขบนแท็บ "ใบสมัคร"
@@ -598,6 +618,7 @@ function openDetail(data) {
     payout_account: { bank: '', number: '', name: '', ...(data.payout_account || {}) },
     note: data.note || '',
     paused: data.status === 'paused',
+    click_rewards: data.click_rewards_enabled !== false,
   };
   payForm.value = { reference: '', slip: null };
 }
@@ -624,6 +645,7 @@ async function save() {
       payout_account: e.payout_account?.number ? e.payout_account : null,
       note: e.note || null,
       status: e.paused ? 'paused' : 'active',
+      click_rewards_enabled: !!e.click_rewards,
     });
     toast.success('บันทึกแล้ว');
     openDetail(res.data.data);
@@ -709,6 +731,7 @@ async function copy(text) {
 onMounted(() => {
   load();
   loadAppPending();
+  loadRewardsHeld();
 });
 </script>
 

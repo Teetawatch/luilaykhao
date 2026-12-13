@@ -53,6 +53,11 @@ class WishlistService
             return $item;
         });
 
+        if ($item->wasRecentlyCreated) {
+            // ค่า "กดถูกใจ" ให้พาร์ทเนอร์ที่พาลูกค้ามา (ปิดเป็นค่าตั้งต้น — ดู PartnerRewardService)
+            app(\App\Services\PartnerRewardService::class)->favoriteAdded($user, $trip->id);
+        }
+
         return ['item' => $item, 'alert_on' => $this->hasAlert($user, $trip)];
     }
 
