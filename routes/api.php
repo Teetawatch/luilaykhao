@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\AdminInstallmentController;
 use App\Http\Controllers\Api\V1\AdminIntakeController;
 use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
 use App\Http\Controllers\Api\V1\AdminPageContentController;
+use App\Http\Controllers\Api\V1\AdminPartnerApplicationController;
 use App\Http\Controllers\Api\V1\AdminPartnerController;
 use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
@@ -94,6 +95,7 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OnsiteMoneyController;
 use App\Http\Controllers\Api\V1\PackingController;
 use App\Http\Controllers\Api\V1\PageContentController;
+use App\Http\Controllers\Api\V1\PartnerApplicationController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\PartyGameController;
 use App\Http\Controllers\Api\V1\PassengerInviteController;
@@ -327,6 +329,8 @@ Route::prefix('v1')->group(function () {
     Route::get('partners/check', [PartnerController::class, 'check'])->middleware('throttle:promotion');
     // มีคนเปิดลิงก์พาร์ทเนอร์ (เว็บ/แอป) — นับคนกดจริง ดู PartnerLinkTracker
     Route::post('partners/click', [PartnerController::class, 'click'])->middleware('throttle:30,1');
+    // หน้าชวนสมัครพาร์ทเนอร์ — อ่านได้โดยไม่ล็อกอิน ล็อกอินอยู่ = แนบใบสมัครของตัวเอง
+    Route::get('partner-program', [PartnerApplicationController::class, 'show']);
 
     // แคมเปญวันพิเศษที่กำลังลดราคาอยู่ (9.9 / 10.10) — คืน data: null เมื่อไม่มี
     Route::get('sale-campaign/active', [SaleCampaignController::class, 'publicActive']);
@@ -973,6 +977,8 @@ Route::prefix('v1')->group(function () {
         Route::put('partner/links/{link}', [PartnerController::class, 'updateLink'])->whereNumber('link');
         Route::delete('partner/links/{link}', [PartnerController::class, 'archiveLink'])->whereNumber('link');
         Route::post('partner/share', [PartnerController::class, 'share'])->middleware('throttle:60,1');
+        Route::post('me/partner-application', [PartnerApplicationController::class, 'store'])->middleware('throttle:10,60');
+        Route::post('me/partner-application/withdraw', [PartnerApplicationController::class, 'withdraw'])->middleware('throttle:10,60');
 
         // ครีเอเตอร์ "เล่าทริป" — สมัครเองได้ (เคยเดินทางแล้ว) ใช้แถวพาร์ทเนอร์ชนิด creator
         Route::get('me/creator', [CreatorController::class, 'show']);
@@ -1428,6 +1434,13 @@ Route::prefix('v1')->group(function () {
         Route::get('partners/{partner}', [AdminPartnerController::class, 'show'])->whereNumber('partner');
         Route::put('partners/{partner}', [AdminPartnerController::class, 'update'])->whereNumber('partner');
         Route::get('partners/{partner}/stats', [AdminPartnerController::class, 'stats'])->whereNumber('partner');
+        Route::get('partner-applications', [AdminPartnerApplicationController::class, 'index']);
+        Route::get('partner-applications/summary', [AdminPartnerApplicationController::class, 'summary']);
+        Route::get('partner-applications/{application}', [AdminPartnerApplicationController::class, 'show'])->whereNumber('application');
+        Route::post('partner-applications/{application}/approve', [AdminPartnerApplicationController::class, 'approve'])->whereNumber('application');
+        Route::post('partner-applications/{application}/request-info', [AdminPartnerApplicationController::class, 'requestInfo'])->whereNumber('application');
+        Route::post('partner-applications/{application}/reject', [AdminPartnerApplicationController::class, 'reject'])->whereNumber('application');
+        Route::put('partner-applications/{application}/note', [AdminPartnerApplicationController::class, 'note'])->whereNumber('application');
         Route::post('partner-commissions/{commission}/void', [AdminPartnerController::class, 'voidCommission'])->whereNumber('commission');
         Route::post('partner-commissions/{commission}/clear-flag', [AdminPartnerController::class, 'clearFlag'])->whereNumber('commission');
         Route::put('bookings/{ref}/partner', [AdminPartnerController::class, 'assignBooking']);

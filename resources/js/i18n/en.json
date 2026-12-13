@@ -1310,6 +1310,8 @@
   "พักได้ {max_guests} คน/ห้อง": "Sleeps {max_guests} per room",
   "พาร์ทเนอร์": "Partner",
   "พาร์ทเนอร์ช่วยขาย": "Sales partner",
+  "สมัครพาร์ทเนอร์ช่วยขาย": "Become a sales partner",
+  "แชร์ลิงก์ทริปของลุยเลเขา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมเมื่อเขาเดินทางจริง สมัครฟรี": "Share Luilaykhao trip links. Customers book and pay us directly, and you earn a commission when they travel. Free to join.",
   "พาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง": "Your passport must be valid for at least 6 months from the travel date",
   "พิกัด (ละติจูด, ลองจิจูด)": "Coordinates (latitude, longitude)",
   "พิกัดไม่ถูกต้อง กรุณากรอกละติจูด (-90 ถึง 90) และลองจิจูด (-180 ถึง 180)": "Invalid coordinates. Enter a latitude (-90 to 90) and longitude (-180 to 180).",

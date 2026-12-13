@@ -88,6 +88,7 @@
             <li><router-link to="/checklist">{{ $t('เช็คลิสต์ของที่ต้องเตรียม') }}</router-link></li>
             <li><router-link to="/problem">{{ $t('แจ้งปัญหาการใช้งาน') }}</router-link></li>
             <li><router-link to="/join-team">{{ $t('ร่วมงานกับเรา') }}</router-link></li>
+            <li><router-link to="/partner">{{ $t('พาร์ทเนอร์ช่วยขาย') }}</router-link></li>
           </ul>
         </div>
 

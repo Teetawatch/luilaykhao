@@ -1452,7 +1452,9 @@ const accountMoreLinks = computed(() => [
   { to: '/passport', icon: 'hiking', label: $t('สมุดสะสมการเดินทาง'), short: $t('สมุดสะสมทริป') },
   { to: '/my-tracks', icon: 'route', label: $t('บันทึกการเดินของฉัน'), short: $t('บันทึกการเดิน') },
   { to: '/referral', icon: 'group_add', label: $t('ชวนเพื่อน') },
-  ...(auth.user?.is_partner ? [{ to: '/partner', icon: 'handshake', label: $t('พาร์ทเนอร์ช่วยขาย'), short: $t('พาร์ทเนอร์') }] : []),
+  ...(auth.user?.is_partner
+    ? (auth.user?.partner_kind === 'creator' ? [] : [{ to: '/partner', icon: 'handshake', label: $t('พาร์ทเนอร์ช่วยขาย'), short: $t('พาร์ทเนอร์') }])
+    : [{ to: '/partner', icon: 'handshake', label: $t('สมัครพาร์ทเนอร์ช่วยขาย'), short: $t('พาร์ทเนอร์') }]),
   // ชวนลูกค้าที่เดินทางกับเราบ่อยมาเป็นทีมงาน — ทีมงานอยู่แล้วไม่ต้องเห็น
   ...(isStaff.value || isAdmin.value ? [] : [{ to: '/join-team', icon: 'hiking', label: $t('สมัครเป็นสตาฟ') }]),
 ]);

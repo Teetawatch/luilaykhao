@@ -85,9 +85,10 @@
         <button v-for="t in tabs" :key="t.key ?? 'all'" class="tab" :class="{ active: status === t.key }" @click="setStatus(t.key)">
           {{ t.label }}
           <span v-if="t.key === 'due' && dueCount" class="tab-count">{{ dueCount }}</span>
+          <span v-if="t.key === 'applications' && appPending" class="tab-count">{{ appPending }}</span>
         </button>
       </div>
-      <input v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
+      <input v-if="status !== 'applications'" v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
     </div>
 
     <p v-if="status === 'due' && items.length" class="due-banner">
@@ -96,7 +97,8 @@
       (ครีเอเตอร์ที่ยอดยังไม่ถึงขั้นต่ำไม่อยู่ในรายการนี้)
     </p>
 
-    <div v-if="loading" class="empty-hint">กำลังโหลด...</div>
+    <AdminPartnerApplications v-if="status === 'applications'" @changed="loadAppPending" />
+    <div v-else-if="loading" class="empty-hint">กำลังโหลด...</div>
     <div v-else-if="!items.length" class="empty-hint">
       {{ status === 'due' ? 'ยังไม่มีใครถึงยอดโอนรอบนี้' : status === 'creator' ? 'ยังไม่มีครีเอเตอร์ — ลูกค้าสมัครเองได้ในแอป/เว็บ' : 'ยังไม่มีพาร์ทเนอร์ — กด "เปิดบัญชีพาร์ทเนอร์" เพื่อเริ่ม' }}
     </div>
@@ -330,6 +332,7 @@ import { computed, defineComponent, h, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import AdminPartnerApplications from '../../components/admin/AdminPartnerApplications.vue';
 
 // พาร์ทเนอร์ช่วยขาย (หลังบ้าน) — ดู App\Services\PartnerService
 // ยอดคอมคำนวณฝั่งเซิร์ฟเวอร์ทั้งหมด หน้านี้แค่แสดงและสั่งงาน
@@ -344,6 +347,8 @@ const tabs = [
   { key: 'paused', label: 'หยุดชั่วคราว' },
   { key: 'creator', label: 'ครีเอเตอร์' },
   { key: 'due', label: 'ถึงยอดโอน' },
+  // ใบสมัครที่คนสมัครเองจากหน้า /partner (เว็บ/แอป)
+  { key: 'applications', label: 'ใบสมัคร' },
 ];
 
 const status = ref(null);
@@ -472,7 +477,19 @@ async function load() {
 
 function setStatus(key) {
   status.value = key;
+  if (key === 'applications') return;
   load();
+}
+
+// ใบสมัครที่รอพิจารณา — ตัวเลขบนแท็บ "ใบสมัคร"
+const appPending = ref(0);
+async function loadAppPending() {
+  try {
+    const res = await api.get('/admin/partner-applications/summary');
+    appPending.value = res.data.data.pending || 0;
+  } catch {
+    // ไม่บังคับ
+  }
 }
 
 function onSearch() {
@@ -689,7 +706,10 @@ async function copy(text) {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  loadAppPending();
+});
 </script>
 
 <style scoped>

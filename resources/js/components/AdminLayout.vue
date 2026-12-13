@@ -50,6 +50,7 @@
               <span v-if="item.badge === 'finance' && financeOverdueCount" class="nav-badge calm">{{ financeOverdueCount }}</span>
               <span v-if="item.badge === 'tracking' && trackingAttentionCount" class="nav-badge">{{ trackingAttentionCount }}</span>
               <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm">{{ staffApplicationCount }}</span>
+              <span v-if="item.badge === 'partnerApps' && partnerApplicationCount" class="nav-badge calm">{{ partnerApplicationCount }}</span>
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm">{{ reviewPendingCount }}</span>
@@ -75,6 +76,7 @@
               <span v-if="item.badge === 'finance' && financeOverdueCount" class="nav-badge calm collapsed-badge">{{ financeOverdueCount }}</span>
               <span v-if="item.badge === 'tracking' && trackingAttentionCount" class="nav-badge collapsed-badge">{{ trackingAttentionCount }}</span>
               <span v-if="item.badge === 'staffApps' && staffApplicationCount" class="nav-badge calm collapsed-badge">{{ staffApplicationCount }}</span>
+              <span v-if="item.badge === 'partnerApps' && partnerApplicationCount" class="nav-badge calm collapsed-badge">{{ partnerApplicationCount }}</span>
               <span v-if="item.badge === 'staffJobs' && staffJobCount" class="nav-badge calm collapsed-badge">{{ staffJobCount }}</span>
               <span v-if="item.badge === 'staffPay' && staffPayCount" class="nav-badge calm collapsed-badge">{{ staffPayCount }}</span>
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm collapsed-badge">{{ reviewPendingCount }}</span>
@@ -209,16 +211,19 @@ const reviewPendingCount = ref(0);
 const transferCount = ref(0);
 // เหมารถตู้: คำขอรอยืนยัน + สลิปรอตรวจ + จ่ายแล้วยังไม่จัดรถ + เงินคืนรอโอน
 const vanHireCount = ref(0);
+// ใบสมัครพาร์ทเนอร์ช่วยขายที่รอพิจารณา
+const partnerApplicationCount = ref(0);
 let staffApplicationTimer = null;
 
 const loadStaffApplicationCount = async () => {
-  const [apps, jobs, pay, reviews, transfers, vanHires] = await Promise.allSettled([
+  const [apps, jobs, pay, reviews, transfers, vanHires, partnerApps] = await Promise.allSettled([
     api.get('/admin/staff-applications/summary'),
     api.get('/admin/staff-jobs/summary'),
     api.get('/admin/staff-pay/summary'),
     api.get('/admin/reviews/summary'),
     api.get('/admin/transfers/summary'),
     api.get('/admin/van-hires/summary'),
+    api.get('/admin/partner-applications/summary'),
   ]);
   // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
   if (apps.status === 'fulfilled') staffApplicationCount.value = apps.value.data.data.pending || 0;
@@ -227,6 +232,7 @@ const loadStaffApplicationCount = async () => {
   if (reviews.status === 'fulfilled') reviewPendingCount.value = reviews.value.data.data.pending || 0;
   if (transfers.status === 'fulfilled') transferCount.value = transfers.value.data.data.unassigned || 0;
   if (vanHires.status === 'fulfilled') vanHireCount.value = vanHires.value.data.data.attention || 0;
+  if (partnerApps.status === 'fulfilled') partnerApplicationCount.value = partnerApps.value.data.data.pending || 0;
 };
 
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ
@@ -380,7 +386,7 @@ const menuGroups = ref([
       { to: '/admin/urgent-popup', icon: 'fas fa-fire', label: 'ป๊อปอัพทริปด่วน' },
       { to: '/admin/loyalty', icon: 'fas fa-coins', label: 'ระบบสะสมแต้ม' },
       { to: '/admin/gift-vouchers', icon: 'fas fa-gift', label: 'บัตรของขวัญ' },
-      { to: '/admin/partners', icon: 'fas fa-handshake', label: 'พาร์ทเนอร์ช่วยขาย' },
+      { to: '/admin/partners', icon: 'fas fa-handshake', label: 'พาร์ทเนอร์ช่วยขาย', badge: 'partnerApps' },
     ],
     isOpen: false
   },

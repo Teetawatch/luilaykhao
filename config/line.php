@@ -88,6 +88,10 @@ return [
         'staff_application_approved',
         'staff_application_info_needed',
         'staff_application_rejected',
+        // ผลใบสมัครพาร์ทเนอร์ช่วยขาย — สมัครจากเว็บได้ ไม่ต้องมีแอป
+        'partner_application_approved',
+        'partner_application_info_needed',
+        'partner_application_rejected',
         // เงิน
         'payment_confirmed',
         'deposit_paid',

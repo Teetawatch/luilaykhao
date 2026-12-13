@@ -12,12 +12,8 @@
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="!data" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
-        <span class="material-symbols-rounded text-[40px] text-[#889696]">handshake</span>
-        <p class="mt-2 font-bold text-[#1a1c1c]">บัญชีนี้ยังไม่ได้เป็นพาร์ทเนอร์</p>
-        <p class="mt-1 text-sm text-[#505E5E]">อยากช่วยขายทริปและรับค่าคอม ทักทีมงานได้เลยครับ</p>
-        <router-link to="/contact" class="mt-4 inline-flex rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-sm font-bold text-white">ติดต่อทีมงาน</router-link>
-      </div>
+      <!-- ยังไม่เป็นพาร์ทเนอร์ = หน้าชวนสมัคร (อ่านได้โดยไม่ล็อกอิน) -->
+      <PartnerApplyPanel v-else-if="!data" />
 
       <template v-else>
         <div v-if="data.status !== 'active'" class="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
@@ -264,13 +260,16 @@
 <script setup>
 import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
-import { computed, onMounted, ref } from 'vue';
+import PartnerApplyPanel from '../components/PartnerApplyPanel.vue';
+import { useAuthStore } from '../stores/auth';
+import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 
 // หน้าของพาร์ทเนอร์ช่วยขาย — ยอดทุกตัวมาจาก GET /partner (App\Services\PartnerService)
 
 const toast = useToast();
+const auth = useAuthStore();
 const loading = ref(true);
 const data = ref(null);
 const copied = ref('');
@@ -400,6 +399,12 @@ function shareTo(platform, link) {
 
 async function load() {
   loading.value = true;
+  // ยังไม่ล็อกอิน = ไม่ใช่พาร์ทเนอร์แน่ ๆ — โชว์หน้าชวนสมัคร
+  if (!auth.isLoggedIn) {
+    data.value = null;
+    loading.value = false;
+    return;
+  }
   try {
     const res = await api.get('/partner');
     data.value = res.data.data;
@@ -473,5 +478,6 @@ async function share() {
   logShare('copy');
 }
 
+watch(() => auth.isLoggedIn, () => load());
 onMounted(load);
 </script>
