@@ -121,6 +121,9 @@
             <button v-if="h.status === 'confirmed' && h.assigned" class="btn-secondary sm" @click="act(h, 'complete')"><span class="material-symbols-rounded">task_alt</span> จบงาน</button>
             <button v-if="h.refund_status === 'pending'" class="btn-secondary sm" @click="openRefunded(h)"><span class="material-symbols-rounded">currency_exchange</span> โอนคืนแล้ว</button>
             <button v-if="['payment_review', 'confirmed'].includes(h.status)" class="btn-danger sm" @click="openCancel(h)">ยกเลิก</button>
+            <button v-if="isAdmin && !h.deletion_problem" class="btn-danger sm" :disabled="saving" @click="removeHire(h)">
+              <span class="material-symbols-rounded">delete</span> ลบ
+            </button>
           </footer>
         </article>
       </div>
@@ -443,6 +446,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../lib/axios';
+import { useAuthStore } from '../../stores/auth';
 import { useToast } from '../../lib/toast';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import './admin-shared.css';
@@ -454,6 +458,9 @@ import './admin-shared.css';
 const toast = useToast();
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
+// ลบคำขอได้เฉพาะแอดมิน (เซิร์ฟเวอร์กันด้วย role:admin) และเฉพาะใบที่จบแล้ว — h.deletion_problem = null
+const isAdmin = computed(() => (auth.user?.roles || []).map((r) => (typeof r === 'string' ? r : r.name)).includes('admin'));
 
 const tab = ref('hires');
 const hires = ref([]);
@@ -698,6 +705,20 @@ async function removePackage(p) {
     loadPackages();
   } catch (e) {
     toast.error(e?.response?.data?.message || 'ลบไม่สำเร็จ');
+  }
+}
+
+async function removeHire(h) {
+  if (!confirm(`ลบคำขอ ${h.ref} (${h.contact_name}) ทิ้งถาวร? ข้อมูลและสลิปของใบนี้จะหายไป กู้คืนไม่ได้`)) return;
+  saving.value = true;
+  try {
+    const res = await api.delete(`/admin/van-hires/${h.id}`);
+    toast.success(res.data.message);
+    loadHires();
+  } catch (e) {
+    toast.error(e?.response?.data?.message || 'ลบไม่สำเร็จ');
+  } finally {
+    saving.value = false;
   }
 }
 

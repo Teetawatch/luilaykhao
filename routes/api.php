@@ -1312,6 +1312,7 @@ Route::prefix('v1')->group(function () {
         Route::get('van-hires', [AdminVanHireController::class, 'index']);
         Route::get('van-hires/{vanHire}', [AdminVanHireController::class, 'show'])->whereNumber('vanHire');
         Route::put('van-hires/{vanHire}', [AdminVanHireController::class, 'update'])->whereNumber('vanHire');
+        Route::delete('van-hires/{vanHire}', [AdminVanHireController::class, 'destroy'])->whereNumber('vanHire')->middleware('role:admin');
         Route::post('van-hires/{vanHire}/{action}', [AdminVanHireController::class, 'action'])->whereNumber('vanHire')
             ->whereIn('action', ['accept', 'decline', 'approve-slip', 'reject-slip', 'assign', 'complete', 'cancel', 'refunded']);
 

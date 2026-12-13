@@ -359,6 +359,51 @@ class VanHireTest extends TestCase
             ->assertJsonPath('data.refund_amount', null);
     }
 
+    public function test_admin_deletes_finished_requests_only(): void
+    {
+        $admin = $this->admin();
+        $operator = User::factory()->create();
+        $operator->assignRole('operator');
+        $service = app(VanHireService::class);
+
+        // ใบที่ยังไม่จบ — ลบไม่ได้ ต้องปฏิเสธ/ยกเลิกก่อน
+        $open = $this->awaiting($this->customer());
+        $this->actingAs($admin, 'sanctum')->getJson("/api/v1/admin/van-hires/{$open->id}")
+            ->assertJsonPath('data.deletion_problem', fn ($v) => is_string($v));
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$open->id}")->assertStatus(422);
+
+        // ปฏิเสธแล้ว — แอดมินลบได้ ผู้ช่วย (operator) ลบไม่ได้; สลิปเก่าหายตามไปด้วย
+        Storage::disk(MediaDisk::slipDisk())->put('slips/van-hires/old.jpg', 'x');
+        $open->update(['slip_path' => 'slips/van-hires/old.jpg']);
+        $declined = $service->decline($open, 'รถไม่ว่าง');
+        $this->actingAs($admin, 'sanctum')->getJson("/api/v1/admin/van-hires/{$declined->id}")
+            ->assertJsonPath('data.deletion_problem', null);
+        $this->actingAs($operator, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$declined->id}")->assertForbidden();
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$declined->id}")->assertOk();
+        $this->assertNull(VanHire::find($declined->id));
+        Storage::disk(MediaDisk::slipDisk())->assertMissing('slips/van-hires/old.jpg');
+
+        // ยกเลิกแต่ยังค้างโอนคืน — ลบไม่ได้จนบันทึกโอนคืน
+        $paid = $service->confirmPayment($this->awaiting($this->customer()));
+        $cancelled = $service->cancelByStaff($paid, 'รถเสีย');
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$cancelled->id}")->assertStatus(422);
+        $service->markRefunded($cancelled);
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$cancelled->id}")->assertOk();
+
+        // เงิน Beam ที่ต้องคืนลูกค้า (เข้ามาหลังใบปิด) — ลบไม่ได้ ร่องรอยต้องอยู่จนคืนเงิน
+        $expired = $this->awaiting($this->customer());
+        $expired->update(['status' => VanHire::STATUS_EXPIRED]);
+        $payment = Payment::create([
+            'van_hire_id' => $expired->id, 'purpose' => Payment::PURPOSE_VAN_HIRE, 'provider' => 'beam',
+            'reference_id' => $expired->ref.'-1', 'amount' => 5000, 'currency' => 'THB',
+            'status' => Payment::STATUS_PENDING, 'user_id' => $expired->user_id, 'failure_code' => 'van_hire_not_payable',
+        ]);
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$expired->id}")->assertStatus(422);
+        $payment->update(['failure_code' => null]);
+        $this->actingAs($admin, 'sanctum')->deleteJson("/api/v1/admin/van-hires/{$expired->id}")->assertOk();
+        $this->assertNull(Payment::find($payment->id));
+    }
+
     public function test_sweep_expires_unpaid_and_unanswered_and_closes_finished_jobs(): void
     {
         $user = $this->customer();

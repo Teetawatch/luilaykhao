@@ -203,6 +203,28 @@ class VanHire extends Model
             && $this->start_date->toDateString() > now('Asia/Bangkok')->toDateString();
     }
 
+    /**
+     * เหตุที่ยังลบใบนี้ไม่ได้ (null = ลบได้) — กติกาเดียวกับใบจองที่พัก:
+     * ใบที่ยังไม่จบต้องยกเลิกก่อน, เงินคืนค้างต้องบันทึกโอนคืนก่อน,
+     * เงิน Beam ที่เข้ามาหลังใบปิด (van_hire_not_payable) ต้องคืนลูกค้าก่อน ไม่งั้นร่องรอยหาย
+     */
+    public function deletionProblem(): ?string
+    {
+        if (in_array($this->status, self::OPEN_STATUSES, true)) {
+            return 'ใบ '.$this->ref.' ยังไม่จบ กรุณายกเลิกหรือปฏิเสธก่อนลบ';
+        }
+
+        if ($this->refund_status === self::REFUND_PENDING) {
+            return 'ใบ '.$this->ref.' ยังมีเงินคืนลูกค้าค้างอยู่ กรุณาบันทึกการคืนเงินก่อนลบ';
+        }
+
+        if ($this->payments()->where('failure_code', 'van_hire_not_payable')->exists()) {
+            return 'ใบ '.$this->ref.' มีเงินผ่าน Beam ที่ต้องคืนลูกค้า กรุณาคืนเงินให้เรียบร้อยก่อนลบ';
+        }
+
+        return null;
+    }
+
     public function webUrl(): string
     {
         return url('/van-hire/bookings/'.$this->ref);

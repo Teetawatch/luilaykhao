@@ -129,6 +129,18 @@ class AdminVanHireController extends Controller
         return $this->success($this->hires->presentAdmin($vanHire->refresh()), 'บันทึกแล้ว');
     }
 
+    /** DELETE admin/van-hires/{id} — ลบคำขอที่จบแล้วทิ้งจริง (แอดมินเท่านั้น) */
+    public function destroy(VanHire $vanHire): JsonResponse
+    {
+        try {
+            $this->hires->delete($vanHire);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(['id' => $vanHire->id, 'deleted' => true], 'ลบคำขอ '.$vanHire->ref.' แล้ว');
+    }
+
     public function action(Request $request, VanHire $vanHire, string $action): JsonResponse
     {
         abort_unless(in_array($action, self::ACTIONS, true), 404);

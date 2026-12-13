@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * เหมารถตู้พร้อมคนขับรายวัน — บริการแยกจากทริป ลูกค้าไม่ต้องมีใบจองทริป
@@ -480,6 +481,34 @@ class VanHireService
     }
 
     /**
+     * ลบคำขอทิ้งจริง (แอดมิน) — เฉพาะใบที่จบแล้ว ดู VanHire::deletionProblem()
+     * แถว payments ของใบนี้ลบตาม (cascade) แล้วลบไฟล์สลิป
+     *
+     * @throws \Exception
+     */
+    public function delete(VanHire $hire): void
+    {
+        if ($problem = $hire->deletionProblem()) {
+            throw new \Exception($problem);
+        }
+
+        $slip = $hire->slip_path;
+
+        DB::transaction(function () use ($hire) {
+            $hire->payments()->delete();
+            $hire->delete();
+        });
+
+        if ($slip) {
+            try {
+                Storage::disk(MediaDisk::slipDisk())->delete($slip);
+            } catch (\Throwable $e) {
+                Log::warning('ลบสลิปเหมารถตู้ไม่สำเร็จ — '.$e->getMessage(), ['path' => $slip]);
+            }
+        }
+    }
+
+    /**
      * งานรอบ 15 นาที: ใบรอจ่ายที่เลยเวลา, คำขอที่ไม่มีใครตอบจนถึงวันใช้รถ, ปิดงานที่จบแล้ว
      *
      * @return array{expired: int, unanswered: int, completed: int}
@@ -687,6 +716,8 @@ class VanHireService
             'assigned_at' => $hire->assigned_at?->toISOString(),
             'completed_at' => $hire->completed_at?->toISOString(),
             'share_text' => $this->shareText($hire),
+            // null = แอดมินลบใบนี้ได้ (หน้าเว็บใช้ซ่อน/แสดงปุ่มลบ)
+            'deletion_problem' => $hire->deletionProblem(),
         ];
     }
 
