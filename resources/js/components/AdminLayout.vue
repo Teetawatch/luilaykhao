@@ -232,7 +232,8 @@ const loadStaffApplicationCount = async () => {
   if (reviews.status === 'fulfilled') reviewPendingCount.value = reviews.value.data.data.pending || 0;
   if (transfers.status === 'fulfilled') transferCount.value = transfers.value.data.data.unassigned || 0;
   if (vanHires.status === 'fulfilled') vanHireCount.value = vanHires.value.data.data.attention || 0;
-  if (partnerApps.status === 'fulfilled') partnerApplicationCount.value = partnerApps.value.data.data.pending || 0;
+  // ใบสมัครที่รอตรวจ + คำขอถอนเงินที่รอโอน
+  if (partnerApps.status === 'fulfilled') partnerApplicationCount.value = (partnerApps.value.data.data.pending || 0) + (partnerApps.value.data.data.withdrawals || 0);
 };
 
 // งานที่พักที่รอทีมงาน: คำขอรอยืนยันห้อง + สลิปรอตรวจ + เงินคืนรอโอน — คำขอแบบส่งคำขอ

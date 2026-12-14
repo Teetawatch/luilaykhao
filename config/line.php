@@ -92,6 +92,8 @@ return [
         'partner_application_approved',
         'partner_application_info_needed',
         'partner_application_rejected',
+        // ทีมงานยังโอนเงินตามคำขอถอนไม่ได้ (เช่น บัญชีผิด) — พาร์ทเนอร์ต้องแก้แล้วขอใหม่
+        'partner_withdrawal_rejected',
         // เงิน
         'payment_confirmed',
         'deposit_paid',

@@ -137,22 +137,16 @@
 
         <!-- ลิงก์แยกตามที่โพสต์ -->
         <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
-          <p class="font-bold text-[#1a1c1c] text-sm mb-1">ลิงก์แยกตามที่โพสต์</p>
-          <p class="text-xs text-[#889696] mb-3">ทำลิงก์คนละอันสำหรับแต่ละกลุ่ม/เพจ จะรู้ว่าที่ไหนมีคนกดและจองจริง · วางลิงก์หน้าทริปจากเว็บเรา (เว้นว่าง = หน้าแรก)</p>
-          <form class="space-y-2" @submit.prevent="createLink">
-            <input v-model="newLink.url" type="text" placeholder="https://.../trips/... (ไม่ใส่ก็ได้)" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
-            <div class="flex gap-2">
-              <input v-model="newLink.label" maxlength="80" placeholder="โพสต์ไว้ที่ไหน เช่น กลุ่มเฟซบุ๊กเดินป่า" class="min-w-0 flex-1 rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
-              <button type="submit" :disabled="creatingLink" class="shrink-0 rounded-xl bg-[#1a1c1c] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">สร้างลิงก์</button>
-            </div>
-          </form>
+          <p class="font-bold text-[#1a1c1c] text-sm mb-1">สร้างลิงก์สำหรับโพสต์</p>
+          <p class="text-xs text-[#889696] mb-3">ทำลิงก์คนละอันสำหรับแต่ละทริป/กลุ่ม/เพจ จะรู้ว่าที่ไหนมีคนกดและจองจริง</p>
+          <PartnerLinkBuilder @created="loadStats" />
 
           <div v-if="stats?.links?.length" class="mt-4 divide-y divide-[#F1F4F4]">
             <div v-for="l in stats.links" :key="l.id || 'main'" class="py-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ l.id ? (l.label || l.trip_title || 'ลิงก์ติดตาม') : 'ลิงก์หลัก' }}<span v-if="l.archived" class="ml-1 text-[11px] font-normal text-[#889696]">(เอาออกแล้ว)</span></p>
-                  <p class="truncate text-[11px] text-[#889696]">{{ l.id && l.label && l.trip_title ? `${l.trip_title} · ` : '' }}{{ l.url }}</p>
+                  <p class="truncate text-[11px] text-[#889696]">{{ l.id && l.label && l.trip_title && !l.label.includes(l.trip_title) ? `${l.trip_title} · ` : '' }}{{ l.short_url || l.url }}</p>
                 </div>
                 <button v-if="l.id && !l.archived" class="shrink-0 text-[#889696] hover:text-red-500" title="เอาออกจากรายการ" @click="archiveLink(l)">
                   <span class="material-symbols-rounded text-[18px]">delete</span>
@@ -162,6 +156,7 @@
                 <span class="rounded-full bg-[#F1F4F4] px-2 py-0.5 text-[#505E5E]">แชร์ {{ l.shares }}</span>
                 <span class="rounded-full bg-[#F1F4F4] px-2 py-0.5 text-[#505E5E]">ถูกวาง {{ l.previews }}</span>
                 <span class="rounded-full bg-[#f5f3ff] px-2 py-0.5 text-[#4c1d95]">กด {{ l.clicks }} คน</span>
+                <span v-if="l.qualified" class="rounded-full bg-[#f5f3ff] px-2 py-0.5 text-[#6d28d9]">ดูจริง {{ l.qualified }}</span>
                 <span class="rounded-full px-2 py-0.5" :class="l.bookings ? 'bg-green-50 text-green-700' : 'bg-[#F1F4F4] text-[#505E5E]'">จอง {{ l.bookings }}<template v-if="l.bookings"> (ยืนยัน {{ l.confirmed }})</template></span>
               </div>
               <div v-if="!l.archived" class="mt-2 flex flex-wrap gap-1.5">
@@ -175,25 +170,20 @@
           </div>
         </div>
 
-        <!-- ยอด -->
-        <div class="grid grid-cols-3 gap-3 mb-5">
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
-            <p class="text-xl font-black text-[#c2410c]">฿{{ money(data.summary.pending) }}</p>
-            <p class="text-[11px] font-bold text-[#889696] mt-0.5">รอเดินทาง</p>
-          </div>
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
-            <p class="text-xl font-black text-green-600">฿{{ money(data.summary.approved) }}</p>
-            <p class="text-[11px] font-bold text-[#889696] mt-0.5">รอโอน</p>
-          </div>
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
-            <p class="text-xl font-black text-[#4c1d95]">฿{{ money(data.summary.paid) }}</p>
-            <p class="text-[11px] font-bold text-[#889696] mt-0.5">โอนแล้ว</p>
-          </div>
-        </div>
-        <p class="text-center text-xs text-[#889696] -mt-3 mb-5">ขายได้ {{ data.summary.bookings }} ใบจอง · {{ data.summary.seats }} ที่นั่ง</p>
+        <!-- รายได้ + ถอนเงิน (Creator Partner เฟส 2) -->
+        <PartnerEarningsPanel ref="earningsPanel" :partner="data" class="mb-5" />
+        <PartnerWithdrawCard
+          v-if="data.withdrawal"
+          :state="data.withdrawal"
+          :account="data.payout_account"
+          class="mb-5"
+          @updated="(w) => { data.withdrawal = w; }"
+          @edit-account="openAccount"
+        />
+        <p class="text-center text-xs text-[#889696] -mt-2 mb-5">ขายได้ทั้งหมด {{ data.summary.bookings }} ใบจอง · {{ data.summary.seats }} ที่นั่ง</p>
 
         <!-- บัญชีรับเงิน -->
-        <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
+        <div ref="accountCard" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="font-bold text-[#1a1c1c] text-sm">บัญชีรับค่าคอม</p>
@@ -261,6 +251,9 @@
 import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
 import PartnerApplyPanel from '../components/PartnerApplyPanel.vue';
+import PartnerEarningsPanel from '../components/partner/PartnerEarningsPanel.vue';
+import PartnerLinkBuilder from '../components/partner/PartnerLinkBuilder.vue';
+import PartnerWithdrawCard from '../components/partner/PartnerWithdrawCard.vue';
 import { useAuthStore } from '../stores/auth';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
@@ -277,8 +270,8 @@ const days = ref(30);
 const stats = ref(null);
 const statsLoading = ref(false);
 const hoverDay = ref(null);
-const newLink = ref({ url: '', label: '' });
-const creatingLink = ref(false);
+const earningsPanel = ref(null);
+const accountCard = ref(null);
 const editingAccount = ref(false);
 const saving = ref(false);
 const account = ref({ bank: '', number: '', name: '' });
@@ -359,20 +352,6 @@ function logShare(platform, link = null) {
   api.post('/partner/share', { platform, ...(link?.id ? { link_id: link.id } : {}) }).catch(() => {});
 }
 
-async function createLink() {
-  creatingLink.value = true;
-  try {
-    await api.post('/partner/links', { url: newLink.value.url.trim() || null, label: newLink.value.label.trim() || null });
-    newLink.value = { url: '', label: '' };
-    toast.success('สร้างลิงก์แล้ว คัดลอกไปโพสต์ได้เลย');
-    await loadStats();
-  } catch (e) {
-    toast.error(e.response?.data?.message || 'สร้างลิงก์ไม่สำเร็จ');
-  } finally {
-    creatingLink.value = false;
-  }
-}
-
 async function archiveLink(link) {
   if (!window.confirm('เอาลิงก์นี้ออกจากรายการ? คนที่กดลิงก์เดิมยังจองแล้วได้คอมตามปกติ')) return;
   try {
@@ -384,12 +363,12 @@ async function archiveLink(link) {
 }
 
 function copyLink(link) {
-  copy(link.url, `link-${link.id}`);
+  copy(link.short_url || link.url, `link-${link.id}`);
   logShare('copy', link);
 }
 
 function shareTo(platform, link) {
-  const url = encodeURIComponent(link.url);
+  const url = encodeURIComponent(link.short_url || link.url);
   const target = platform === 'line'
     ? `https://social-plugins.line.me/lineit/share?url=${url}`
     : `https://www.facebook.com/sharer/sharer.php?u=${url}`;
@@ -437,11 +416,18 @@ function setFilter(key) {
   loadRows(1);
 }
 
+function openAccount() {
+  editingAccount.value = true;
+  accountCard.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 async function saveAccount() {
   saving.value = true;
   try {
     const res = await api.put('/partner/payout-account', account.value);
     data.value.payout_account = res.data.data.payout_account;
+    // มีบัญชีแล้ว ปุ่มขอถอนอาจกดได้ — ขอสถานะใหม่
+    api.get('/partner').then((r) => { if (r.data.data) data.value.withdrawal = r.data.data.withdrawal; }).catch(() => {});
     editingAccount.value = false;
     account.value = { bank: '', number: '', name: '' };
     toast.success('บันทึกบัญชีรับเงินแล้ว');

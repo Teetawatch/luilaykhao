@@ -7,9 +7,11 @@ use App\Models\Booking;
 use App\Models\Partner;
 use App\Models\PartnerCommission;
 use App\Models\PartnerPayout;
+use App\Models\PartnerWithdrawalRequest;
 use App\Models\User;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerService;
+use App\Services\PartnerWithdrawalService;
 use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +37,7 @@ class AdminPartnerController extends Controller
             'due' => ['nullable', 'boolean'],
         ]);
 
-        $partners = Partner::with('user:id,name,email,phone')
+        $partners = Partner::with(['user:id,name,email,phone', 'withdrawalRequests' => fn ($q) => $q->where('status', PartnerWithdrawalRequest::STATUS_PENDING)])
             ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($data['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
             ->when($data['q'] ?? null, function ($q, $term) {
@@ -58,6 +60,8 @@ class AdminPartnerController extends Controller
             'summary' => [
                 // รอบนี้ต้องโอนกี่คน รวมเท่าไร (ชี้ไปแท็บ "ถึงยอดโอน")
                 'due_count' => $all->where('due', true)->count(),
+                // พาร์ทเนอร์กดขอถอนเองแล้ว รอทีมงานโอน (อยู่ในแท็บ "ถึงยอดโอน" ด้วย)
+                'withdrawals' => $all->whereNotNull('withdrawal_request')->count(),
                 'due_amount' => round((float) $all->where('due', true)->sum('summary.approved'), 2),
                 'flagged' => (int) $all->sum('flagged'),
                 'partners' => $partners->count(),
@@ -167,6 +171,25 @@ class AdminPartnerController extends Controller
         ], 'บันทึกการโอนคอม ฿'.number_format((float) $payout->amount, 2).' แล้ว');
     }
 
+    /** ยังโอนให้ไม่ได้ (เช่น เลขบัญชีผิด) — พาร์ทเนอร์เห็นเหตุผล ยอดยังอยู่ ขอใหม่ได้ */
+    public function rejectWithdrawal(Request $request, int $withdrawal, PartnerWithdrawalService $withdrawals): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:300']], [
+            'reason.required' => 'กรุณาระบุเหตุผล พาร์ทเนอร์จะเห็นข้อความนี้',
+        ]);
+
+        try {
+            $model = $withdrawals->reject(PartnerWithdrawalRequest::findOrFail($withdrawal), $request->user(), $data['reason']);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success([
+            'withdrawal' => PartnerWithdrawalService::row($model),
+            'partner' => $this->row($model->partner->load('user'), detail: true),
+        ], 'แจ้งพาร์ทเนอร์แล้วว่ายังโอนไม่ได้');
+    }
+
     public function voidCommission(Request $request, int $commission): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']], [
@@ -244,6 +267,10 @@ class AdminPartnerController extends Controller
 
     private function row(Partner $partner, bool $detail = false): array
     {
+        $pendingWithdrawal = $partner->relationLoaded('withdrawalRequests')
+            ? $partner->withdrawalRequests->firstWhere('status', PartnerWithdrawalRequest::STATUS_PENDING)
+            : app(PartnerWithdrawalService::class)->pendingFor($partner);
+
         $row = [
             'id' => $partner->id,
             'kind' => $partner->kind,
@@ -263,7 +290,9 @@ class AdminPartnerController extends Controller
             'has_payout_account' => $partner->payoutAccountSummary() !== null,
             'summary' => $summary = $this->partners->summary($partner),
             // ถึงรอบโอน: มียอดรอโอน และถึงขั้นต่ำ (ครีเอเตอร์) — แท็บ "ถึงยอดโอน"
-            'due' => $summary['approved'] > 0 && $summary['approved'] >= $summary['min_payout'],
+            // หรือพาร์ทเนอร์กดขอถอนไว้แล้ว
+            'due' => ($summary['approved'] > 0 && $summary['approved'] >= $summary['min_payout']) || $pendingWithdrawal !== null,
+            'withdrawal_request' => $pendingWithdrawal ? PartnerWithdrawalService::row($pendingWithdrawal) : null,
             // บัญชีรับเงินแบบเต็ม (ทีมงานใช้โอน) — แสดงในแท็บถึงยอดโอนโดยไม่ต้องเปิดทีละคน
             'payout_account_summary' => $partner->payoutAccountSummary(),
             // คอมที่ยังไม่ปิดซึ่งระบบสงสัยว่าจองเอง/คนในบ้าน รอทีมงานตรวจ
@@ -285,6 +314,8 @@ class AdminPartnerController extends Controller
                 ->map(fn (PartnerCommission $c) => PartnerController::commissionRow($c) + ['review_flag' => $c->review_flag])->values(),
             'payouts' => $partner->payouts()->with('paidBy:id,name')->latest('paid_at')->get()
                 ->map(fn (PartnerPayout $p) => $this->payoutRow($p))->values(),
+            'withdrawals' => $partner->withdrawalRequests()->latest('id')->limit(20)->get()
+                ->map(fn (PartnerWithdrawalRequest $r) => PartnerWithdrawalService::row($r))->values(),
         ];
     }
 

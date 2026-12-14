@@ -983,6 +983,12 @@ Route::prefix('v1')->group(function () {
         Route::put('partner/links/{link}', [PartnerController::class, 'updateLink'])->whereNumber('link');
         Route::delete('partner/links/{link}', [PartnerController::class, 'archiveLink'])->whereNumber('link');
         Route::post('partner/share', [PartnerController::class, 'share'])->middleware('throttle:60,1');
+        Route::get('partner/earnings', [PartnerController::class, 'earnings']);
+        Route::get('partner/activity', [PartnerController::class, 'activity']);
+        Route::get('partner/link-options', [PartnerController::class, 'linkOptions']);
+        Route::get('partner/withdrawals', [PartnerController::class, 'withdrawals']);
+        Route::post('partner/withdrawals', [PartnerController::class, 'requestWithdrawal'])->middleware('throttle:10,60');
+        Route::post('partner/withdrawals/cancel', [PartnerController::class, 'cancelWithdrawal'])->middleware('throttle:10,60');
         Route::post('me/partner-application', [PartnerApplicationController::class, 'store'])->middleware('throttle:10,60');
         Route::post('me/partner-application/withdraw', [PartnerApplicationController::class, 'withdraw'])->middleware('throttle:10,60');
 
@@ -1458,6 +1464,7 @@ Route::prefix('v1')->group(function () {
         Route::get('partner-rewards/events', [AdminPartnerRewardController::class, 'events']);
         Route::middleware('role:admin|finance')->group(function () {
             Route::put('partner-rewards/settings', [AdminPartnerRewardController::class, 'updateSettings']);
+            Route::post('partner-withdrawals/{withdrawal}/reject', [AdminPartnerController::class, 'rejectWithdrawal'])->whereNumber('withdrawal');
             Route::post('partner-rewards/events/{event}/clear', [AdminPartnerRewardController::class, 'clear'])->whereNumber('event');
             Route::post('partner-rewards/events/{event}/reject', [AdminPartnerRewardController::class, 'reject'])->whereNumber('event');
         });

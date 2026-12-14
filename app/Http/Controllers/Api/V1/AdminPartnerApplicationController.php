@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Partner;
 use App\Models\PartnerApplication;
+use App\Models\PartnerWithdrawalRequest;
 use App\Services\PartnerApplicationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,8 @@ class AdminPartnerApplicationController extends Controller
     {
         return $this->success([
             'pending' => PartnerApplication::where('status', PartnerApplication::STATUS_PENDING)->count(),
+            // คำขอถอนเงินที่รอทีมงานโอน — ป้ายเมนู "พาร์ทเนอร์ช่วยขาย" นับรวม
+            'withdrawals' => PartnerWithdrawalRequest::where('status', PartnerWithdrawalRequest::STATUS_PENDING)->count(),
         ]);
     }
 

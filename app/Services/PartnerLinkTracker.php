@@ -42,6 +42,56 @@ class PartnerLinkTracker
 
     private const TZ = 'Asia/Bangkok';
 
+    /** ช่องทางให้เลือกในตัวสร้างลิงก์ → utm_source = key, utm_medium = medium */
+    public const LINK_CHANNELS = [
+        'facebook' => ['label' => 'Facebook', 'medium' => 'social'],
+        'line' => ['label' => 'LINE', 'medium' => 'chat'],
+        'tiktok' => ['label' => 'TikTok', 'medium' => 'social'],
+        'instagram' => ['label' => 'Instagram', 'medium' => 'social'],
+        'youtube' => ['label' => 'YouTube', 'medium' => 'video'],
+        'x' => ['label' => 'X', 'medium' => 'social'],
+        'blog' => ['label' => 'บล็อก/เว็บไซต์', 'medium' => 'referral'],
+        'other' => ['label' => 'อื่น ๆ', 'medium' => 'referral'],
+    ];
+
+    /**
+     * ทริปที่เลือกทำลิงก์ได้ — ค้นจากชื่อ/จังหวัด ไม่ค้น = ทริปยอดนิยม
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function linkTripOptions(?string $q = null): array
+    {
+        $term = trim((string) $q);
+
+        return Trip::where('status', 'active')
+            ->when($term !== '', fn ($query) => $query->where(fn ($w) => $w
+                ->where('title', 'like', '%'.$term.'%')
+                ->orWhere('province', 'like', '%'.$term.'%')
+                ->orWhere('location', 'like', '%'.$term.'%')))
+            ->orderByDesc('views_count')
+            ->orderBy('id')
+            ->limit(20)
+            ->get(['id', 'title', 'slug', 'province', 'location', 'thumbnail_image', 'cover_image', 'card_image', 'card_image_source'])
+            ->map(fn (Trip $t) => [
+                'id' => $t->id,
+                'title' => $t->title,
+                'slug' => $t->slug,
+                'place' => $t->province ?: $t->location,
+                'image' => $t->cardImageUrl() ?: $t->cardImageSource(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @return list<array{key: string, label: string}> */
+    public static function linkChannelOptions(): array
+    {
+        return collect(self::LINK_CHANNELS)
+            ->map(fn ($c, $key) => ['key' => $key, 'label' => $c['label']])
+            ->values()
+            ->all();
+    }
+
     /** ชื่อแพลตฟอร์มที่พาร์ทเนอร์/ทีมงานเห็น */
     public const PLATFORM_LABELS = [
         'line' => 'LINE',
@@ -256,8 +306,25 @@ class PartnerLinkTracker
             throw new \Exception('มีลิงก์ติดตามครบ '.self::MAX_LINKS.' ลิงก์แล้ว ลบลิงก์ที่ไม่ใช้ก่อน');
         }
 
-        $path = $this->pathFromUrl($data['url'] ?? null);
-        $trip = $this->tripForPath($path);
+        // ตัวสร้างลิงก์ (เฟส 2): เลือกทริปจากรายการ แทนการวาง URL เอง
+        if (filled($data['trip_id'] ?? null)) {
+            $trip = Trip::where('status', 'active')->find((int) $data['trip_id'], ['id', 'title', 'slug']);
+            if (! $trip) {
+                throw new \Exception('ไม่พบทริปนี้ หรือทริปปิดขายแล้ว');
+            }
+            $path = '/trips/'.$trip->slug;
+        } else {
+            $path = $this->pathFromUrl($data['url'] ?? null);
+            $trip = $this->tripForPath($path);
+        }
+
+        // ช่องทางที่จะโพสต์ → เติม utm_source/utm_medium ให้ (ที่พาร์ทเนอร์พิมพ์เองชนะ)
+        $channel = self::LINK_CHANNELS[$data['channel'] ?? ''] ?? null;
+        if ($channel) {
+            $data['utm_source'] = filled($data['utm_source'] ?? null) ? $data['utm_source'] : $data['channel'];
+            $data['utm_medium'] = filled($data['utm_medium'] ?? null) ? $data['utm_medium'] : $channel['medium'];
+            $data['label'] = filled($data['label'] ?? null) ? $data['label'] : $channel['label'].($trip ? ' · '.$trip->title : '');
+        }
 
         return PartnerLink::create([
             'partner_id' => $partner->id,
@@ -492,6 +559,7 @@ class PartnerLinkTracker
                 'label' => $link?->label,
                 'url' => $link ? $link->url($partner) : $partner->shareUrl(),
                 'short_url' => $link?->shortUrl(),
+                'channel' => $link?->utm_source,
                 'qualified' => $mine->where('kind', PartnerLinkEvent::KIND_CLICK)->whereIn('quality', [
                     PartnerLinkEvent::QUALITY_QUALIFIED, PartnerLinkEvent::QUALITY_REWARDED, PartnerLinkEvent::QUALITY_REVIEW,
                 ])->count(),

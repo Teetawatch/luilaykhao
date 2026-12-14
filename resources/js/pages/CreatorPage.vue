@@ -90,6 +90,25 @@
           </div>
         </section>
 
+        <!-- ขอถอนเงินเอง (Creator Partner เฟส 2) -->
+        <PartnerWithdrawCard
+          v-if="data.withdrawal"
+          :state="data.withdrawal"
+          :account="data.payout_account"
+          @updated="(w) => { data.withdrawal = w; }"
+          @edit-account="editingAccount = true"
+        />
+
+        <!-- ลิงก์ติดตาม + รายได้จากคลิก อยู่หน้าพาร์ทเนอร์ (ภาษาไทย) -->
+        <router-link to="/partner" class="flex items-center gap-3 rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+          <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)]">add_link</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-[14px] font-bold text-[#1a1c1c]">{{ $t('ลิงก์ติดตามและรายได้จากคลิก') }}</span>
+            <span class="block text-[12px] text-[#889696]">{{ $t('สร้างลิงก์ทริปพร้อม QR ดูว่ามีคนกดและจองจากที่ไหน') }}</span>
+          </span>
+          <span class="material-symbols-rounded text-[20px] text-[#889696]">chevron_right</span>
+        </router-link>
+
         <!-- บัญชีรับเงิน + โค้ด -->
         <section class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
           <div class="flex items-start gap-3">
@@ -210,6 +229,7 @@
 import { $t, DATE_LOCALE } from '@/i18n';
 import { computed, onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
+import PartnerWithdrawCard from '../components/partner/PartnerWithdrawCard.vue';
 import PageHeader from '../components/PageHeader.vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
@@ -369,6 +389,8 @@ async function saveAccount() {
   try {
     const res = await api.put('/partner/payout-account', account.value);
     data.value = { ...data.value, payout_account: res.data.data?.payout_account };
+    // มีบัญชีแล้ว ปุ่มขอถอนอาจกดได้ — ขอสถานะใหม่
+    api.get('/me/creator').then((r) => { data.value = { ...data.value, withdrawal: r.data.data?.withdrawal }; }).catch(() => {});
     editingAccount.value = false;
     account.value = { bank: '', number: '', name: '' };
     toast.success($t('บันทึกบัญชีรับเงินแล้ว'));

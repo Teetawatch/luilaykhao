@@ -65,6 +65,11 @@ class Partner extends Model
         return $this->hasMany(PartnerLink::class);
     }
 
+    public function withdrawalRequests(): HasMany
+    {
+        return $this->hasMany(PartnerWithdrawalRequest::class);
+    }
+
     public function isCreator(): bool
     {
         return $this->kind === self::KIND_CREATOR;

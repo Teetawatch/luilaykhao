@@ -96,6 +96,7 @@
       <i class="fas fa-money-bill-transfer"></i>
       รอบนี้ต้องโอน {{ items.length }} คน รวม ฿{{ money(summary.due_amount) }} — โอนเงินจริงก่อน แล้วกดที่ชื่อเพื่อบันทึกการโอน
       (ครีเอเตอร์ที่ยอดยังไม่ถึงขั้นต่ำไม่อยู่ในรายการนี้)
+      <template v-if="summary.withdrawals"> · กดขอถอนเองแล้ว {{ summary.withdrawals }} คน (ป้ายเขียว "ขอถอน")</template>
     </p>
 
     <AdminPartnerApplications v-if="status === 'applications'" @changed="loadAppPending" />
@@ -115,6 +116,7 @@
           <span class="badge rate">{{ p.rate_label }}</span>
           <span v-if="!p.has_payout_account" class="badge warn">ยังไม่มีบัญชีรับเงิน</span>
           <span v-if="p.flagged" class="badge warn"><i class="fas fa-triangle-exclamation"></i> รอตรวจ {{ p.flagged }}</span>
+          <span v-if="p.withdrawal_request" class="badge ask"><i class="fas fa-hand-holding-dollar"></i> ขอถอน ฿{{ money(p.withdrawal_request.amount) }}</span>
         </div>
         <div v-if="status === 'due' && p.payout_account_summary" class="row-sub account-line">
           <i class="fas fa-building-columns"></i> {{ p.payout_account_summary }}
@@ -225,6 +227,14 @@
               </table>
             </details>
           </template>
+        </div>
+
+        <!-- คำขอถอนที่พาร์ทเนอร์กดเอง — โอนด้วยปุ่มด้านล่างแล้วคำขอปิดเอง -->
+        <div v-if="pendingWithdrawal" class="ask-box">
+          <b><i class="fas fa-hand-holding-dollar"></i> ขอถอน ฿{{ money(pendingWithdrawal.amount) }} เมื่อ {{ formatDateTime(pendingWithdrawal.requested_at) }}</b>
+          <span v-if="pendingWithdrawal.note" class="hint">“{{ pendingWithdrawal.note }}”</span>
+          <span class="hint">โอนเงินจริงแล้วกด "บันทึกว่าโอนแล้ว" ด้านล่าง คำขอนี้จะปิดเอง · โอนไม่ได้ (เช่น บัญชีผิด) กดแจ้งกลับพร้อมเหตุผล</span>
+          <button v-if="canPay" class="ghost-btn sm" :disabled="busy" @click="rejectWithdrawal">แจ้งว่ายังโอนไม่ได้</button>
         </div>
 
         <!-- โอนคอม -->
@@ -338,6 +348,7 @@ import { computed, defineComponent, h, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { useAuthStore } from '../../stores/auth';
 import AdminPartnerApplications from '../../components/admin/AdminPartnerApplications.vue';
 import AdminPartnerRewards from '../../components/admin/AdminPartnerRewards.vue';
 
@@ -363,6 +374,13 @@ const rewardsHeld = ref(0);
 
 const status = ref(null);
 const dueCount = computed(() => summary.value?.due_count || 0);
+const auth = useAuthStore();
+// แจ้งกลับคำขอถอน = เรื่องเงิน (admin|finance เหมือนปุ่มบันทึกการโอน)
+const canPay = computed(() => {
+  const roles = auth.user?.roles || [];
+  return roles.includes('admin') || roles.includes('finance');
+});
+const pendingWithdrawal = computed(() => (detail.value?.withdrawals || []).find((w) => w.status === 'pending') || null);
 const q = ref('');
 const items = ref([]);
 const summary = ref({});
@@ -697,6 +715,30 @@ async function clearFlag(c) {
   }
 }
 
+async function rejectWithdrawal() {
+  const w = pendingWithdrawal.value;
+  if (!w) return;
+  const res = await swal.confirm({
+    input: 'text',
+    title: 'แจ้งพาร์ทเนอร์ว่ายังโอนไม่ได้?',
+    text: 'พาร์ทเนอร์จะเห็นเหตุผลนี้ ยอดของเขายังอยู่ แก้แล้วขอใหม่ได้',
+    inputPlaceholder: 'เช่น ชื่อบัญชีไม่ตรงกับชื่อพาร์ทเนอร์',
+    confirmText: 'แจ้งกลับ',
+  });
+  if (!res.isConfirmed || !String(res.value || '').trim() || busy.value) return;
+  busy.value = true;
+  try {
+    const r = await api.post(`/admin/partner-withdrawals/${w.id}/reject`, { reason: res.value });
+    toast.success(r.data?.message || 'แจ้งแล้ว');
+    openDetail(r.data.data.partner);
+    await load();
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function voidCommission(c) {
   const res = await swal.confirm({
     input: 'text',
@@ -799,6 +841,9 @@ b.due { color: #2D7A4F; }
 .badge.warn { background: #fef2f2; color: #b91c1c; }
 .badge.creator { background: #fffbeb; color: #a16207; }
 .tab-count { margin-left: 4px; background: #dc2626; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.badge.ask { background: #ecfdf5; color: #047857; }
+.ask-box { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.ask-box b { color: #065f46; font-size: 14px; }
 .due-banner { background: #ecfdf5; color: #065f46; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
 .account-line { color: #065f46; font-weight: 600; }
 .flag-note { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 12px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

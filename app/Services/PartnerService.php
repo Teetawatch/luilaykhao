@@ -560,6 +560,9 @@ class PartnerService
                 'payout_id' => $payout->id,
             ]);
 
+            // คำขอถอนที่พาร์ทเนอร์กดไว้ (ถ้ามี) จบด้วยการโอนครั้งนี้
+            app(PartnerWithdrawalService::class)->markPaid($partner, $payout, $admin);
+
             return $payout;
         });
 

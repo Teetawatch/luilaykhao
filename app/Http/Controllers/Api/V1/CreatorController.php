@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\PartnerCommission;
 use App\Services\CreatorService;
+use App\Services\PartnerWithdrawalService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ class CreatorController extends Controller
 {
     use ApiResponse;
 
-    public function __construct(private CreatorService $creators) {}
+    public function __construct(
+        private CreatorService $creators,
+        private PartnerWithdrawalService $withdrawals,
+    ) {}
 
     public function terms(): JsonResponse
     {
@@ -66,6 +70,8 @@ class CreatorController extends Controller
 
         $status['payout_account'] = $partner ? PartnerController::maskedAccount($partner) : null;
         $status['rules'] = PartnerController::creatorRules($status['terms']['min_payout']);
+        // ปุ่มขอถอนเงินเอง (Creator Partner เฟส 2)
+        $status['withdrawal'] = $partner ? $this->withdrawals->state($partner) : null;
         $status['recent'] = $partner
             ? $partner->commissions()->latest('id')->limit(10)->get()
                 ->map(fn (PartnerCommission $c) => PartnerController::commissionRow($c))->values()

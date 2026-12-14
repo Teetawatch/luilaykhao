@@ -8,9 +8,12 @@ use App\Models\PartnerCommission;
 use App\Models\PartnerLink;
 use App\Models\PartnerLinkEvent;
 use App\Models\PartnerPayout;
+use App\Models\PartnerWithdrawalRequest;
+use App\Services\PartnerEarningsService;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerRewardService;
 use App\Services\PartnerService;
+use App\Services\PartnerWithdrawalService;
 use App\Services\QualifiedClickService;
 use App\Support\ClientChannel;
 use App\Support\PartnerRewardSettings;
@@ -34,6 +37,8 @@ class PartnerController extends Controller
         private PartnerLinkTracker $tracker,
         private PartnerRewardService $rewards,
         private QualifiedClickService $qualified,
+        private PartnerWithdrawalService $withdrawals,
+        private PartnerEarningsService $earnings,
     ) {}
 
     /** ข้อมูลพาร์ทเนอร์ของบัญชีนี้ (null = ไม่ใช่พาร์ทเนอร์) */
@@ -60,6 +65,8 @@ class PartnerController extends Controller
             'summary' => $this->partners->summary($partner),
             // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง — เพดานวันนี้เหลือเท่าไร งบเดือนนี้หมดหรือยัง
             'activity_rewards' => $this->rewards->partnerSummary($partner),
+            // ปุ่มขอถอนเงิน (เฟส 2) — ยอดถอนได้ ขั้นต่ำ คำขอที่รออยู่
+            'withdrawal' => $this->withdrawals->state($partner),
             'recent_commissions' => $partner->commissions()->latest('id')->limit(10)->get()
                 ->map(fn (PartnerCommission $c) => self::commissionRow($c))->values(),
             'rules' => $partner->isCreator() ? self::creatorRules($this->partners->minimumPayout($partner)) : [
@@ -104,6 +111,84 @@ class PartnerController extends Controller
         ]));
     }
 
+    // ── แดชบอร์ดรายได้ + ถอนเงิน (Creator Partner เฟส 2) ─────────────
+
+    /** รายได้รายวัน (ค่าคลิก + คอมจากการขาย) และยอดสะสมแยกตามที่มา */
+    public function earnings(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $data = $request->validate(['days' => ['nullable', 'integer', 'in:'.implode(',', PartnerEarningsService::PERIODS)]]);
+
+        return $this->success($this->earnings->forPartner($partner, (int) ($data['days'] ?? 30)));
+    }
+
+    /** ค่าคลิกทีละรายการ — สถานะรอตรวจ/เข้ายอดแล้ว/ไม่นับ */
+    public function activity(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        return $this->success($this->earnings->activity($partner, (int) $request->integer('page', 1)));
+    }
+
+    public function withdrawals(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $page = $partner->withdrawalRequests()->latest('id')->paginate(20);
+
+        return $this->paginated($page->through(fn (PartnerWithdrawalRequest $r) => PartnerWithdrawalService::row($r)));
+    }
+
+    public function requestWithdrawal(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:300']]);
+
+        try {
+            $this->withdrawals->request($partner, $data['note'] ?? null);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success(
+            $this->withdrawals->state($partner),
+            'ส่งคำขอถอนเงินแล้ว ทีมงานจะโอนเข้าบัญชีของคุณและแจ้งให้ทราบ',
+        );
+    }
+
+    public function cancelWithdrawal(Request $request): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        try {
+            $this->withdrawals->cancel($partner);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success($this->withdrawals->state($partner), 'ยกเลิกคำขอถอนเงินแล้ว');
+    }
+
+    /** ตัวสร้างลิงก์: ทริปให้เลือก + ช่องทางที่จะโพสต์ */
+    public function linkOptions(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->partner, 404);
+
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:80']]);
+
+        return $this->success([
+            'trips' => $this->tracker->linkTripOptions($data['q'] ?? null),
+            'channels' => PartnerLinkTracker::linkChannelOptions(),
+        ]);
+    }
+
     public function updatePayoutAccount(Request $request): JsonResponse
     {
         $partner = $request->user()->partner;
@@ -141,6 +226,8 @@ class PartnerController extends Controller
 
         $data = $request->validate([
             'url' => ['nullable', 'string', 'max:500'],
+            'trip_id' => ['nullable', 'integer'],
+            'channel' => ['nullable', 'string', 'in:'.implode(',', array_keys(PartnerLinkTracker::LINK_CHANNELS))],
             'label' => ['nullable', 'string', 'max:80'],
             ...self::utmRules(),
         ]);
@@ -303,6 +390,8 @@ class PartnerController extends Controller
             'label' => $link->label,
             'url' => $link->url($partner),
             'short_url' => $link->shortUrl(),
+            'channel' => $link->utm_source,
+            'qualified' => 0,
             'path' => $link->path,
             'utm_source' => $link->utm_source,
             'utm_medium' => $link->utm_medium,
