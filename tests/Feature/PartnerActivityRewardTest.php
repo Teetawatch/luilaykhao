@@ -403,6 +403,69 @@ class PartnerActivityRewardTest extends TestCase
         $this->assertSame($partner->id, $booking->partner_id);
     }
 
+    /**
+     * ลูกค้ากดลิงก์ (ล็อกอินอยู่) แล้วมาจองอีกเครื่อง/ในแอป — หน้าจองถาม partners/check โดยไม่ส่งรหัส
+     * แล้วโชว์ "แนะนำโดย …" แทนช่องให้กรอกรหัสซ้ำ (เจ้าของ 2026-12-14: "ซ้ำซ้อน")
+     */
+    public function test_the_booking_form_learns_the_referrer_from_the_account(): void
+    {
+        $partner = $this->partner();
+        $customer = User::factory()->create();
+
+        // ยังไม่เคยกดลิงก์ = ไม่มีใครแนะนำ (หน้าจองโชว์ลิงก์เล็ก "มีรหัสผู้แนะนำ?")
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/partners/check')
+            ->assertOk()->assertJsonPath('data.valid', false);
+        $this->getJson('/api/v1/partners/check')->assertJsonPath('data.valid', false);
+
+        $this->open(as: $customer);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/partners/check')
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.code', 'FRIEND1')
+            ->assertJsonPath('data.display_name', 'เพจ FRIEND1')
+            ->assertJsonPath('data.source', 'account');
+
+        // รหัสที่ส่งมาชนะบัญชี · รหัสใช้ไม่ได้ = ตกไปที่บัญชี
+        $this->partner('OTHER2');
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/partners/check?code=other2')
+            ->assertJsonPath('data.code', 'OTHER2')->assertJsonPath('data.source', 'code');
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/partners/check?code=nope')
+            ->assertJsonPath('data.code', 'FRIEND1')->assertJsonPath('data.source', 'account');
+
+        // โค้ดของตัวเองไม่นับ
+        $this->actingAs($partner->user, 'sanctum')->getJson('/api/v1/partners/check?code=friend1')
+            ->assertJsonPath('data.valid', false);
+    }
+
+    public function test_a_stale_code_on_the_device_falls_back_to_the_accounts_link(): void
+    {
+        $partner = $this->partner();
+        $stale = $this->partner('PAUSED1');
+        $stale->update(['status' => Partner::STATUS_PAUSED]);
+        $trip = $this->trip();
+        $customer = User::factory()->create();
+        $this->open(as: $customer);
+
+        $response = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/bookings', [
+            'schedule_id' => $trip->schedules()->first()->id,
+            'partner_code' => 'PAUSED1',
+            'passengers' => [[
+                'title' => 'นาย',
+                'name' => 'ผู้เดินทาง ทดสอบ',
+                'nickname' => 'ทด',
+                'id_card' => '1234567890121',
+                'phone' => '0812345678',
+                'blood_group' => 'O',
+                'halal_food' => false,
+                'emergency_contact' => 'แม่',
+                'emergency_phone' => '0898765432',
+            ]],
+        ])->assertCreated();
+
+        $booking = Booking::where('booking_ref', $response->json('data.booking_ref'))->firstOrFail();
+        $this->assertSame($partner->id, $booking->partner_id);
+    }
+
     // ── ลิงก์สั้น / UTM ───────────────────────────────────────────
 
     public function test_short_links_redirect_with_utm_and_count_previews(): void

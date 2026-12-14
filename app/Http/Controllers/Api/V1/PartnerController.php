@@ -480,20 +480,42 @@ class PartnerController extends Controller
     }
 
     /** หน้าจองเช็คโค้ดก่อนส่ง — บอกชื่อพาร์ทเนอร์ให้ลูกค้ามั่นใจว่าพิมพ์ถูก */
-    public function check(Request $request): JsonResponse
+    /**
+     * ช่อง "รหัสผู้แนะนำ" ในหน้าจอง — ใบจองนี้จะนับให้พาร์ทเนอร์คนไหน
+     *
+     * ส่ง code = โค้ดที่จำจากลิงก์/ลูกค้าพิมพ์ · ไม่ส่ง code + ล็อกอินอยู่ = ดูว่าบัญชีนี้เคยกดลิงก์พาร์ทเนอร์ไว้ไหม
+     * (partner_attributions — เปิดลิงก์ในเว็บ/LINE แล้วมาจองในแอป เซิร์ฟเวอร์ผูกให้เองตอนจองอยู่แล้ว)
+     * source: code = จากโค้ดที่ส่งมา · account = จากบัญชี — หน้าจองโชว์ "แนะนำโดย …" แทนช่องให้กรอกรหัสซ้ำ
+     * โค้ดของตัวเองไม่นับ (จองให้ตัวเองไม่ได้คอม) — ตอบ valid false เหมือนโค้ดที่ไม่มี
+     */
+    public function check(Request $request, PartnerRewardService $rewards): JsonResponse
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:30']]);
-        $partner = Partner::findByCode($data['code']);
+        $data = $request->validate(['code' => ['nullable', 'string', 'max:30']]);
+        $user = auth('sanctum')->user();
 
-        if (! $partner || ! $partner->isActive()) {
-            return $this->success(['valid' => false, 'code' => Partner::normalizeCode($data['code'])]);
+        if (filled($data['code'] ?? null)) {
+            $partner = Partner::findByCode($data['code']);
+            if ($partner && $partner->isActive() && $partner->user_id !== $user?->id) {
+                return $this->success([
+                    'valid' => true,
+                    'code' => $partner->code,
+                    'display_name' => $partner->display_name,
+                    'source' => 'code',
+                ]);
+            }
         }
 
-        return $this->success([
-            'valid' => true,
-            'code' => $partner->code,
-            'display_name' => $partner->display_name,
-        ]);
+        $attribution = $user ? $rewards->attributionFor($user) : null;
+        if ($attribution) {
+            return $this->success([
+                'valid' => true,
+                'code' => $attribution->partner->code,
+                'display_name' => $attribution->partner->display_name,
+                'source' => 'account',
+            ]);
+        }
+
+        return $this->success(['valid' => false, 'code' => Partner::normalizeCode((string) ($data['code'] ?? ''))]);
     }
 
     /** @return list<string> */

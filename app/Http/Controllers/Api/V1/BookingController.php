@@ -96,16 +96,16 @@ class BookingController extends Controller
                 guideLanguage: $request->filled('guide_language') ? (string) $request->guide_language : null,
             );
 
-            if ($request->filled('partner_code')) {
-                $this->partnerService->attributeFromCode(
-                    $booking,
-                    $request->partner_code,
-                    $request->input('partner_source', 'link'),
-                    $request->filled('partner_post_id') ? (int) $request->input('partner_post_id') : null,
-                    $request->filled('partner_link') ? (string) $request->input('partner_link') : null,
-                );
-            } elseif (! $skipPayment) {
-                // เครื่องนี้ไม่ได้จำโค้ดไว้ (จองจากอีกเครื่อง/แอป) — ใช้คลิกล่าสุดของบัญชีที่ยังอยู่ในช่วง
+            $attributed = $request->filled('partner_code') && $this->partnerService->attributeFromCode(
+                $booking,
+                $request->partner_code,
+                $request->input('partner_source', 'link'),
+                $request->filled('partner_post_id') ? (int) $request->input('partner_post_id') : null,
+                $request->filled('partner_link') ? (string) $request->input('partner_link') : null,
+            );
+            if (! $attributed && ! $skipPayment) {
+                // เครื่องนี้ไม่ได้จำโค้ดไว้ (จองจากอีกเครื่อง/แอป) หรือโค้ดที่จำไว้ใช้ไม่ได้แล้ว —
+                // ใช้คลิกล่าสุดของบัญชีที่ยังอยู่ในช่วง (ตรงกับ "แนะนำโดย …" ที่ partners/check บอกหน้าจอง)
                 $this->partnerService->attributeFromAccount($booking);
             }
 
