@@ -119,6 +119,7 @@
           <span class="badge" :class="p.status">{{ p.status === 'active' ? 'เปิดอยู่' : 'หยุดชั่วคราว' }}</span>
           <span class="badge rate">{{ p.rate_label }}</span>
           <span v-if="!p.has_payout_account" class="badge warn">ยังไม่มีบัญชีรับเงิน</span>
+          <span v-else-if="p.documents?.required && !p.documents.complete" class="badge warn">ยังไม่ส่งบัตร/หน้าสมุดบัญชี</span>
           <span v-if="p.flagged" class="badge warn"><i class="fas fa-triangle-exclamation"></i> รอตรวจ {{ p.flagged }}</span>
           <span v-if="p.withdrawal_request" class="badge ask"><i class="fas fa-hand-holding-dollar"></i> ขอถอน ฿{{ money(p.withdrawal_request.amount) }}</span>
         </div>
@@ -160,6 +161,12 @@
           </div>
         </div>
         <p v-if="detail.note" class="message">{{ detail.note }}</p>
+        <AdminPartnerDocuments
+          v-if="detail.documents?.required || detail.document_images?.id_card_image_url"
+          :images="detail.document_images"
+          :terms-version="detail.terms_version"
+          :terms-at="detail.terms_accepted_at"
+        />
 
         <div class="share">
           <input :value="detail.share_url" class="input" readonly />
@@ -376,6 +383,7 @@ import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { useAuthStore } from '../../stores/auth';
 import AdminPartnerApplications from '../../components/admin/AdminPartnerApplications.vue';
+import AdminPartnerDocuments from '../../components/admin/AdminPartnerDocuments.vue';
 import AdminPartnerRewards from '../../components/admin/AdminPartnerRewards.vue';
 import AdminPartnerReviewQueue from '../../components/admin/AdminPartnerReviewQueue.vue';
 import AdminPartnerCampaigns from '../../components/admin/AdminPartnerCampaigns.vue';

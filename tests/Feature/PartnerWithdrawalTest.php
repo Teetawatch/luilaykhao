@@ -51,8 +51,10 @@ class PartnerWithdrawalTest extends TestCase
         return $user;
     }
 
-    private function partner(string $kind = Partner::KIND_PARTNER, bool $account = true): Partner
+    private function partner(string $kind = Partner::KIND_PARTNER, bool $account = true, ?bool $documents = null): Partner
     {
+        $documents ??= $account;
+
         return Partner::create([
             'user_id' => User::factory()->create()->id,
             'kind' => $kind,
@@ -62,6 +64,9 @@ class PartnerWithdrawalTest extends TestCase
             'commission_rate' => 10,
             'status' => Partner::STATUS_ACTIVE,
             'payout_account' => $account ? ['bank' => 'กสิกรไทย', 'number' => '1234567890', 'name' => 'สมชาย'] : null,
+            // บัตร + หน้าสมุดบัญชี (พาร์ทเนอร์ช่วยขายต้องมีก่อนขอถอน) — ไฟล์ไม่ต้องมีจริง
+            'id_card_image' => $documents ? 'partner-documents/test/id.jpg' : null,
+            'bank_book_image' => $documents ? 'partner-documents/test/book.jpg' : null,
         ]);
     }
 
@@ -102,7 +107,7 @@ class PartnerWithdrawalTest extends TestCase
 
     public function test_withdrawal_needs_the_minimum_and_a_payout_account(): void
     {
-        $partner = $this->partner(account: false);
+        $partner = $this->partner(account: false, documents: true);
         $this->earn($partner, 250);
 
         $this->actingAs($partner->user, 'sanctum')->getJson('/api/v1/partner')

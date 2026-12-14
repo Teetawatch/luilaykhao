@@ -17,6 +17,9 @@ class PartnerApplicationController extends Controller
 {
     use ApiResponse;
 
+    /** รูปถ่ายจากมือถือ (แอปย่อรูปก่อนส่ง เว็บไม่ได้ย่อ) */
+    private const IMAGE_RULES = ['image', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'];
+
     public function __construct(private PartnerApplicationService $applications) {}
 
     /**
@@ -48,6 +51,11 @@ class PartnerApplicationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // แก้ใบที่ทีมงานขอข้อมูลเพิ่ม: รูปและบัญชีเดิมยังอยู่ ไม่ต้องส่งซ้ำ
+        $latest = $this->applications->latestFor($request->user());
+        $editing = $latest?->status === PartnerApplication::STATUS_NEEDS_INFO;
+        $accountRule = $editing && $latest->payout_account ? 'nullable' : 'required';
+
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{8,30}$/'],
@@ -58,11 +66,14 @@ class PartnerApplicationController extends Controller
             'channels.*.followers' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'plan' => ['required', 'string', 'min:10', 'max:2000'],
             'experience' => ['nullable', 'string', 'max:2000'],
-            'payout_account' => ['nullable', 'array'],
-            'payout_account.bank' => ['nullable', 'string', 'max:60'],
-            'payout_account.number' => ['nullable', 'string', 'max:30'],
-            'payout_account.name' => ['nullable', 'string', 'max:100'],
+            'payout_account' => [$accountRule, 'array'],
+            'payout_account.bank' => [$accountRule, 'string', 'max:60'],
+            'payout_account.number' => [$accountRule, 'string', 'max:30', 'regex:/^[0-9\-\s]{6,30}$/'],
+            'payout_account.name' => [$accountRule, 'string', 'max:100'],
+            'id_card_image' => [$editing && $latest->id_card_image ? 'nullable' : 'required', ...self::IMAGE_RULES],
+            'bank_book_image' => [$editing && $latest->bank_book_image ? 'nullable' : 'required', ...self::IMAGE_RULES],
             'accept_terms' => ['accepted'],
+            'terms_version' => ['nullable', 'string', 'max:20'],
         ], [
             'channels.required' => 'บอกอย่างน้อยหนึ่งช่องทางที่จะเอาลิงก์ไปแชร์',
             'plan.required' => 'เล่าสั้น ๆ ว่าจะขายให้ใคร ขายยังไง',
@@ -70,10 +81,27 @@ class PartnerApplicationController extends Controller
             'phone.regex' => 'เบอร์โทรไม่ถูกต้อง',
             'desired_code.regex' => 'โค้ดใช้ได้แค่ตัวอักษรอังกฤษและตัวเลข',
             'accept_terms.accepted' => 'กรุณายอมรับกติกาพาร์ทเนอร์',
+            'payout_account.required' => 'กรอกบัญชีรับเงิน',
+            'payout_account.bank.required' => 'เลือกธนาคาร',
+            'payout_account.number.required' => 'กรอกเลขบัญชี',
+            'payout_account.number.regex' => 'เลขบัญชีไม่ถูกต้อง',
+            'payout_account.name.required' => 'กรอกชื่อบัญชี (ชื่อเดียวกับบัตรประชาชน)',
+            'id_card_image.required' => 'กรุณาแนบรูปบัตรประชาชน',
+            'id_card_image.image' => 'ไฟล์ต้องเป็นรูปภาพ',
+            'id_card_image.max' => 'ไฟล์ใหญ่เกิน 10MB',
+            'bank_book_image.required' => 'กรุณาแนบรูปหน้าสมุดบัญชี',
+            'bank_book_image.image' => 'ไฟล์ต้องเป็นรูปภาพ',
+            'bank_book_image.max' => 'ไฟล์ใหญ่เกิน 10MB',
         ]);
 
         try {
-            $application = $this->applications->submit($request->user(), $data);
+            $application = $this->applications->submit(
+                $request->user(),
+                $data,
+                $request->file('id_card_image'),
+                $request->file('bank_book_image'),
+                $request->ip(),
+            );
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }

@@ -14,7 +14,9 @@ use App\Services\PartnerEarningsService;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerRewardService;
 use App\Services\PartnerService;
+use App\Services\PartnerDocumentService;
 use App\Services\PartnerWithdrawalService;
+use App\Support\PartnerTerms;
 use App\Services\QualifiedClickService;
 use App\Support\ClientChannel;
 use App\Support\PartnerRewardSettings;
@@ -63,6 +65,9 @@ class PartnerController extends Controller
             'share_url' => $partner->shareUrl(),
             'liff_url' => $partner->liffUrl(),
             'payout_account' => self::maskedAccount($partner),
+            // บัตรประชาชน + หน้าสมุดบัญชี (พาร์ทเนอร์ต้องมีครบก่อนขอถอนเงินเอง) + กติกาฉบับที่ยอมรับ
+            'documents' => PartnerDocumentService::statusFor($partner),
+            'terms' => PartnerTerms::current(),
             'summary' => $this->partners->summary($partner),
             // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง — เพดานวันนี้เหลือเท่าไร งบเดือนนี้หมดหรือยัง
             'activity_rewards' => $this->rewards->partnerSummary($partner),
@@ -203,9 +208,71 @@ class PartnerController extends Controller
             'name' => ['required', 'string', 'max:100'],
         ]);
 
+        // พาร์ทเนอร์ช่วยขาย: บัญชีต้องตรงหน้าสมุดบัญชีที่แนบไว้ — เปลี่ยนบัญชีผ่าน POST partner/documents พร้อมรูปใหม่
+        if (PartnerDocumentService::required($partner) && self::accountChanged($partner, $data)) {
+            return $this->error('เปลี่ยนบัญชีรับเงินต้องแนบรูปหน้าสมุดบัญชีใหม่ — ไปที่ "เอกสารรับเงิน" ในหน้าพาร์ทเนอร์', 422);
+        }
+
         $partner = $this->partners->updatePayoutAccount($partner, $data);
 
         return $this->success(['payout_account' => self::maskedAccount($partner)], 'บันทึกบัญชีรับเงินแล้ว');
+    }
+
+    /**
+     * ส่ง/เปลี่ยนเอกสารรับเงิน: บัญชี + รูปบัตรประชาชน + รูปหน้าสมุดบัญชี + ยอมรับกติกาฉบับปัจจุบัน
+     * (multipart — แนบเฉพาะรูปที่ยังไม่มีหรืออยากเปลี่ยน · เปลี่ยนบัญชี = ต้องแนบหน้าสมุดบัญชีใหม่)
+     */
+    public function submitDocuments(Request $request, PartnerDocumentService $documents): JsonResponse
+    {
+        $partner = $request->user()->partner;
+        abort_unless($partner, 404);
+
+        $image = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,heic,heif', 'max:10240'];
+        $data = $request->validate([
+            'bank' => ['required', 'string', 'max:60'],
+            'number' => ['required', 'string', 'max:30', 'regex:/^[0-9\-\s]{6,30}$/'],
+            'name' => ['required', 'string', 'max:100'],
+            'id_card_image' => $image,
+            'bank_book_image' => $image,
+            'accept_terms' => ['accepted'],
+            'terms_version' => ['nullable', 'string', 'max:20'],
+        ], [
+            'number.regex' => 'เลขบัญชีไม่ถูกต้อง',
+            'name.required' => 'กรอกชื่อบัญชี (ชื่อเดียวกับบัตรประชาชน)',
+            'accept_terms.accepted' => 'กรุณายอมรับกติกาพาร์ทเนอร์',
+            'id_card_image.max' => 'ไฟล์ใหญ่เกิน 10MB',
+            'bank_book_image.max' => 'ไฟล์ใหญ่เกิน 10MB',
+        ]);
+
+        if (filled($data['terms_version'] ?? null) && $data['terms_version'] !== PartnerTerms::version()) {
+            return $this->error('กติกาพาร์ทเนอร์เพิ่งปรับปรุง กรุณาอ่านกติกาฉบับล่าสุดแล้วกดยอมรับอีกครั้ง', 422);
+        }
+
+        try {
+            $partner = $documents->submitForPartner(
+                $partner,
+                $data,
+                $request->file('id_card_image'),
+                $request->file('bank_book_image'),
+            );
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success([
+            'payout_account' => self::maskedAccount($partner),
+            'documents' => PartnerDocumentService::statusFor($partner),
+            'withdrawal' => $this->withdrawals->state($partner),
+        ], 'บันทึกเอกสารรับเงินแล้ว');
+    }
+
+    private static function accountChanged(Partner $partner, array $account): bool
+    {
+        $current = is_array($partner->payout_account) ? $partner->payout_account : [];
+        $digits = fn ($v) => preg_replace('/\D/', '', (string) $v);
+
+        return $digits($current['number'] ?? '') !== $digits($account['number'] ?? '')
+            || trim((string) ($current['name'] ?? '')) !== trim((string) ($account['name'] ?? ''));
     }
 
     // ── ติดตามลิงก์ (PartnerLinkTracker) ────────────────────────────

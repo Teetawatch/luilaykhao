@@ -46,10 +46,10 @@
         </div>
       </div>
       <button
-        v-else-if="state.block_code === 'no_account'"
+        v-else-if="state.block_code === 'no_account' || state.block_code === 'no_documents'"
         class="mt-4 w-full rounded-full border border-[var(--color-accent)] py-2.5 text-[14px] font-bold text-[var(--color-accent)]"
         @click="$emit('edit-account')"
-      >{{ $t('ใส่บัญชีรับเงิน') }}</button>
+      >{{ state.block_code === 'no_documents' ? $t('ส่งเอกสารรับเงิน') : $t('ใส่บัญชีรับเงิน') }}</button>
       <button
         v-else
         class="mt-4 w-full rounded-full bg-[var(--color-accent)] py-2.5 text-[14px] font-bold text-white disabled:bg-[#DDE3E3] disabled:text-[#889696]"
@@ -106,6 +106,8 @@ const hint = computed(() => {
       return t('ถึงยอดขั้นต่ำแล้ว กดขอถอนได้เลย');
     case 'no_account':
       return t('ใส่บัญชีรับเงินก่อนขอถอน');
+    case 'no_documents':
+      return t('ส่งรูปบัตรประชาชนและหน้าสมุดบัญชีก่อนขอถอน');
     case 'nothing':
       return t('ยังไม่มียอดที่ถอนได้ — รายได้จะถอนได้หลังผ่านช่วงตรวจสอบหรือหลังเดินทาง');
     default:

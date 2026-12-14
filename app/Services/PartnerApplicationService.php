@@ -6,6 +6,8 @@ use App\Models\Partner;
 use App\Models\PartnerApplication;
 use App\Models\SmartNotification;
 use App\Models\User;
+use App\Support\PartnerTerms;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -18,11 +20,14 @@ use Illuminate\Support\Str;
  * ที่เดียวกับปุ่ม "เปิดบัญชีพาร์ทเนอร์" ในหลังบ้าน — จากนั้นใช้ระบบลิงก์/คอม/โอนเดิมทั้งหมด
  *
  * ผู้สมัครไม่ต้องเคยเดินทางกับเรา (ต่างจากครีเอเตอร์) แต่ต้องบอกว่าจะขายที่ไหน ขายยังไง
- * บัญชีรับเงินในใบสมัครไม่บังคับ เก็บแบบเข้ารหัส ใบที่ไม่ผ่าน/ถอน ลบทิ้งทันที
+ *
+ * ต้องแนบรูปบัตรประชาชน + หน้าสมุดบัญชี + บัญชีรับเงิน (เจ้าของสั่ง 2026-12-14) และยอมรับกติกาฉบับปัจจุบัน
+ * (PartnerTerms — เก็บฉบับ + สำเนาข้อความ + IP ไว้เป็นหลักฐาน) · บัญชีเก็บแบบเข้ารหัส รูปอยู่บน private disk
+ * ใบที่ไม่ผ่าน/ถอน ลบบัญชีและรูปทิ้งทันที · อนุมัติ = ย้ายรูปไปอยู่ที่แถว partners
  */
 class PartnerApplicationService
 {
-    public function __construct(private PartnerService $partners) {}
+    public function __construct(private PartnerService $partners, private PartnerDocumentService $documents) {}
 
     // ── ผู้สมัคร ─────────────────────────────────────────────────────
 
@@ -64,38 +69,83 @@ class PartnerApplicationService
     /**
      * ส่งใบสมัคร — ใบใหม่ หรือแก้ใบที่ทีมงานขอข้อมูลเพิ่ม (กลับไปรอพิจารณา)
      *
+     * ใบใหม่ต้องแนบรูปทั้งสองรูป · ใบที่แก้ แนบเฉพาะรูปที่อยากเปลี่ยน (ไม่แนบ = ใช้รูปเดิม)
+     *
      * @param  array<string, mixed>  $data  ผ่าน validation ของ controller แล้ว
      */
-    public function submit(User $user, array $data): PartnerApplication
+    public function submit(User $user, array $data, ?UploadedFile $idCard = null, ?UploadedFile $bankBook = null, ?string $ip = null): PartnerApplication
     {
-        [$application, $resubmitted] = DB::transaction(function () use ($user, $data) {
-            $user = User::lockForUpdate()->findOrFail($user->id);
-            $latest = PartnerApplication::where('user_id', $user->id)->latest('id')->lockForUpdate()->first();
+        if (filled($data['terms_version'] ?? null) && $data['terms_version'] !== PartnerTerms::version()) {
+            throw new \Exception('กติกาพาร์ทเนอร์เพิ่งปรับปรุง กรุณาอ่านกติกาฉบับล่าสุดแล้วกดยอมรับอีกครั้ง');
+        }
 
-            $fields = [
-                'display_name' => trim($data['display_name']),
-                'phone' => trim($data['phone']),
-                'desired_code' => filled($data['desired_code'] ?? null) ? Partner::normalizeCode($data['desired_code']) ?: null : null,
-                'channels' => $this->cleanChannels($data['channels'] ?? []),
-                'plan' => trim($data['plan']),
-                'experience' => self::clean($data['experience'] ?? null),
-                'payout_account' => $this->cleanAccount($data['payout_account'] ?? null),
-                'terms_accepted_at' => now(),
-                'status' => PartnerApplication::STATUS_PENDING,
-            ];
+        // เก็บไฟล์ก่อนเปิด transaction — อัปโหลดขึ้น R2 ช้า ไม่ควรถือ lock ไว้ระหว่างนั้น
+        $newIdCard = $idCard ? $this->documents->store($idCard) : null;
+        $newBankBook = $bankBook ? $this->documents->store($bankBook) : null;
 
-            if ($latest?->status === PartnerApplication::STATUS_NEEDS_INFO) {
-                $latest->update($fields);
+        try {
+            [$application, $resubmitted, $replaced] = DB::transaction(function () use ($user, $data, $newIdCard, $newBankBook, $ip) {
+                $user = User::lockForUpdate()->findOrFail($user->id);
+                $latest = PartnerApplication::where('user_id', $user->id)->latest('id')->lockForUpdate()->first();
+                $editing = $latest?->status === PartnerApplication::STATUS_NEEDS_INFO ? $latest : null;
 
-                return [$latest, true];
-            }
+                if (! $editing && ($reason = $this->blockReason($user, $latest))) {
+                    throw new \Exception(self::blockMessage($reason, $this->reapplyAt($latest)));
+                }
 
-            if ($reason = $this->blockReason($user, $latest)) {
-                throw new \Exception(self::blockMessage($reason, $this->reapplyAt($latest)));
-            }
+                if (! $newIdCard && blank($editing?->id_card_image)) {
+                    throw new \Exception('กรุณาแนบรูปบัตรประชาชน');
+                }
+                // แก้ใบที่ขอข้อมูลเพิ่ม: ไม่กรอกบัญชีมา = ใช้บัญชีเดิม · เปลี่ยนบัญชี = ต้องแนบหน้าสมุดบัญชีใหม่
+                $account = $this->cleanAccount($data['payout_account'] ?? null) ?? $editing?->payout_account;
+                if (! $account) {
+                    throw new \Exception('กรุณากรอกบัญชีรับเงิน');
+                }
+                $accountChanged = $editing && self::accountKey($editing->payout_account) !== self::accountKey($account);
+                if (! $newBankBook && (blank($editing?->bank_book_image) || $accountChanged)) {
+                    throw new \Exception('กรุณาแนบรูปหน้าสมุดบัญชีของบัญชีที่จะรับเงิน');
+                }
 
-            return [PartnerApplication::create($fields + ['user_id' => $user->id]), false];
-        });
+                $terms = PartnerTerms::current();
+                $fields = [
+                    'display_name' => trim($data['display_name']),
+                    'phone' => trim($data['phone']),
+                    'desired_code' => filled($data['desired_code'] ?? null) ? Partner::normalizeCode($data['desired_code']) ?: null : null,
+                    'channels' => $this->cleanChannels($data['channels'] ?? []),
+                    'plan' => trim($data['plan']),
+                    'experience' => self::clean($data['experience'] ?? null),
+                    'payout_account' => $account,
+                    'terms_accepted_at' => now(),
+                    'terms_version' => $terms['version'],
+                    'terms_snapshot' => $terms,
+                    'terms_ip' => $ip,
+                    'status' => PartnerApplication::STATUS_PENDING,
+                ];
+
+                $replaced = [];
+                if ($newIdCard) {
+                    $replaced[] = $editing?->id_card_image;
+                    $fields['id_card_image'] = $newIdCard;
+                }
+                if ($newBankBook) {
+                    $replaced[] = $editing?->bank_book_image;
+                    $fields['bank_book_image'] = $newBankBook;
+                }
+
+                if ($editing) {
+                    $editing->update($fields);
+
+                    return [$editing, true, $replaced];
+                }
+
+                return [PartnerApplication::create($fields + ['user_id' => $user->id]), false, []];
+            });
+        } catch (\Throwable $e) {
+            $this->documents->delete([$newIdCard, $newBankBook]);
+            throw $e;
+        }
+
+        $this->documents->delete($replaced);
 
         $this->notifyTeam(
             $application,
@@ -108,16 +158,26 @@ class PartnerApplicationService
 
     public function withdraw(PartnerApplication $application): PartnerApplication
     {
-        return DB::transaction(function () use ($application) {
+        [$withdrawn, $files] = DB::transaction(function () use ($application) {
             $locked = PartnerApplication::lockForUpdate()->findOrFail($application->id);
             if (! $locked->isOpen()) {
                 throw new \Exception('ใบสมัครนี้พิจารณาเสร็จแล้ว ถอนไม่ได้');
             }
 
-            $locked->update(['status' => PartnerApplication::STATUS_WITHDRAWN, 'payout_account' => null]);
+            $files = [$locked->id_card_image, $locked->bank_book_image];
+            $locked->update([
+                'status' => PartnerApplication::STATUS_WITHDRAWN,
+                'payout_account' => null,
+                'id_card_image' => null,
+                'bank_book_image' => null,
+            ]);
 
-            return $locked->fresh();
+            return [$locked->fresh(), $files];
         });
+
+        $this->documents->delete($files);
+
+        return $withdrawn;
     }
 
     // ── ทีมงาน ──────────────────────────────────────────────────────
@@ -144,7 +204,14 @@ class PartnerApplicationService
                 'payout_account' => $locked->payout_account,
                 'note' => 'สมัครเองผ่านหน้าสมัครพาร์ทเนอร์ (ใบสมัคร #'.$locked->id.')',
             ]);
-            $partner->forceFill(['terms_accepted_at' => $locked->terms_accepted_at])->save();
+            // เอกสารย้ายไปอยู่ที่บัญชีพาร์ทเนอร์ (ไฟล์เดิม ไม่คัดลอก) — ใบสมัครไม่ถือซ้ำ
+            $partner->forceFill([
+                'terms_accepted_at' => $locked->terms_accepted_at,
+                'terms_version' => $locked->terms_version,
+                'id_card_image' => $locked->id_card_image,
+                'bank_book_image' => $locked->bank_book_image,
+                'documents_submitted_at' => $locked->id_card_image && $locked->bank_book_image ? $locked->updated_at : null,
+            ])->save();
 
             $user = User::lockForUpdate()->find($locked->user_id);
             if ($user && blank($user->phone)) {
@@ -159,6 +226,8 @@ class PartnerApplicationService
                 'review_message' => self::clean($data['message'] ?? null),
                 // อยู่ในบัญชีพาร์ทเนอร์แล้ว ไม่ต้องเก็บซ้ำ
                 'payout_account' => null,
+                'id_card_image' => null,
+                'bank_book_image' => null,
             ]);
 
             return $locked;
@@ -205,22 +274,27 @@ class PartnerApplicationService
 
     public function reject(PartnerApplication $application, User $admin, string $reason): PartnerApplication
     {
-        $rejected = DB::transaction(function () use ($application, $admin, $reason) {
+        [$rejected, $files] = DB::transaction(function () use ($application, $admin, $reason) {
             $locked = PartnerApplication::lockForUpdate()->findOrFail($application->id);
             if (! $locked->isOpen()) {
                 throw new \Exception('ใบสมัครนี้พิจารณาไปแล้ว');
             }
 
+            $files = [$locked->id_card_image, $locked->bank_book_image];
             $locked->update([
                 'status' => PartnerApplication::STATUS_REJECTED,
                 'reviewed_by_id' => $admin->id,
                 'reviewed_at' => now(),
                 'review_message' => trim($reason),
                 'payout_account' => null,
+                'id_card_image' => null,
+                'bank_book_image' => null,
             ]);
 
-            return $locked;
+            return [$locked, $files];
         });
+
+        $this->documents->delete($files);
 
         $this->notifyApplicant(
             $rejected,
@@ -254,12 +328,13 @@ class PartnerApplicationService
                 'เห็นตัวเลขจริง: แชร์กี่ครั้ง มีคนกดกี่คน จองกี่ใบ แยกตามที่โพสต์',
                 'ลิงก์จำลูกค้าไว้ 30 วัน กลับมาจองทีหลังก็ยังได้คอม',
             ],
-            'terms' => [
-                'ลูกค้าจ่ายเงินเข้าบริษัทโดยตรงเสมอ ห้ามรับเงินค่าทริปแทน',
-                'คอมคิดจากค่าทริปหลังส่วนลด ไม่รวมค่าบริการเสริมและค่าเช่าอุปกรณ์ อนุมัติหลังวันเดินทางกลับเมื่อลูกค้าชำระครบ',
-                'ใบจองที่ยกเลิกหรือคืนเงินไม่มีคอม · จองให้ตัวเองหรือคนในบ้านไม่นับคอม',
-                'ห้ามโฆษณาเกินจริง ห้ามสัญญาส่วนลดหรือของแถมที่บริษัทไม่ได้ให้ และห้ามยิงโฆษณาด้วยชื่อแบรนด์ของเรา',
-                'ทีมงานหยุดบัญชีได้ถ้าพบการปั๊มคลิก การจองปลอม หรือทำผิดกติกา',
+            // กติกาที่ต้องกดยอมรับ — ส่ง terms_version กลับมาตอนส่งใบสมัคร (ไม่ตรงฉบับปัจจุบัน = ให้อ่านใหม่)
+            'terms' => PartnerTerms::items(),
+            'terms_version' => PartnerTerms::version(),
+            'minimum_payout' => PartnerTerms::minimumPayout(),
+            'documents' => [
+                'id_card' => 'รูปบัตรประชาชน (ด้านหน้า เห็นชื่อและเลขบัตรชัด)',
+                'bank_book' => 'รูปหน้าสมุดบัญชี (หน้าที่มีชื่อและเลขบัญชี ชื่อเดียวกับบัตร)',
             ],
         ];
     }
@@ -277,6 +352,10 @@ class PartnerApplicationService
             'plan' => $a->plan,
             'experience' => $a->experience,
             'payout_account' => self::maskedAccount($a->payout_account),
+            // ผู้สมัครไม่ได้ลิงก์รูปกลับ — บอกแค่ว่าแนบแล้ว (แก้ใบสมัครไม่ต้องแนบซ้ำ)
+            'has_id_card_image' => filled($a->id_card_image),
+            'has_bank_book_image' => filled($a->bank_book_image),
+            'terms_version' => $a->terms_version,
             'submitted_at' => ($a->updated_at ?? $a->created_at)?->toISOString(),
             'reviewed_at' => $a->reviewed_at?->toISOString(),
             'review_message' => $a->review_message,
@@ -296,6 +375,9 @@ class PartnerApplicationService
                 'label' => PartnerApplication::CHANNEL_TYPES[$c['type'] ?? ''] ?? ($c['type'] ?? ''),
             ])->values()->all(),
             'channel_summary' => $this->channelSummary($a),
+            // แนบบัตร + หน้าสมุดบัญชีครบไหม (ใบเก่าก่อนมีกติกานี้ไม่มี — ขอเพิ่มก่อนอนุมัติ)
+            'has_documents' => filled($a->id_card_image) && filled($a->bank_book_image)
+                || ($a->status === PartnerApplication::STATUS_APPROVED && $a->partner && PartnerDocumentService::complete($a->partner)),
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -325,6 +407,13 @@ class PartnerApplicationService
             'admin_note' => $a->admin_note,
             'payout_account' => is_array($account) && filled($account['number'] ?? null) ? $account : null,
             'terms_accepted_at' => $a->terms_accepted_at?->toISOString(),
+            'terms_version' => $a->terms_version,
+            'terms_snapshot' => $a->terms_snapshot,
+            'terms_ip' => $a->terms_ip,
+            // อนุมัติแล้วรูปย้ายไปอยู่ที่บัญชีพาร์ทเนอร์ — ดูจากที่นั่นแทน
+            'documents' => $a->status === PartnerApplication::STATUS_APPROVED && $a->partner
+                ? PartnerDocumentService::adminView($a->partner->id_card_image, $a->partner->bank_book_image)
+                : PartnerDocumentService::adminView($a->id_card_image, $a->bank_book_image),
         ];
     }
 
@@ -377,6 +466,11 @@ class PartnerApplicationService
             'number' => trim((string) $account['number']),
             'name' => trim((string) ($account['name'] ?? '')),
         ];
+    }
+
+    private static function accountKey(?array $account): string
+    {
+        return preg_replace('/\D/', '', (string) ($account['number'] ?? '')).'|'.trim((string) ($account['name'] ?? ''));
     }
 
     private static function maskedAccount(?array $account): ?array

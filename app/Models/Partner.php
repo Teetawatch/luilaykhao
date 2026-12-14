@@ -31,10 +31,11 @@ class Partner extends Model
         'user_id', 'kind', 'code', 'display_name', 'commission_type', 'commission_rate',
         'status', 'click_rewards_enabled', 'click_reward_override', 'click_daily_max_count_override',
         'click_daily_max_amount_override', 'payout_account', 'note', 'terms_accepted_at', 'created_by_id',
+        'id_card_image', 'bank_book_image', 'documents_submitted_at', 'terms_version',
     ];
 
-    /** บัญชีรับเงินอ่านผ่าน payoutAccountSummary() / หน้าทีมงานเท่านั้น */
-    protected $hidden = ['payout_account'];
+    /** บัญชีรับเงินอ่านผ่าน payoutAccountSummary() / หน้าทีมงานเท่านั้น · รูปเอกสารผ่าน PartnerDocumentService */
+    protected $hidden = ['payout_account', 'id_card_image', 'bank_book_image'];
 
     protected function casts(): array
     {
@@ -42,6 +43,7 @@ class Partner extends Model
             'commission_rate' => 'decimal:2',
             'payout_account' => 'encrypted:array',
             'terms_accepted_at' => 'datetime',
+            'documents_submitted_at' => 'datetime',
             'click_rewards_enabled' => 'boolean',
             'click_reward_override' => 'decimal:2',
             'click_daily_max_count_override' => 'integer',

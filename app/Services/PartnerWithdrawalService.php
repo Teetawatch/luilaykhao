@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
  * ไม่มีกระเป๋าเงินแยก — ยอดที่ถอนได้คือแถว partner_commissions ที่อนุมัติแล้วและยังไม่โอน
  * (คอม + โบนัส + ค่าคลิกที่ผ่านช่วงตรวจสอบ − ยอดหักคืน) เหมือนที่ทีมงานกวาดโอนอยู่แล้ว
  *
- * - ขอได้ทีละคำขอ · ต้องมีบัญชีรับเงิน · ยอดต้องถึงขั้นต่ำ (creator_min_payout ใช้กับทั้งสองแบบ)
+ * - ขอได้ทีละคำขอ · พาร์ทเนอร์ (ไม่ใช่ครีเอเตอร์) ต้องส่งบัตร+หน้าสมุดบัญชีแล้ว · ต้องมีบัญชีรับเงิน · ยอดต้องถึงขั้นต่ำ (creator_min_payout ใช้กับทั้งสองแบบ)
  * - ทีมงานโอนด้วยปุ่มบันทึกการโอนเดิม → PartnerService::recordPayout ปิดคำขอเป็น paid เอง
  * - ทีมงานปฏิเสธได้พร้อมเหตุผล (เช่น เลขบัญชีผิด) — ยอดยังอยู่ ขอใหม่ได้ทันที
  * - พาร์ทเนอร์ยกเลิกเองได้ระหว่างรอ · บัญชีที่หยุดชั่วคราวยังถอนเงินที่ได้มาแล้วได้
@@ -61,9 +61,12 @@ class PartnerWithdrawalService
         $minimum = $this->minimum();
         $pending = $this->pendingFor($partner);
         $accountReady = $partner->payoutAccountSummary() !== null;
+        // พาร์ทเนอร์ช่วยขายต้องส่งบัตรประชาชน + หน้าสมุดบัญชีก่อน (ครีเอเตอร์ไม่บังคับ)
+        $documentsReady = ! PartnerDocumentService::required($partner) || PartnerDocumentService::complete($partner);
 
         [$code, $reason] = match (true) {
             $pending !== null => ['pending', 'มีคำขอถอนเงินรอทีมงานโอนอยู่แล้ว'],
+            ! $documentsReady => ['no_documents', 'ส่งรูปบัตรประชาชนและหน้าสมุดบัญชีก่อนขอถอน'],
             ! $accountReady => ['no_account', 'ใส่บัญชีรับเงินก่อนขอถอน'],
             $available <= 0 => ['nothing', 'ยังไม่มียอดที่ถอนได้ — รายได้จะถอนได้หลังผ่านช่วงตรวจสอบ/หลังเดินทาง'],
             $available < $minimum => ['below_minimum', 'ถอนได้เมื่อยอดถึง ฿'.number_format($minimum).' (อีก ฿'.number_format($minimum - $available, 2).')'],
@@ -79,6 +82,7 @@ class PartnerWithdrawalService
             'available' => $available,
             'minimum' => $minimum,
             'account_ready' => $accountReady,
+            'documents_ready' => $documentsReady,
             'can_request' => $code === null,
             'block_code' => $code,
             'block_reason' => $reason,

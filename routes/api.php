@@ -980,6 +980,7 @@ Route::prefix('v1')->group(function () {
         Route::get('partner/commissions', [PartnerController::class, 'commissions']);
         Route::get('partner/payouts', [PartnerController::class, 'payouts']);
         Route::put('partner/payout-account', [PartnerController::class, 'updatePayoutAccount']);
+        Route::post('partner/documents', [PartnerController::class, 'submitDocuments'])->middleware('throttle:10,60');
         Route::get('partner/stats', [PartnerController::class, 'stats']);
         Route::post('partner/links', [PartnerController::class, 'createLink'])->middleware('throttle:30,1');
         Route::put('partner/links/{link}', [PartnerController::class, 'updateLink'])->whereNumber('link');

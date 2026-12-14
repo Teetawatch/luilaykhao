@@ -95,14 +95,27 @@
           <textarea v-model="form.experience" maxlength="2000" rows="2" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]"></textarea>
         </label>
 
-        <details class="rounded-2xl border border-[#E8EEEF] p-3">
-          <summary class="cursor-pointer text-sm font-bold text-[#1a1c1c]">บัญชีรับค่าคอม (ใส่ทีหลังก็ได้)</summary>
-          <div class="mt-3 space-y-2">
-            <input v-model="form.payout_account.bank" maxlength="60" placeholder="ธนาคาร เช่น กสิกรไทย" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
-            <input v-model="form.payout_account.number" maxlength="30" placeholder="เลขบัญชี หรือพร้อมเพย์" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
-            <input v-model="form.payout_account.name" maxlength="100" placeholder="ชื่อบัญชี" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+        <!-- บัญชีรับค่าคอม + เอกสาร (บังคับ — เจ้าของสั่ง 2026-12-14) -->
+        <div class="rounded-2xl border border-[#E8EEEF] p-4 space-y-3">
+          <div>
+            <p class="text-sm font-bold text-[#1a1c1c]">บัญชีรับค่าคอมและเอกสารยืนยันตัวตน *</p>
+            <p class="mt-0.5 text-xs text-[#505E5E]">โอนเข้าบัญชีชื่อเดียวกับบัตรประชาชนของคุณเท่านั้น · รูปเก็บแบบส่วนตัว ทีมงานใช้ตรวจตัวตนและโอนเงินเท่านั้น</p>
           </div>
-        </details>
+          <p v-if="keepsAccount" class="rounded-xl bg-[#F8F7FD] px-3 py-2 text-xs text-[#505E5E]">
+            บัญชีเดิม: {{ app.payout_account.bank }} {{ app.payout_account.number_masked }} {{ app.payout_account.name }} — เว้นว่างไว้ถ้าไม่เปลี่ยน
+          </p>
+          <div class="grid gap-2 sm:grid-cols-3">
+            <input v-model="form.payout_account.bank" :required="!keepsAccount" maxlength="60" placeholder="ธนาคาร เช่น กสิกรไทย" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+            <input v-model="form.payout_account.number" :required="!keepsAccount" maxlength="30" inputmode="numeric" placeholder="เลขบัญชี" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+            <input v-model="form.payout_account.name" :required="!keepsAccount" maxlength="100" placeholder="ชื่อบัญชี (ตรงกับบัตร)" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+          </div>
+          <PartnerDocumentPicker
+            ref="picker"
+            v-model="files"
+            :has="editingNeedsInfo ? { id_card: app.has_id_card_image, bank_book: app.has_bank_book_image } : {}"
+            :need-new-bank-book="editingNeedsInfo && !!form.payout_account.number"
+          />
+        </div>
 
         <div class="rounded-2xl bg-[#F1F4F4] p-4">
           <p class="text-sm font-bold text-[#1a1c1c]">กติกาพาร์ทเนอร์</p>
@@ -111,8 +124,9 @@
           </ul>
           <label class="mt-3 flex items-start gap-2 text-sm text-[#1a1c1c]">
             <input v-model="form.accept_terms" type="checkbox" class="mt-1" />
-            <span>ฉันอ่านและยอมรับกติกาพาร์ทเนอร์ อัตราค่าคอมทีมงานจะแจ้งตอนอนุมัติ</span>
+            <span>ฉันอ่านและยอมรับกติกาพาร์ทเนอร์ รวมถึงขั้นต่ำการถอนเงิน ฿{{ money(state.options.minimum_payout) }} อัตราค่าคอมทีมงานจะแจ้งตอนอนุมัติ</span>
           </label>
+          <p class="mt-1 text-[11px] text-[#889696]">กติกาฉบับ {{ state.options.terms_version }}</p>
         </div>
 
         <div class="flex gap-2">
@@ -131,6 +145,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
+import PartnerDocumentPicker from './partner/PartnerDocumentPicker.vue';
 
 // สมัครพาร์ทเนอร์ช่วยขายเอง — GET partner-program (อ่านได้โดยไม่ล็อกอิน) / POST me/partner-application
 // ดู App\Services\PartnerApplicationService · หน้าพาร์ทเนอร์เป็นภาษาไทยอย่างเดียวโดยตั้งใจ
@@ -143,8 +158,17 @@ const busy = ref(false);
 const state = ref(null);
 const editing = ref(false);
 const form = ref(blankForm());
+const files = ref({});
+const picker = ref(null);
 
 const app = computed(() => state.value?.application || null);
+// แก้ใบที่ทีมงานขอข้อมูลเพิ่ม — รูป/บัญชีเดิมยังอยู่ ไม่ต้องส่งซ้ำ
+const editingNeedsInfo = computed(() => app.value?.status === 'needs_info');
+const keepsAccount = computed(() => editingNeedsInfo.value && !!app.value?.payout_account);
+
+function money(n) {
+  return Number(n || 0).toLocaleString('th-TH');
+}
 
 const statusLabel = computed(() => ({
   pending: 'รอพิจารณา',
@@ -203,6 +227,7 @@ function startEdit() {
     form.value.display_name = state.value?.prefill?.display_name || '';
     form.value.phone = state.value?.prefill?.phone || '';
   }
+  files.value = {};
   editing.value = true;
 }
 
@@ -225,12 +250,40 @@ async function signIn() {
   await useAuthModal().show({ redirect: null });
 }
 
+// ฟอร์มมีรูป — ส่งเป็น FormData (channels[0][type] ฯลฯ)
+function toFormData() {
+  const f = form.value;
+  const fd = new FormData();
+  for (const key of ['display_name', 'phone', 'desired_code', 'plan', 'experience']) {
+    if (f[key]) fd.append(key, f[key]);
+  }
+  f.channels.forEach((c, i) => {
+    fd.append(`channels[${i}][type]`, c.type);
+    if (c.url) fd.append(`channels[${i}][url]`, c.url);
+    if (c.followers !== null && c.followers !== '' && c.followers !== undefined) fd.append(`channels[${i}][followers]`, c.followers);
+  });
+  if (f.payout_account.number) {
+    for (const k of ['bank', 'number', 'name']) fd.append(`payout_account[${k}]`, f.payout_account[k] || '');
+  }
+  for (const key of ['id_card_image', 'bank_book_image']) {
+    const file = files.value[key];
+    if (file) fd.append(key, file, file.name || `${key}.jpg`);
+  }
+  fd.append('accept_terms', '1');
+  fd.append('terms_version', state.value?.options?.terms_version || '');
+  return fd;
+}
+
 async function submit() {
+  const missing = picker.value?.missing() || [];
+  if (missing.length) {
+    toast.error('กรุณาแนบ' + missing.join(' และ'));
+    return;
+  }
   busy.value = true;
   try {
-    const body = { ...form.value, channels: form.value.channels.map((c) => ({ ...c, followers: c.followers === '' ? null : c.followers })) };
-    if (!body.payout_account.number) delete body.payout_account;
-    const res = await api.post('/me/partner-application', body);
+    const res = await api.post('/me/partner-application', toFormData());
+    picker.value?.clear();
     toast.success(res.data.message || 'ส่งใบสมัครแล้ว');
     await load();
     window.scrollTo({ top: 0, behavior: 'smooth' });

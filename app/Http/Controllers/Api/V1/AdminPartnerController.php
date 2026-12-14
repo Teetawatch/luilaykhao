@@ -12,6 +12,7 @@ use App\Models\PartnerWithdrawalRequest;
 use App\Models\User;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerService;
+use App\Services\PartnerDocumentService;
 use App\Services\PartnerWithdrawalService;
 use App\Support\MediaDisk;
 use App\Support\PartnerRewardSettings;
@@ -303,6 +304,8 @@ class AdminPartnerController extends Controller
                 'phone' => $partner->user->phone,
             ] : null,
             'has_payout_account' => $partner->payoutAccountSummary() !== null,
+            // บัตรประชาชน + หน้าสมุดบัญชี — ไม่ครบ = พาร์ทเนอร์ขอถอนเองไม่ได้ (ทีมงานยังโอนได้ ตรวจเอง)
+            'documents' => PartnerDocumentService::statusFor($partner),
             'summary' => $summary = $this->partners->summary($partner),
             // ถึงรอบโอน: มียอดรอโอน และถึงขั้นต่ำ (ครีเอเตอร์) — แท็บ "ถึงยอดโอน"
             // หรือพาร์ทเนอร์กดขอถอนไว้แล้ว
@@ -325,6 +328,10 @@ class AdminPartnerController extends Controller
             'liff_url' => $partner->liffUrl(),
             'note' => $partner->note,
             'payout_account' => $partner->payout_account,
+            // ลิงก์รูปอายุสั้น — เทียบชื่อบัญชีกับชื่อบนบัตรก่อนโอน
+            'document_images' => PartnerDocumentService::adminView($partner->id_card_image, $partner->bank_book_image),
+            'terms_accepted_at' => $partner->terms_accepted_at?->toISOString(),
+            'terms_version' => $partner->terms_version,
             'commissions' => $partner->commissions()->latest('id')->limit(300)->get()
                 ->map(fn (PartnerCommission $c) => PartnerController::commissionRow($c) + ['review_flag' => $c->review_flag])->values(),
             'payouts' => $partner->payouts()->with('paidBy:id,name')->latest('paid_at')->get()

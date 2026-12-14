@@ -202,8 +202,56 @@
         />
         <p class="text-center text-xs text-[#889696] -mt-2 mb-5">ขายได้ทั้งหมด {{ data.summary.bookings }} ใบจอง · {{ data.summary.seats }} ที่นั่ง</p>
 
-        <!-- บัญชีรับเงิน -->
-        <div ref="accountCard" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
+        <!-- เอกสารรับเงิน: บัญชี + บัตรประชาชน + หน้าสมุดบัญชี + กติกา (พาร์ทเนอร์ช่วยขาย — เจ้าของสั่ง 2026-12-14) -->
+        <div v-if="data.documents?.required" ref="accountCard" class="bg-white rounded-[20px] border p-5 mb-5" :class="data.documents.complete ? 'border-[#E8EEEF]' : 'border-amber-300'">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-bold text-[#1a1c1c] text-sm">เอกสารรับเงิน</p>
+              <p v-if="data.payout_account" class="text-sm text-[#505E5E] truncate">
+                {{ data.payout_account.bank }} {{ data.payout_account.number_masked }} · {{ data.payout_account.name }}
+              </p>
+              <p class="mt-1 flex flex-wrap gap-x-3 text-xs" :class="data.documents.complete ? 'text-[#505E5E]' : 'font-bold text-amber-700'">
+                <span>{{ data.documents.id_card ? '✓' : '✗' }} บัตรประชาชน</span>
+                <span>{{ data.documents.bank_book ? '✓' : '✗' }} หน้าสมุดบัญชี</span>
+                <span v-if="!data.documents.terms_current">• ยังไม่ได้ยอมรับกติกาฉบับล่าสุด</span>
+              </p>
+              <p v-if="!data.documents.complete" class="mt-1 text-xs text-[#505E5E]">ส่งให้ครบก่อนขอถอนเงิน · บัญชีต้องเป็นชื่อเดียวกับบัตรประชาชน</p>
+            </div>
+            <button class="shrink-0 rounded-full border border-[#E8EEEF] px-4 py-2 text-sm font-bold text-[#1a1c1c]" @click="toggleDocs">
+              {{ editingAccount ? 'ปิด' : (data.documents.complete ? 'เปลี่ยน' : 'ส่งเอกสาร') }}
+            </button>
+          </div>
+          <form v-if="editingAccount" class="mt-4 space-y-3" @submit.prevent="saveDocuments">
+            <div class="grid gap-2 sm:grid-cols-3">
+              <input v-model="account.bank" required maxlength="60" placeholder="ธนาคาร เช่น กสิกรไทย" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+              <input v-model="account.number" required maxlength="30" inputmode="numeric" placeholder="เลขบัญชี" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+              <input v-model="account.name" required maxlength="100" placeholder="ชื่อบัญชี (ตรงกับบัตร)" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+            </div>
+            <PartnerDocumentPicker
+              ref="docPicker"
+              v-model="docFiles"
+              :has="{ id_card: data.documents.id_card, bank_book: data.documents.bank_book }"
+              :need-new-bank-book="accountChanged"
+            />
+            <div class="rounded-2xl bg-[#F1F4F4] p-4">
+              <p class="text-sm font-bold text-[#1a1c1c]">กติกาพาร์ทเนอร์</p>
+              <ul class="mt-2 space-y-1.5 text-xs text-[#505E5E]">
+                <li v-for="t in data.terms.items" :key="t" class="flex gap-2"><span class="text-[#7c3aed]">•</span>{{ t }}</li>
+              </ul>
+              <label class="mt-3 flex items-start gap-2 text-sm text-[#1a1c1c]">
+                <input v-model="acceptTerms" type="checkbox" class="mt-1" />
+                <span>ฉันอ่านและยอมรับกติกาพาร์ทเนอร์ รวมถึงขั้นต่ำการถอนเงิน ฿{{ money(data.terms.minimum_payout) }}</span>
+              </label>
+              <p class="mt-1 text-[11px] text-[#889696]">กติกาฉบับ {{ data.terms.version }}</p>
+            </div>
+            <button type="submit" :disabled="saving || !acceptTerms" class="w-full rounded-xl bg-[#4c1d95] py-3 text-sm font-bold text-white disabled:opacity-50">
+              {{ saving ? 'กำลังส่ง...' : 'บันทึกเอกสาร' }}
+            </button>
+          </form>
+        </div>
+
+        <!-- บัญชีรับเงิน (ครีเอเตอร์ — ไม่บังคับเอกสาร) -->
+        <div v-else ref="accountCard" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="font-bold text-[#1a1c1c] text-sm">บัญชีรับค่าคอม</p>
@@ -275,6 +323,7 @@ import PartnerApplyPanel from '../components/PartnerApplyPanel.vue';
 import PartnerEarningsPanel from '../components/partner/PartnerEarningsPanel.vue';
 import PartnerLinkBuilder from '../components/partner/PartnerLinkBuilder.vue';
 import PartnerWithdrawCard from '../components/partner/PartnerWithdrawCard.vue';
+import PartnerDocumentPicker from '../components/partner/PartnerDocumentPicker.vue';
 import { useAuthStore } from '../stores/auth';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
@@ -296,6 +345,17 @@ const accountCard = ref(null);
 const editingAccount = ref(false);
 const saving = ref(false);
 const account = ref({ bank: '', number: '', name: '' });
+const docFiles = ref({});
+const docPicker = ref(null);
+const acceptTerms = ref(false);
+
+// เปลี่ยนเลข/ชื่อบัญชี = ต้องแนบหน้าสมุดบัญชีใหม่ (เทียบกับบัญชีที่บันทึกไว้แบบปิดเลข)
+const accountChanged = computed(() => {
+  const saved = data.value?.payout_account;
+  if (!saved) return true;
+  const digits = String(account.value.number || '').replace(/\D/g, '');
+  return digits.slice(-4) !== String(saved.number_masked || '').slice(-4) || account.value.name.trim() !== (saved.name || '').trim();
+});
 
 const tabs = [
   { key: null, label: 'ทั้งหมด' },
@@ -438,8 +498,55 @@ function setFilter(key) {
 }
 
 function openAccount() {
-  editingAccount.value = true;
+  if (data.value?.documents?.required && !editingAccount.value) {
+    toggleDocs();
+  } else {
+    editingAccount.value = true;
+  }
   accountCard.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function toggleDocs() {
+  editingAccount.value = !editingAccount.value;
+  if (!editingAccount.value) return;
+  // เติมธนาคาร/ชื่อเดิมไว้ให้ (เลขบัญชีเต็มไม่ส่งกลับมา ต้องพิมพ์ใหม่)
+  const saved = data.value?.payout_account;
+  account.value = { bank: saved?.bank || '', number: '', name: saved?.name || '' };
+  docFiles.value = {};
+  acceptTerms.value = false;
+}
+
+async function saveDocuments() {
+  const missing = docPicker.value?.missing() || [];
+  if (missing.length) {
+    toast.error('กรุณาแนบ' + missing.join(' และ'));
+    return;
+  }
+  const fd = new FormData();
+  for (const k of ['bank', 'number', 'name']) fd.append(k, account.value[k] || '');
+  for (const key of ['id_card_image', 'bank_book_image']) {
+    const file = docFiles.value[key];
+    if (file) fd.append(key, file, file.name || `${key}.jpg`);
+  }
+  fd.append('accept_terms', '1');
+  fd.append('terms_version', data.value.terms?.version || '');
+  saving.value = true;
+  try {
+    const res = await api.post('/partner/documents', fd);
+    Object.assign(data.value, {
+      payout_account: res.data.data.payout_account,
+      documents: res.data.data.documents,
+      withdrawal: res.data.data.withdrawal,
+    });
+    docPicker.value?.clear();
+    editingAccount.value = false;
+    toast.success(res.data.message || 'บันทึกเอกสารแล้ว');
+  } catch (e) {
+    const errors = e.response?.data?.errors;
+    toast.error((errors && Object.values(errors)[0]?.[0]) || e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function saveAccount() {

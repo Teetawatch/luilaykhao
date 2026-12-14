@@ -17,7 +17,7 @@
           <span class="badge" :class="a.status">{{ statusLabel[a.status] || a.status }}</span>
           <span v-if="a.desired_code" class="badge rate">{{ a.desired_code }}</span>
         </div>
-        <div class="row-sub">{{ a.channel_summary }}</div>
+        <div class="row-sub">{{ a.channel_summary }}<span v-if="!a.has_documents && ['pending', 'needs_info'].includes(a.status)" class="doc-warn"> · ยังไม่มีบัตร/หน้าสมุดบัญชี</span></div>
         <div class="row-sub">{{ a.user?.name }} · {{ a.phone }} · เดินทางกับเรา {{ a.user?.trips || 0 }} ใบ · ส่ง {{ date(a.updated_at) }}</div>
       </button>
     </div>
@@ -56,6 +56,12 @@
           <p class="message">{{ detail.experience }}</p>
         </template>
         <p v-if="detail.payout_account" class="hint"><i class="fas fa-building-columns"></i> บัญชีรับเงิน: {{ detail.payout_account.bank }} {{ detail.payout_account.number }} {{ detail.payout_account.name }}</p>
+        <AdminPartnerDocuments
+          v-if="detail.documents"
+          :images="detail.documents"
+          :terms-version="detail.terms_version"
+          :terms-at="detail.terms_accepted_at"
+        />
         <p v-if="detail.review_message" class="hint">ข้อความล่าสุดถึงผู้สมัคร ({{ detail.reviewed_by || 'ทีมงาน' }}): {{ detail.review_message }}</p>
 
         <!-- ตัดสิน -->
@@ -100,6 +106,7 @@ import { onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import AdminPartnerDocuments from './AdminPartnerDocuments.vue';
 
 // ใบสมัครพาร์ทเนอร์ช่วยขาย — ดู App\Services\PartnerApplicationService
 // อนุมัติ = เปิดแถว partners ด้วยอัตราที่ตั้งตรงนี้ (เหมือนปุ่ม "เปิดบัญชีพาร์ทเนอร์")
@@ -223,6 +230,7 @@ onMounted(load);
 </script>
 
 <style scoped>
+.doc-warn { color: #b45309; font-weight: 700; }
 .pa { display: flex; flex-direction: column; gap: 12px; }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .tab { border: 1px solid #e5e7eb; background: #fff; color: #4b5563; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }

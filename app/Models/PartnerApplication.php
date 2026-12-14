@@ -50,10 +50,10 @@ class PartnerApplication extends Model
     protected $fillable = [
         'user_id', 'status', 'display_name', 'phone', 'desired_code', 'channels', 'plan', 'experience',
         'payout_account', 'terms_accepted_at', 'review_message', 'reviewed_by_id', 'reviewed_at',
-        'admin_note', 'partner_id',
+        'admin_note', 'partner_id', 'id_card_image', 'bank_book_image', 'terms_version', 'terms_snapshot', 'terms_ip',
     ];
 
-    protected $hidden = ['payout_account'];
+    protected $hidden = ['payout_account', 'id_card_image', 'bank_book_image'];
 
     protected function casts(): array
     {
@@ -61,6 +61,7 @@ class PartnerApplication extends Model
             'channels' => 'array',
             'payout_account' => 'encrypted:array',
             'terms_accepted_at' => 'datetime',
+            'terms_snapshot' => 'array',
             'reviewed_at' => 'datetime',
         ];
     }

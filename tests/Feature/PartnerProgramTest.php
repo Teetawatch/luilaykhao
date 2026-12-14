@@ -501,7 +501,8 @@ class PartnerProgramTest extends TestCase
 
     public function test_partner_saves_a_payout_account_and_only_sees_it_masked(): void
     {
-        $partner = $this->partner();
+        // ครีเอเตอร์แก้บัญชีได้ตรง ๆ — พาร์ทเนอร์ช่วยขายต้องแนบหน้าสมุดบัญชี (PartnerApplicationTest)
+        $partner = $this->partner(['kind' => Partner::KIND_CREATOR]);
 
         $this->actingAs($partner->user, 'sanctum')
             ->putJson('/api/v1/partner/payout-account', ['bank' => 'ไทยพาณิชย์', 'number' => '987-6-54321-0', 'name' => 'เพจเที่ยวป่า'])
@@ -509,6 +510,12 @@ class PartnerProgramTest extends TestCase
             ->assertJsonPath('data.payout_account.number_masked', 'xxx-3210');
 
         $this->assertSame('987-6-54321-0', $partner->fresh()->payout_account['number']);
+
+        $seller = $this->partner(['code' => 'SELLER1']);
+        $this->actingAs($seller->user, 'sanctum')
+            ->putJson('/api/v1/partner/payout-account', ['bank' => 'ไทยพาณิชย์', 'number' => '987-6-54321-0', 'name' => 'เพจเที่ยวป่า'])
+            ->assertStatus(422);
+        $this->assertNull($seller->fresh()->payout_account);
     }
 
     public function test_the_booking_form_can_check_a_code_without_logging_in(): void
