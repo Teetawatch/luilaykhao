@@ -87,9 +87,10 @@
           <span v-if="t.key === 'due' && dueCount" class="tab-count">{{ dueCount }}</span>
           <span v-if="t.key === 'applications' && appPending" class="tab-count">{{ appPending }}</span>
           <span v-if="t.key === 'rewards' && rewardsHeld" class="tab-count">{{ rewardsHeld }}</span>
+          <span v-if="t.key === 'review' && reviewCount" class="tab-count">{{ reviewCount }}</span>
         </button>
       </div>
-      <input v-if="!['applications', 'rewards'].includes(status)" v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
+      <input v-if="!PANEL_TABS.includes(status)" v-model="q" class="input search" placeholder="ค้นหาโค้ด / ชื่อ / เบอร์" @input="onSearch" />
     </div>
 
     <p v-if="status === 'due' && items.length" class="due-banner">
@@ -101,6 +102,9 @@
 
     <AdminPartnerApplications v-if="status === 'applications'" @changed="loadAppPending" />
     <AdminPartnerRewards v-else-if="status === 'rewards'" @held="(n) => (rewardsHeld = n)" />
+    <AdminPartnerReviewQueue v-else-if="status === 'review'" @count="(n) => (reviewCount = n)" @open-partner="open" />
+    <AdminPartnerCampaigns v-else-if="status === 'campaigns'" />
+    <AdminPartnerAnalytics v-else-if="status === 'analytics'" @open-partner="open" />
     <div v-else-if="loading" class="empty-hint">กำลังโหลด...</div>
     <div v-else-if="!items.length" class="empty-hint">
       {{ status === 'due' ? 'ยังไม่มีใครถึงยอดโอนรอบนี้' : status === 'creator' ? 'ยังไม่มีครีเอเตอร์ — ลูกค้าสมัครเองได้ในแอป/เว็บ' : 'ยังไม่มีพาร์ทเนอร์ — กด "เปิดบัญชีพาร์ทเนอร์" เพื่อเริ่ม' }}
@@ -281,6 +285,24 @@
             <input v-model="edit.click_rewards" type="checkbox" />
             รับค่าคลิกคุณภาพ / กดถูกใจ / เริ่มจอง (ปิด = ได้แค่ค่าคอมการจอง)
           </label>
+          <div class="field-row">
+            <div class="field">
+              <label>ค่าคลิกเฉพาะคนนี้ (บาท)</label>
+              <input v-model="edit.click_reward_override" class="input" type="number" min="0" max="100" step="0.01" :placeholder="`ตัวเลขกลาง`" />
+            </div>
+            <div class="field">
+              <label>คลิกที่ได้เงิน/วัน</label>
+              <input v-model="edit.click_daily_max_count_override" class="input" type="number" min="0" step="1" placeholder="ตัวเลขกลาง" />
+            </div>
+            <div class="field">
+              <label>ค่าคลิกสูงสุด/วัน (บาท)</label>
+              <input v-model="edit.click_daily_max_amount_override" class="input" type="number" min="0" step="0.5" placeholder="ตัวเลขกลาง" />
+            </div>
+          </div>
+          <p v-if="detail.click_overrides" class="hint">
+            เว้นว่าง = ใช้ตัวเลขกลางในแท็บค่าคลิก · ใช้จริงตอนนี้: คลิกละ ฿{{ money(detail.click_overrides.effective_reward) }},
+            สูงสุด {{ detail.click_overrides.effective_daily_max_count }} คลิก / ฿{{ money(detail.click_overrides.effective_daily_max_amount) }} ต่อวัน
+          </p>
           <button class="primary-btn sm" :disabled="busy" @click="save"><i class="fas fa-save"></i> บันทึก</button>
         </details>
 
@@ -293,7 +315,11 @@
           <tbody>
             <tr v-for="c in detail.commissions" :key="c.id">
               <td>
-                <template v-if="c.type === 'bonus'">
+                <template v-if="c.type === 'campaign_bonus'">
+                  <b>โบนัสแคมเปญ · {{ c.booking_ref }}</b>
+                  <div class="note">{{ c.trip_title }}<template v-if="c.departure_date"> · {{ formatDate(c.departure_date) }}</template></div>
+                </template>
+                <template v-else-if="c.type === 'bonus'">
                   <b>โบนัสโพสต์ที่คัดเลือก</b>
                   <div class="note">
                     <a :href="`/feed/${c.trip_post_id}`" v-if="c.trip_post_id" target="_blank" rel="noopener">ดูโพสต์</a>
@@ -318,7 +344,7 @@
               <td><span class="badge" :class="c.status">{{ statusLabel(c) }}</span></td>
               <td class="num" :class="c.amount < 0 ? 'neg' : ''">{{ money(c.amount) }}</td>
               <td class="num">
-                <button v-if="['pending', 'approved'].includes(c.status) && ['commission', 'bonus'].includes(c.type)" class="ghost-btn xs danger" :disabled="busy" @click="voidCommission(c)">ตัดทิ้ง</button>
+                <button v-if="['pending', 'approved'].includes(c.status) && ['commission', 'bonus', 'campaign_bonus'].includes(c.type)" class="ghost-btn xs danger" :disabled="busy" @click="voidCommission(c)">ตัดทิ้ง</button>
               </td>
             </tr>
           </tbody>
@@ -351,6 +377,9 @@ import { useSwal } from '../../lib/swal';
 import { useAuthStore } from '../../stores/auth';
 import AdminPartnerApplications from '../../components/admin/AdminPartnerApplications.vue';
 import AdminPartnerRewards from '../../components/admin/AdminPartnerRewards.vue';
+import AdminPartnerReviewQueue from '../../components/admin/AdminPartnerReviewQueue.vue';
+import AdminPartnerCampaigns from '../../components/admin/AdminPartnerCampaigns.vue';
+import AdminPartnerAnalytics from '../../components/admin/AdminPartnerAnalytics.vue';
 
 // พาร์ทเนอร์ช่วยขาย (หลังบ้าน) — ดู App\Services\PartnerService
 // ยอดคอมคำนวณฝั่งเซิร์ฟเวอร์ทั้งหมด หน้านี้แค่แสดงและสั่งงาน
@@ -369,7 +398,14 @@ const tabs = [
   { key: 'applications', label: 'ใบสมัคร' },
   // Creator Partner: ค่าคลิกคุณภาพ — ตัวเลข งบเดือนนี้ คิวรายได้ที่พักไว้ตรวจ
   { key: 'rewards', label: 'ค่าคลิก' },
+  // เฟส 3: คิวตรวจรวม / แคมเปญ / ภาพรวม + ส่งออก
+  { key: 'review', label: 'คิวตรวจ' },
+  { key: 'campaigns', label: 'แคมเปญ' },
+  { key: 'analytics', label: 'ภาพรวม' },
 ];
+// แท็บที่เป็นแผงของตัวเอง (ไม่ใช่รายชื่อพาร์ทเนอร์)
+const PANEL_TABS = ['applications', 'rewards', 'review', 'campaigns', 'analytics'];
+const reviewCount = ref(0);
 const rewardsHeld = ref(0);
 
 const status = ref(null);
@@ -505,7 +541,7 @@ async function load() {
 
 function setStatus(key) {
   status.value = key;
-  if (key === 'applications' || key === 'rewards') return;
+  if (PANEL_TABS.includes(key)) return;
   load();
 }
 
@@ -525,6 +561,7 @@ async function loadAppPending() {
   try {
     const res = await api.get('/admin/partner-applications/summary');
     appPending.value = res.data.data.pending || 0;
+    reviewCount.value = res.data.data.review || 0;
   } catch {
     // ไม่บังคับ
   }
@@ -637,6 +674,9 @@ function openDetail(data) {
     note: data.note || '',
     paused: data.status === 'paused',
     click_rewards: data.click_rewards_enabled !== false,
+    click_reward_override: data.click_overrides?.reward ?? '',
+    click_daily_max_count_override: data.click_overrides?.daily_max_count ?? '',
+    click_daily_max_amount_override: data.click_overrides?.daily_max_amount ?? '',
   };
   payForm.value = { reference: '', slip: null };
 }
@@ -649,6 +689,8 @@ async function open(p) {
     toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
   }
 }
+
+const blankToNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
 async function save() {
   if (busy.value) return;
@@ -664,6 +706,9 @@ async function save() {
       note: e.note || null,
       status: e.paused ? 'paused' : 'active',
       click_rewards_enabled: !!e.click_rewards,
+      click_reward_override: blankToNull(e.click_reward_override),
+      click_daily_max_count_override: blankToNull(e.click_daily_max_count_override),
+      click_daily_max_amount_override: blankToNull(e.click_daily_max_amount_override),
     });
     toast.success('บันทึกแล้ว');
     openDetail(res.data.data);

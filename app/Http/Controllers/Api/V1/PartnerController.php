@@ -9,6 +9,7 @@ use App\Models\PartnerLink;
 use App\Models\PartnerLinkEvent;
 use App\Models\PartnerPayout;
 use App\Models\PartnerWithdrawalRequest;
+use App\Services\PartnerCampaignService;
 use App\Services\PartnerEarningsService;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerRewardService;
@@ -67,6 +68,8 @@ class PartnerController extends Controller
             'activity_rewards' => $this->rewards->partnerSummary($partner),
             // ปุ่มขอถอนเงิน (เฟส 2) — ยอดถอนได้ ขั้นต่ำ คำขอที่รออยู่
             'withdrawal' => $this->withdrawals->state($partner),
+            // แคมเปญที่ใช้กับพาร์ทเนอร์คนนี้ตอนนี้ (เฟส 3) — ค่าคลิกคูณ / โบนัสต่อการจอง
+            'campaigns' => app(PartnerCampaignService::class)->forPartner($partner),
             'recent_commissions' => $partner->commissions()->latest('id')->limit(10)->get()
                 ->map(fn (PartnerCommission $c) => self::commissionRow($c))->values(),
             'rules' => $partner->isCreator() ? self::creatorRules($this->partners->minimumPayout($partner)) : [
@@ -453,9 +456,11 @@ class PartnerController extends Controller
             'base_amount' => (float) $c->base_amount,
             'rate_label' => in_array($c->type, PartnerCommission::ACTIVITY_TYPES, true)
                 ? number_format($c->seats).' รายการ'
+                : ($c->type === PartnerCommission::TYPE_CAMPAIGN_BONUS
+                ? 'โบนัสแคมเปญ'
                 : ($c->rate_type === PartnerCommission::RATE_FIXED
                 ? 'โบนัส'
-                : Partner::formatRate($c->rate_type, (float) $c->rate).($c->rate_cap !== null ? ' (สูงสุด ฿'.number_format((float) $c->rate_cap).')' : '')),
+                : Partner::formatRate($c->rate_type, (float) $c->rate).($c->rate_cap !== null ? ' (สูงสุด ฿'.number_format((float) $c->rate_cap).')' : ''))),
             'amount' => (float) $c->amount,
             'approved_at' => $c->approved_at?->toISOString(),
             'void_reason' => $c->void_reason,

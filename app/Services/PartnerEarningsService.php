@@ -42,7 +42,7 @@ class PartnerEarningsService
             ->get(['amount', 'seats', 'created_at']);
 
         $bonuses = PartnerCommission::where('partner_id', $partner->id)
-            ->where('type', PartnerCommission::TYPE_BONUS)
+            ->whereIn('type', [PartnerCommission::TYPE_BONUS, PartnerCommission::TYPE_CAMPAIGN_BONUS])
             ->where('status', '!=', PartnerCommission::STATUS_VOID)
             ->where('created_at', '>=', $from->copy()->utc())
             ->sum('amount');
@@ -103,7 +103,7 @@ class PartnerEarningsService
 
         return [
             'commission' => $sum([PartnerCommission::TYPE_COMMISSION]),
-            'bonus' => $sum([PartnerCommission::TYPE_BONUS]),
+            'bonus' => $sum([PartnerCommission::TYPE_BONUS, PartnerCommission::TYPE_CAMPAIGN_BONUS]),
             'activity' => $sum(PartnerCommission::ACTIVITY_TYPES),
             'clawback' => $sum([PartnerCommission::TYPE_CLAWBACK]),
             'total' => round((float) $rows->sum(), 2),

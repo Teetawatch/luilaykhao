@@ -25,6 +25,10 @@ class PartnerCommission extends Model
 
     public const ACTIVITY_TYPES = [self::TYPE_CLICK, self::TYPE_FAVORITE, self::TYPE_BOOKING_START];
 
+    /** โบนัสแคมเปญต่อใบจองที่เดินทางจริง (PartnerCampaignService) — booking_id เดียวกับแถวคอม
+     *  เกิดตอนคอมอนุมัติ ยกเลิก/คืนเงินทีหลังถูกตัด/หักคืนพร้อมคอม */
+    public const TYPE_CAMPAIGN_BONUS = 'campaign_bonus';
+
     /** rate_type ของโบนัส — ยอดคงที่ต่อโพสต์ */
     public const RATE_FIXED = 'fixed';
 
@@ -42,7 +46,7 @@ class PartnerCommission extends Model
     protected $fillable = [
         'partner_id', 'booking_id', 'trip_post_id', 'booking_ref', 'trip_title', 'departure_date',
         'type', 'status', 'seats', 'base_amount', 'rate_type', 'rate', 'rate_cap', 'amount',
-        'approved_at', 'voided_at', 'void_reason', 'review_flag', 'payout_id',
+        'approved_at', 'voided_at', 'void_reason', 'review_flag', 'payout_id', 'partner_campaign_id',
     ];
 
     protected function casts(): array
@@ -72,6 +76,11 @@ class PartnerCommission extends Model
     public function tripPost(): BelongsTo
     {
         return $this->belongsTo(TripPost::class);
+    }
+
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(PartnerCampaign::class, 'partner_campaign_id');
     }
 
     public function payout(): BelongsTo

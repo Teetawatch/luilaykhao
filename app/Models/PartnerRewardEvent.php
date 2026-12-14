@@ -39,7 +39,7 @@ class PartnerRewardEvent extends Model
         'partner_id', 'kind', 'status', 'amount_satang', 'day', 'trip_id', 'partner_link_id',
         'partner_link_event_id', 'booking_id', 'user_id', 'visitor_hash', 'idempotency_key',
         'risk_score', 'risk_reasons', 'validate_after', 'decided_at', 'decided_by_id',
-        'reject_reason', 'partner_commission_id',
+        'reject_reason', 'partner_commission_id', 'partner_campaign_id', 'campaign_extra_satang',
     ];
 
     protected function casts(): array
@@ -47,6 +47,7 @@ class PartnerRewardEvent extends Model
         return [
             'day' => 'date',
             'amount_satang' => 'integer',
+            'campaign_extra_satang' => 'integer',
             'risk_score' => 'integer',
             'risk_reasons' => 'array',
             'validate_after' => 'datetime',
@@ -72,6 +73,11 @@ class PartnerRewardEvent extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(PartnerCampaign::class, 'partner_campaign_id');
     }
 
     public function commission(): BelongsTo

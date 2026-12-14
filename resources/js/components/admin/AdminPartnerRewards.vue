@@ -214,14 +214,13 @@ async function clear(e) {
 }
 
 async function reject(e) {
-  const res = await swal.fire({
+  // useSwal() มีแค่ confirm/alert/... (ไม่มี fire) — เดิมเรียก fire ทำให้ปุ่มนี้กดไม่ได้
+  const res = await swal.confirm({
     title: 'ไม่อนุมัติรายการนี้?',
-    text: 'งบจะถูกคืน พาร์ทเนอร์เห็นเหตุผลที่กรอก',
+    text: 'งบจะถูกคืน (รวมงบแคมเปญ) — เหตุผลเก็บไว้ในบันทึกหลังบ้าน',
     input: 'text',
     inputPlaceholder: 'เหตุผล เช่น คลิกจากเครื่องเดียวกันซ้ำ ๆ',
-    showCancelButton: true,
-    confirmButtonText: 'ไม่อนุมัติ',
-    cancelButtonText: 'ยกเลิก',
+    confirmText: 'ไม่อนุมัติ',
     inputValidator: (v) => (!v?.trim() ? 'กรอกเหตุผลก่อน' : undefined),
   });
   if (!res.isConfirmed) return;

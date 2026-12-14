@@ -7,12 +7,14 @@ use App\Models\Booking;
 use App\Models\Partner;
 use App\Models\PartnerCommission;
 use App\Models\PartnerPayout;
+use App\Models\PartnerRewardEvent;
 use App\Models\PartnerWithdrawalRequest;
 use App\Models\User;
 use App\Services\PartnerLinkTracker;
 use App\Services\PartnerService;
 use App\Services\PartnerWithdrawalService;
 use App\Support\MediaDisk;
+use App\Support\PartnerRewardSettings;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -258,6 +260,10 @@ class AdminPartnerController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
             // ปิดค่าคลิก/หัวใจ/เริ่มจองเป็นรายคน (ค่าคอมการจองไม่เกี่ยว)
             'click_rewards_enabled' => ['sometimes', 'boolean'],
+            // กฎอัตราค่าคลิกเฉพาะคน — null = ใช้ตัวเลขกลางในแท็บค่าคลิก
+            'click_reward_override' => $creating ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'click_daily_max_count_override' => $creating ? ['prohibited'] : ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
+            'click_daily_max_amount_override' => $creating ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
             'payout_account' => ['nullable', 'array'],
             'payout_account.bank' => ['nullable', 'string', 'max:60'],
             'payout_account.number' => ['nullable', 'string', 'max:30'],
@@ -278,6 +284,15 @@ class AdminPartnerController extends Controller
             'display_name' => $partner->display_name,
             'status' => $partner->status,
             'click_rewards_enabled' => (bool) $partner->click_rewards_enabled,
+            // อัตราเฉพาะคน (null = ตัวเลขกลาง) + ตัวเลขที่ใช้จริงตอนนี้
+            'click_overrides' => [
+                'reward' => $partner->click_reward_override !== null ? (float) $partner->click_reward_override : null,
+                'daily_max_count' => $partner->click_daily_max_count_override,
+                'daily_max_amount' => $partner->click_daily_max_amount_override !== null ? (float) $partner->click_daily_max_amount_override : null,
+                'effective_reward' => round(PartnerRewardSettings::rateSatangFor($partner, PartnerRewardEvent::KIND_CLICK) / 100, 2),
+                'effective_daily_max_count' => PartnerRewardSettings::dailyMaxCountFor($partner),
+                'effective_daily_max_amount' => round(PartnerRewardSettings::dailyMaxAmountSatangFor($partner) / 100, 2),
+            ],
             'commission_type' => $partner->commission_type,
             'commission_rate' => (float) $partner->commission_rate,
             'rate_label' => $partner->rateLabel(),

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Partner;
 use App\Models\Setting;
 use Carbon\Carbon;
 
@@ -104,6 +105,30 @@ class PartnerRewardSettings
             'booking_start' => self::satang('booking_start_reward'),
             default => 0,
         };
+    }
+
+    // ── กฎอัตราเฉพาะคน (เฟส 3) — partners.*_override, null = ตัวเลขกลาง ─────────
+
+    /** อัตราที่ใช้กับพาร์ทเนอร์คนนี้ (สตางค์) — ค่าคลิกแก้รายคนได้ ประเภทอื่นใช้ตัวเลขกลาง */
+    public static function rateSatangFor(Partner $partner, string $kind): int
+    {
+        if ($kind === 'click' && $partner->click_reward_override !== null) {
+            return max(0, (int) round((float) $partner->click_reward_override * 100));
+        }
+
+        return self::rateSatang($kind);
+    }
+
+    public static function dailyMaxCountFor(Partner $partner): int
+    {
+        return $partner->click_daily_max_count_override ?? self::int('click_daily_max_count');
+    }
+
+    public static function dailyMaxAmountSatangFor(Partner $partner): int
+    {
+        return $partner->click_daily_max_amount_override !== null
+            ? max(0, (int) round((float) $partner->click_daily_max_amount_override * 100))
+            : self::satang('click_daily_max_amount');
     }
 
     public static function pilotEnded(?Carbon $now = null): bool

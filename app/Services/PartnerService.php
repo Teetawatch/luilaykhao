@@ -82,6 +82,20 @@ class PartnerService
             }
         }
 
+        // กฎอัตราค่าคลิกเฉพาะคน (เฟส 3) — null = ใช้ตัวเลขกลาง
+        $overrides = ['click_reward_override', 'click_daily_max_count_override', 'click_daily_max_amount_override'];
+        foreach ($overrides as $field) {
+            if (array_key_exists($field, $data)) {
+                $partner->{$field} = $data[$field];
+            }
+        }
+        $changed = collect($overrides)->filter(fn ($f) => $partner->isDirty($f))
+            ->mapWithKeys(fn ($f) => [$f => ['from' => $partner->getOriginal($f), 'to' => $partner->{$f}]])
+            ->all();
+        if ($changed) {
+            PartnerAuditLog::record('rate_override_updated', auth()->id(), $partner->id, $partner, $changed);
+        }
+
         if ($partner->isDirty('click_rewards_enabled')) {
             PartnerAuditLog::record(
                 $partner->click_rewards_enabled ? 'click_rewards_on' : 'click_rewards_off',
@@ -301,9 +315,13 @@ class PartnerService
             return $existing;
         }
 
+        // แคมเปญโบนัสต่อการจองที่ใบนี้เข้าเงื่อนไข ณ ตอนยืนยัน — จ่ายจริงตอนคอมอนุมัติ
+        $campaign = app(PartnerCampaignService::class)->bookingCampaignFor($partner, $booking->schedule?->trip_id);
+
         $commission = PartnerCommission::create($snapshot + [
             'partner_id' => $partner->id,
             'booking_id' => $booking->id,
+            'partner_campaign_id' => $campaign?->id,
             'trip_post_id' => $booking->partner_post_id,
             'type' => PartnerCommission::TYPE_COMMISSION,
             'status' => PartnerCommission::STATUS_PENDING,
@@ -326,47 +344,70 @@ class PartnerService
      */
     public function handleBookingEnded(Booking $booking): void
     {
-        $commission = PartnerCommission::where('booking_id', $booking->id)
-            ->where('type', PartnerCommission::TYPE_COMMISSION)
-            ->first();
+        // คอม + โบนัสแคมเปญของใบนี้ ไปด้วยกันเสมอ
+        $rows = PartnerCommission::where('booking_id', $booking->id)
+            ->whereIn('type', [PartnerCommission::TYPE_COMMISSION, PartnerCommission::TYPE_CAMPAIGN_BONUS])
+            ->orderBy('id')
+            ->get();
 
-        if (! $commission) {
+        if ($rows->isEmpty()) {
             return;
         }
 
         $reason = $booking->status === 'refunded' ? 'คืนเงินการจอง' : 'ยกเลิกการจอง';
+        $paid = 0.0;
 
-        if (in_array($commission->status, [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED], true)) {
-            $commission->update([
+        foreach ($rows as $row) {
+            if (in_array($row->status, [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED], true)) {
+                $this->voidRow($row, $reason);
+
+                continue;
+            }
+
+            if ($row->status === PartnerCommission::STATUS_PAID && (float) $row->amount > 0) {
+                $paid += (float) $row->amount;
+            }
+        }
+
+        if ($paid <= 0) {
+            return;
+        }
+
+        $ref = $rows->firstWhere('type', PartnerCommission::TYPE_COMMISSION) ?? $rows->first();
+
+        PartnerCommission::firstOrCreate(
+            ['booking_id' => $booking->id, 'type' => PartnerCommission::TYPE_CLAWBACK],
+            [
+                'partner_id' => $ref->partner_id,
+                'booking_ref' => $ref->booking_ref,
+                'trip_title' => $ref->trip_title,
+                'departure_date' => $ref->departure_date,
+                'status' => PartnerCommission::STATUS_APPROVED,
+                'seats' => 0,
+                'base_amount' => 0,
+                'rate_type' => $ref->rate_type,
+                'rate' => $ref->rate,
+                'amount' => -1 * round($paid, 2),
+                'approved_at' => now(),
+                'void_reason' => $reason.' หลังจ่ายคอมแล้ว',
+            ],
+        );
+    }
+
+    /** ตัดแถวที่ยังไม่จ่าย — โบนัสแคมเปญคืนงบแคมเปญด้วย */
+    private function voidRow(PartnerCommission $row, string $reason): void
+    {
+        DB::transaction(function () use ($row, $reason) {
+            $row->update([
                 'status' => PartnerCommission::STATUS_VOID,
                 'voided_at' => now(),
                 'void_reason' => $reason,
             ]);
 
-            return;
-        }
-
-        if ($commission->status !== PartnerCommission::STATUS_PAID || (float) $commission->amount <= 0) {
-            return;
-        }
-
-        PartnerCommission::firstOrCreate(
-            ['booking_id' => $booking->id, 'type' => PartnerCommission::TYPE_CLAWBACK],
-            [
-                'partner_id' => $commission->partner_id,
-                'booking_ref' => $commission->booking_ref,
-                'trip_title' => $commission->trip_title,
-                'departure_date' => $commission->departure_date,
-                'status' => PartnerCommission::STATUS_APPROVED,
-                'seats' => 0,
-                'base_amount' => 0,
-                'rate_type' => $commission->rate_type,
-                'rate' => $commission->rate,
-                'amount' => -1 * (float) $commission->amount,
-                'approved_at' => now(),
-                'void_reason' => $reason.' หลังจ่ายคอมแล้ว',
-            ],
-        );
+            if ($row->type === PartnerCommission::TYPE_CAMPAIGN_BONUS) {
+                app(PartnerCampaignService::class)->refund($row->partner_campaign_id, (int) round((float) $row->amount * 100));
+            }
+        });
     }
 
     /**
@@ -414,6 +455,11 @@ class PartnerService
                         'approved_at' => now(),
                     ]);
                     $approved++;
+
+                    // โบนัสแคมเปญ (ถ้าใบนี้ขายระหว่างแคมเปญ และงบแคมเปญยังพอ)
+                    if ($commission->partner_campaign_id && (float) $commission->amount > 0) {
+                        app(PartnerCampaignService::class)->grantBookingBonus($commission);
+                    }
                 }
             });
 
@@ -512,13 +558,18 @@ class PartnerService
             throw new \Exception('ตัดได้เฉพาะคอมที่ยังไม่ได้จ่าย');
         }
 
-        $commission->update([
-            'status' => PartnerCommission::STATUS_VOID,
-            'voided_at' => now(),
-            'void_reason' => $reason,
-        ]);
+        $this->voidRow($commission, $reason);
 
-        return $commission;
+        // ตัดคอมของใบจอง = ตัดโบนัสแคมเปญของใบเดียวกันที่ยังไม่จ่ายด้วย
+        if ($commission->type === PartnerCommission::TYPE_COMMISSION && $commission->booking_id) {
+            PartnerCommission::where('booking_id', $commission->booking_id)
+                ->where('type', PartnerCommission::TYPE_CAMPAIGN_BONUS)
+                ->whereIn('status', [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED])
+                ->get()
+                ->each(fn (PartnerCommission $bonus) => $this->voidRow($bonus, $reason));
+        }
+
+        return $commission->refresh();
     }
 
     /**
@@ -662,7 +713,7 @@ class PartnerService
 
         $sum = fn (string $status) => round((float) $rows->where('status', $status)->sum('total'), 2);
         $commissions = $rows->where('type', PartnerCommission::TYPE_COMMISSION);
-        $bonuses = $rows->where('type', PartnerCommission::TYPE_BONUS);
+        $bonuses = $rows->whereIn('type', [PartnerCommission::TYPE_BONUS, PartnerCommission::TYPE_CAMPAIGN_BONUS]);
 
         return [
             'pending' => $sum(PartnerCommission::STATUS_PENDING),

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Partner;
 use App\Models\PartnerApplication;
+use App\Models\PartnerCommission;
+use App\Models\PartnerRewardEvent;
 use App\Models\PartnerWithdrawalRequest;
 use App\Services\PartnerApplicationService;
 use App\Traits\ApiResponse;
@@ -53,6 +55,10 @@ class AdminPartnerApplicationController extends Controller
             'pending' => PartnerApplication::where('status', PartnerApplication::STATUS_PENDING)->count(),
             // คำขอถอนเงินที่รอทีมงานโอน — ป้ายเมนู "พาร์ทเนอร์ช่วยขาย" นับรวม
             'withdrawals' => PartnerWithdrawalRequest::where('status', PartnerWithdrawalRequest::STATUS_PENDING)->count(),
+            // คิวตรวจ (เฟส 3): ค่าคลิกที่พักไว้ + คอมที่สงสัยว่าจองเอง — ไม่นับคำขอถอนซ้ำ
+            'review' => PartnerRewardEvent::where('status', PartnerRewardEvent::STATUS_HELD)->count()
+                + PartnerCommission::whereNotNull('review_flag')
+                    ->whereIn('status', [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED])->count(),
         ]);
     }
 

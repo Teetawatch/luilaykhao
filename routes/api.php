@@ -19,7 +19,9 @@ use App\Http\Controllers\Api\V1\AdminIntakeController;
 use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
 use App\Http\Controllers\Api\V1\AdminPageContentController;
 use App\Http\Controllers\Api\V1\AdminPartnerApplicationController;
+use App\Http\Controllers\Api\V1\AdminPartnerCampaignController;
 use App\Http\Controllers\Api\V1\AdminPartnerController;
+use App\Http\Controllers\Api\V1\AdminPartnerOpsController;
 use App\Http\Controllers\Api\V1\AdminPartnerRewardController;
 use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
@@ -1467,7 +1469,18 @@ Route::prefix('v1')->group(function () {
             Route::post('partner-withdrawals/{withdrawal}/reject', [AdminPartnerController::class, 'rejectWithdrawal'])->whereNumber('withdrawal');
             Route::post('partner-rewards/events/{event}/clear', [AdminPartnerRewardController::class, 'clear'])->whereNumber('event');
             Route::post('partner-rewards/events/{event}/reject', [AdminPartnerRewardController::class, 'reject'])->whereNumber('event');
+            // เฟส 3: ตัดสินทีละหลายรายการ, แคมเปญ, ส่งออก CSV (มีเลขบัญชี)
+            Route::post('partner-rewards/events/bulk', [AdminPartnerOpsController::class, 'bulk']);
+            Route::post('partner-campaigns', [AdminPartnerCampaignController::class, 'store']);
+            Route::put('partner-campaigns/{campaign}', [AdminPartnerCampaignController::class, 'update'])->whereNumber('campaign');
+            Route::post('partner-campaigns/{campaign}/status', [AdminPartnerCampaignController::class, 'status'])->whereNumber('campaign');
+            Route::delete('partner-campaigns/{campaign}', [AdminPartnerCampaignController::class, 'destroy'])->whereNumber('campaign');
+            Route::get('partner-export', [AdminPartnerOpsController::class, 'export']);
         });
+        // เฟส 3: คิวตรวจรวม / แคมเปญ / ภาพรวม — ดูได้ทั้งทีม
+        Route::get('partner-review', [AdminPartnerOpsController::class, 'review']);
+        Route::get('partner-campaigns', [AdminPartnerCampaignController::class, 'index']);
+        Route::get('partner-analytics', [AdminPartnerOpsController::class, 'analytics']);
 
         // ที่พักชุมชน — ที่พัก ห้อง กิจกรรม ปฏิทิน ใบจอง จ่ายเจ้าของ
         Route::get('stays', [AdminStayController::class, 'index']);

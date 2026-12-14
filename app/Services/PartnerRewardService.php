@@ -37,6 +37,8 @@ class PartnerRewardService
 {
     private const TZ = 'Asia/Bangkok';
 
+    public function __construct(private PartnerCampaignService $campaigns) {}
+
     /** ผลของการให้รางวัลที่ไม่ได้เงิน — แสดงในสถิติ "ผ่านเกณฑ์แต่ไม่ได้รายได้" */
     public const NOTE_OFF = 'off';
 
@@ -63,7 +65,8 @@ class PartnerRewardService
             return [null, self::NOTE_PARTNER_OFF];
         }
 
-        $rate = PartnerRewardSettings::rateSatang($kind);
+        // กฎอัตราเฉพาะคน (เฟส 3) — null = ตัวเลขกลาง
+        $rate = PartnerRewardSettings::rateSatangFor($partner, $kind);
         if ($rate <= 0) {
             return [null, self::NOTE_OFF];
         }
@@ -86,28 +89,43 @@ class PartnerRewardService
                         return [null, self::NOTE_REPEAT];
                     }
 
+                    // เพดานรายวันนับเฉพาะส่วนปกติ — ส่วนที่แคมเปญเพิ่มให้ไม่ถูกเพดานตัด
                     $today = PartnerRewardEvent::where('partner_id', $partner->id)
                         ->where('kind', PartnerRewardEvent::KIND_CLICK)
                         ->whereDate('day', $day)
                         ->whereIn('status', PartnerRewardEvent::LIVE_STATUSES)
-                        ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount_satang), 0) as total')
+                        ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount_satang - campaign_extra_satang), 0) as total')
                         ->first();
 
-                    if ((int) $today->n >= PartnerRewardSettings::int('click_daily_max_count')
-                        || (int) $today->total + $rate > PartnerRewardSettings::satang('click_daily_max_amount')) {
+                    if ((int) $today->n >= PartnerRewardSettings::dailyMaxCountFor($partner)
+                        || (int) $today->total + $rate > PartnerRewardSettings::dailyMaxAmountSatangFor($partner)) {
                         return [null, self::NOTE_DAILY_CAP];
                     }
                 }
 
+                // แคมเปญคูณค่าคลิก — ส่วนที่เพิ่มตัดจากงบแคมเปญ (ไม่พอ = ได้อัตราปกติ)
+                $campaign = $kind === PartnerRewardEvent::KIND_CLICK
+                    ? $this->campaigns->clickCampaignFor($partner, $attrs['trip_id'] ?? null, $now)
+                    : null;
+                $extra = $campaign ? (int) round($rate * ((float) $campaign->click_multiplier - 1)) : 0;
+
                 if ($budget->spent_satang + $rate > PartnerRewardSettings::satang('monthly_budget')) {
                     return [null, self::NOTE_BUDGET];
                 }
+                // งบรายเดือนนับเต็มจำนวน — เหลือไม่พอส่วนเพิ่ม ก็จ่ายแค่อัตราปกติ
+                if ($extra > 0 && $budget->spent_satang + $rate + $extra > PartnerRewardSettings::satang('monthly_budget')) {
+                    $extra = 0;
+                }
+                if ($extra > 0) {
+                    $extra = $this->campaigns->claim($campaign->id, $extra);
+                }
+                $amount = $rate + $extra;
 
                 $event = PartnerRewardEvent::create([
                     'partner_id' => $partner->id,
                     'kind' => $kind,
                     'status' => $held ? PartnerRewardEvent::STATUS_HELD : PartnerRewardEvent::STATUS_PENDING,
-                    'amount_satang' => $rate,
+                    'amount_satang' => $amount,
                     'day' => $day,
                     'trip_id' => $attrs['trip_id'] ?? null,
                     'partner_link_id' => $attrs['partner_link_id'] ?? null,
@@ -118,13 +136,15 @@ class PartnerRewardService
                     'idempotency_key' => $idempotencyKey,
                     'risk_score' => $risk,
                     'risk_reasons' => ($attrs['risk_reasons'] ?? []) ?: null,
+                    'partner_campaign_id' => $extra > 0 ? $campaign->id : null,
+                    'campaign_extra_satang' => $extra,
                     // ทั้งวันครบพร้อมกัน — รวมเป็นแถวเดียวต่อวันได้ในรอบเดียว
                     'validate_after' => $now->copy()->startOfDay()
                         ->addDays(PartnerRewardSettings::int('validation_days') + 1)
                         ->setTimezone(config('app.timezone')),
                 ]);
 
-                $budget->increment('spent_satang', $rate);
+                $budget->increment('spent_satang', $amount);
                 $budget->increment('granted_count');
 
                 return [$event, null];
@@ -415,6 +435,9 @@ class PartnerRewardService
             ]);
         }
 
+        // ส่วนที่แคมเปญเพิ่มให้ — คืนงบแคมเปญด้วย
+        $this->campaigns->refund($event->partner_campaign_id, (int) $event->campaign_extra_satang);
+
         $this->syncClickQuality($event, PartnerLinkEvent::QUALITY_REJECTED, 'review_rejected');
     }
 
@@ -442,7 +465,7 @@ class PartnerRewardService
             ->where('kind', PartnerRewardEvent::KIND_CLICK)
             ->whereDate('day', $today)
             ->whereIn('status', PartnerRewardEvent::LIVE_STATUSES)
-            ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount_satang), 0) as total')
+            ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount_satang - campaign_extra_satang), 0) as total')
             ->first();
 
         $waiting = PartnerRewardEvent::where('partner_id', $partner->id)
@@ -451,12 +474,12 @@ class PartnerRewardService
             ->groupBy('kind')
             ->get();
 
-        $maxCount = PartnerRewardSettings::int('click_daily_max_count');
-        $maxAmount = PartnerRewardSettings::satang('click_daily_max_amount');
+        $maxCount = PartnerRewardSettings::dailyMaxCountFor($partner);
+        $maxAmount = PartnerRewardSettings::dailyMaxAmountSatangFor($partner);
 
         return [
             'click_enabled' => PartnerRewardSettings::kindEnabled(PartnerRewardEvent::KIND_CLICK) && $partner->click_rewards_enabled,
-            'click_reward' => PartnerRewardSettings::rateSatang(PartnerRewardEvent::KIND_CLICK) / 100,
+            'click_reward' => PartnerRewardSettings::rateSatangFor($partner, PartnerRewardEvent::KIND_CLICK) / 100,
             'min_seconds' => PartnerRewardSettings::int('click_min_seconds'),
             'validation_days' => PartnerRewardSettings::int('validation_days'),
             'favorite_reward' => PartnerRewardSettings::kindEnabled(PartnerRewardEvent::KIND_FAVORITE)

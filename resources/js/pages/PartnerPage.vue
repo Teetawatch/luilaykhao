@@ -170,6 +170,26 @@
           </div>
         </div>
 
+        <!-- แคมเปญที่ใช้กับคุณตอนนี้ (Creator Partner เฟส 3) -->
+        <div v-if="data.campaigns?.length" class="mb-5 rounded-[20px] border border-[#d9f2e3] bg-[#f2fbf6] p-5">
+          <p class="mb-3 flex items-center gap-2 text-sm font-black text-[#1a1c1c]">
+            <span class="material-symbols-rounded text-[20px] text-[#2D7A4F]">campaign</span> แคมเปญตอนนี้
+          </p>
+          <div v-for="c in data.campaigns" :key="c.id" class="border-t border-[#d9f2e3] py-3 first:border-0 first:pt-0 last:pb-0">
+            <p class="text-sm font-bold text-[#1a1c1c]">{{ c.name }}</p>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <span v-if="c.click_multiplier > 1" class="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#2D7A4F]">ค่าคลิก ×{{ c.click_multiplier }}</span>
+              <span v-if="c.booking_bonus > 0" class="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#2D7A4F]">โบนัส ฿{{ money(c.booking_bonus) }} ต่อใบจอง</span>
+              <span class="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#505E5E]">ถึง {{ thaiDate(c.ends_on) }}</span>
+            </div>
+            <p class="mt-1.5 text-xs text-[#505E5E]">
+              {{ c.trips ? 'เฉพาะทริป: ' + c.trips.map((t) => t.title).join(', ') : 'ทุกทริป' }}
+            </p>
+            <p v-if="c.note" class="mt-1 text-xs text-[#505E5E]">{{ c.note }}</p>
+          </div>
+          <p class="mt-3 text-[11px] text-[#889696]">โบนัสต่อใบจองได้เมื่อลูกค้าเดินทางจริงและจ่ายครบ · แคมเปญหมดงบก่อนกำหนดได้</p>
+        </div>
+
         <!-- รายได้ + ถอนเงิน (Creator Partner เฟส 2) -->
         <PartnerEarningsPanel ref="earningsPanel" :partner="data" class="mb-5" />
         <PartnerWithdrawCard
@@ -219,7 +239,8 @@
           <div v-for="c in rows" :key="c.id" class="flex items-start justify-between gap-3 border-b border-[#F1F4F4] py-3 last:border-0">
             <div class="min-w-0">
               <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ c.trip_title || 'ทริป' }}</p>
-              <p v-if="c.type === 'bonus'" class="text-xs text-[#889696]">
+              <p v-if="c.type === 'campaign_bonus'" class="text-xs text-[#889696]">โบนัสแคมเปญ · {{ c.booking_ref }}</p>
+              <p v-else-if="c.type === 'bonus'" class="text-xs text-[#889696]">
                 โบนัสโพสต์ที่ทีมงานคัดเลือก · <router-link :to="`/feed/${c.trip_post_id}`" v-if="c.trip_post_id" class="font-bold text-[#7c3aed]">ดูโพสต์</router-link>
               </p>
               <p v-else class="text-xs text-[#889696]">{{ thaiDate(c.departure_date) }} · {{ c.seats }} ที่นั่ง · {{ c.booking_ref }}<template v-if="c.trip_post_id"> · จองจากโพสต์</template></p>
