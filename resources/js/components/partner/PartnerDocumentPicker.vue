@@ -4,16 +4,16 @@
       v-for="slot in slots"
       :key="slot.key"
       class="relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-3 text-center transition"
-      :class="previews[slot.key] || has[slot.has] ? 'border-[#7c3aed]/40 bg-[#F8F7FD]' : 'border-gray-200 hover:border-[#7c3aed]/60'"
+      :class="previews[slot.key] || has[slot.has] ? 'border-[var(--color-accent)]/40 bg-[#F4F7F5]' : 'border-gray-200 hover:border-[var(--color-accent)]/60'"
     >
       <input type="file" accept="image/*,application/pdf" class="sr-only" @change="pick(slot.key, $event)" />
       <img v-if="previews[slot.key]" :src="previews[slot.key]" alt="" class="h-28 w-full rounded-xl object-cover" />
-      <span v-else class="material-symbols-rounded text-[34px]" :class="has[slot.has] ? 'text-[#7c3aed]' : 'text-[#889696]'">
+      <span v-else class="material-symbols-rounded text-[34px]" :class="has[slot.has] ? 'text-[var(--color-accent)]' : 'text-[#889696]'">
         {{ has[slot.has] ? 'task_alt' : slot.icon }}
       </span>
       <span class="mt-2 text-sm font-bold text-[#1a1c1c]">{{ slot.title }} <span v-if="required(slot)" class="text-red-500">*</span></span>
       <span class="mt-0.5 text-xs text-[#505E5E]">{{ slot.hint }}</span>
-      <span class="mt-1 text-xs font-bold text-[#7c3aed]">
+      <span class="mt-1 text-xs font-bold text-[var(--color-accent)]">
         {{ previews[slot.key] ? 'เปลี่ยนรูป' : has[slot.has] ? 'แนบไว้แล้ว · แตะเพื่อเปลี่ยน' : 'แตะเพื่อแนบรูป' }}
       </span>
     </label>

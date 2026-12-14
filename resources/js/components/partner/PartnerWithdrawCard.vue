@@ -1,6 +1,6 @@
 <template>
   <!-- ขอถอนเงินเอง (Creator Partner เฟส 2) — ใช้ทั้งหน้าพาร์ทเนอร์และหน้าครีเอเตอร์ ตัวเลขมาจาก PartnerWithdrawalService -->
-  <section class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+  <section class="rounded-[14px] border border-[#E3E8E5] bg-white p-5">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="text-[13px] font-bold text-[#889696]">{{ $t('ถอนได้ตอนนี้') }}</p>

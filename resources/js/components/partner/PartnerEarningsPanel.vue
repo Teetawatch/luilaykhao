@@ -1,6 +1,6 @@
 <template>
   <!-- แดชบอร์ดรายได้ (Creator Partner เฟส 2) — ตัวเลขทุกตัวมาจาก GET /partner/earnings + /partner/activity -->
-  <section class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+  <section class="rounded-[14px] border border-[#E3E8E5] bg-white p-5">
     <div class="mb-4 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-sm font-bold text-[#1a1c1c]">รายได้ของคุณ</p>
@@ -11,7 +11,7 @@
           v-for="d in [7, 30, 90]"
           :key="d"
           class="rounded-full px-3 py-1 text-xs font-bold transition"
-          :class="days === d ? 'bg-white text-[#4c1d95] shadow-sm' : 'text-[#505E5E]'"
+          :class="days === d ? 'bg-white text-[var(--color-accent)] shadow-sm' : 'text-[#505E5E]'"
           @click="setDays(d)"
         >{{ d }} วัน</button>
       </div>
@@ -30,16 +30,16 @@
     <template v-else-if="earnings">
       <!-- ในช่วงที่เลือก -->
       <div class="mt-4 grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-xl bg-[#F8F7FD] py-2.5">
+        <div class="rounded-xl bg-[#F4F7F5] py-2.5">
           <b class="block text-[17px] text-[#1a1c1c]">{{ earnings.period.qualified_clicks.toLocaleString() }}</b>
           <span class="text-[11px] text-[#889696]">คลิกคุณภาพ</span>
         </div>
-        <div class="rounded-xl bg-[#F8F7FD] py-2.5">
+        <div class="rounded-xl bg-[#F4F7F5] py-2.5">
           <b class="block text-[17px] text-[#1a1c1c]">{{ earnings.period.sales }}</b>
           <span class="text-[11px] text-[#889696]">การจอง ({{ earnings.period.seats }} ที่นั่ง)</span>
         </div>
-        <div class="rounded-xl bg-[#F8F7FD] py-2.5">
-          <b class="block text-[17px] text-[#4c1d95]">฿{{ money(earnings.period.total) }}</b>
+        <div class="rounded-xl bg-[#F4F7F5] py-2.5">
+          <b class="block text-[17px] text-[var(--color-accent)]">฿{{ money(earnings.period.total) }}</b>
           <span class="text-[11px] text-[#889696]">รายได้ช่วงนี้</span>
         </div>
       </div>
@@ -63,25 +63,25 @@
             @mouseenter="hover = d"
             @click="hover = d"
           >
-            <div class="w-full rounded-t-[3px]" :class="hover?.date === d.date ? 'bg-[#4c1d95]' : 'bg-[#6d28d9]'" :style="{ height: barHeight(d.sales_amount) }"></div>
-            <div class="w-full" :class="[hover?.date === d.date ? 'bg-[#a78bfa]' : 'bg-[#c4b5fd]', d.sales_amount ? '' : 'rounded-t-[3px]']" :style="{ height: barHeight(d.click_amount) }"></div>
+            <div class="w-full rounded-t-[3px]" :class="hover?.date === d.date ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-accent-mid)]'" :style="{ height: barHeight(d.sales_amount) }"></div>
+            <div class="w-full" :class="[hover?.date === d.date ? 'bg-[var(--color-accent-light)]' : 'bg-[#A7D7BF]', d.sales_amount ? '' : 'rounded-t-[3px]']" :style="{ height: barHeight(d.click_amount) }"></div>
           </div>
         </div>
         <div class="mt-2 flex justify-between text-[10px] text-[#889696]">
           <span>{{ shortDate(earnings.from) }}</span>
           <span class="flex items-center gap-3">
-            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#c4b5fd]"></span>ค่าคลิก</span>
-            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#6d28d9]"></span>คอมจากการจอง</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#A7D7BF]"></span>ค่าคลิก</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[var(--color-accent-mid)]"></span>คอมจากการจอง</span>
           </span>
           <span>วันนี้</span>
         </div>
       </div>
 
       <!-- ค่าคลิกวันนี้ เทียบเพดาน -->
-      <div v-if="rewards?.click_enabled" class="mt-4 rounded-2xl bg-[#F8F7FD] p-3 text-xs text-[#505E5E]">
+      <div v-if="rewards?.click_enabled" class="mt-4 rounded-2xl bg-[#F4F7F5] p-3 text-xs text-[#505E5E]">
         <p class="font-bold text-[#1a1c1c]">ค่าคลิกวันนี้ {{ rewards.today.clicks }}/{{ rewards.today.max_clicks }} คลิก · ฿{{ money(rewards.today.amount) }}</p>
         <div class="mt-1.5 h-1.5 rounded-full bg-white">
-          <div class="h-1.5 rounded-full bg-[#7c3aed]" :style="{ width: `${Math.min(100, (rewards.today.clicks / Math.max(1, rewards.today.max_clicks)) * 100)}%` }"></div>
+          <div class="h-1.5 rounded-full bg-[var(--color-accent)]" :style="{ width: `${Math.min(100, (rewards.today.clicks / Math.max(1, rewards.today.max_clicks)) * 100)}%` }"></div>
         </div>
         <p class="mt-1.5">
           คลิกละ ฿{{ money(rewards.click_reward) }} เมื่อคนดูหน้าทริปจริงอย่างน้อย {{ rewards.min_seconds }} วินาที · ตรวจสอบ {{ rewards.validation_days }} วันก่อนเข้ายอดถอนได้
@@ -153,7 +153,7 @@ function shortDate(d) {
 const pipeline = computed(() => {
   const s = props.partner.summary || {};
   return [
-    { key: 'waiting', label: 'ค่าคลิกรอตรวจ', value: rewards.value?.waiting?.amount || 0, hint: 'ผ่านช่วงตรวจสอบแล้วเข้ายอดถอนได้', bg: 'bg-[#F8F7FD]', color: 'text-[#6d28d9]' },
+    { key: 'waiting', label: 'ค่าคลิกรอตรวจ', value: rewards.value?.waiting?.amount || 0, hint: 'ผ่านช่วงตรวจสอบแล้วเข้ายอดถอนได้', bg: 'bg-[#F4F7F5]', color: 'text-[var(--color-accent-mid)]' },
     { key: 'pending', label: 'คอมรอเดินทาง', value: s.pending || 0, hint: 'ได้หลังลูกค้าเดินทางกลับ', bg: 'bg-orange-50', color: 'text-[#c2410c]' },
     { key: 'approved', label: 'ถอนได้', value: s.approved || 0, hint: 'กดขอถอนด้านล่าง', bg: 'bg-green-50', color: 'text-green-700' },
     { key: 'paid', label: 'โอนแล้ว', value: s.paid || 0, hint: 'รวมทุกรอบ', bg: 'bg-[#F1F4F4]', color: 'text-[#1a1c1c]' },
@@ -182,7 +182,7 @@ function stateLabel(a) {
 }
 
 const stateClass = (s) => ({
-  waiting: 'bg-[#f5f3ff] text-[#6d28d9]',
+  waiting: 'bg-[var(--color-accent-tint)] text-[var(--color-accent-mid)]',
   review: 'bg-amber-50 text-amber-700',
   credited: 'bg-green-50 text-green-700',
   not_counted: 'bg-gray-100 text-gray-500',

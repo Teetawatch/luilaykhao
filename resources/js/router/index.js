@@ -113,7 +113,9 @@ const routes = [
   { path: '/join-team', name: 'join-team', component: () => import('../pages/JoinTeamPage.vue'), meta: { title: 'ร่วมงานกับเรา', description: 'สมัครเป็นสตาฟฟรีแลนซ์ของลุยเลเขา พาลูกทริปเดินป่า ขึ้นดอย ลงทะเล ในวันที่คุณสะดวก' } },
   { path: '/creator', name: 'creator', component: () => import('../pages/CreatorPage.vue'), meta: { title: 'ครีเอเตอร์ เล่าทริป', description: 'เล่าทริปที่ไปมา ได้โบนัสและค่าคอมจริง' } },
   // ไม่ต้องล็อกอิน: คนที่ยังไม่เป็นพาร์ทเนอร์เห็นหน้าชวนสมัคร (ลิงก์นี้แชร์ไปชวนคนได้)
-  { path: '/partner', name: 'partner', component: () => import('../pages/PartnerPage.vue'), meta: { title: 'พาร์ทเนอร์ช่วยขาย', description: 'แชร์ลิงก์ทริปของลุยเลเขา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมเมื่อเขาเดินทางจริง สมัครฟรี' } },
+  { path: '/partner', name: 'partner', component: () => import('../pages/PartnerLandingPage.vue'), meta: { title: 'พาร์ทเนอร์ช่วยขาย', description: 'แชร์ลิงก์ทริปของลุยเลเขา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมเมื่อเขาเดินทางจริง สมัครฟรี' } },
+  // ศูนย์พาร์ทเนอร์ — แท็บ ภาพรวม (ไม่มี :tab) · links · earnings · account
+  { path: '/partner/dashboard/:tab(links|earnings|account)?', name: 'partner-center', component: () => import('../pages/PartnerCenterPage.vue'), meta: { title: 'ศูนย์พาร์ทเนอร์', requiresAuth: true, robots: 'noindex, nofollow' } },
   { path: '/notifications', name: 'notifications', component: () => import('../pages/NotificationsPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   {
     path: '/about',

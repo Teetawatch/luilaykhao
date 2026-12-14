@@ -2,10 +2,10 @@
   <!-- ตัวสร้างลิงก์ (Creator Partner เฟส 2): เลือกทริป + ช่องทาง → ลิงก์สั้น /go/ + QR -->
   <div>
     <!-- ผลลัพธ์ล่าสุด -->
-    <div v-if="result" class="mb-4 rounded-2xl border-2 border-[#ddd6fe] bg-[#F8F7FD] p-4">
+    <div v-if="result" class="mb-4 rounded-2xl border-2 border-[#CFE3D8] bg-[#F4F7F5] p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-xs font-bold text-[#6d28d9]">ลิงก์พร้อมโพสต์แล้ว</p>
+          <p class="text-xs font-bold text-[var(--color-accent-mid)]">ลิงก์พร้อมโพสต์แล้ว</p>
           <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ result.label || result.trip_title || 'ลิงก์ติดตาม' }}</p>
         </div>
         <button class="shrink-0 text-[#889696] hover:text-[#1a1c1c]" title="ปิด" @click="result = null">
@@ -17,7 +17,7 @@
         <div class="min-w-0 flex-1 space-y-2">
           <div class="flex items-center gap-2 rounded-xl bg-white px-3 py-2">
             <span class="min-w-0 flex-1 truncate text-sm font-bold text-[#1a1c1c]">{{ shareUrl }}</span>
-            <button class="shrink-0 rounded-full bg-[#4c1d95] px-3 py-1 text-xs font-bold text-white" @click="copy">{{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}</button>
+            <button class="shrink-0 rounded-full bg-[var(--color-accent)] px-3 py-1 text-xs font-bold text-white" @click="copy">{{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button class="rounded-full border border-[#E8EEEF] bg-white px-3 py-1 text-xs font-bold text-[#06C755]" @click="shareTo('line')">LINE</button>
@@ -36,29 +36,29 @@
         v-for="d in destinations"
         :key="d.key"
         class="rounded-full border px-3.5 py-1.5 text-xs font-bold"
-        :class="destination === d.key ? 'border-[#7c3aed] bg-[#f5f3ff] text-[#4c1d95]' : 'border-[#E8EEEF] text-[#505E5E]'"
+        :class="destination === d.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'"
         @click="destination = d.key"
       >{{ d.label }}</button>
     </div>
 
     <div v-if="destination === 'trip'" class="mb-4">
-      <div v-if="trip" class="flex items-center gap-3 rounded-xl border-2 border-[#7c3aed] p-2">
+      <div v-if="trip" class="flex items-center gap-3 rounded-xl border-2 border-[var(--color-accent)] p-2">
         <img v-if="trip.image" :src="trip.image" alt="" class="h-11 w-11 shrink-0 rounded-lg object-cover" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-bold text-[#1a1c1c]">{{ trip.title }}</p>
           <p class="truncate text-[11px] text-[#889696]">{{ trip.place }}</p>
         </div>
-        <button class="shrink-0 px-2 text-xs font-bold text-[#7c3aed]" @click="trip = null">เปลี่ยน</button>
+        <button class="shrink-0 px-2 text-xs font-bold text-[var(--color-accent)]" @click="trip = null">เปลี่ยน</button>
       </div>
       <template v-else>
-        <input v-model="query" type="search" placeholder="ค้นหาทริป หรือจังหวัด" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" @input="search" />
+        <input v-model="query" type="search" placeholder="ค้นหาทริป หรือจังหวัด" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]" @input="search" />
         <div class="mt-2 max-h-60 overflow-y-auto rounded-xl border border-[#F1F4F4]">
           <p v-if="searching && !trips.length" class="p-3 text-center text-xs text-[#889696]">กำลังค้นหา...</p>
           <p v-else-if="!trips.length" class="p-3 text-center text-xs text-[#889696]">ไม่พบทริปที่เปิดขาย</p>
           <button
             v-for="t in trips"
             :key="t.id"
-            class="flex w-full items-center gap-3 border-b border-[#F1F4F4] p-2 text-left last:border-0 hover:bg-[#F8F7FD]"
+            class="flex w-full items-center gap-3 border-b border-[#F1F4F4] p-2 text-left last:border-0 hover:bg-[#F4F7F5]"
             @click="trip = t"
           >
             <img v-if="t.image" :src="t.image" alt="" class="h-9 w-9 shrink-0 rounded-lg object-cover" />
@@ -76,7 +76,7 @@
       v-model="url"
       type="text"
       placeholder="วางลิงก์หน้าเว็บเรา เช่น https://.../stays"
-      class="mb-4 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]"
+      class="mb-4 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]"
     />
     <div v-else class="mb-4"></div>
 
@@ -87,11 +87,11 @@
         v-for="c in channels"
         :key="c.key"
         class="rounded-full border px-3 py-1.5 text-xs font-bold"
-        :class="channel === c.key ? 'border-[#7c3aed] bg-[#f5f3ff] text-[#4c1d95]' : 'border-[#E8EEEF] text-[#505E5E]'"
+        :class="channel === c.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'"
         @click="channel = channel === c.key ? null : c.key"
       >{{ c.label }}</button>
     </div>
-    <input v-model="label" maxlength="80" placeholder="ตั้งชื่อให้จำง่าย (ไม่บังคับ) เช่น กลุ่มเดินป่าสายชิล" class="mb-3 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#7c3aed]" />
+    <input v-model="label" maxlength="80" placeholder="ตั้งชื่อให้จำง่าย (ไม่บังคับ) เช่น กลุ่มเดินป่าสายชิล" class="mb-3 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]" />
 
     <button
       class="w-full rounded-xl bg-[#1a1c1c] py-3 text-sm font-bold text-white disabled:opacity-40"

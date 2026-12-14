@@ -100,7 +100,7 @@
         />
 
         <!-- ลิงก์ติดตาม + รายได้จากคลิก อยู่หน้าพาร์ทเนอร์ (ภาษาไทย) -->
-        <router-link to="/partner" class="flex items-center gap-3 rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+        <router-link to="/partner/dashboard" class="flex items-center gap-3 rounded-[20px] border border-[#E8EEEF] bg-white p-5">
           <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)]">add_link</span>
           <span class="min-w-0 flex-1">
             <span class="block text-[14px] font-bold text-[#1a1c1c]">{{ $t('ลิงก์ติดตามและรายได้จากคลิก') }}</span>
