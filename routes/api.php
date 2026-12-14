@@ -1006,6 +1006,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('notifications', [NotificationController::class, 'destroyAll']);
         Route::post('notifications/push-token', [NotificationController::class, 'storePushToken']);
         Route::delete('notifications/push-token', [NotificationController::class, 'destroyPushToken']);
+        Route::get('notifications/{id}', [NotificationController::class, 'show'])->whereNumber('id');
         Route::put('notifications/{id}/read', [NotificationController::class, 'markRead']);
         Route::put('notifications/read-all', [NotificationController::class, 'markAllRead']);
         Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);

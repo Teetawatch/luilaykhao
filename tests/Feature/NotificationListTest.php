@@ -107,4 +107,38 @@ class NotificationListTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.count', 30);
     }
+
+    public function test_one_notification_opens_in_full_for_its_owner_only(): void
+    {
+        $me = User::factory()->create();
+        $other = User::factory()->create();
+        $mine = SmartNotification::create([
+            'user_id' => $me->id,
+            'type' => 'system',
+            'title' => 'ประกาศจากทีมงาน',
+            'body' => str_repeat('ข้อความยาวที่ต้องอ่านให้ครบ ', 20),
+            'data' => ['booking_ref' => 'LLK-20261214-0001'],
+            'is_read' => false,
+        ]);
+        [$theirs] = $this->notify($other, 1);
+
+        $this->actingAs($me, 'sanctum')
+            ->getJson('/api/v1/notifications/'.$mine->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $mine->id)
+            ->assertJsonPath('data.type', 'system')
+            ->assertJsonPath('data.body', $mine->body)
+            ->assertJsonPath('data.data.booking_ref', 'LLK-20261214-0001')
+            ->assertJsonPath('data.is_read', false);
+
+        $this->actingAs($me, 'sanctum')
+            ->getJson('/api/v1/notifications/'.$theirs->id)
+            ->assertNotFound();
+
+        // เส้นทางเดิมที่ขึ้นต้นเหมือนกันยังทำงาน ไม่ถูก {id} กินไป
+        $this->actingAs($me, 'sanctum')
+            ->getJson('/api/v1/notifications/unread-count')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1);
+    }
 }

@@ -35,7 +35,25 @@ class NotificationController extends Controller
             ->orderByDesc('id')
             ->paginate($validated['per_page'] ?? 20);
 
-        return $this->paginated($notifications->through(fn ($n) => [
+        return $this->paginated($notifications->through(fn ($n) => $this->present($n)));
+    }
+
+    /**
+     * แจ้งเตือนใบเดียว — แอปเปิดหน้าอ่านรายละเอียดจาก push ที่แตะ (data มี
+     * notification_id) ซึ่งอาจยังไม่อยู่ในหน้ารายการที่โหลดไว้
+     */
+    public function show(Request $request, int $id): JsonResponse
+    {
+        $notification = SmartNotification::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        return $this->success($this->present($notification));
+    }
+
+    private function present(SmartNotification $n): array
+    {
+        return [
             'id' => $n->id,
             'type' => $n->type,
             'title' => $n->title,
@@ -44,7 +62,7 @@ class NotificationController extends Controller
             'is_read' => $n->is_read,
             'read_at' => $n->read_at?->toISOString(),
             'created_at' => $n->created_at?->toISOString(),
-        ]));
+        ];
     }
 
     public function unreadCount(Request $request): JsonResponse
