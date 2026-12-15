@@ -203,7 +203,7 @@ class IntakeForeignTravellerTest extends TestCase
             ->assertSee('data-nationality-wrap', false)
             ->assertSee('value="JP"', false)
             ->assertSee('name="passport_no"', false)
-            ->assertSee('ชาวต่างชาติ (ใช้พาสปอร์ต)');
+            ->assertSee('ชาวต่างชาติ<small>ใช้พาสปอร์ต</small>', false);
     }
 
     public function test_english_pages_start_on_foreigner_and_the_group_link_follows_the_language(): void
@@ -212,7 +212,7 @@ class IntakeForeignTravellerTest extends TestCase
 
         $this->get("/r/{$link->token}?lang=en")
             ->assertOk()
-            ->assertSee('Foreigner (passport)')
+            ->assertSee('Foreigner<small>Passport</small>', false)
             ->assertSee('value="foreign" data-citizenship required checked', false);
 
         $this->post("/r/{$link->token}", $this->foreigner())->assertSessionHasNoErrors();

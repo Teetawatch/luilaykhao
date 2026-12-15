@@ -22,11 +22,11 @@
     <div class="pills pills--split">
         <label class="pill">
             <input type="radio" name="citizenship" value="th" data-citizenship required @checked(! $isForeign)>
-            <span>{{ __('ไทย') }}</span>
+            <span><b>{{ __('ไทย') }}<small>{{ __('ใช้บัตรประชาชน') }}</small></b></span>
         </label>
         <label class="pill">
             <input type="radio" name="citizenship" value="foreign" data-citizenship required @checked($isForeign)>
-            <span>{{ __('ชาวต่างชาติ (ใช้พาสปอร์ต)') }}</span>
+            <span><b>{{ __('ชาวต่างชาติ') }}<small>{{ __('ใช้พาสปอร์ต') }}</small></b></span>
         </label>
     </div>
     <div data-nationality-wrap style="margin-top:10px" @if (! $isForeign) hidden @endif>

@@ -82,93 +82,78 @@
 
         body {
             font-family: 'DB Heavent', 'Anuphan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: var(--bg);
+            background: #fff;
             color: var(--body);
             line-height: 1.6;
             -webkit-font-smoothing: antialiased;
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* พื้นหลังแบรนด์ด้านบน — โค้งนุ่ม ๆ มีแสงจาง ๆ ให้การ์ดขาวลอยขึ้นมา */
-        body::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0;
-            height: 340px;
+        /* ── หัวหน้าสีเข้ม เต็มความกว้าง ───────────────────────────────── */
+        .top {
+            position: relative; overflow: hidden; color: #fff;
             background:
-                radial-gradient(120% 80% at 85% -10%, rgba(52, 211, 153, .28) 0%, transparent 55%),
-                radial-gradient(90% 70% at 0% 0%, rgba(4, 120, 87, .35) 0%, transparent 60%),
-                linear-gradient(165deg, #0B261A 0%, #123726 55%, #1C4A35 100%);
-            border-radius: 0 0 36px 36px;
-            z-index: -1;
+                radial-gradient(120% 80% at 90% -20%, rgba(52, 211, 153, .26) 0%, transparent 55%),
+                radial-gradient(90% 70% at 0% 0%, rgba(4, 120, 87, .32) 0%, transparent 60%),
+                linear-gradient(165deg, #0B261A 0%, #123726 60%, #1A4532 100%);
         }
-
-        .shell {
-            max-width: 580px;
-            margin: 0 auto;
-            padding: 16px 14px calc(40px + env(safe-area-inset-bottom));
-        }
-        body.has-dock .shell { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
-
-        /* ── หัวกระดาษ ─────────────────────────────────────────────── */
-        .masthead { display: flex; align-items: center; gap: 10px; padding: 4px 4px 16px; color: #fff; }
-        .masthead img { width: 36px; height: 36px; border-radius: 11px; object-fit: cover; background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
-        .masthead .name { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
-        .masthead .tag {
-            margin-left: auto; font-size: 13.5px; color: rgba(255,255,255,.85);
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 5px 11px; border-radius: 999px;
-            background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
-        }
-        .masthead .tag .ic { width: 15px; height: 15px; }
-
-        /* ── การ์ดหลัก ─────────────────────────────────────────────── */
-        .card {
-            background: #fff; border: 1px solid rgba(13,43,30,.06); border-radius: 24px; overflow: hidden;
-            box-shadow: var(--shadow-lg);
-        }
-
-        .hero { position: relative; background: var(--forest); color: #fff; padding: 26px 22px 24px; overflow: hidden; }
-        .hero--media { padding-top: 120px; }
-        .hero-media { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.02); }
-        .hero-media::after {
+        .top-media { position: absolute; inset: 0; background-size: cover; background-position: center; }
+        .top-media::after {
             content: '';
             position: absolute; inset: 0;
-            background: linear-gradient(180deg, rgba(11,38,26,.15) 0%, rgba(11,38,26,.62) 45%, rgba(11,38,26,.96) 100%);
+            background: linear-gradient(180deg, rgba(11,38,26,.35) 0%, rgba(11,38,26,.7) 50%, rgba(11,38,26,.97) 100%);
         }
-        .hero-inner { position: relative; }
+        .top-inner {
+            position: relative; max-width: 580px; margin: 0 auto;
+            padding: 14px 20px 48px;
+        }
+
+        .masthead { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-right: 150px; }
+        .masthead img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+        .masthead .name { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+
+        .hero { padding-top: 20px; }
+        .top--media .hero { padding-top: 96px; }
         .hero .eyebrow {
-            font-size: 13.5px; font-weight: 700; color: #D1FAE5; letter-spacing: .4px;
+            font-size: 13.5px; font-weight: 700; color: #D1FAE5; letter-spacing: .3px;
             display: inline-flex; align-items: center; gap: 6px;
-            padding: 4px 11px; border-radius: 999px;
-            background: rgba(16,185,129,.22); border: 1px solid rgba(110,231,183,.35);
-            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+            padding: 3px 11px; border-radius: 999px;
+            background: rgba(16,185,129,.2); border: 1px solid rgba(110,231,183,.32);
         }
         .hero .eyebrow .ic { width: 15px; height: 15px; }
-        .hero h1 { font-size: 30px; font-weight: 700; line-height: 1.18; margin-top: 10px; letter-spacing: .1px; text-wrap: balance; }
-        .hero .sub { margin-top: 8px; font-size: 16.5px; color: rgba(255,255,255,.84); line-height: 1.5; text-wrap: pretty; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .hero h1 { font-size: 29px; font-weight: 700; line-height: 1.15; margin-top: 10px; letter-spacing: .1px; text-wrap: balance; }
+        .hero .sub { margin-top: 6px; font-size: 16px; color: rgba(255,255,255,.8); line-height: 1.5; text-wrap: pretty; max-width: 34em; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
         .chip {
             display: inline-flex; align-items: center; gap: 6px;
-            font-size: 14.5px; padding: 6px 12px; border-radius: 999px;
-            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff;
-            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+            font-size: 14.5px; padding: 5px 12px; border-radius: 999px;
+            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: #fff;
         }
         .chip .ic { opacity: .9; width: 16px; height: 16px; }
 
-        /* แถบความมั่นใจใต้หัวการ์ด — ตอบสามคำถามแรกก่อนลูกค้าจะลังเล */
+        /* ── แผ่นฟอร์มสีขาว — มือถือกว้างเต็มจอ เดสก์ท็อปเป็นการ์ดลอย ───── */
+        .shell {
+            position: relative; max-width: 580px; margin: -28px auto 0;
+            padding: 0 0 calc(32px + env(safe-area-inset-bottom));
+        }
+        body.has-dock .shell { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+        .card {
+            background: #fff; border-radius: 24px 24px 0 0; overflow: hidden;
+            box-shadow: 0 -8px 24px -16px rgba(13, 43, 30, .35);
+        }
+
+        /* แถบความมั่นใจใต้หัว — ตอบสามคำถามแรกก่อนลูกค้าจะลังเล */
         .trust {
-            display: grid; grid-template-columns: repeat(3, 1fr);
-            border-bottom: 1px solid var(--line); background: #FBFDFC;
+            display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px;
+            padding: 16px 20px 0;
         }
         .trust span {
-            display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center;
-            padding: 11px 6px; font-size: 13.5px; color: var(--body); line-height: 1.3;
+            display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+            font-size: 13.5px; color: var(--muted); line-height: 1.2;
         }
-        .trust span + span { border-left: 1px solid var(--line); }
-        .trust .ic { width: 19px; height: 19px; color: var(--canopy); }
+        .trust .ic { width: 16px; height: 16px; color: var(--canopy); }
 
-        .card-body { padding: 22px 20px 24px; counter-reset: step; }
+        .card-body { padding: 20px 20px 26px; counter-reset: step; }
 
         /* ── พื้นฐานตัวอักษร ────────────────────────────────────────── */
         .lead { font-size: 16.5px; color: var(--body); line-height: 1.65; margin-bottom: 18px; }
@@ -189,8 +174,13 @@
         .callout--error { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger); }
 
         /* ── หัวข้อแต่ละส่วน (มีเลขลำดับอัตโนมัติ) ───────────────────── */
-        .step { display: flex; align-items: center; gap: 12px; margin: 32px 0 14px; counter-increment: step; }
-        .step:first-child { margin-top: 4px; }
+        /* แต่ละส่วนคั่นด้วยเส้นบาง ๆ เต็มแผ่น — อ่านเป็นตอน ๆ ไม่เป็นก้อนเดียว */
+        .step {
+            display: flex; align-items: center; gap: 12px; counter-increment: step;
+            margin: 30px -20px 14px; padding: 24px 20px 0; border-top: 8px solid #F4F7F5;
+        }
+        .card-body > .step:first-child,
+        .card-body > :first-child > .step:first-child { margin-top: 0; padding-top: 0; border-top: none; }
         .step .n {
             flex: 0 0 38px; height: 38px; border-radius: 12px;
             background: linear-gradient(145deg, #E3F4EA 0%, #F4FBF7 100%);
@@ -204,9 +194,9 @@
             display: block; font-size: 12px; letter-spacing: .14em; color: var(--canopy);
             font-weight: 700; margin-bottom: 1px;
         }
-        .step .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line) 0%, transparent 100%); }
+        .step .rule { display: none; }
         .step .step-state {
-            flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--muted);
+            flex: 0 0 auto; margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--muted);
             padding: 3px 9px; border-radius: 999px; background: var(--field); border: 1px solid var(--line);
         }
         .step .step-state--done { color: var(--canopy-dark); background: var(--tint); border-color: var(--tint-line); }
@@ -284,7 +274,7 @@
         .pickup input:focus-visible + .pickup-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
 
         /* ── ฟิลด์ ─────────────────────────────────────────────────── */
-        .f { margin-bottom: 16px; position: relative; }
+        .f { margin-bottom: 20px; position: relative; }
         .f:last-child { margin-bottom: 0; }
         label.field, span.field { display: block; font-size: 15.5px; font-weight: 700; color: var(--ink); margin-bottom: 7px; }
         .req { color: #C0392B; font-weight: 700; }
@@ -341,9 +331,11 @@
         @keyframes flash { 0%, 60% { box-shadow: 0 0 0 6px rgba(245, 158, 11, .28); } 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
 
         .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .grid2 > .f { margin-bottom: 16px; }
+        .grid2 > .f { margin-bottom: 20px; }
         .grid2--tight { grid-template-columns: 118px 1fr; }
-        @media (max-width: 379px) { .grid2, .grid2--tight { grid-template-columns: 1fr; gap: 0; } }
+        /* จอมือถือ: สองช่องคู่กันเหลือช่องละ ~165px ข้อความตัวอย่างโดนตัด — เรียงลงทีละช่อง */
+        @media (max-width: 479px) { .grid2 { grid-template-columns: 1fr; gap: 0; } }
+        @media (max-width: 359px) { .grid2--tight { grid-template-columns: 1fr; gap: 0; } }
         .hint { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
 
         /* ── ตัวเลือกแบบปุ่ม — แตะง่ายกว่า dropdown บนมือถือ ─────────── */
@@ -373,7 +365,10 @@
         .pill input:focus-visible + span { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
         /* สองตัวเลือกที่สำคัญเท่ากัน (สัญชาติ) — แบ่งครึ่งเต็มแถว */
         .pills--split { display: grid; grid-template-columns: 1fr 1fr; }
-        .pills--split .pill span { justify-content: flex-start; height: 100%; }
+        .pills--split .pill span { justify-content: flex-start; height: 100%; padding: 10px 14px; line-height: 1.2; }
+        .pill b { font-weight: inherit; display: flex; flex-direction: column; gap: 1px; }
+        .pill small { font-size: 13.5px; font-weight: 400; color: var(--muted); }
+        .pill input:checked + span small { color: var(--canopy); }
 
         /* ── ตัวเลือกใหญ่แบบการ์ด — ใช้กับคำถามที่คำตอบเปลี่ยนราคา ──── */
         .choices { display: grid; gap: 10px; }
@@ -592,12 +587,29 @@
         }
         .site-foot a { color: var(--canopy-dark); text-decoration: none; font-weight: 500; }
 
+        /* มือถือ: กล่องใหญ่ในหน้ากลุ่ม (ส่งลิงก์ / จองและชำระเงิน) กางเต็มแผ่น
+           แทนกล่องซ้อนในแผ่นขาว — เดิมซ้อนสามชั้นจนเนื้อหาเหลือกว้าง ~280px */
+        @media (max-width: 639px) {
+            .share, .book {
+                margin-left: -20px; margin-right: -20px;
+                border-radius: 0; border-left: none; border-right: none;
+                padding: 22px 20px;
+            }
+        }
+        h2, .callout strong { text-wrap: balance; }
+        .callout, .hint, .step-note, .lead { text-wrap: pretty; }
+
+        /* เดสก์ท็อป/แท็บเล็ต: พื้นเทา การ์ดลอยมีเงา */
         @media (min-width: 640px) {
-            .shell { padding-top: 28px; }
-            .card-body { padding: 28px 30px 30px; }
-            .hero { padding: 30px 30px 28px; }
-            .hero--media { padding-top: 150px; }
+            body { background: var(--bg); }
+            .top-inner { padding: 22px 30px 64px; }
+            .top--media .hero { padding-top: 130px; }
             .hero h1 { font-size: 34px; }
+            .shell { margin-top: -40px; padding-left: 16px; padding-right: 16px; }
+            .card { border-radius: 24px; border: 1px solid rgba(13,43,30,.06); box-shadow: var(--shadow-lg); }
+            .trust { padding: 20px 30px 0; justify-content: flex-start; gap: 22px; }
+            .card-body { padding: 24px 30px 30px; }
+            .step { margin-left: -30px; margin-right: -30px; padding-left: 30px; padding-right: 30px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -609,36 +621,39 @@
 </head>
 <body>
 <x-page-lang-switch />
-    <div class="shell">
-        <header class="masthead">
-            <img src="{{ asset('images/logo.png') }}" alt="" width="34" height="34">
-            <span class="name">{{ __('ลุยเลเขา') }}</span>
-            {{-- มุมขวาเว้นไว้ให้ปุ่มสลับภาษา (x-page-lang-switch) — "ข้อมูลเข้ารหัส" อยู่ในแถบ .trust แทน --}}
-        </header>
-
-        <main class="card">
-            <div class="hero @if (! empty($heroImage)) hero--media @endif">
-                @if (! empty($heroImage))
-                    <div class="hero-media" style="background-image:url('{{ $heroImage }}')"></div>
-                @endif
-                <div class="hero-inner">
-                    @if (! empty($heroEyebrow))
-                        <div class="eyebrow">@include('intake.icon', ['name' => $heroEyebrowIcon ?? 'sparkle']) {{ $heroEyebrow }}</div>
-                    @endif
-                    <h1>{{ $heroTitle ?? __('กรอกข้อมูลผู้เดินทาง') }}</h1>
-                    @if (! empty($heroSub))
-                        <p class="sub">{{ $heroSub }}</p>
-                    @endif
-                    @if (! empty($heroChips))
-                        <div class="chips">
-                            @foreach ($heroChips as $chip)
-                                <span class="chip">@include('intake.icon', ['name' => $chip['icon']]) {{ $chip['text'] }}</span>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
+    {{-- หัวหน้าสีเข้มเต็มความกว้าง (ชื่อทริป วันที่) แล้วแผ่นฟอร์มสีขาวเลื่อนขึ้นมาทับขอบล่าง —
+         บนมือถือแผ่นขาวกว้างเต็มจอ ไม่ซ้อนการ์ดในการ์ด (เดิมเหลือที่ให้ช่องกรอกแค่ ~320px) --}}
+    <header class="top @if (! empty($heroImage)) top--media @endif">
+        @if (! empty($heroImage))
+            <div class="top-media" style="background-image:url('{{ $heroImage }}')"></div>
+        @endif
+        <div class="top-inner">
+            <div class="masthead">
+                <img src="{{ asset('images/logo.png') }}" alt="" width="34" height="34">
+                <span class="name">{{ __('ลุยเลเขา') }}</span>
+                {{-- มุมขวาเว้นไว้ให้ปุ่มสลับภาษา (x-page-lang-switch) --}}
             </div>
+            <div class="hero">
+                @if (! empty($heroEyebrow))
+                    <div class="eyebrow">@include('intake.icon', ['name' => $heroEyebrowIcon ?? 'sparkle']) {{ $heroEyebrow }}</div>
+                @endif
+                <h1>{{ $heroTitle ?? __('กรอกข้อมูลผู้เดินทาง') }}</h1>
+                @if (! empty($heroSub))
+                    <p class="sub">{{ $heroSub }}</p>
+                @endif
+                @if (! empty($heroChips))
+                    <div class="chips">
+                        @foreach ($heroChips as $chip)
+                            <span class="chip">@include('intake.icon', ['name' => $chip['icon']]) {{ $chip['text'] }}</span>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    </header>
 
+    <div class="shell">
+        <main class="card">
             {{-- สามคำถามแรกที่ลูกค้าใหม่สงสัยก่อนยอมพิมพ์ข้อมูลส่วนตัว — ตอบให้จบก่อนเริ่มกรอก --}}
             @if ($trustStrip ?? false)
                 <div class="trust">
