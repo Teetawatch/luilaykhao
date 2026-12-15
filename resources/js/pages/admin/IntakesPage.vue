@@ -559,6 +559,11 @@
                     <template v-if="person.seat_lost">· ถูกใช้ไปแล้ว ต้องเลือกใหม่</template>
                   </div>
                   <!-- ของใครบ้าง — ยอดรวมอยู่ด้านบนแล้ว บรรทัดนี้ไว้ตอบตอนแจกของหน้างาน -->
+                  <!-- ชาวต่างชาติไม่มีเลขบัตรประชาชน กรอกพาสปอร์ตแทน — ต้องเห็นก่อนดึงไปจอง -->
+                  <div v-if="person.nationality_label" class="cell-sub doc">
+                    <span class="material-symbols-rounded">public</span>
+                    ชาวต่างชาติ · {{ person.nationality_label }}
+                  </div>
                   <!-- ทริปที่ให้เลือก Border Pass — รายชื่อคนที่ทีมงานต้องยื่นทำให้ -->
                   <div v-if="person.travel_document === 'border_pass'" class="cell-sub doc">
                     <span class="material-symbols-rounded">badge</span>

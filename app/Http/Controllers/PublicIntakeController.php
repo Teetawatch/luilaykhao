@@ -16,6 +16,7 @@ use App\Services\IntakeBookingService;
 use App\Services\IntakeSeatService;
 use App\Support\Countries;
 use App\Support\LegalPolicy;
+use App\Support\Nationalities;
 use App\Support\TripRentalItems;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -226,8 +227,29 @@ class PublicIntakeController extends Controller
         // ทริปต่างประเทศต้องได้เอกสารเดินทางตั้งแต่ตอนนี้ ไม่งั้นแอดมินก็ต้อง
         // กลับไปไล่ถามในแชทอยู่ดี ซึ่งคือปัญหาเดิมที่หน้านี้ตั้งใจแก้
         // (เว้นทริปที่ใช้ฉบับจริงหน้างาน และคนที่เลือกให้ทีมงานทำ Border Pass)
-        $passportRule = $schedule?->trip?->passportRule() ?? 'nullable';
-        $offersBorderPass = (bool) $schedule?->trip?->offersBorderPass();
+        $trip = $schedule?->trip;
+        $passportRule = $trip?->passportRule() ?? 'nullable';
+
+        // คนไทยยืนยันตัวด้วยบัตรประชาชน ชาวต่างชาติไม่มีบัตรนั้น ใช้พาสปอร์ตแทน —
+        // ตรงกับ CreateBookingRequest ของหน้าจองปกติ ฟอร์มเก่าที่เปิดค้างไว้ก่อนมีปุ่ม
+        // สัญชาติไม่ส่ง citizenship มา = คนไทยเหมือนเดิม
+        $isThai = $request->input('citizenship') !== 'foreign';
+        $request->merge([
+            'nationality' => $isThai
+                ? Countries::HOME
+                : strtoupper(trim((string) $request->input('nationality'))),
+        ]);
+
+        // Border Pass ออกจากบัตรประชาชนไทย — ชาวต่างชาติใช้พาสปอร์ตเสมอ
+        $offersBorderPass = (bool) $trip?->offersBorderPass();
+        if (! $isThai) {
+            $request->merge(['travel_document' => $offersBorderPass ? Trip::DOC_PASSPORT : null]);
+        }
+
+        // ทริปในประเทศ (หรือยังไม่รู้รอบ): ชาวต่างชาติทำประกันจากชื่ออังกฤษ + เลข
+        // พาสปอร์ต ทริปต่างประเทศใช้กฎพาสปอร์ตของทริปตามเดิม
+        $foreignInsurance = ! $isThai && ! $trip?->isInternational();
+        $passportIdentityRule = $foreignInsurance ? 'required' : $passportRule;
 
         // ทุกช่องในฟอร์มนี้บังคับกรอก — ข้อมูลชุดนี้ไปทำประกันและใช้ดูแลลูกค้า
         // ระหว่างทริป ช่องที่ปล่อยว่างได้คือช่องที่ทีมงานต้องกลับไปไล่ถามในแชท
@@ -235,22 +257,24 @@ class PublicIntakeController extends Controller
         // ไม่มี (แพ้อาหาร/โรคประจำตัว) และกรุ๊ปเลือดตอบว่าไม่ทราบได้ แต่ต้องตอบ
         $validated = $request->validate([
             'title' => ['required', Rule::in(['นาย', 'นาง', 'นางสาว'])],
-            // ชื่อไทยตามบัตร — ฟอร์มนี้บังคับบัตรประชาชนไทยอยู่แล้ว ผู้กรอกจึงเป็นคนไทยเสมอ
-            'name' => ['required', 'string', 'max:120', new ThaiName],
+            'nationality' => ['required', 'string', Rule::in(Nationalities::codes())],
+            // ชื่อไทยตามบัตรส่งทำประกันได้เฉพาะคนไทย — ชาวต่างชาติกรอกชื่อตามพาสปอร์ต
+            'name' => ['required', 'string', 'max:120', ...($isThai ? [new ThaiName] : [])],
             'nickname' => ['required', 'string', 'max:50'],
             'phone' => ['required', 'string', 'max:20'],
             // อีเมลบังคับกรอก — ใบเสร็จ กำหนดการ และอีเมลยืนยันการจองส่งทางนี้ทางเดียว
             'email' => ['required', 'email', 'max:120'],
-            'id_card' => ['required', 'string', 'max:20', new ThaiIdCard],
+            // ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย — ทิ้งค่าที่อาจค้างมาจากเบราว์เซอร์
+            'id_card' => $isThai ? ['required', 'string', 'max:20', new ThaiIdCard] : ['exclude'],
             'birth_date' => ['required', 'date', 'before:today'],
             // present ไม่ใช่ required — "ไม่ทราบ" เป็นคำตอบที่ยอมรับได้ (ค่าว่าง)
             // แต่ต้องเป็นการกดเลือก ไม่ใช่การข้ามไปเฉย ๆ
             'blood_group' => ['present', Rule::in(['A', 'B', 'AB', 'O', ''])],
-            'name_en' => [$passportRule, 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z\s.\'-]+$/'],
-            'passport_no' => [$passportRule, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
+            'name_en' => [$passportIdentityRule, 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z\s.\'-]+$/'],
+            'passport_no' => [$passportIdentityRule, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
             'passport_expires_at' => [$passportRule, 'nullable', 'date', 'after:today'],
-            // ผู้กรอกเป็นคนไทยเสมอ (บังคับบัตรประชาชนไทย) จึงเลือก Border Pass ได้ทุกคน
-            'travel_document' => $offersBorderPass
+            // คนไทยเลือก Border Pass ได้ ชาวต่างชาติถูกตั้งเป็นพาสปอร์ตไว้ด้านบนแล้ว
+            'travel_document' => $offersBorderPass && $isThai
                 ? ['required', Rule::in([Trip::DOC_PASSPORT, Trip::DOC_BORDER_PASS])]
                 : ['nullable', Rule::in([Trip::DOC_PASSPORT, Trip::DOC_BORDER_PASS])],
             // ด่านขอรูปบัตรประชาชนหน้า/หลังเป็นหลักฐานทำ Border Pass
@@ -289,6 +313,8 @@ class PublicIntakeController extends Controller
             'name.required' => __('กรุณากรอกชื่อ-นามสกุล'),
             'nickname.required' => __('กรุณากรอกชื่อเล่น (ทีมงานใช้เรียกหน้างาน)'),
             'id_card.required' => __('กรุณากรอกเลขบัตรประชาชน (ใช้ทำประกันการเดินทาง)'),
+            'nationality.required' => __('กรุณาเลือกสัญชาติ'),
+            'nationality.in' => __('กรุณาเลือกสัญชาติ'),
             'birth_date.required' => __('กรุณาระบุวันเกิด (ใช้ทำประกันการเดินทาง)'),
             'blood_group.present' => __('กรุณาเลือกกรุ๊ปเลือด เลือก "ไม่ทราบ" ได้ถ้าไม่แน่ใจ'),
             'emergency_contact.required' => __('กรุณากรอกผู้ติดต่อฉุกเฉิน'),
@@ -309,7 +335,9 @@ class PublicIntakeController extends Controller
             'consent.accepted' => __('กรุณายินยอมให้เก็บข้อมูลก่อนส่ง'),
             'name_en.required' => __('กรุณากรอกชื่อ-สกุลภาษาอังกฤษให้ตรงกับหน้าพาสปอร์ต'),
             'name_en.regex' => __('ชื่อ-สกุลภาษาอังกฤษต้องเป็นตัวอักษรภาษาอังกฤษเท่านั้น'),
-            'passport_no.required' => __('กรุณากรอกเลขที่พาสปอร์ต'),
+            'passport_no.required' => $foreignInsurance
+                ? __('กรุณากรอกเลขที่พาสปอร์ต (ใช้ทำประกันการเดินทาง)')
+                : __('กรุณากรอกเลขที่พาสปอร์ต'),
             'passport_no.regex' => __('เลขที่พาสปอร์ตไม่ถูกต้อง'),
             'passport_expires_at.required' => __('กรุณาระบุวันหมดอายุพาสปอร์ต'),
             'passport_expires_at.after' => __('พาสปอร์ตหมดอายุแล้ว'),
@@ -345,7 +373,7 @@ class PublicIntakeController extends Controller
     /** เกณฑ์ 6 เดือนเดียวกับตอนจอง — ตกตั้งแต่ตอนนี้ดีกว่าไปตกตอนออกตั๋ว */
     private function passportWindowError(array $data, ?TripSchedule $schedule): ?string
     {
-        if (! $schedule?->trip?->needsPassportFor($data['travel_document'] ?? null, Countries::HOME)
+        if (! $schedule?->trip?->needsPassportFor($data['travel_document'] ?? null, $data['nationality'] ?? Countries::HOME)
             || blank($data['passport_expires_at'] ?? null)) {
             return null;
         }

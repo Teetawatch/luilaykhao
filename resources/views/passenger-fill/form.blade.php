@@ -31,15 +31,40 @@
         <form method="POST" action="{{ route('public.passenger-fill.submit', request()->route('token')) }}" enctype="multipart/form-data">
             @csrf
 
+            {{-- สัญชาติแก้ได้ — คนจองตั้งเป็นไทยไว้ก่อนเสมอ เพื่อนต่างชาติไม่มีบัตรประชาชนไทย
+                 ใช้พาสปอร์ตแทน (สคริปต์ partials.nationality-toggle สลับช่อง) --}}
+            @php($savedNationality = $passenger->nationality ?: 'TH')
+            @php($isForeign = old('citizenship', $savedNationality === 'TH' ? 'th' : 'foreign') === 'foreign')
+            @php($pickedNationality = old('nationality', $savedNationality))
+
+            <div class="section-label">{{ __('สัญชาติ') }}</div>
+            <label class="check">
+                <input type="radio" name="citizenship" value="th" data-citizenship required @checked(! $isForeign)>
+                {{ __('ไทย') }}
+            </label>
+            <label class="check">
+                <input type="radio" name="citizenship" value="foreign" data-citizenship required @checked($isForeign)>
+                {{ __('ชาวต่างชาติ (ใช้พาสปอร์ต)') }}
+            </label>
+            <div data-nationality-wrap @if (! $isForeign) hidden @endif>
+                <select id="nationality" name="nationality" required aria-label="{{ __('เลือกสัญชาติ') }}" @disabled(! $isForeign)>
+                    <option value="" disabled @selected($pickedNationality === 'TH' || blank($pickedNationality))>{{ __('เลือกสัญชาติ') }}</option>
+                    @include('partials.nationality-options', ['picked' => $pickedNationality])
+                </select>
+                <p class="hint">{{ __('ไม่ต้องมีเลขบัตรประชาชนไทย ใช้ชื่อและเลขพาสปอร์ตทำประกันการเดินทางแทน') }}</p>
+            </div>
+
             <div class="section-label">{{ __('ข้อมูลติดต่อ') }}</div>
 
             <label class="field" for="name">{{ __('ชื่อ-นามสกุล') }} <span class="req">*</span></label>
             <input type="text" id="name" name="name" required autocomplete="name"
-                   @if (($passenger->nationality ?: 'TH') === 'TH') placeholder="{{ __('ชื่อจริง นามสกุล ภาษาไทย') }}" @endif
+                   placeholder="{{ $isForeign ? __('ชื่อจริง นามสกุล ตามพาสปอร์ต') : __('ชื่อจริง นามสกุล ภาษาไทย') }}"
+                   data-placeholder-th="{{ __('ชื่อจริง นามสกุล ภาษาไทย') }}"
+                   data-placeholder-foreign="{{ __('ชื่อจริง นามสกุล ตามพาสปอร์ต') }}"
                    value="{{ old('name', $passenger->name) }}">
-            @if (($passenger->nationality ?: 'TH') === 'TH')
+            <div data-nat-show="th" @if ($isForeign) hidden @endif>
                 <p class="hint">{{ __('กรอกเป็นภาษาไทยตามบัตรประชาชน ใช้ส่งทำประกันการเดินทาง') }}</p>
-            @endif
+            </div>
 
             <div class="row">
                 <div>
@@ -58,12 +83,14 @@
             <input type="email" id="email" name="email" autocomplete="email"
                    value="{{ old('email', $passenger->email) }}">
 
-            @php($offersBorderPass = $trip?->offersBorderPass() && ($passenger->nationality ?: 'TH') === 'TH')
+            {{-- Border Pass ออกจากบัตรประชาชนไทย — คำถามนี้ห่อด้วยกล่องของคนไทย --}}
+            @php($offersBorderPass = (bool) $trip?->offersBorderPass())
             @if ($trip?->collectsPassport())
                 {{-- ทริปต่างประเทศ: ข้อมูลชุดนี้เอาไปออกตั๋วเครื่องบินตรง ๆ --}}
                 <div class="section-label">{{ __('เอกสารเดินทาง') }}</div>
 
                 @if ($offersBorderPass)
+                    <div data-nat-show="th" @if ($isForeign) hidden @endif>
                     @php($docChoice = old('travel_document', $passenger->travel_document))
                     <p class="hint" style="margin-top:0">{{ __('ทริปนี้ใช้พาสปอร์ต หรือ Border Pass ก็ได้ คุณมีพาสปอร์ตไหม') }}</p>
                     <label class="check">
@@ -86,6 +113,7 @@
                             'hasFront' => $idFiles[\App\Support\TripDocumentRequirements::BORDER_PASS_FRONT] ?? false,
                             'hasBack' => $idFiles[\App\Support\TripDocumentRequirements::BORDER_PASS_BACK] ?? false,
                         ])
+                    </div>
                     </div>
                 @endif
 
@@ -114,9 +142,26 @@
 
             <div class="section-label">{{ __('ข้อมูลสำหรับประกันการเดินทาง') }}</div>
 
-            <label class="field" for="id_card">{{ __('เลขบัตรประชาชน') }}</label>
-            <input type="text" id="id_card" name="id_card" inputmode="numeric" maxlength="20"
-                   value="{{ old('id_card', $passenger->id_card) }}">
+            <div data-nat-show="th" @if ($isForeign) hidden @endif>
+                <label class="field" for="id_card">{{ __('เลขบัตรประชาชน') }}</label>
+                <input type="text" id="id_card" name="id_card" inputmode="numeric" maxlength="20"
+                       value="{{ old('id_card', $passenger->id_card) }}" @disabled($isForeign)>
+            </div>
+
+            @if ($trip && ! $trip->isInternational())
+                {{-- ทริปในประเทศ: ชาวต่างชาติทำประกันด้วยชื่อและเลขพาสปอร์ตแทนบัตรประชาชน --}}
+                <div data-nat-show="foreign" @if (! $isForeign) hidden @endif>
+                    <label class="field" for="name_en">{{ __('ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต)') }} <span class="req">*</span></label>
+                    <input type="text" id="name_en" name="name_en" required maxlength="255"
+                           placeholder="JOHN SMITH" style="text-transform: uppercase"
+                           value="{{ old('name_en', $passenger->name_en) }}" @disabled(! $isForeign)>
+
+                    <label class="field" for="passport_no">{{ __('เลขที่พาสปอร์ต') }} <span class="req">*</span></label>
+                    <input type="text" id="passport_no" name="passport_no" required maxlength="20"
+                           placeholder="AA1234567" style="text-transform: uppercase"
+                           value="{{ old('passport_no', $passenger->passport_no) }}" @disabled(! $isForeign)>
+                </div>
+            @endif
 
             <div class="row">
                 <div>
@@ -181,6 +226,7 @@
             </p>
         </form>
         @include('partials.travel-document-toggle')
+        @include('partials.nationality-toggle')
     </div>
 </div>
 @endsection

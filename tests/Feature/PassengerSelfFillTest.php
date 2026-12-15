@@ -309,9 +309,12 @@ class PassengerSelfFillTest extends TestCase
             'self_fill_expires_at' => now()->addDays(14),
         ])->save();
 
+        // ไม่มีส่วน "เอกสารเดินทาง" — ช่องพาสปอร์ตที่มีอยู่เป็นของชาวต่างชาติ (ใช้ทำประกัน)
+        // ซ่อนไว้จนกว่าจะเลือกว่าเป็นชาวต่างชาติ (ดู IntakeForeignTravellerTest)
         $this->get('/p/domestic-token')
             ->assertOk()
-            ->assertDontSee('เลขที่พาสปอร์ต');
+            ->assertDontSee('เอกสารเดินทาง')
+            ->assertSee('<div data-nat-show="foreign"  hidden >', false);
 
         $this->post('/p/domestic-token', $this->validForm())
             ->assertRedirect(route('public.passenger-fill.done'));

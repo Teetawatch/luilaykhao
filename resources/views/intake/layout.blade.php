@@ -53,26 +53,32 @@
             --forest-mid: #1A3A2E;
             --canopy: #047857;
             --canopy-dark: #065F46;
-            --leaf: #10B981;
+            --leaf: #34D399;
             --ink: #0D2B1E;
             --body: #2C4A3A;
             --muted: #6B8F7A;
             --line: #E4EBE6;
-            --line-mid: #CDDAD2;
-            --tint: #F1F7F3;
-            --tint-line: #D7E7DE;
-            --bg: #F3F6F3;
+            --line-mid: #D3DFD8;
+            --field: #F7FAF8;
+            --tint: #EEF7F2;
+            --tint-line: #CFE6DA;
+            --bg: #F2F5F3;
             --amber: #8A5A00;
-            --amber-bg: #FFF9EC;
+            --amber-bg: #FFF8E8;
             --amber-line: #F1DCAB;
-            --danger: #A32318;
-            --danger-bg: #FDF4F3;
-            --danger-line: #F2C8C3;
+            --danger: #B42318;
+            --danger-bg: #FEF3F2;
+            --danger-line: #F6C9C4;
+            --ring: rgba(4, 120, 87, .14);
+            --radius: 14px;
+            --shadow-sm: 0 1px 2px rgba(13, 43, 30, .05);
+            --shadow-lg: 0 18px 44px -18px rgba(13, 43, 30, .28);
         }
 
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        [hidden] { display: none !important; }
 
-        html { -webkit-text-size-adjust: 100%; }
+        html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 24px; }
 
         body {
             font-family: 'DB Heavent', 'Anuphan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -83,57 +89,86 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* แถบสีเข้มด้านบน — ทำให้การ์ดขาวลอยอยู่บนพื้นแบรนด์ แทนการใช้เงา */
+        /* พื้นหลังแบรนด์ด้านบน — โค้งนุ่ม ๆ มีแสงจาง ๆ ให้การ์ดขาวลอยขึ้นมา */
         body::before {
             content: '';
-            position: fixed;
+            position: absolute;
             top: 0; left: 0; right: 0;
-            height: 300px;
-            background: linear-gradient(160deg, #0D2B1E 0%, #16382A 55%, #24523C 100%);
+            height: 340px;
+            background:
+                radial-gradient(120% 80% at 85% -10%, rgba(52, 211, 153, .28) 0%, transparent 55%),
+                radial-gradient(90% 70% at 0% 0%, rgba(4, 120, 87, .35) 0%, transparent 60%),
+                linear-gradient(165deg, #0B261A 0%, #123726 55%, #1C4A35 100%);
+            border-radius: 0 0 36px 36px;
             z-index: -1;
         }
 
         .shell {
-            max-width: 560px;
+            max-width: 580px;
             margin: 0 auto;
-            padding: 18px 16px calc(40px + env(safe-area-inset-bottom));
+            padding: 16px 14px calc(40px + env(safe-area-inset-bottom));
         }
+        body.has-dock .shell { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
 
         /* ── หัวกระดาษ ─────────────────────────────────────────────── */
-        .masthead { display: flex; align-items: center; gap: 10px; padding: 4px 2px 16px; color: #fff; }
-        .masthead img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.12); }
-        .masthead .name { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+        .masthead { display: flex; align-items: center; gap: 10px; padding: 4px 4px 16px; color: #fff; }
+        .masthead img { width: 36px; height: 36px; border-radius: 11px; object-fit: cover; background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+        .masthead .name { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
         .masthead .tag {
-            margin-left: auto; font-size: 14px; color: rgba(255,255,255,.72);
+            margin-left: auto; font-size: 13.5px; color: rgba(255,255,255,.85);
             display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 11px; border-radius: 999px;
+            background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
         }
+        .masthead .tag .ic { width: 15px; height: 15px; }
 
         /* ── การ์ดหลัก ─────────────────────────────────────────────── */
-        .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+        .card {
+            background: #fff; border: 1px solid rgba(13,43,30,.06); border-radius: 24px; overflow: hidden;
+            box-shadow: var(--shadow-lg);
+        }
 
-        .hero { position: relative; background: var(--forest); color: #fff; padding: 24px 22px 26px; overflow: hidden; }
-        .hero-media { position: absolute; inset: 0; background-size: cover; background-position: center; }
+        .hero { position: relative; background: var(--forest); color: #fff; padding: 26px 22px 24px; overflow: hidden; }
+        .hero--media { padding-top: 120px; }
+        .hero-media { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.02); }
         .hero-media::after {
             content: '';
             position: absolute; inset: 0;
-            background: linear-gradient(180deg, rgba(13,43,30,.72) 0%, rgba(13,43,30,.94) 100%);
+            background: linear-gradient(180deg, rgba(11,38,26,.15) 0%, rgba(11,38,26,.62) 45%, rgba(11,38,26,.96) 100%);
         }
         .hero-inner { position: relative; }
         .hero .eyebrow {
-            font-size: 14px; font-weight: 500; color: var(--leaf); letter-spacing: .5px;
+            font-size: 13.5px; font-weight: 700; color: #D1FAE5; letter-spacing: .4px;
             display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 11px; border-radius: 999px;
+            background: rgba(16,185,129,.22); border: 1px solid rgba(110,231,183,.35);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         }
-        .hero h1 { font-size: 27px; font-weight: 700; line-height: 1.25; margin-top: 6px; }
-        .hero .sub { margin-top: 8px; font-size: 16px; color: rgba(255,255,255,.8); line-height: 1.55; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+        .hero .eyebrow .ic { width: 15px; height: 15px; }
+        .hero h1 { font-size: 30px; font-weight: 700; line-height: 1.18; margin-top: 10px; letter-spacing: .1px; text-wrap: balance; }
+        .hero .sub { margin-top: 8px; font-size: 16.5px; color: rgba(255,255,255,.84); line-height: 1.5; text-wrap: pretty; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         .chip {
             display: inline-flex; align-items: center; gap: 6px;
             font-size: 14.5px; padding: 6px 12px; border-radius: 999px;
-            background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff;
+            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         }
-        .chip .ic { opacity: .85; }
+        .chip .ic { opacity: .9; width: 16px; height: 16px; }
 
-        .card-body { padding: 22px; }
+        /* แถบความมั่นใจใต้หัวการ์ด — ตอบสามคำถามแรกก่อนลูกค้าจะลังเล */
+        .trust {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            border-bottom: 1px solid var(--line); background: #FBFDFC;
+        }
+        .trust span {
+            display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center;
+            padding: 11px 6px; font-size: 13.5px; color: var(--body); line-height: 1.3;
+        }
+        .trust span + span { border-left: 1px solid var(--line); }
+        .trust .ic { width: 19px; height: 19px; color: var(--canopy); }
+
+        .card-body { padding: 22px 20px 24px; counter-reset: step; }
 
         /* ── พื้นฐานตัวอักษร ────────────────────────────────────────── */
         .lead { font-size: 16.5px; color: var(--body); line-height: 1.65; margin-bottom: 18px; }
@@ -143,7 +178,7 @@
         /* ── กล่องข้อความ ──────────────────────────────────────────── */
         .callout {
             display: flex; gap: 11px; align-items: flex-start;
-            border: 1px solid; border-radius: 14px; padding: 13px 14px;
+            border: 1px solid; border-radius: var(--radius); padding: 13px 14px;
             font-size: 15.5px; line-height: 1.55; margin-bottom: 16px;
         }
         .callout strong { display: block; font-weight: 700; margin-bottom: 1px; }
@@ -153,34 +188,45 @@
         .callout--ok { background: var(--tint); border-color: var(--tint-line); color: var(--canopy-dark); }
         .callout--error { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger); }
 
-        /* ── หัวข้อย่อยแบบมีลำดับ ──────────────────────────────────── */
-        .step { display: flex; align-items: center; gap: 10px; margin: 26px 0 14px; }
+        /* ── หัวข้อแต่ละส่วน (มีเลขลำดับอัตโนมัติ) ───────────────────── */
+        .step { display: flex; align-items: center; gap: 12px; margin: 32px 0 14px; counter-increment: step; }
         .step:first-child { margin-top: 4px; }
         .step .n {
-            flex: 0 0 26px; height: 26px; border-radius: 9px;
-            background: var(--tint); border: 1px solid var(--tint-line); color: var(--canopy-dark);
+            flex: 0 0 38px; height: 38px; border-radius: 12px;
+            background: linear-gradient(145deg, #E3F4EA 0%, #F4FBF7 100%);
+            border: 1px solid var(--tint-line); color: var(--canopy-dark);
             font-size: 15px; font-weight: 700; display: grid; place-items: center;
         }
-        .step .n .ic { width: 16px; height: 16px; }
-        .step h2 { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.3; }
-        .step .rule { flex: 1; height: 1px; background: var(--line); }
-        .step-note { font-size: 14.5px; color: var(--muted); line-height: 1.55; margin: -6px 0 14px; }
+        .step .n .ic { width: 19px; height: 19px; }
+        .step h2 { font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+        .step h2::before {
+            content: counter(step, decimal-leading-zero);
+            display: block; font-size: 12px; letter-spacing: .14em; color: var(--canopy);
+            font-weight: 700; margin-bottom: 1px;
+        }
+        .step .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line) 0%, transparent 100%); }
+        .step .step-state {
+            flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--muted);
+            padding: 3px 9px; border-radius: 999px; background: var(--field); border: 1px solid var(--line);
+        }
+        .step .step-state--done { color: var(--canopy-dark); background: var(--tint); border-color: var(--tint-line); }
+        .step-note { font-size: 14.5px; color: var(--muted); line-height: 1.55; margin: -4px 0 14px; }
         .step-note strong { color: var(--ink); font-weight: 700; }
 
         /* ── รอบเดินทางที่กำลังกรอกอยู่ ─────────────────────────────── */
         .round {
             display: flex; gap: 12px; align-items: flex-start;
-            border: 1px solid var(--tint-line); background: var(--tint);
-            border-radius: 14px; padding: 13px 14px; margin-bottom: 16px;
+            border: 1px solid var(--tint-line); background: linear-gradient(160deg, #F3FAF6 0%, #FFFFFF 100%);
+            border-radius: 16px; padding: 14px; margin-bottom: 16px;
         }
         .round-ic {
-            flex: 0 0 34px; height: 34px; border-radius: 11px;
-            background: #fff; border: 1px solid var(--tint-line); color: var(--canopy-dark);
+            flex: 0 0 40px; height: 40px; border-radius: 12px;
+            background: var(--canopy); color: #fff;
             display: grid; place-items: center;
         }
-        .round-text { display: flex; flex-direction: column; gap: 2px; }
-        .round-label { font-size: 13.5px; color: var(--canopy-dark); }
-        .round-text strong { font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+        .round-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .round-label { font-size: 13px; color: var(--canopy-dark); font-weight: 700; letter-spacing: .2px; }
+        .round-text strong { font-size: 18.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
         .round-meta { font-size: 14.5px; color: var(--body); line-height: 1.5; }
         /* วัน-เวลาที่รถออกจริงเมื่อไม่ตรงกับวันแรกของทริป — ต้องอ่านสะดุดตา
            กว่าบรรทัดรายละเอียดอื่น เพราะเป็นวันที่ลูกค้าต้องมาถึงจุดนัดหมายจริง */
@@ -194,7 +240,7 @@
         .round-early .ic { width: 16px; height: 16px; margin-top: 3px; flex: 0 0 16px; }
 
         .round--closed { border-color: var(--amber-line); background: var(--amber-bg); }
-        .round--closed .round-ic { border-color: var(--amber-line); color: var(--amber); }
+        .round--closed .round-ic { background: var(--amber); }
         .round--closed .round-label { color: var(--amber); }
         .round-flag {
             align-self: flex-start; margin-top: 5px;
@@ -208,11 +254,11 @@
         .pickup input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
         .pickup-card {
             display: flex; align-items: center; gap: 12px;
-            border: 1px solid var(--line-mid); border-radius: 14px; background: #fff;
-            padding: 10px; transition: border-color .15s ease, background-color .15s ease;
+            border: 1.5px solid var(--line-mid); border-radius: 16px; background: #fff;
+            padding: 10px; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
         }
         .pickup-photo {
-            width: 74px; height: 74px; flex: 0 0 74px; border-radius: 11px;
+            width: 76px; height: 76px; flex: 0 0 76px; border-radius: 12px;
             object-fit: cover; background: var(--tint);
         }
         .pickup-photo--blank {
@@ -227,45 +273,77 @@
         .pickup-price { font-size: 14.5px; font-weight: 700; color: var(--canopy-dark); margin-top: 2px; }
         .pickup-tick {
             flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%;
-            border: 1px solid var(--line-mid); color: transparent;
+            border: 1.5px solid var(--line-mid); color: transparent;
             display: grid; place-items: center;
         }
         .pickup-tick .ic { width: 14px; height: 14px; }
-        .pickup input:checked + .pickup-card { border-color: var(--canopy); background: var(--tint); }
+        .pickup input:checked + .pickup-card { border-color: var(--canopy); background: var(--tint); box-shadow: 0 0 0 4px var(--ring); }
         .pickup input:checked + .pickup-card .pickup-tick {
             background: var(--canopy); border-color: var(--canopy); color: #fff;
         }
-        .pickup input:focus-visible + .pickup-card { outline: 2px solid rgba(45,122,79,.35); outline-offset: 1px; }
+        .pickup input:focus-visible + .pickup-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
 
         /* ── ฟิลด์ ─────────────────────────────────────────────────── */
-        .f { margin-bottom: 15px; }
+        .f { margin-bottom: 16px; position: relative; }
         .f:last-child { margin-bottom: 0; }
-        label.field { display: block; font-size: 15px; font-weight: 500; color: var(--body); margin-bottom: 6px; }
+        label.field, span.field { display: block; font-size: 15.5px; font-weight: 700; color: var(--ink); margin-bottom: 7px; }
         .req { color: #C0392B; font-weight: 700; }
         .opt { color: var(--muted); font-weight: 400; font-size: 14px; }
 
         input[type=text], input[type=tel], input[type=email], input[type=date],
         input[type=number], select, textarea {
-            width: 100%; border: 1px solid var(--line-mid); border-radius: 12px;
-            padding: 12px 13px; font-family: inherit; font-size: 16px; font-weight: 400;
-            background: #fff; color: var(--ink); line-height: 1.4;
+            width: 100%; border: 1.5px solid var(--line-mid); border-radius: var(--radius);
+            padding: 12px 14px; font-family: inherit; font-size: 17px; font-weight: 400;
+            background: var(--field); color: var(--ink); line-height: 1.4; min-height: 52px;
             -webkit-appearance: none; appearance: none;
-            transition: border-color .15s ease, background-color .15s ease;
+            transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
         }
-        input::placeholder, textarea::placeholder { color: #A9BDB1; }
+        input::placeholder, textarea::placeholder { color: #9DB3A6; }
+        input:hover, select:hover, textarea:hover { border-color: #BCCFC3; }
         input:focus, select:focus, textarea:focus {
-            border-color: var(--canopy); outline: 2px solid rgba(45,122,79,.28); outline-offset: 1px;
+            border-color: var(--canopy); background: #fff; outline: none; box-shadow: 0 0 0 4px var(--ring);
         }
-        input[type=date] { min-height: 46px; }
-        textarea { min-height: 82px; resize: vertical; line-height: 1.55; }
+        input:disabled, select:disabled, textarea:disabled { opacity: .55; }
+        textarea { min-height: 88px; resize: vertical; line-height: 1.55; }
         select {
-            padding-right: 40px; cursor: pointer;
+            padding-right: 42px; cursor: pointer;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232C4A3A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-            background-repeat: no-repeat; background-position: right 13px center; background-size: 17px;
+            background-repeat: no-repeat; background-position: right 14px center; background-size: 17px;
         }
+        /* ช่องที่กรอกถูกแล้ว — ติ๊กเขียวเล็ก ๆ ท้ายช่อง ให้รู้ว่าไม่ต้องกลับมาดูอีก */
+        .f.is-ok > input[type=text], .f.is-ok > input[type=tel], .f.is-ok > input[type=email] {
+            padding-right: 42px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23047857' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 14px center; background-size: 18px;
+        }
+        .f.has-error input, .f.has-error select, .f.has-error textarea { border-color: #E5867C; background-color: #FFFBFA; }
+        .f.has-error input:focus, .f.has-error select:focus, .f.has-error textarea:focus { box-shadow: 0 0 0 4px rgba(180,35,24,.12); }
+        .f.has-error .pill span, .f.has-error .seat-vehicle, .f.has-error .pickup-card { border-color: #E5867C; }
+        .field-msg {
+            display: flex; gap: 6px; align-items: flex-start;
+            font-size: 14px; line-height: 1.45; margin-top: 7px; font-weight: 500;
+        }
+        .field-msg::before {
+            content: ''; flex: 0 0 15px; height: 15px; margin-top: 2px; border-radius: 50%;
+            background: currentColor;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z'/%3E%3C/svg%3E") center / contain no-repeat;
+                    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        .field-msg--error { color: var(--danger); }
+        .field-msg--warn { color: var(--amber); }
+        .field-msg--info { color: var(--canopy-dark); font-weight: 400; }
+        .field-msg--info::before { display: none; }
+        .field-msg button {
+            border: none; background: none; font: inherit; color: var(--canopy-dark);
+            font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;
+        }
+        .f.flash { animation: flash 1.4s ease; border-radius: var(--radius); }
+        @keyframes flash { 0%, 60% { box-shadow: 0 0 0 6px rgba(245, 158, 11, .28); } 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
+
         .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .grid2 > .f { margin-bottom: 16px; }
         .grid2--tight { grid-template-columns: 118px 1fr; }
-        @media (max-width: 359px) { .grid2, .grid2--tight { grid-template-columns: 1fr; } }
+        @media (max-width: 379px) { .grid2, .grid2--tight { grid-template-columns: 1fr; gap: 0; } }
         .hint { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
 
         /* ── ตัวเลือกแบบปุ่ม — แตะง่ายกว่า dropdown บนมือถือ ─────────── */
@@ -273,16 +351,29 @@
         .pill { position: relative; display: block; }
         .pill input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
         .pill span {
-            display: block; padding: 10px 15px; border-radius: 11px;
-            border: 1px solid var(--line-mid); background: #fff;
-            font-size: 15.5px; color: var(--body); user-select: none;
-            transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+            display: flex; align-items: center; gap: 7px; min-height: 46px;
+            padding: 10px 16px; border-radius: 13px;
+            border: 1.5px solid var(--line-mid); background: #fff;
+            font-size: 16px; color: var(--body); user-select: none;
+            transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
+        }
+        .pill span::before {
+            content: ''; flex: 0 0 16px; height: 16px; border-radius: 50%;
+            border: 1.5px solid #B9CCC1; background: #fff;
+            transition: border-color .15s ease, background-color .15s ease;
         }
         .pill input:checked + span {
             border-color: var(--canopy); background: var(--tint);
-            color: var(--canopy-dark); font-weight: 700;
+            color: var(--canopy-dark); font-weight: 700; box-shadow: 0 0 0 3px var(--ring);
         }
-        .pill input:focus-visible + span { outline: 2px solid rgba(45,122,79,.35); outline-offset: 1px; }
+        .pill input:checked + span::before {
+            border-color: var(--canopy); background: var(--canopy);
+            box-shadow: inset 0 0 0 3px #fff;
+        }
+        .pill input:focus-visible + span { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
+        /* สองตัวเลือกที่สำคัญเท่ากัน (สัญชาติ) — แบ่งครึ่งเต็มแถว */
+        .pills--split { display: grid; grid-template-columns: 1fr 1fr; }
+        .pills--split .pill span { justify-content: flex-start; height: 100%; }
 
         /* ── ตัวเลือกใหญ่แบบการ์ด — ใช้กับคำถามที่คำตอบเปลี่ยนราคา ──── */
         .choices { display: grid; gap: 10px; }
@@ -290,29 +381,29 @@
         .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
         .choice-card {
             display: flex; flex-direction: column; gap: 3px;
-            padding: 14px 16px; border-radius: 13px;
-            border: 1px solid var(--line-mid); background: #fff;
-            transition: border-color .15s ease, background-color .15s ease;
+            padding: 14px 16px; border-radius: 15px;
+            border: 1.5px solid var(--line-mid); background: #fff;
+            transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
         }
-        .choice-card strong { font-size: 16px; color: var(--ink); font-weight: 700; }
+        .choice-card strong { font-size: 16.5px; color: var(--ink); font-weight: 700; }
         .choice-note { font-size: 14px; color: var(--muted); line-height: 1.5; }
         .choice input:checked + .choice-card {
-            border-color: var(--canopy); background: var(--tint);
+            border-color: var(--canopy); background: var(--tint); box-shadow: 0 0 0 4px var(--ring);
         }
         .choice input:checked + .choice-card strong { color: var(--canopy-dark); }
-        .choice input:focus-visible + .choice-card { outline: 2px solid rgba(45,122,79,.35); outline-offset: 1px; }
+        .choice input:focus-visible + .choice-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
 
         /* ── ปุ่ม "ไม่มี" ข้างช่องที่บังคับกรอกแต่มักไม่มีจริง ────────── */
-        .field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
         .field-row label.field { margin-bottom: 0; }
         .none-btn {
-            flex: 0 0 auto; border: 1px solid var(--line-mid); background: #fff;
-            border-radius: 999px; padding: 6px 14px; font-family: inherit;
+            flex: 0 0 auto; border: 1.5px solid var(--line-mid); background: #fff;
+            border-radius: 999px; padding: 5px 14px; font-family: inherit;
             font-size: 14.5px; font-weight: 700; color: var(--body); cursor: pointer;
             transition: border-color .15s ease, background-color .15s ease, color .15s ease;
         }
         .none-btn:hover { border-color: var(--canopy); color: var(--canopy-dark); }
-        .none-btn[aria-pressed="true"] { border-color: var(--canopy); background: var(--tint); color: var(--canopy-dark); }
+        .none-btn[aria-pressed="true"] { border-color: var(--canopy); background: var(--canopy); color: #fff; }
 
         /* ── ผังที่นั่ง ─────────────────────────────────────────────── */
         .seat-legend {
@@ -325,7 +416,10 @@
         .seat-dot--taken { background: #E7ECE9; border-color: var(--line-mid); }
         .seat-legend .seat-left { margin-left: auto; color: var(--canopy-dark); font-weight: 700; }
 
-        .seat-vehicle { border: 1px solid var(--line-mid); border-radius: 18px; background: #fff; padding: 10px; }
+        .seat-vehicle {
+            border: 1.5px solid var(--line-mid); border-radius: 26px 26px 18px 18px; background: #FBFDFC; padding: 12px;
+            box-shadow: inset 0 2px 0 rgba(255,255,255,.8);
+        }
         .seat-front {
             display: flex; align-items: center; justify-content: space-between;
             font-size: 13.5px; color: var(--muted); padding: 2px 4px 10px;
@@ -343,19 +437,20 @@
         .seat input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
         .seat-card {
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-            min-height: 52px; padding: 6px 3px; border-radius: 11px;
-            border: 1px solid var(--line-mid); background: #fff;
-            transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+            min-height: 54px; padding: 6px 3px; border-radius: 12px 12px 9px 9px;
+            border: 1.5px solid var(--line-mid); background: #fff;
+            transition: border-color .15s ease, background-color .15s ease, color .15s ease, transform .1s ease;
         }
+        .seat input:active + .seat-card { transform: scale(.96); }
         .seat-card strong { font-size: 15px; font-weight: 700; color: var(--body); }
         .seat-card small {
             font-size: 10.5px; line-height: 1.25; color: var(--muted); text-align: center;
             max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
-        .seat input:checked + .seat-card { border-color: var(--canopy); background: var(--canopy); }
+        .seat input:checked + .seat-card { border-color: var(--canopy); background: var(--canopy); box-shadow: 0 6px 14px -6px rgba(4,120,87,.6); }
         .seat input:checked + .seat-card strong,
         .seat input:checked + .seat-card small { color: #fff; }
-        .seat input:focus-visible + .seat-card { outline: 2px solid rgba(45,122,79,.35); outline-offset: 1px; }
+        .seat input:focus-visible + .seat-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
         .seat--taken .seat-card { background: #EEF2EF; border-color: var(--line); }
         .seat--taken .seat-card strong { color: #9FB3A7; text-decoration: line-through; }
         .seat--taken input { cursor: not-allowed; }
@@ -364,12 +459,12 @@
         .rentals { display: grid; gap: 10px; margin-bottom: 12px; }
         .rental {
             display: flex; align-items: center; gap: 12px;
-            border: 1px solid var(--line-mid); border-radius: 14px; background: #fff; padding: 10px;
+            border: 1.5px solid var(--line-mid); border-radius: 16px; background: #fff; padding: 10px;
             transition: border-color .15s ease, background-color .15s ease;
         }
         .rental--on { border-color: var(--canopy); background: var(--tint); }
         .rental-photo {
-            flex: 0 0 56px; width: 56px; height: 56px; border-radius: 11px;
+            flex: 0 0 58px; width: 58px; height: 58px; border-radius: 12px;
             object-fit: cover; background: var(--tint);
         }
         .rental-photo--blank { display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
@@ -381,7 +476,7 @@
         .rental-price { font-size: 14.5px; font-weight: 700; color: var(--canopy-dark); margin-top: 2px; }
         .rental-sum {
             display: flex; align-items: baseline; justify-content: space-between;
-            border: 1px solid var(--tint-line); background: var(--tint); border-radius: 12px;
+            border: 1px solid var(--tint-line); background: var(--tint); border-radius: 13px;
             padding: 11px 14px; margin-bottom: 12px; font-size: 15.5px; color: var(--canopy-dark);
         }
         .rental-sum strong { font-size: 18px; font-weight: 700; color: var(--ink); }
@@ -390,10 +485,10 @@
         .stepper { display: flex; align-items: center; gap: 12px; }
         .stepper-box {
             display: inline-flex; align-items: center;
-            border: 1px solid var(--line-mid); border-radius: 12px; background: #fff; overflow: hidden;
+            border: 1.5px solid var(--line-mid); border-radius: 14px; background: #fff; overflow: hidden;
         }
         .stepper-box button {
-            width: 48px; height: 48px; border: none; background: #fff; color: var(--canopy-dark);
+            width: 50px; height: 50px; border: none; background: #fff; color: var(--canopy-dark);
             display: grid; place-items: center; cursor: pointer; font-family: inherit;
             transition: background-color .15s ease;
         }
@@ -401,14 +496,14 @@
         .stepper-box button:disabled { color: #C3D3CA; cursor: default; background: #fff; }
         .stepper-box button .ic { width: 20px; height: 20px; }
         .stepper-box input {
-            width: 62px; text-align: center; border: none;
+            width: 64px; min-height: 0; text-align: center; border: none; background: #fff;
             border-left: 1px solid var(--line); border-right: 1px solid var(--line);
-            border-radius: 0; font-size: 17px; font-weight: 700; padding: 13px 0;
+            border-radius: 0; font-size: 19px; font-weight: 700; padding: 12px 0;
             -moz-appearance: textfield;
         }
+        .stepper-box input:focus { box-shadow: none; }
         .stepper-box input::-webkit-outer-spin-button,
         .stepper-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .stepper-box input:focus { outline-offset: -2px; }
         .stepper .unit { font-size: 16px; color: var(--muted); }
         /* แถวอุปกรณ์เช่ามีรูป+ชื่อ+ราคาอยู่แล้ว ตัวนับจึงต้องเล็กลงให้พอในจอมือถือ */
         .stepper-box--sm { flex: 0 0 auto; }
@@ -419,48 +514,95 @@
         /* ── ช่องติ๊ก ───────────────────────────────────────────────── */
         .check {
             display: flex; gap: 11px; align-items: flex-start;
-            border: 1px solid var(--line-mid); border-radius: 12px; padding: 13px 14px;
+            border: 1.5px solid var(--line-mid); border-radius: var(--radius); padding: 13px 14px;
             font-size: 15.5px; color: var(--body); line-height: 1.5; cursor: pointer;
             transition: border-color .15s ease, background-color .15s ease;
         }
         .check input {
-            width: 20px; height: 20px; flex: 0 0 20px; margin: 1px 0 0;
+            width: 21px; height: 21px; flex: 0 0 21px; margin: 1px 0 0;
             accent-color: var(--canopy); cursor: pointer;
         }
         .check:has(input:checked) { border-color: var(--canopy); background: var(--tint); }
-        .check--consent { background: var(--tint); border-color: var(--tint-line); }
+        .check--consent { background: #FBFDFC; border-color: var(--line-mid); }
 
         /* ── ปุ่ม ───────────────────────────────────────────────────── */
         .btn {
             display: flex; align-items: center; justify-content: center; gap: 8px;
-            width: 100%; border: none; border-radius: 14px; padding: 15px;
-            background: var(--canopy); color: #fff; font-family: inherit;
-            font-size: 17.5px; font-weight: 700; cursor: pointer; text-decoration: none;
-            transition: background-color .15s ease;
+            width: 100%; border: none; border-radius: 15px; padding: 16px;
+            background: linear-gradient(180deg, #059669 0%, #047857 100%); color: #fff; font-family: inherit;
+            font-size: 18px; font-weight: 700; cursor: pointer; text-decoration: none;
+            box-shadow: 0 10px 22px -10px rgba(4,120,87,.75), inset 0 1px 0 rgba(255,255,255,.18);
+            transition: filter .15s ease, transform .1s ease, box-shadow .15s ease;
         }
-        .btn:hover { background: var(--canopy-dark); }
+        .btn:hover { filter: brightness(1.05); }
         .btn:active { transform: translateY(1px); }
-        .btn[disabled] { background: #A2C4B0; cursor: default; }
-        .btn .ic { width: 19px; height: 19px; }
-        .btn--ghost { background: #fff; color: var(--canopy-dark); border: 1px solid var(--canopy); }
-        .btn--ghost:hover { background: var(--tint); }
-        .form-actions { margin-top: 20px; }
+        .btn[disabled] { background: #A2C4B0; box-shadow: none; cursor: default; }
+        .btn .ic { width: 20px; height: 20px; }
+        .btn--ghost { background: #fff; color: var(--canopy-dark); border: 1.5px solid var(--canopy); box-shadow: none; }
+        .btn--ghost:hover { background: var(--tint); filter: none; }
+        .btn--line { background: #06C755; box-shadow: 0 10px 22px -12px rgba(6,199,85,.8); }
+        .form-actions { margin-top: 24px; }
+
+        /* ── ความคืบหน้าของฟอร์ม (สร้างโดยสคริปต์) ───────────────────── */
+        .meter { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; background: transparent; }
+        .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #10B981, #34D399); transition: width .35s ease; }
+        .dock {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+            padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+            background: rgba(255,255,255,.92); border-top: 1px solid var(--line);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transform: translateY(0); transition: transform .25s ease, opacity .25s ease;
+        }
+        .dock.is-away { transform: translateY(110%); opacity: 0; pointer-events: none; }
+        .dock-inner { max-width: 552px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+        .dock-ring { flex: 0 0 44px; width: 44px; height: 44px; position: relative; }
+        .dock-ring svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+        .dock-ring circle { fill: none; stroke-width: 4; }
+        .dock-ring .track { stroke: #E3ECE6; }
+        .dock-ring .bar { stroke: var(--canopy); stroke-linecap: round; transition: stroke-dashoffset .35s ease; }
+        .dock-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; color: var(--ink); }
+        .dock-text { flex: 1; min-width: 0; line-height: 1.3; }
+        .dock-text strong { display: block; font-size: 15.5px; color: var(--ink); }
+        .dock-text span { display: block; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dock .btn { width: auto; flex: 0 0 auto; padding: 12px 18px; font-size: 16px; border-radius: 13px; }
+
+        .toast {
+            position: fixed; left: 50%; top: 14px; z-index: 40; transform: translate(-50%, -140%);
+            display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px);
+            background: var(--forest); color: #fff; border-radius: 999px; padding: 9px 9px 9px 16px;
+            font-size: 14.5px; box-shadow: var(--shadow-lg); transition: transform .3s ease;
+        }
+        .toast.is-on { transform: translate(-50%, 0); }
+        .toast button {
+            border: none; border-radius: 999px; padding: 5px 12px; font: inherit; font-weight: 700;
+            background: rgba(255,255,255,.14); color: #fff; cursor: pointer;
+        }
 
         /* ── ท้ายหน้า ───────────────────────────────────────────────── */
         .privacy {
-            display: flex; gap: 9px; align-items: flex-start;
-            margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line);
+            display: flex; gap: 10px; align-items: flex-start;
+            margin-top: 20px; padding: 14px; border-radius: var(--radius);
+            background: var(--field); border: 1px solid var(--line);
             font-size: 14px; color: var(--muted); line-height: 1.6;
         }
-        .privacy .ic { width: 17px; height: 17px; margin-top: 2px; }
+        .privacy .ic { width: 18px; height: 18px; margin-top: 2px; color: var(--canopy); }
         .site-foot {
             text-align: center; margin-top: 18px;
             font-size: 14px; color: var(--muted); line-height: 1.6;
         }
         .site-foot a { color: var(--canopy-dark); text-decoration: none; font-weight: 500; }
 
+        @media (min-width: 640px) {
+            .shell { padding-top: 28px; }
+            .card-body { padding: 28px 30px 30px; }
+            .hero { padding: 30px 30px 28px; }
+            .hero--media { padding-top: 150px; }
+            .hero h1 { font-size: 34px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
-            * { transition: none !important; }
+            *, *::before, *::after { transition: none !important; animation: none !important; }
+            html { scroll-behavior: auto; }
         }
     </style>
     @stack('styles')
@@ -471,11 +613,11 @@
         <header class="masthead">
             <img src="{{ asset('images/logo.png') }}" alt="" width="34" height="34">
             <span class="name">{{ __('ลุยเลเขา') }}</span>
-            <span class="tag">@include('intake.icon', ['name' => 'lock']) {{ __('ข้อมูลเข้ารหัส') }}</span>
+            {{-- มุมขวาเว้นไว้ให้ปุ่มสลับภาษา (x-page-lang-switch) — "ข้อมูลเข้ารหัส" อยู่ในแถบ .trust แทน --}}
         </header>
 
         <main class="card">
-            <div class="hero">
+            <div class="hero @if (! empty($heroImage)) hero--media @endif">
                 @if (! empty($heroImage))
                     <div class="hero-media" style="background-image:url('{{ $heroImage }}')"></div>
                 @endif
@@ -496,6 +638,15 @@
                     @endif
                 </div>
             </div>
+
+            {{-- สามคำถามแรกที่ลูกค้าใหม่สงสัยก่อนยอมพิมพ์ข้อมูลส่วนตัว — ตอบให้จบก่อนเริ่มกรอก --}}
+            @if ($trustStrip ?? false)
+                <div class="trust">
+                    <span>@include('intake.icon', ['name' => 'user']) {{ __('ไม่ต้องสมัครสมาชิก') }}</span>
+                    <span>@include('intake.icon', ['name' => 'lock']) {{ __('ข้อมูลเข้ารหัส') }}</span>
+                    <span>@include('intake.icon', ['name' => 'clock']) {{ __('ประมาณ 2 นาที') }}</span>
+                </div>
+            @endif
 
             <div class="card-body">
                 @yield('content')
@@ -580,6 +731,7 @@
             });
         });
     </script>
+    @include('intake.smart-form')
     @stack('scripts')
     {{-- QR ของเกตเวย์ (payment.partials.gateway-qr) ดันสคริปต์เฝ้าสถานะมาที่นี่ --}}
     @stack('beam-scripts')

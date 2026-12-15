@@ -21,7 +21,7 @@
     if ($trip && $schedule) {
         $heroChips[] = ['icon' => 'calendar', 'text' => $schedule->dateRangeLabel()];
     }
-    $heroChips[] = ['icon' => 'clock', 'text' => __('ใช้เวลาประมาณ 2 นาที')];
+    $trustStrip = true;
 
     // การ์ดพรีวิวตอนแอดมินวางลิงก์ในแชท — พูดให้จบในบรรทัดเดียวว่าให้ทำอะไร
     // และไม่ใช่การจอง เพื่อไม่ให้ลูกค้าเข้าใจผิดตั้งแต่ยังไม่กด
@@ -93,7 +93,10 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('public.intake.submit', $link->token) }}" enctype="multipart/form-data" data-guard>
+    @include('intake.errors-json')
+
+    <form method="POST" action="{{ route('public.intake.submit', $link->token) }}" enctype="multipart/form-data" data-guard
+          data-smart data-departure="{{ $schedule?->departure_date?->toDateString() }}">
         @csrf
 
         <div class="step">
@@ -194,4 +197,5 @@
         </div>
     </form>
     @include('partials.travel-document-toggle')
+    @include('partials.nationality-toggle')
 @endsection

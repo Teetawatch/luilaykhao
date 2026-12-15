@@ -4,21 +4,48 @@
 @php($seatMap = $seatMap ?? null)
 @php($rentalItems = $rentalItems ?? [])
 @php($borderPassFee = (float) ($borderPassFee ?? 0))
+{{-- ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย ใช้พาสปอร์ตแทน — หน้า /en /zh เริ่มที่ "ชาวต่างชาติ"
+     (สคริปต์ partials.nationality-toggle สลับช่อง; ฝั่ง server ตัดสินใหม่ทุกครั้ง) --}}
+@php($citizenship = old('citizenship', \App\Support\AppLocale::isForeign() ? 'foreign' : 'th'))
+@php($isForeign = $citizenship === 'foreign')
 
 <div class="step">
     <span class="n">@include('intake.icon', ['name' => 'user'])</span>
     <h2>{{ __('ข้อมูลผู้เดินทาง') }}</h2>
     <span class="rule"></span>
 </div>
-<p class="step-note">{{ __('กรอกของ') }}<strong>{{ __('ตัวคุณเอง') }}</strong> {{ __('ทุกช่องจำเป็นต้องกรอก เพราะใช้ทำประกันการเดินทางและดูแลคุณระหว่างทริป') }}</p>
+@php($foreignCopy = \App\Support\AppLocale::isEnglish())
+<p class="step-note">{{ __('กรอกของ') }}{{ $foreignCopy ? ' ' : '' }}<strong>{{ __('ตัวคุณเอง') }}</strong>{{ $foreignCopy ? '. ' : (\App\Support\AppLocale::isChinese() ? '' : ' ') }}{{ __('ทุกช่องจำเป็นต้องกรอก เพราะใช้ทำประกันการเดินทางและดูแลคุณระหว่างทริป') }}</p>
+
+<div class="f">
+    <span class="field" style="display:block">{{ __('สัญชาติ') }} <span class="req">*</span></span>
+    <div class="pills pills--split">
+        <label class="pill">
+            <input type="radio" name="citizenship" value="th" data-citizenship required @checked(! $isForeign)>
+            <span>{{ __('ไทย') }}</span>
+        </label>
+        <label class="pill">
+            <input type="radio" name="citizenship" value="foreign" data-citizenship required @checked($isForeign)>
+            <span>{{ __('ชาวต่างชาติ (ใช้พาสปอร์ต)') }}</span>
+        </label>
+    </div>
+    <div data-nationality-wrap style="margin-top:10px" @if (! $isForeign) hidden @endif>
+        <select id="nationality" name="nationality" required aria-label="{{ __('เลือกสัญชาติ') }}" @disabled(! $isForeign)>
+            <option value="" disabled @selected(blank(old('nationality')) || old('nationality') === 'TH')>{{ __('เลือกสัญชาติ') }}</option>
+            @include('partials.nationality-options', ['picked' => old('nationality')])
+        </select>
+        <p class="hint">{{ __('ไม่ต้องมีเลขบัตรประชาชนไทย ใช้ชื่อและเลขพาสปอร์ตทำประกันการเดินทางแทน') }}</p>
+    </div>
+</div>
 
 <div class="f">
     <span class="field" style="display:block">{{ __('คำนำหน้า') }} <span class="req">*</span></span>
     <div class="pills">
+        {{-- ค่าที่เก็บเป็นไทยเสมอ (นาย/นาง/นางสาว) แปลแค่ป้ายบนปุ่ม --}}
         @foreach (['นาย', 'นาง', 'นางสาว'] as $label)
             <label class="pill">
                 <input type="radio" name="title" value="{{ $label }}" required @checked(old('title') === $label)>
-                <span>{{ $label }}</span>
+                <span>{{ __($label) }}</span>
             </label>
         @endforeach
     </div>
@@ -27,8 +54,16 @@
 <div class="f">
     <label class="field" for="name">{{ __('ชื่อ-นามสกุล') }} <span class="req">*</span></label>
     <input type="text" id="name" name="name" required autocomplete="name"
-           placeholder="{{ __('ชื่อจริง นามสกุล ภาษาไทย ตามบัตรประชาชน') }}" value="{{ old('name') }}">
-    <p class="hint">{{ __('กรอกเป็นภาษาไทยตามบัตรประชาชน ทีมงานใช้ส่งทำประกันการเดินทาง') }}</p>
+           placeholder="{{ $isForeign ? __('ชื่อจริง นามสกุล ตามพาสปอร์ต') : __('ชื่อจริง นามสกุล ภาษาไทย ตามบัตรประชาชน') }}"
+           data-placeholder-th="{{ __('ชื่อจริง นามสกุล ภาษาไทย ตามบัตรประชาชน') }}"
+           data-placeholder-foreign="{{ __('ชื่อจริง นามสกุล ตามพาสปอร์ต') }}"
+           value="{{ old('name') }}">
+    <div data-nat-show="th" @if ($isForeign) hidden @endif>
+        <p class="hint">{{ __('กรอกเป็นภาษาไทยตามบัตรประชาชน ทีมงานใช้ส่งทำประกันการเดินทาง') }}</p>
+    </div>
+    <div data-nat-show="foreign" @if (! $isForeign) hidden @endif>
+        <p class="hint">{{ __('กรอกตามพาสปอร์ต') }}</p>
+    </div>
 </div>
 
 <div class="grid2">
@@ -39,7 +74,12 @@
     <div class="f">
         <label class="field" for="phone">{{ __('เบอร์โทรศัพท์') }} <span class="req">*</span></label>
         <input type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel"
-               placeholder="08X-XXX-XXXX" value="{{ old('phone') }}">
+               placeholder="{{ $isForeign ? '+44 7700 900123' : '08X-XXX-XXXX' }}"
+               data-placeholder-th="08X-XXX-XXXX" data-placeholder-foreign="+44 7700 900123"
+               value="{{ old('phone') }}">
+        <div data-nat-show="foreign" @if (! $isForeign) hidden @endif>
+            <p class="hint">{{ __('เบอร์ต่างประเทศใส่รหัสประเทศด้วย') }}</p>
+        </div>
     </div>
 </div>
 
@@ -65,6 +105,8 @@
     </div>
 
     @if ($docMode === \App\Models\Trip::DOCS_PASSPORT_OR_BORDER_PASS)
+        {{-- Border Pass ออกจากบัตรประชาชนไทย — ชาวต่างชาติไม่เห็นคำถามนี้ ใช้พาสปอร์ตเสมอ --}}
+        <div data-nat-show="th" @if ($isForeign) hidden @endif>
         <div class="f">
             <span class="field" style="display:block">{{ __('ทริปนี้ใช้พาสปอร์ต หรือ Border Pass ก็ได้ คุณมีพาสปอร์ตไหม') }} <span class="req">*</span></span>
             <div class="pills">
@@ -88,6 +130,7 @@
                     'hasBack' => false,
                 ])
             </div>
+        </div>
         </div>
     @endif
 
@@ -145,11 +188,32 @@
 </div>
 <p class="step-note">{{ __('ทริปของเราทำประกันการเดินทางให้ทุกคน บริษัทประกันขอข้อมูลชุดนี้') }}</p>
 
-<div class="f">
-    <label class="field" for="id_card">{{ __('เลขบัตรประชาชน') }} <span class="req">*</span></label>
-    <input type="text" id="id_card" name="id_card" required inputmode="numeric" maxlength="17"
-           data-id-card placeholder="X-XXXX-XXXXX-XX-X" value="{{ old('id_card') }}">
+<div data-nat-show="th" @if ($isForeign) hidden @endif>
+    <div class="f">
+        <label class="field" for="id_card">{{ __('เลขบัตรประชาชน') }} <span class="req">*</span></label>
+        <input type="text" id="id_card" name="id_card" required inputmode="numeric" maxlength="17"
+               data-id-card placeholder="X-XXXX-XXXXX-XX-X" value="{{ old('id_card') }}" @disabled($isForeign)>
+    </div>
 </div>
+
+@if (! $docMode)
+    {{-- ทริปในประเทศ: ชาวต่างชาติทำประกันด้วยชื่อและเลขพาสปอร์ตแทนบัตรประชาชน
+         (ทริปต่างประเทศมีช่องพาสปอร์ตในส่วน "เอกสารเดินทาง" อยู่แล้ว) --}}
+    <div data-nat-show="foreign" @if (! $isForeign) hidden @endif>
+        <div class="f">
+            <label class="field" for="name_en">{{ __('ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต)') }} <span class="req">*</span></label>
+            <input type="text" id="name_en" name="name_en" required maxlength="255" data-uppercase
+                   autocapitalize="characters" spellcheck="false"
+                   placeholder="JOHN SMITH" style="text-transform: uppercase" value="{{ old('name_en') }}" @disabled(! $isForeign)>
+        </div>
+        <div class="f">
+            <label class="field" for="passport_no">{{ __('เลขที่พาสปอร์ต') }} <span class="req">*</span></label>
+            <input type="text" id="passport_no" name="passport_no" required maxlength="20" data-uppercase
+                   autocapitalize="characters" spellcheck="false"
+                   placeholder="AA1234567" style="text-transform: uppercase" value="{{ old('passport_no') }}" @disabled(! $isForeign)>
+        </div>
+    </div>
+@endif
 
 <div class="f">
     <label class="field" for="birth_date">{{ __('วันเกิด') }} <span class="req">*</span></label>

@@ -43,7 +43,7 @@
 <div class="round @if ($roundClosed) round--closed @endif">
     <span class="round-ic">@include('intake.icon', ['name' => 'calendar'])</span>
     <div class="round-text">
-        <span class="round-label">{{ $roundLabel ?? __('รอบเดินทาง') }}</span>
+        <span class="round-label">{{ __($roundLabel ?? 'รอบเดินทาง') }}</span>
         <strong>{{ $schedule->dateRangeLabel() }}</strong>
         @if ($roundMeta)
             <span class="round-meta">{{ implode(' · ', $roundMeta) }}</span>

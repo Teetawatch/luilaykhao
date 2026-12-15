@@ -9,6 +9,7 @@ use App\Rules\ThaiName;
 use App\Services\BookingDocumentService;
 use App\Services\BorderPassFeeService;
 use App\Support\Countries;
+use App\Support\Nationalities;
 use App\Support\TripDocumentRequirements;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -64,22 +65,46 @@ class PublicPassengerFillController extends Controller
         $trip = $passenger->booking?->schedule?->trip;
         $passportRequired = $trip?->passportRule() ?? 'nullable';
 
+        // สัญชาติแก้ได้ที่หน้านี้ — คนจองมักไม่รู้ว่าเพื่อนเป็นชาวต่างชาติ (ค่าตั้งต้นคือ
+        // ไทย) เพื่อนต่างชาติจึงต้องเปลี่ยนเองแล้วกรอกพาสปอร์ตแทนเลขบัตรประชาชนได้
+        // ฟอร์มเก่าที่ไม่ส่ง citizenship มา = ใช้สัญชาติเดิมของผู้เดินทาง
+        $citizenship = $request->input('citizenship');
+        $nationality = match ($citizenship) {
+            'foreign' => strtoupper(trim((string) $request->input('nationality'))),
+            'th' => Countries::HOME,
+            default => $passenger->nationality ?: Countries::HOME,
+        };
+        $request->merge(['nationality' => $nationality]);
+
         // ชื่อไปทำประกัน ซึ่งรับเฉพาะชื่อไทยตามบัตร — ชาวต่างชาติข้าม
-        $isThai = ($passenger->nationality ?: Countries::HOME) === Countries::HOME;
+        $isThai = $nationality === Countries::HOME;
         $offersBorderPass = $isThai && $trip?->offersBorderPass();
 
+        // Border Pass ออกจากบัตรประชาชนไทย — ชาวต่างชาติใช้พาสปอร์ตเสมอ
+        if (! $isThai) {
+            $request->merge(['travel_document' => $trip?->offersBorderPass() ? Trip::DOC_PASSPORT : null]);
+        }
+
+        // ทริปในประเทศ: ชาวต่างชาติทำประกันจากชื่ออังกฤษ + เลขพาสปอร์ต (ไม่มีบัตร
+        // ประชาชนไทย) — ตรงกับ CreateBookingRequest::validateForeignerInsuranceDocuments
+        $foreignInsurance = ! $isThai && $trip && ! $trip->isInternational();
+        $identityRule = $foreignInsurance ? 'required' : $passportRequired;
+
         $data = $request->validate([
+            'nationality' => ['required', 'string', Rule::in(Nationalities::codes())],
             'name' => ['required', 'string', 'max:120', ...($isThai ? [new ThaiName] : [])],
             'nickname' => ['nullable', 'string', 'max:50'],
             'phone' => ['required', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:120'],
             // Border Pass ยื่นทำจากเลขบัตรประชาชน — ขาดเลขนี้ทีมงานทำให้ไม่ได้
-            'id_card' => ['nullable', 'string', 'max:20', 'required_if:travel_document,'.Trip::DOC_BORDER_PASS],
+            'id_card' => $isThai
+                ? ['nullable', 'string', 'max:20', 'required_if:travel_document,'.Trip::DOC_BORDER_PASS]
+                : ['exclude'],
             'travel_document' => $offersBorderPass
                 ? ['required', Rule::in([Trip::DOC_PASSPORT, Trip::DOC_BORDER_PASS])]
                 : ['nullable', Rule::in([Trip::DOC_PASSPORT, Trip::DOC_BORDER_PASS])],
-            'name_en' => [$passportRequired, 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z\s.\'-]+$/'],
-            'passport_no' => [$passportRequired, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
+            'name_en' => [$identityRule, 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z\s.\'-]+$/'],
+            'passport_no' => [$identityRule, 'nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
             'passport_expires_at' => [$passportRequired, 'nullable', 'date', 'after:today'],
             'birth_date' => ['nullable', 'date', 'before:today'],
             'blood_group' => ['nullable', Rule::in(['A', 'B', 'AB', 'O', ''])],
@@ -110,7 +135,11 @@ class PublicPassengerFillController extends Controller
             'birth_date.before' => __('วันเกิดต้องเป็นวันในอดีต'),
             'name_en.required' => __('กรุณากรอกชื่อ-สกุลภาษาอังกฤษให้ตรงกับหน้าพาสปอร์ต'),
             'name_en.regex' => __('ชื่อ-สกุลภาษาอังกฤษต้องเป็นตัวอักษรภาษาอังกฤษเท่านั้น'),
-            'passport_no.required' => __('กรุณากรอกเลขที่พาสปอร์ต'),
+            'passport_no.required' => $foreignInsurance
+                ? __('กรุณากรอกเลขที่พาสปอร์ต (ใช้ทำประกันการเดินทาง)')
+                : __('กรุณากรอกเลขที่พาสปอร์ต'),
+            'nationality.required' => __('กรุณาเลือกสัญชาติ'),
+            'nationality.in' => __('กรุณาเลือกสัญชาติ'),
             'passport_no.regex' => __('เลขที่พาสปอร์ตไม่ถูกต้อง'),
             'passport_expires_at.required' => __('กรุณาระบุวันหมดอายุพาสปอร์ต'),
             'passport_expires_at.after' => __('พาสปอร์ตหมดอายุแล้ว'),
@@ -119,7 +148,7 @@ class PublicPassengerFillController extends Controller
         ]);
 
         // เกณฑ์ 6 เดือนเหมือนตอนจอง — เพื่อนที่กรอกทีหลังต้องผ่านด่านเดียวกัน
-        if ($trip?->needsPassportFor($data['travel_document'] ?? null, $passenger->nationality)
+        if ($trip?->needsPassportFor($data['travel_document'] ?? null, $nationality)
             && filled($data['passport_expires_at'] ?? null)) {
             $departure = $passenger->booking?->schedule?->departure_date;
             if ($departure && Carbon::parse($data['passport_expires_at'])->lt($departure->copy()->addMonths(6))) {
@@ -130,13 +159,27 @@ class PublicPassengerFillController extends Controller
         }
 
         // ทีมงานยื่นทำ Border Pass แล้ว/ใกล้วันเดินทาง — สลับเอกสารเองไม่ได้ (ค่าทำไม่คืน)
-        if ($offersBorderPass
+        // (เปลี่ยนเป็นชาวต่างชาติ = เลิกใช้ Border Pass เหมือนกัน จึงผ่านด่านเดียวกัน)
+        if ($trip?->offersBorderPass()
             && ($locked = app(BorderPassFeeService::class)->lockReason($passenger, $data['travel_document'] ?? null))) {
             return back()->withInput()->withErrors(['travel_document' => $locked]);
         }
 
+        // ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย — ล้างเลขที่คนจองอาจกรอกผิดช่องไว้
+        if (! $isThai) {
+            $data['id_card'] = null;
+        }
+
+        // ชื่อ/เลขพาสปอร์ตเก็บเป็นตัวใหญ่เสมอเหมือนทุกช่องทาง (text-transform บนหน้า
+        // เป็นแค่ภาพ) — ไม่งั้นรายชื่อส่งประกัน/ออกตั๋วไม่ตรงหน้าพาสปอร์ต
+        foreach (['name_en', 'passport_no'] as $field) {
+            if (filled($data[$field] ?? null)) {
+                $data[$field] = mb_strtoupper(trim($data[$field]));
+            }
+        }
+
         if ($trip) {
-            $data = $trip->applyTravelDocument([...$data, 'nationality' => $passenger->nationality]);
+            $data = $trip->applyTravelDocument($data);
         }
         unset($data['border_pass_front'], $data['border_pass_back']);
 

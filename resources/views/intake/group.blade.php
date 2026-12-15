@@ -35,30 +35,36 @@
 
 @push('styles')
 <style>
-    .share { border: 1px solid var(--tint-line); background: var(--tint); border-radius: 16px; padding: 16px; margin-bottom: 20px; }
-    .share h2 { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+    .share {
+        border: 1px solid var(--tint-line); border-radius: 20px; padding: 18px; margin-bottom: 22px;
+        background: radial-gradient(120% 90% at 100% 0%, rgba(52,211,153,.16) 0%, transparent 55%), linear-gradient(170deg, #F1FAF5 0%, #FFFFFF 100%);
+    }
+    .share h2 { font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.3; }
     .share > p { font-size: 15px; color: var(--body); margin-top: 6px; line-height: 1.55; }
     .share-url {
         width: 100%; border: 1px solid var(--line-mid); border-radius: 11px; padding: 11px 12px;
         font-family: inherit; font-size: 15px; background: #fff; color: var(--body);
         margin: 12px 0 10px; text-overflow: ellipsis;
     }
-    .share-actions { display: grid; gap: 8px; }
-    .share-actions .btn { padding: 13px; font-size: 16.5px; }
+    .share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .share-actions > :only-child, .share-actions #share-btn { grid-column: 1 / -1; }
+    .share-actions .btn { padding: 13px 10px; font-size: 16px; gap: 6px; white-space: nowrap; }
+    .share-actions .btn .ic { width: 18px; height: 18px; flex: none; }
 
     .progress { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--tint-line); }
     .progress--bare { margin-top: 12px; padding-top: 0; border-top: none; }
     .progress-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; color: var(--body); }
     .progress-head b { font-size: 16px; color: var(--canopy-dark); font-weight: 700; }
-    .progress-track { height: 8px; border-radius: 999px; background: #DCEAE2; overflow: hidden; margin-top: 8px; }
-    .progress-fill { height: 100%; background: var(--canopy); border-radius: 999px; }
+    .progress-track { height: 10px; border-radius: 999px; background: #DCEAE2; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #10B981, #047857); border-radius: 999px; transition: width .6s ease; }
 
     .roster { list-style: none; display: grid; gap: 9px; margin-top: 14px; }
     .roster li { display: flex; align-items: center; gap: 10px; font-size: 15.5px; color: var(--ink); }
+    .roster li { padding: 8px 10px; border-radius: 13px; background: #fff; border: 1px solid var(--line); }
     .roster .avatar {
-        flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%;
+        flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
         display: grid; place-items: center; font-size: 15px; font-weight: 700;
-        background: var(--canopy); color: #fff;
+        background: linear-gradient(145deg, #10B981, #047857); color: #fff;
     }
     .roster .avatar--wait { background: #fff; border: 1px dashed var(--line-mid); color: var(--muted); }
     .roster .state { margin-left: auto; font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
@@ -131,6 +137,12 @@
                 <button class="btn" type="button" id="share-btn" hidden>
                     @include('intake.icon', ['name' => 'share']) {{ __('ส่งต่อให้เพื่อน') }}
                 </button>
+                {{-- กลุ่มเพื่อนคนไทยคุยกันในไลน์เป็นหลัก — ส่งเข้าแชทไลน์ได้ในแตะเดียว
+                     (เบราว์เซอร์ในแอปหลายตัวไม่มี navigator.share) --}}
+                <a class="btn btn--line" id="line-btn" target="_blank" rel="noopener"
+                   href="https://line.me/R/share?text={{ rawurlencode(($trip?->tr('title') ? $trip->tr('title').' — ' : '').__('กรอกข้อมูลผู้เดินทางของคุณที่ลิงก์นี้ได้เลย').' '.$intake->groupUrl()) }}">
+                    @include('intake.icon', ['name' => 'send']) {{ __('ส่งทาง LINE') }}
+                </a>
                 <button class="btn btn--ghost" type="button" id="copy-btn">
                     @include('intake.icon', ['name' => 'copy']) <span>{{ __('คัดลอกลิงก์') }}</span>
                 </button>
@@ -191,7 +203,10 @@
             {{ __('ถ้าคุณเพิ่งเปิดลิงก์นี้จากเพื่อน กรอกข้อมูลของ') }} <strong>{{ __('ตัวคุณเอง') }}</strong> {{ __('ด้านล่างได้เลย กรอกซ้ำด้วยเบอร์เดิมจะเป็นการแก้ไขของเดิม ไม่ใช่เพิ่มคนใหม่') }}
         </p>
 
-        <form method="POST" action="{{ route('public.intake.group.submit', $intake->token) }}" enctype="multipart/form-data" data-guard>
+        @include('intake.errors-json')
+
+        <form method="POST" action="{{ route('public.intake.group.submit', $intake->token) }}" enctype="multipart/form-data" data-guard
+              data-smart data-departure="{{ $schedule?->departure_date?->toDateString() }}">
             @csrf
 
             @include('intake.person-fields', [
@@ -213,6 +228,7 @@
             </div>
         </form>
     @include('partials.travel-document-toggle')
+    @include('partials.nationality-toggle')
     @elseif (! ($groupBooking ?? null))
         {{-- ทีมงานดึงไปเปิดใบจองเองแล้ว (การ์ดจองด้านบนพูดแทนเมื่อมีใบที่ยังรอ/จ่ายแล้ว) --}}
         <div class="callout callout--ok">

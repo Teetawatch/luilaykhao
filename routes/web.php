@@ -335,26 +335,31 @@ Route::post('/r/{token}', [PublicIntakeController::class, 'submit'])
 Route::get('/g/{token}', [PublicIntakeController::class, 'groupShow'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:60,1')
-    ->name('public.intake.group.show');
+    ->name('public.intake.group.show')
+    ->middleware('page.locale');
 Route::post('/g/{token}', [PublicIntakeController::class, 'groupSubmit'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:10,1')
-    ->name('public.intake.group.submit');
+    ->name('public.intake.group.submit')
+    ->middleware('page.locale');
 
 // กลุ่มที่กรอกครบแล้วกดจองและจ่ายเงินเองได้เลย ไม่ต้องรอทีมงานส่ง QR ในแชท
 // (ช่วงรอนั้นที่นั่งไม่ได้ถูกกันไว้ คนที่จองในแอปแล้วจ่ายก่อนจึงได้ไปก่อน)
 Route::post('/g/{token}/book', [PublicIntakeBookingController::class, 'book'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:5,1')
-    ->name('public.intake.book');
+    ->name('public.intake.book')
+    ->middleware('page.locale');
 Route::get('/g/{token}/pay', [PublicIntakeBookingController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:60,1')
-    ->name('public.intake.pay.show');
+    ->name('public.intake.pay.show')
+    ->middleware('page.locale');
 Route::post('/g/{token}/pay', [PublicIntakeBookingController::class, 'pay'])
     ->where('token', '[A-Za-z0-9]+')
     ->middleware('throttle:payment')
-    ->name('public.intake.pay.submit');
+    ->name('public.intake.pay.submit')
+    ->middleware('page.locale');
 
 // ลิงก์ "เปิดใช้บัญชี" จาก SMS หลังทีมงานเปิดใบจองแทนลูกค้า — ตั้งรหัสผ่านครั้งเดียว
 // แล้วใบจองที่ค้างอยู่ในบัญชีเงาก็ขึ้นในแอปของลูกค้า

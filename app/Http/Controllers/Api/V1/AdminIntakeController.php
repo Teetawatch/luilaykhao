@@ -9,6 +9,8 @@ use App\Models\IntakeLink;
 use App\Models\TripSchedule;
 use App\Services\IntakeSeatService;
 use App\Services\QrCodeService;
+use App\Support\Countries;
+use App\Support\Nationalities;
 use App\Support\TripRentalItems;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -222,6 +224,11 @@ class AdminIntakeController extends Controller
                 // ทริปที่ให้เลือก Border Pass — ทีมงานต้องยื่นทำให้คนนี้ไหม
                 'travel_document' => $intake->schedule?->trip?->resolveTravelDocument($person->travel_document, $person->nationality ?: 'TH'),
                 'has_passport' => filled($person->passport_no),
+                // ชาวต่างชาติไม่มีเลขบัตรประชาชน ใช้พาสปอร์ตทำประกันแทน — ทีมงานต้องรู้
+                // ก่อนดึงไปจอง (null = คนไทย)
+                'nationality_label' => filled($person->nationality) && $person->nationality !== Countries::HOME
+                    ? Nationalities::label($person->nationality, 'th')
+                    : null,
             ])->values(),
         ]);
     }

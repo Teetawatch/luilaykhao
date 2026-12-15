@@ -290,7 +290,17 @@
                   <span>โทรศัพท์ *</span>
                   <input v-model.trim="passenger.phone" required type="tel" placeholder="0XX-XXX-XXXX" />
                 </label>
+                <!-- ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย ใช้ชื่ออังกฤษ + เลขพาสปอร์ตทำประกันแทน
+                     (มาจากลิงก์ที่ลูกค้ากรอกเองได้ด้วย — ตรงกับ PublicIntakeController) -->
                 <label class="form-field">
+                  <span>สัญชาติ *</span>
+                  <select v-model="passenger.nationality">
+                    <option v-for="country in nationalityChoices" :key="country.code" :value="country.code">
+                      {{ country.flag }} {{ country.name }}
+                    </option>
+                  </select>
+                </label>
+                <label v-if="isThaiPassenger(passenger)" class="form-field">
                   <span>เลขบัตรประชาชน *</span>
                   <input
                     v-model.trim="passenger.id_card"
@@ -301,6 +311,18 @@
                     @input="passenger.id_card = passenger.id_card.replace(/\D/g, '')"
                   />
                 </label>
+                <template v-else-if="isDomesticTrip">
+                  <label class="form-field">
+                    <span>ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต) *</span>
+                    <input v-model.trim="passenger.name_en" required placeholder="JOHN SMITH" style="text-transform: uppercase"
+                      @input="passenger.name_en = passenger.name_en.toUpperCase()" />
+                  </label>
+                  <label class="form-field">
+                    <span>เลขที่พาสปอร์ต *</span>
+                    <input v-model.trim="passenger.passport_no" required maxlength="20" placeholder="AA1234567" style="text-transform: uppercase"
+                      @input="passenger.passport_no = passenger.passport_no.toUpperCase().replace(/[^A-Z0-9]/g, '')" />
+                  </label>
+                </template>
                 <label class="form-field">
                   <span>วัน/เดือน/ปีเกิด</span>
                   <input v-model="passenger.birth_date" type="date" :max="todayDate" min="1900-01-01" />
@@ -346,7 +368,7 @@
                     <span class="material-symbols-rounded">badge</span>
                     เอกสารเดินทาง
                   </div>
-                  <label v-if="offersBorderPass" class="form-field">
+                  <label v-if="offersBorderPass && isThaiPassenger(passenger)" class="form-field">
                     <span>มีพาสปอร์ตไหม</span>
                     <select v-model="passenger.travel_document">
                       <option value="">ยังไม่ระบุ (นับเป็นพาสปอร์ต)</option>
@@ -354,7 +376,7 @@
                       <option value="border_pass">ไม่มี · ทีมงานทำ Border Pass ให้</option>
                     </select>
                   </label>
-                  <template v-if="passenger.travel_document !== 'border_pass' || !offersBorderPass">
+                  <template v-if="passenger.travel_document !== 'border_pass' || !offersBorderPass || !isThaiPassenger(passenger)">
                     <label class="form-field">
                       <span>ชื่อ-สกุลภาษาอังกฤษ (ตามพาสปอร์ต)</span>
                       <input v-model.trim="passenger.name_en" placeholder="SOMCHAI JAIDEE" style="text-transform: uppercase"
@@ -907,6 +929,7 @@ import { useRoute } from 'vue-router';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
+import { nationalityOptions } from '../../lib/nationalities';
 
 const toast = useToast();
 
@@ -1077,6 +1100,17 @@ const travelDocumentMode = computed(() => {
   return trip?.travel_document_mode ?? (trip?.is_international ? 'passport' : null);
 });
 const collectsPassport = computed(() => ['passport', 'passport_or_border_pass'].includes(travelDocumentMode.value));
+// ทริปในประเทศ (หรือยังไม่ได้เลือกทริป) — ชาวต่างชาติต้องให้พาสปอร์ตไว้ทำประกัน
+const isDomesticTrip = computed(() => {
+  const trip = selectedTrip.value || selectedSchedule.value?.trip;
+  return !trip?.is_international;
+});
+const nationalityChoices = nationalityOptions();
+
+// ค่าว่าง/ไม่ได้ส่งมา = ไทย เหมือนฝั่งเซิร์ฟเวอร์
+function isThaiPassenger(passenger) {
+  return (passenger.nationality || 'TH') === 'TH';
+}
 const offersBorderPass = computed(() => travelDocumentMode.value === 'passport_or_border_pass');
 const requiresDiveInfo = computed(() => ['diving', 'snorkeling'].includes(selectedTrip.value?.type || selectedSchedule.value?.trip?.type));
 const installmentAllowed = computed(() => Boolean(selectedSchedule.value?.installment_enabled && !form.is_join_trip));
@@ -1590,6 +1624,7 @@ async function prefillFromIntake(intakeParam) {
         ),
         halal_food: passenger.halal_food ?? null,
         weight: passenger.weight ?? null,
+        nationality: passenger.nationality || 'TH',
       });
     }
 
@@ -1782,7 +1817,9 @@ function isPassengerComplete(passenger) {
   const hasRequiredFields = passenger.title
     && passenger.name?.trim()
     && passenger.phone?.trim()
-    && passenger.id_card?.length === 13
+    && (isThaiPassenger(passenger)
+      ? passenger.id_card?.length === 13
+      : (!isDomesticTrip.value || (passenger.name_en?.trim() && passenger.passport_no?.trim())))
     && passenger.emergency_contact?.trim()
     && passenger.emergency_phone?.trim()
     && passenger.halal_food !== null;
@@ -1955,8 +1992,14 @@ function buildBookingPayload() {
 
   passengers.value.forEach(({ key, ...passenger }, index) => {
     // ทริปที่ไม่ได้เก็บพาสปอร์ต (ในประเทศ/ฉบับจริงหน้างาน) ไม่ส่งช่องเอกสารไปเลย
-    if (!collectsPassport.value) {
+    // ยกเว้นชาวต่างชาติในทริปในประเทศ ที่ใช้ชื่ออังกฤษ + เลขพาสปอร์ตทำประกัน
+    const thai = isThaiPassenger(passenger);
+    if (!collectsPassport.value && (thai || !isDomesticTrip.value)) {
       ['name_en', 'passport_no', 'passport_expires_at', 'travel_document'].forEach((field) => delete passenger[field]);
+    }
+    // ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย และใช้ Border Pass ไม่ได้
+    if (!thai) {
+      ['id_card', 'travel_document'].forEach((field) => delete passenger[field]);
     }
     Object.entries(passenger).forEach(([field, value]) => {
       appendFormValue(fd, `passengers[${index}][${field}]`, value);
