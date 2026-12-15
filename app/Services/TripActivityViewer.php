@@ -33,6 +33,8 @@ final class TripActivityViewer
         public readonly bool $boarded,
         /** เวลาที่คนสุดท้ายของกลุ่มขึ้นรถ — นับ "เพิ่งขึ้นรถ" และ "ขึ้นมานานพอจะเริ่มขากลับ" */
         public readonly ?Carbon $checkedInAt,
+        /** คนที่ยังไม่ขึ้นรถของกลุ่มนี้ตกรถทั้งหมดแล้ว (สตาฟกดออกรถ — PickupWaitService) */
+        public readonly bool $missed = false,
     ) {}
 
     public static function resolve(Booking $booking, ?int $userId, PickupArrivalService $arrivals): ?self
@@ -62,7 +64,10 @@ final class TripActivityViewer
 
         [$point, $pin] = self::pickupOf($booking, $waiting->isNotEmpty() ? $waiting : $going, $arrivals);
 
-        return new self($point, $pin, $waiting->isEmpty(), $checkedInAt);
+        $missed = $waiting->isNotEmpty()
+            && $waiting->every(fn (BookingPassenger $p) => $p->missed_pickup_at !== null);
+
+        return new self($point, $pin, $waiting->isEmpty(), $checkedInAt, $missed);
     }
 
     public function name(): ?string

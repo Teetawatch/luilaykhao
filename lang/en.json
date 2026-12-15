@@ -837,6 +837,7 @@
     "เตือนชำระยอดคงเหลือ %s บาท %s ภายใน %s ชำระที่ %s": "Reminder: balance of %s baht %s due by %s. Pay at %s",
     "รับชำระครบแล้ว %s บาท %s ขอบคุณครับ ดูกำหนดการและจุดขึ้นรถ %s": "Fully paid: %s baht %s. Thank you! Schedule and pickup: %s",
     "อีก %d วันถึงทริป %s %s จุดนัดพบ %s ใบเดินทาง %s": "%d days to go: %s %s. Meeting point %s. Trip brief %s",
+    "อีก %d วันถึงทริป %s %s จุดนัดพบ %s มาก่อนเวลานัด 10 นาที รถรอไม่เกิน %d นาที ใบเดินทาง %s": "%d days to go: %s %s. Meeting point %s. Please arrive 10 minutes early; the van waits no more than %d minutes. Trip brief %s",
     "ยืนยันการจอง %s ทริป %s แล้ว เปิดใช้บัญชีเพื่อดูในแอป %s": "Booking %s for %s is confirmed. Activate your account to see it in the app %s",
     "ทีมงานเปิดการจอง %s ทริป %s ให้คุณแล้ว เปิดใช้บัญชีเพื่อดูในแอป %s": "We've made booking %s for %s for you. Activate your account to see it in the app %s",
     "ใบเดินทาง %s %s จุดขึ้นรถ กำหนดการ และเบอร์ทีมงานดูได้ที่ %s": "Trip brief %s %s — pickup, schedule and staff numbers: %s",
@@ -1907,5 +1908,15 @@
     "รอบเดินทางของกลุ่มนี้": "This group's trip date",
     "ใช้บัตรประชาชน": "Thai ID card",
     "ใช้พาสปอร์ต": "Passport",
-    "ชาวต่างชาติ": "Foreigner"
+    "ชาวต่างชาติ": "Foreigner",
+    "รถรอที่จุดรับได้ไม่เกิน :minutes นาทีหลังเวลานัด เพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ": "The van waits at the pickup point for no more than :minutes minutes after the pickup time, so other travellers are not kept waiting.",
+    "รถรอที่จุดรับได้ไม่เกิน :pickup_max_wait_minutes นาที นับจากเวลานัดหรือเวลาที่รถมาถึงจุดรับ แล้วแต่เวลาใดช้ากว่า ครบเวลาแล้วรถจะออกเดินทางทันทีเพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ ผู้ที่มาไม่ทันถือว่าสละสิทธิ์การเดินทางจากจุดนั้นและไม่คืนเงินค่าทริป แต่ยังเดินทางไปสมทบที่จุดถัดไปได้เองโดยออกค่าใช้จ่ายเอง": "The van waits at a pickup point for no more than :pickup_max_wait_minutes minutes, counted from the pickup time or from when the van arrives at the point, whichever is later. When the time is up the van leaves straight away so other travellers are not kept waiting. Anyone who misses it forfeits travel from that point and the trip price is not refunded, but you may still join the group at the next stop on your own at your own expense.",
+    "กรุณามาถึงจุดรับก่อนเวลานัด 10 นาที รถรอได้ไม่เกิน :minutes นาที": "Please be at the pickup point 10 minutes early. The van waits no more than :minutes minutes.",
+    "รถรอได้ถึง :time น. (:minutes นาที) แล้วจะออกทันที": "The van waits until :time (:minutes minutes), then leaves straight away.",
+    "อีก :minutes นาทีรถจะออก ⏱": "The van leaves in :minutes minutes ⏱",
+    "รถรอคุณอยู่ที่:place ถึง :time น. หลังจากนั้นรถจะออกทันทีเพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ": "The van is waiting for you at :place until :time. After that it leaves straight away so other travellers are not kept waiting.",
+    "รถออกจากจุดรับแล้ว": "The van has left the pickup point",
+    ":whoไม่ได้ขึ้นรถที่:place รถรอครบ :minutes นาทีตามกติกาแล้วจึงออกเดินทาง หากยังต้องการไปต่อ กรุณาติดต่อทีมงานในแชทของทริปเพื่อเดินทางไปสมทบที่จุดถัดไปด้วยตนเอง (ค่าใช้จ่ายของผู้เดินทาง) กรณีนี้ไม่คืนเงินค่าทริป": ":who did not board at :place. The van waited the full :minutes minutes under the rules, then left. If you still want to join, please contact the team in the trip chat to meet the group at the next stop on your own (at your own expense). The trip price is not refunded in this case.",
+    "รถรอที่จุดรับได้ไม่เกิน :minutes นาทีหลังเวลานัด หลังจากนั้นรถจะออกทันที": "The van waits at the pickup point for no more than :minutes minutes after the pickup time, then leaves straight away.",
+    "รถรอได้ถึง :time น. หลังจากนั้นรถจะออกทันที ถ้ามาไม่ทันจะไม่ได้รับเงินคืน": "The van waits until :time, then leaves straight away. If you miss it, there is no refund."
 }

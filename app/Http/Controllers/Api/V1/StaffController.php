@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Models\VehicleShareStop;
 use App\Services\ConvoyService;
 use App\Services\OutstandingPaymentService;
+use App\Services\PickupArrivalPromptService;
 use App\Services\PickupArrivalService;
+use App\Services\PickupWaitService;
 use App\Services\RentalHandoutService;
 use App\Services\ScheduleFinanceService;
 use App\Services\ScheduleLedgerService;
@@ -725,6 +727,40 @@ class StaffController extends Controller
     }
 
     /**
+     * สตาฟกด "ออกรถ" หลังครบเวลารอ (PickupWaitPolicy) — คนที่ยังไม่ขึ้น = ตกรถ
+     * ระบบเป็นคนบอกว่าครบเวลาแล้ว ปุ่มนี้จึงกดก่อนเวลาไม่ได้
+     */
+    public function departPickupPoint(Request $request, int $scheduleId, int $pointId): JsonResponse
+    {
+        $schedule = $this->staffSchedule($request, $scheduleId);
+
+        if (! $schedule) {
+            return $this->error('คุณไม่ได้รับผิดชอบรอบเดินทางนี้', 403);
+        }
+
+        $point = $schedule->pickupPoints->firstWhere('id', $pointId);
+
+        if (! $point) {
+            return $this->error('ไม่พบจุดรับนี้ในรอบเดินทาง', 404);
+        }
+
+        try {
+            $result = app(PickupWaitService::class)->depart($schedule, $point, $request->user());
+        } catch (\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        $schedule->unsetRelation('pickupPoints');
+
+        return $this->success(
+            $this->pickupPayload($schedule) + $result,
+            $result['missed'] > 0
+                ? "ออกรถแล้ว — แจ้ง {$result['missed']} คนที่ไม่ได้ขึ้นรถแล้ว"
+                : 'ออกรถแล้ว',
+        );
+    }
+
+    /**
      * มือถือของสตาฟที่นั่งไปกับรถ = ตำแหน่งของรถ
      *
      * ทางสาธารณะ /tracking/update มีไว้ให้กล่อง GPS ยิงเข้ามาและไม่รู้ว่าใครยิง
@@ -831,12 +867,19 @@ class StaffController extends Controller
     private function pickupPayload(TripSchedule $schedule): array
     {
         $counts = $this->pickupArrivals->waitingCounts($schedule);
+        $waits = app(PickupWaitService::class);
+        $missed = $waits->missedCounts($schedule);
 
         $points = $schedule->pickupPoints
             ->sortBy('sort_order')
             ->map(fn ($point) => $this->pickupArrivals->present($point) + [
                 'waiting_count' => $counts[(int) $point->id] ?? 0,
-            ])
+            ] + $waits->staffFields(
+                $schedule,
+                $point,
+                $counts[(int) $point->id] ?? 0,
+                $missed[(int) $point->id] ?? 0,
+            ))
             ->values()
             ->all();
 
@@ -857,6 +900,8 @@ class StaffController extends Controller
             'can_share_location' => $vehicle !== null
                 && $this->vehicleLocations->withinSharingWindow($schedule),
             'points' => $points,
+            // แอปเด้งถาม "รถถึงแล้วหรือยัง" ที่จุดนี้ — ปิดเองไม่ได้จนกว่าจะตอบ
+            'arrival_prompt' => app(PickupArrivalPromptService::class)->promptFor($schedule, $counts),
         ];
     }
 

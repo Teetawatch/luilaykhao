@@ -54,6 +54,10 @@
         .focus .time { font-size:32px; font-weight:900; color:var(--brand); line-height:1.1; font-variant-numeric:tabular-nums; }
         .focus .time small { font-size:15px; font-weight:800; margin-left:4px; }
 
+        /* กติการถรอได้ไม่เกิน N นาที — เห็นชัดใต้เวลานัด */
+        .wait-rule { margin-top:10px; background:#fff6e8; border:1px solid #f3d9a8; color:#8a5a00; border-radius:12px;
+            padding:10px 12px; font-size:13.5px; font-weight:700; line-height:1.55; }
+
         /* รอตรงไหน — จุดสังเกต + รูปนำทางทีละขั้น */
         .spot { margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; }
         .spot .k { font-size:11px; font-weight:800; color:var(--brand); letter-spacing:.4px; }
@@ -323,6 +327,9 @@
                         <div class="time">{{ \Illuminate\Support\Str::substr($row['point']['time'], 0, 5) }}<small>{{ __('น.') }}</small></div>
                     @endif
                     <div class="big" style="margin-top:8px;">{{ $row['point']['location'] }}</div>
+                    @if($loop->first && ! empty($b['pickup']['wait_rule']))
+                        <div class="wait-rule">⏱ {{ $b['pickup']['wait_rule'] }}</div>
+                    @endif
                     @if($row['point']['region'])
                         <div class="sub">{{ $row['point']['region'] }}</div>
                     @endif
@@ -391,6 +398,9 @@
 
                     @if(session('pickup_saved'))
                         <div class="flash ok">{{ __('ส่งให้ทีมงานแล้วครับ ขอบคุณมากครับ') }}</div>
+                        @if(session('pickup_wait_note'))
+                            <div class="wait-rule">⏱ {{ session('pickup_wait_note') }}</div>
+                        @endif
                     @elseif(session('pickup_error'))
                         <div class="flash bad">{{ session('pickup_error') }}</div>
                     @endif

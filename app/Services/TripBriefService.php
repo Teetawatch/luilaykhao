@@ -8,6 +8,7 @@ use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
 use App\Support\AppLinks;
 use App\Support\AppLocale;
+use App\Support\PickupWaitPolicy;
 use App\Support\SiteSettings;
 use App\Support\TripDocumentRequirements;
 use Carbon\Carbon;
@@ -443,6 +444,8 @@ class TripBriefService
             'same_for_everyone' => $unique->count() <= 1,
             'points' => $points->all(),
             'custom' => $this->customPickupArray($booking),
+            // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — ใบเดินทาง/อีเมลโชว์ใต้เวลานัด
+            'wait_rule' => PickupWaitPolicy::reminderText(),
         ];
     }
 

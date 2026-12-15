@@ -875,6 +875,7 @@ Route::prefix('v1')->group(function () {
         Route::get('staff/schedules/{id}/pickup-points', [StaffController::class, 'pickupPoints']);
         Route::post('staff/schedules/{id}/pickup-points/{pointId}/arrived', [StaffController::class, 'markPickupArrived']);
         Route::delete('staff/schedules/{id}/pickup-points/{pointId}/arrived', [StaffController::class, 'clearPickupArrival']);
+        Route::post('staff/schedules/{id}/pickup-points/{pointId}/depart', [StaffController::class, 'departPickupPoint']);
         // มือถือของสตาฟที่นั่งไปกับรถคือ GPS ของรถ (คนขับไม่ได้ใช้แอป)
         Route::post('staff/schedules/{id}/vehicle-location', [StaffController::class, 'updateVehicleLocation'])
             ->middleware('throttle:120,1');

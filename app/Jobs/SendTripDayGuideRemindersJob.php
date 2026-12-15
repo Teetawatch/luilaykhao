@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\PickupArrivalService;
 use App\Services\TripActivityViewer;
 use App\Support\AppLinks;
+use App\Support\PickupWaitPolicy;
 use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -167,8 +168,11 @@ class SendTripDayGuideRemindersJob implements ShouldQueue
             $time = $schedule->departs_at->format('H:i');
         }
 
+        // กติการถรอได้ไม่เกิน N นาที — บอกพร้อมเวลานัด ไม่ใช่ซ่อนไว้ในเงื่อนไข
+        $wait = ' · รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที';
+
         if ($point === null && $viewer->pin !== null) {
-            return 'รถมารับตรงหมุดที่คุณปักไว้'.($time ? " {$time} น." : '')." — {$tail}";
+            return 'รถมารับตรงหมุดที่คุณปักไว้'.($time ? " {$time} น." : '')."{$wait} — {$tail}";
         }
 
         $place = trim((string) $point?->pickup_location);
@@ -178,7 +182,7 @@ class SendTripDayGuideRemindersJob implements ShouldQueue
             .($place !== '' ? " ที่ {$place}" : '')
             .($landmark !== '' ? " (รอตรง {$landmark})" : '');
 
-        return "{$lead} — {$tail}";
+        return "{$lead}{$wait} — {$tail}";
     }
 
     /** ครั้งเดียวต่อคนต่อใบ — ใบที่ถูกย้ายรอบนับใหม่หลังย้าย */

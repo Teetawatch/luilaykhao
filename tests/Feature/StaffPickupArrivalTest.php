@@ -351,7 +351,7 @@ class StaffPickupArrivalTest extends TestCase
         $this->assertStringContainsString('จอดตรงข้าม 7-11', $state['detail']);
     }
 
-    public function test_an_early_van_counts_down_to_the_pickup_time_then_counts_up(): void
+    public function test_an_early_van_counts_down_to_the_pickup_time_then_to_departure(): void
     {
         $this->travelTo(Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:20', 'Asia/Bangkok'));
         [$schedule, $point, $booking, , $staff] = $this->scenario();
@@ -374,18 +374,19 @@ class StaffPickupArrivalTest extends TestCase
             Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:30', 'Asia/Bangkok')
         ));
 
-        // เลยเวลานัด — รถเริ่ม "รอคุณ" ตอนถึงเวลานัด ไม่ใช่ตอนรถมาถึงก่อนเวลา
+        // เลยเวลานัด — รถรอได้ 15 นาทีนับจากเวลานัด (รถมาก่อนเวลา ช่วงก่อนนัดไม่นับ)
+        // นาฬิกานับถอยหลังถึงเวลารถออก ไม่ใช่นับขึ้นไปเรื่อย ๆ
         $this->travelTo(Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:34', 'Asia/Bangkok'));
         $state = app(TripActivityService::class)->stateFor($booking->fresh()->load('schedule.vehicle', 'pickupPoint'));
 
-        $this->assertSame('รถรอคุณอยู่', $state['wait_title']);
-        $this->assertNull($state['wait_until']);
-        $this->assertTrue(Carbon::parse($state['wait_from'])->eq(
-            Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:30', 'Asia/Bangkok')
+        $this->assertSame('รถจะออกใน · 05:45 น.', $state['wait_title']);
+        $this->assertNull($state['wait_from']);
+        $this->assertTrue(Carbon::parse($state['wait_until'])->eq(
+            Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:45', 'Asia/Bangkok')
         ));
     }
 
-    public function test_a_late_van_counts_up_from_when_it_actually_arrived(): void
+    public function test_a_late_van_gives_the_full_wait_from_when_it_actually_arrived(): void
     {
         $this->travelTo(Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:40', 'Asia/Bangkok'));
         [$schedule, $point, $booking, , $staff] = $this->scenario();
@@ -398,9 +399,10 @@ class StaffPickupArrivalTest extends TestCase
         $this->travelTo(now()->addMinutes(3));
         $state = app(TripActivityService::class)->stateFor($booking->fresh()->load('schedule.vehicle', 'pickupPoint'));
 
-        $this->assertSame('รถรอคุณอยู่', $state['wait_title']);
-        $this->assertTrue(Carbon::parse($state['wait_from'])->eq(
-            Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:40', 'Asia/Bangkok')
+        // รถมาช้า (05:40) — ลูกค้ายังได้เวลาเต็ม 15 นาทีนับจากตอนรถถึง
+        $this->assertSame('รถจะออกใน · 05:55 น.', $state['wait_title']);
+        $this->assertTrue(Carbon::parse($state['wait_until'])->eq(
+            Carbon::parse(now('Asia/Bangkok')->toDateString().' 05:55', 'Asia/Bangkok')
         ));
     }
 

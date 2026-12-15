@@ -7,6 +7,7 @@ use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Support\Countries;
 use App\Support\MedalDesign;
+use App\Support\PickupWaitPolicy;
 use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
 use App\Support\TripDocumentRequirements;
@@ -26,7 +27,7 @@ class TripResource extends JsonResource
         'exclusions', 'highlights', 'must_know', 'cancellation_policy', 'itinerary',
         'preparations', 'faqs', 'rental_items', 'document_requirements',
         'border_pass_documents', 'permit_notice', 'checkin_bring', 'meal_plan', 'meals',
-        'water_plan', 'water',
+        'water_plan', 'water', 'pickup_wait',
         'visa', 'emergency_numbers',
     ];
 
@@ -233,6 +234,8 @@ class TripResource extends JsonResource
             // หน้าทริปไม่วาดก้อนนี้ (เจ้าของอยากให้หน้าทริปบอกแค่มื้ออาหาร)
             'water_plan' => TripWaterPlan::normalize($this->water_plan),
             'water' => $trip->water(),
+            // กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" — หน้าทริปขึ้นใน "ข้อควรรู้"
+            'pickup_wait' => PickupWaitPolicy::payload(),
             'rating' => $reviewStats['rating'],
             'review_count' => $reviewStats['count'],
             'rating_breakdown' => $reviewStats['breakdown'],

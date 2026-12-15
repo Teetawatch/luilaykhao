@@ -18,7 +18,9 @@ use App\Services\ChatPrivateService;
 use App\Services\ConvoyService;
 use App\Services\DriverLoginCodeService;
 use App\Services\PassengerCheckInService;
+use App\Services\PickupArrivalPromptService;
 use App\Services\PickupArrivalService;
+use App\Services\PickupWaitService;
 use App\Services\TripDepartureService;
 use App\Support\SeatLayoutFactory;
 use App\Traits\ApiResponse;
@@ -971,12 +973,15 @@ class DriverController extends Controller
             'pickup_groups' => $this->buildPickupGroups(
                 $bookings,
                 $this->callTargets($request->user(), $schedule, $bookings),
+                $schedule,
             ),
             // รอบที่วิ่งหลายคันมีผังคนละใบ — seat_map คือใบแรกไว้ให้แอปรุ่นก่อนหน้า
             // ที่รู้จักผังเดียว ส่วน seat_maps คือครบทุกคัน
             'seat_map' => $seatMaps[0] ?? null,
             'seat_maps' => $seatMaps,
             'bookings' => $manifest,
+            // แอปสตาฟเด้งถาม "รถถึงจุดนี้แล้วหรือยัง" — ไม่กด นาฬิการอ/ปุ่มออกรถไม่ทำงาน
+            'arrival_prompt' => app(PickupArrivalPromptService::class)->promptFor($schedule),
         ], 'รายชื่อผู้โดยสาร');
     }
 
@@ -1130,9 +1135,11 @@ class DriverController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $callTargets  จาก callTargets() — key = passenger id
      */
-    private function buildPickupGroups(Collection $bookings, array $callTargets = []): array
+    private function buildPickupGroups(Collection $bookings, array $callTargets = [], ?TripSchedule $schedule = null): array
     {
         $groups = [];
+        // จุดรับจริงของแต่ละกลุ่ม — ไว้คำนวณนาฬิการอ/ปุ่มออกรถตอนท้าย
+        $groupPoints = [];
 
         foreach ($bookings as $booking) {
             // Seat each passenger occupies, matched by name (same as seat map).
@@ -1161,6 +1168,9 @@ class DriverController extends Controller
                 };
 
                 if (! isset($groups[$key])) {
+                    if (! $isCustom && ! $isJoinTrip && $point) {
+                        $groupPoints[$key] = $point;
+                    }
                     $groups[$key] = match (true) {
                         $isCustom => [
                             'id' => null,
@@ -1229,6 +1239,8 @@ class DriverController extends Controller
                     'checked_in' => $passenger->isCheckedIn(),
                     'checked_in_at' => $passenger->checked_in_at?->toIso8601String(),
                     'not_going' => $passenger->isNotGoing(),
+                    // สตาฟกด "ออกรถ" ไปแล้วตอนคนนี้ยังไม่มา — ยังเช็คอินที่จุดอื่นได้
+                    'missed_pickup' => $passenger->missed_pickup_at !== null && ! $passenger->isCheckedIn(),
                     'booking_checked_in' => (bool) $booking->checked_in,
                     'booking_ref' => $booking->booking_ref,
                     // ลูกค้ากดบอกเองว่ากำลังไป/ถึงแล้ว/อาจสาย — ระดับใบจอง จึงติด
@@ -1259,9 +1271,24 @@ class DriverController extends Controller
             }
         }
 
+        $waits = $schedule ? app(PickupWaitService::class) : null;
+
         return collect($groups)
             ->sortBy('sort_order')
-            ->map(function ($group) {
+            ->map(function ($group, $key) use ($groupPoints, $schedule, $waits) {
+                // กติการถรอไม่เกิน N นาที: นาฬิกา + ปุ่ม "ออกรถ · ไม่พบผู้โดยสาร"
+                $point = $groupPoints[$key] ?? null;
+                if ($waits && $point && ! $schedule->isFlight()) {
+                    $passengers = collect($group['passengers']);
+                    $waiting = $passengers
+                        ->where('checked_in', false)
+                        ->where('not_going', false)
+                        ->where('missed_pickup', false)
+                        ->count();
+                    $missed = $passengers->where('missed_pickup', true)->count();
+                    $group += $waits->staffFields($schedule, $point, $waiting, $missed);
+                }
+
                 $group['passenger_count'] = count($group['passengers']);
                 $group['checked_in_count'] = collect($group['passengers'])
                     ->where('checked_in', true)->count();

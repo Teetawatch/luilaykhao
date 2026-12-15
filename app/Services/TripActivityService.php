@@ -13,6 +13,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleLocation;
 use App\Services\Maps\VehicleEtaService;
 use App\Support\MediaDisk;
+use App\Support\PickupWaitPolicy;
 use App\Support\SiteSettings;
 use App\Support\ThaiDate;
 use Carbon\Carbon;
@@ -258,6 +259,16 @@ class TripActivityService
         if ($stage === 'preparing' && app(HolidayRushService::class)->forSchedule($schedule)) {
             [$rushFrom, $rushTo] = HolidayRushService::delayRange();
             $copy['detail'] .= " · หยุดยาว รถอาจช้า {$rushFrom}–{$rushTo} นาที";
+        }
+
+        // ตกรถ — สตาฟกดออกรถหลังครบเวลารอ (PickupWaitService) ETA ไปจุดที่รถผ่านไปแล้ว
+        // ไม่มีความหมาย บอกสิ่งที่ต้องทำต่อแทน
+        if ($viewer->missed && $stage !== 'onboard') {
+            $copy = array_merge($copy, [
+                'headline' => 'รถออกจากจุดรับแล้ว',
+                'detail' => 'ติดต่อทีมงานในแชทของทริปเพื่อไปสมทบที่จุดถัดไป',
+            ]);
+            [$etaMinutes, $distanceKm, $delay] = [null, null, null];
         }
 
         if ($stage === 'onboard') {
@@ -2011,9 +2022,9 @@ class TripActivityService
      *
      * นาฬิกามีสองแบบ และเครื่องเดินเองทุกวินาทีโดยไม่ต้องรอ push:
      *  - รถมาก่อนเวลานัด → wait_until = เวลานัดของจุดนี้ (นับถอยหลัง)
-     *  - เลยเวลานัดแล้ว/ไม่ได้ตั้งเวลานัด → wait_from = นับขึ้นตั้งแต่ "รถเริ่มรอคุณ"
-     *    คือเวลาที่ช้ากว่าระหว่างรถถึงกับเวลานัด — มาก่อนเวลานัด ลูกค้ายังไม่สาย
-     *    จึงไม่นับช่วงนั้นเป็น "รอคุณ"
+     *  - เลยเวลานัดแล้ว → wait_until = เวลารถออกตามกติการอได้ไม่เกิน N นาที
+     *    (PickupWaitPolicy: เวลาที่ช้ากว่าระหว่างรถถึงกับเวลานัด + N) — ครบแล้วไม่มีนาฬิกา
+     *  - ไม่ได้ตั้งเวลานัด/ไม่รู้เวลารถถึง → wait_from = นับขึ้นตั้งแต่ "รถเริ่มรอคุณ"
      * ทั้งคู่เป็นเวลาจริง (มี timezone) ไม่ใช่เวลาไทยในคอลัมน์ UTC
      *
      * @return array{plate: ?string, vehicle_traits: ?string, wait_title: ?string, wait_from: ?string, wait_until: ?string}
@@ -2039,12 +2050,23 @@ class TripActivityService
         $title = 'รถมาถึงแล้ว';
         $from = null;
         $until = null;
+        // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — เวลารถออก = เวลาที่ช้ากว่า
+        // ระหว่างนัดกับรถถึง + N นาที นาฬิกาจึงนับถอยหลังถึงเวลารถออกแทนการนับขึ้น
+        $deadline = PickupWaitPolicy::deadline($pickupInstant, $arrivedAt);
+        $departed = $this->arrivedPickupPoint($viewer, $schedule)?->departed_at !== null;
 
-        if ($pickupInstant && $pickupInstant->gt($now)) {
+        if ($viewer->missed || $departed) {
+            $title = 'รถออกจากจุดรับแล้ว';
+        } elseif ($pickupInstant && $pickupInstant->gt($now)) {
             $title = 'รถถึงแล้ว · นัด '.$pickupAt->format('H:i');
             if ($now->diffInMinutes($pickupInstant) <= self::WAIT_TIMER_MAX_MINUTES) {
                 $until = $pickupInstant;
             }
+        } elseif ($deadline && $deadline->gt($now)) {
+            $title = 'รถจะออกใน · '.PickupWaitService::clock($deadline).' น.';
+            $until = $deadline;
+        } elseif ($deadline) {
+            $title = 'ครบเวลารอแล้ว · รถกำลังจะออก';
         } else {
             $start = collect([$arrivedAt, $pickupInstant])->filter()->max();
             if ($start && $start->diffInMinutes($now) <= self::WAIT_TIMER_MAX_MINUTES) {

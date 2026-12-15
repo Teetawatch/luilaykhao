@@ -31,6 +31,8 @@ export const POLICY = {
   rescheduleLeadDays: 20,
   // รอบถูกยกเลิก/เลื่อนเพราะเหตุสุดวิสัย เลือกรอบใหม่ได้ภายในกี่เดือน
   forceMajeurePostponeMonths: 6,
+  // รถรอที่จุดรับได้นานสุดกี่นาที — ครบแล้วรถออก ผู้ที่มาไม่ทันไม่คืนเงิน
+  pickupMaxWaitMinutes: 15,
 };
 
 function readMeta(name) {
@@ -72,6 +74,7 @@ export const BOOKING_TERMS = [
   `ใบจองแบบมัดจำ ต้องชำระยอดคงเหลือก่อนเดินทางอย่างน้อย <strong>${POLICY.balanceDueDays} วัน</strong> มิฉะนั้นถือว่าสละสิทธิ์การเดินทาง`,
   `หากทีมงานเป็นฝ่ายยกเลิกรอบเดินทางด้วยเหตุของทีมงานเอง เช่น ผู้เดินทางไม่ถึงจำนวนขั้นต่ำ คืนเงิน <strong>${POLICY.operatorCancelRefundPercent}%</strong> เต็มจำนวน`,
   `หากรอบเดินทางต้องยกเลิกหรือเลื่อนเพราะ<strong>เหตุสุดวิสัยที่ไม่ได้เกิดจากทีมงาน</strong> เช่น ภัยธรรมชาติ น้ำป่า พายุ หรือหน่วยงานราชการ/อุทยานสั่งปิดพื้นที่หรือประกาศเตือนภัย ทีมงานจะ<strong>เลื่อนวันเดินทางให้โดยไม่มีค่าธรรมเนียม</strong> เลือกรอบใหม่ของทริปเดิมได้ภายใน <strong>${POLICY.forceMajeurePostponeMonths} เดือน</strong>นับจากวันเดินทางเดิม และไม่นับรวมกับสิทธิ์เลื่อนตามข้อ 2 กรณีนี้<strong>ไม่คืนเงินค่าทริป</strong> เว้นแต่ทีมงานไม่มีรอบเดินทางให้เลือกภายในระยะเวลาดังกล่าว จะคืนเงินหลังหักค่าใช้จ่ายที่จ่ายไปแล้วจริงและเรียกคืนไม่ได้ พร้อมแสดงหลักฐานค่าใช้จ่าย`,
+  `<strong>รถรอที่จุดรับได้ไม่เกิน ${POLICY.pickupMaxWaitMinutes} นาที</strong> นับจากเวลานัดหรือเวลาที่รถมาถึงจุดรับ แล้วแต่เวลาใดช้ากว่า ครบเวลาแล้วรถจะออกเดินทางทันทีเพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ ผู้ที่มาไม่ทันถือว่าสละสิทธิ์การเดินทางจากจุดนั้นและ<strong>ไม่คืนเงินค่าทริป</strong> แต่ยังเดินทางไปสมทบที่จุดถัดไปได้เองโดยออกค่าใช้จ่ายเอง`,
   `ระหว่างทริป ทีมงานจะถ่ายรูปผู้เดินทางทุกคนและมอบรูปให้ผู้เดินทางเป็นที่ระลึก โดยผู้เดินทาง<strong>ยินยอมให้ทีมงานนำรูปดังกล่าวไปเผยแพร่บนช่องทางของลุยเลเขา</strong> เช่น Instagram, Facebook และ TikTok รวมถึง<strong>ใช้ประชาสัมพันธ์และโฆษณาขายทริป</strong>ได้โดยไม่มีค่าตอบแทน หากไม่ประสงค์ให้เผยแพร่รูปของตนเอง แจ้งทีมงานได้ก่อนหรือระหว่างทริป และขอให้ลบรูปของตนเองออกจากโพสต์ที่เผยแพร่แล้วได้`,
 ];
 
@@ -87,6 +90,7 @@ export const BOOKING_TERMS_EN = [
   `For deposit bookings, the remaining balance must be paid at least <strong>${POLICY.balanceDueDays} days</strong> before departure, otherwise the place is forfeited.`,
   `If our team cancels a departure for reasons on our side, such as too few travellers, you receive a <strong>${POLICY.operatorCancelRefundPercent}%</strong> full refund.`,
   `If a departure must be cancelled or postponed due to <strong>force majeure not caused by our team</strong>, such as natural disasters, flash floods, storms, or a government/national park order closing the area or issuing a warning, we will <strong>move your trip to another date free of charge</strong>. You may choose a new round of the same trip within <strong>${POLICY.forceMajeurePostponeMonths} months</strong> of the original date, and this does not count towards the postponement in item 2. In this case <strong>the trip price is not refunded</strong>, unless we have no round to offer within that period, in which case we refund the amount after deducting costs actually paid that cannot be recovered, with evidence of those costs.`,
+  `<strong>The van waits at a pickup point for no more than ${POLICY.pickupMaxWaitMinutes} minutes</strong>, counted from the pickup time or from when the van arrives at the point, whichever is later. When the time is up the van leaves straight away so other travellers are not kept waiting. Anyone who misses it forfeits travel from that point and <strong>the trip price is not refunded</strong>, but you may still join the group at the next stop on your own at your own expense.`,
   `During the trip our team photographs every traveller and shares the photos with you as a keepsake. Travellers <strong>agree that our team may publish these photos on Luilaykhao's channels</strong>, such as Instagram, Facebook and TikTok, and <strong>use them to promote and advertise trips</strong> without compensation. If you do not want your photos published, tell our team before or during the trip, and you may ask us to remove your photos from posts already published.`,
 ];
 

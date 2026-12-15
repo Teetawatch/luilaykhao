@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Storage;
 class PickupArrivalService
 {
     /** คอลัมน์ผู้โดยสารขั้นต่ำที่ต้องโหลดเพื่อตัดสินจุดรับ (รวมหมุดรายคน) */
-    public const PASSENGER_PICKUP_COLUMNS = 'id,booking_id,pickup_point_id,custom_pickup_label,custom_pickup_lat,custom_pickup_lng,custom_pickup_note,checked_in_at,not_going_at';
+    public const PASSENGER_PICKUP_COLUMNS = 'id,booking_id,pickup_point_id,custom_pickup_label,custom_pickup_lat,custom_pickup_lng,custom_pickup_note,checked_in_at,not_going_at,missed_pickup_at';
 
     /** โฟลเดอร์ของรูปจุดจอดบน disk สื่อสาธารณะ */
     public const PHOTO_DIR = 'pickups';
@@ -209,7 +209,8 @@ class PickupArrivalService
             // นับรายคนจริง ๆ ไม่ใช่หารจำนวนคนด้วยจำนวนจุด — ใบจอง 3 คนที่แยกขึ้น
             // สองจุด (2 คนจุดแรก 1 คนจุดหลัง) เคยถูกนับเป็นจุดละ 2 รวมเป็น 4 หัว
             foreach ($booking->passengers as $passenger) {
-                if (! $passenger->isAwaitingBoarding()) {
+                // คนตกรถ (สตาฟกดออกรถไปแล้ว) ไม่นับว่ายังรอที่จุดนี้
+                if (! $passenger->isWaitingAtPickup()) {
                     continue;
                 }
 
@@ -265,7 +266,7 @@ class PickupArrivalService
         $ids = [];
 
         foreach ($booking->passengers as $passenger) {
-            if ($awaitingOnly && ! $passenger->isAwaitingBoarding()) {
+            if ($awaitingOnly && ! $passenger->isWaitingAtPickup()) {
                 continue;
             }
 
@@ -324,7 +325,8 @@ class PickupArrivalService
                 ->where('checked_in', false)
                 ->orWhereHas('passengers', fn ($p) => $p
                     ->whereNull('checked_in_at')
-                    ->whereNull('not_going_at')))
+                    ->whereNull('not_going_at')
+                    ->whereNull('missed_pickup_at')))
             ->get();
     }
 
@@ -353,6 +355,10 @@ class PickupArrivalService
     private function notifyWaiting(TripSchedule $schedule, SchedulePickupPoint $point): int
     {
         $body = $this->pushBody($schedule, $point);
+        // กติการถรอได้ไม่เกิน N นาที — บอกเวลาออกรถเป็นนาฬิกาจริงตั้งแต่ push แรก
+        if ($suffix = app(PickupWaitService::class)->arrivalSuffix($schedule, $point)) {
+            $body .= ' · '.$suffix;
+        }
         $notified = 0;
 
         foreach ($this->bookingsWaitingAt($schedule, $point) as $booking) {

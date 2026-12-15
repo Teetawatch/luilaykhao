@@ -82,6 +82,7 @@
           <strong>{{ $first['location'] }}</strong>
           @if($first['region'])<br />{{ $first['region'] }}@endif
           @if($first['notes'])<br />{{ $first['notes'] }}@endif
+          @if(! empty($b['pickup']['wait_rule']))<br /><strong>⏱ {{ $b['pickup']['wait_rule'] }}</strong>@endif
         </div>
       </div>
 

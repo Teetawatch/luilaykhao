@@ -117,6 +117,11 @@
               <h2 class="text-2xl font-bold text-gray-900">{{ $t('เลือกจุดขึ้นรถของคุณ') }}</h2>
             </div>
             <p class="text-gray-500">{{ $t('กรุณาเลือกจุดนัดพบที่สะดวกที่สุดสำหรับการเดินทางของคุณ') }}</p>
+            <!-- กติการถรอที่จุดรับได้ไม่เกิน N นาที (config/legal.php ↔ POLICY) -->
+            <p v-if="showPickupWaitRule" class="mt-4 flex items-start gap-2 rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3 text-sm font-semibold text-amber-900 leading-relaxed">
+              <span class="material-symbols-rounded text-amber-600 text-[18px] shrink-0 mt-0.5">timer</span>
+              <span>{{ pickupWaitRuleText }}</span>
+            </p>
           </div>
 
           <div v-if="!pickupPoints.length" class="flex flex-col items-center justify-center py-12 sm:py-20 text-gray-400 bg-white rounded-3xl border border-gray-100">
@@ -1365,6 +1370,10 @@
                         <p class="text-[10px] text-accent font-bold uppercase tracking-wider">{{ selectedPickup.region_label }}</p>
                       </div>
                     </div>
+                    <div v-if="showPickupWaitRule && (selectedPickup || customPickup)" class="flex items-start gap-2 py-3 border-b border-gray-50 text-sm font-semibold text-amber-900">
+                      <span class="material-symbols-rounded text-amber-600 text-[18px] shrink-0">timer</span>
+                      <span class="leading-relaxed">{{ pickupWaitRuleText }}</span>
+                    </div>
                     <div v-if="hasSeatMap" class="flex justify-between items-center py-3">
                       <span class="text-gray-500 text-sm font-medium">{{ $t('ที่นั่งที่เลือก') }}</span>
                       <span class="px-3 py-1 bg-accent-tint text-accent text-sm font-black rounded-lg border border-accent/15 italic tracking-widest">{{ seatsStore.selectedSeatIds.join(', ') }}</span>
@@ -1997,7 +2006,7 @@ import { bookableSeats, hasScheduleDeparted, joinTripAvailableSeats, joinTripFul
 import { toBangkokDate } from '../lib/bangkokDate';
 import { beginCheckout } from '../lib/analytics';
 import { storedPartnerRef } from '../lib/partnerRef';
-import { bookingTerms, termsVersion } from '../lib/policy';
+import { bookingTerms, termsVersion, POLICY } from '../lib/policy';
 import { nationalityOptions } from '../lib/nationalities';
 
 const route = useRoute();
@@ -2112,6 +2121,9 @@ const travelDocumentOptions = [
 // รอบที่บินไปไม่มีรถวิ่งรับเช่นกัน — การบินเป็นคุณสมบัติของ "รอบ" ไม่ใช่ของทริป
 // (ทริปในประเทศก็บินได้) จึงต้องเช็คแยกจาก is_international
 const isFlightSchedule = computed(() => schedule.value?.transport_type === 'flight');
+// กติการถรอที่จุดรับ — เฉพาะรอบที่มีรถมารับ (รอบเครื่องบิน/จอยทริปไปเจอกันเอง)
+const showPickupWaitRule = computed(() => !isFlightSchedule.value && !isJoinTrip.value);
+const pickupWaitRuleText = computed(() => $t('รถรอที่จุดรับได้ไม่เกิน {minutes} นาทีหลังเวลานัด เพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ', { minutes: POLICY.pickupMaxWaitMinutes }));
 // ขั้นตอนเลือกจุดรับมีเฉพาะรอบที่รถไปรับ — รอบที่บินไปนัดเจอที่สนามบิน (backend
 // ยกเว้นให้ตรงกัน) ส่วนทริปต่างประเทศที่ขับรถตู้ไป (ลาว/กัมพูชา) ต้องเลือกจุดรับ
 // เหมือนทริปในประเทศ — เช็คจากรอบ ไม่ใช่จากปลายทาง

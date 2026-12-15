@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\InstallmentPayment;
 use App\Models\SmsLog;
 use App\Support\AppLocale;
+use App\Support\PickupWaitPolicy;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -399,6 +400,12 @@ class SmsService
         });
     }
 
+    /** รอบนี้มีรถมารับที่จุดรับจริงไหม — รอบเครื่องบินและจอยทริปไปเจอกันเอง */
+    private function hasVanPickup(Booking $booking): bool
+    {
+        return ! $booking->is_join_trip && ! $booking->schedule?->isFlight();
+    }
+
     public function sendDepartureReminder(Booking $booking, int $daysBefore): ?SmsLog
     {
         // ข้อความ SMS ในภาษาของเจ้าของการจอง (users.locale) — ลูกค้าไทยได้ข้อความเดิม
@@ -411,14 +418,26 @@ class SmsService
                 // ใบที่ย้ายรอบมาแล้วต้องได้เตือนของรอบใหม่ด้วย — ใบที่ไม่เคยย้ายคงคีย์เดิมไว้
                 dedupeKey: $daysBefore.'_days_before'
                     .($booking->roundChangedAt() ? ':s'.$booking->schedule_id : ''),
-                message: sprintf(
-                    __('อีก %d วันถึงทริป %s %s จุดนัดพบ %s ใบเดินทาง %s'),
-                    $daysBefore,
-                    $this->tripTitle($booking),
-                    $this->departureDate($booking),
-                    $this->meetingPoint($booking),
-                    $this->briefUrl($booking),
-                ),
+                // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — SMS คือช่องทางเดียวที่ถึง
+                // ลูกค้าที่ไม่มีแอปและไม่ได้ใช้ LINE รอบเครื่องบิน/จอยทริปไม่มีรถมารับ ไม่ต้องบอก
+                message: $this->hasVanPickup($booking)
+                    ? sprintf(
+                        __('อีก %d วันถึงทริป %s %s จุดนัดพบ %s มาก่อนเวลานัด 10 นาที รถรอไม่เกิน %d นาที ใบเดินทาง %s'),
+                        $daysBefore,
+                        $this->tripTitle($booking),
+                        $this->departureDate($booking),
+                        $this->meetingPoint($booking),
+                        PickupWaitPolicy::minutes(),
+                        $this->briefUrl($booking),
+                    )
+                    : sprintf(
+                        __('อีก %d วันถึงทริป %s %s จุดนัดพบ %s ใบเดินทาง %s'),
+                        $daysBefore,
+                        $this->tripTitle($booking),
+                        $this->departureDate($booking),
+                        $this->meetingPoint($booking),
+                        $this->briefUrl($booking),
+                    ),
             );
         });
     }

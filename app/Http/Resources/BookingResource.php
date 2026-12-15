@@ -12,13 +12,14 @@ use App\Services\PickupArrivalService;
 use App\Services\PickupStatusService;
 use App\Services\RefundService;
 use App\Services\RentalOrderService;
-use App\Services\TransferBookingService;
 use App\Services\SeatHandoverService;
+use App\Services\TransferBookingService;
 use App\Services\TravelDocumentService;
 use App\Services\TripActivityViewer;
 use App\Support\MediaDisk;
 use App\Support\PaymentGateway;
 use App\Support\PaymentQuote;
+use App\Support\PickupWaitPolicy;
 use App\Support\TermsAcceptanceSummary;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -224,6 +225,8 @@ class BookingResource extends JsonResource
                 ! $this->forStaffList && $this->relationLoaded('schedule') && $this->schedule,
                 fn () => app(HolidayRushService::class)->forBooking($this->resource),
             ),
+            // กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" — ใบจอง/คู่มือวันเดินทางย้ำก่อนวันเดินทาง
+            'pickup_wait' => $this->when(! $this->forStaffList, fn () => PickupWaitPolicy::payload()),
             'status' => $this->status,
             'can_review' => $this->status === 'confirmed'
                 && $this->relationLoaded('schedule')

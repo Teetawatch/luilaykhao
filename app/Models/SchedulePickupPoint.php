@@ -29,6 +29,7 @@ class SchedulePickupPoint extends Model
         'schedule_id', 'region', 'region_label', 'pickup_location',
         'price', 'map_url', 'image_url', 'latitude', 'longitude', 'notes', 'pickup_time', 'sort_order',
         'completed_at', 'arrived_at', 'arrival_photo_path', 'arrival_note', 'arrived_by_id',
+        'departed_at', 'departed_by_id',
         'meeting_spot', 'meeting_map_url', 'meeting_latitude', 'meeting_longitude', 'meeting_steps',
     ];
 
@@ -44,6 +45,7 @@ class SchedulePickupPoint extends Model
             'sort_order' => 'integer',
             'completed_at' => 'datetime',
             'arrived_at' => 'datetime',
+            'departed_at' => 'datetime',
         ];
     }
 

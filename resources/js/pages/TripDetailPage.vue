@@ -763,6 +763,15 @@
                 </div>
               </div>
 
+              <!-- กติการถรอที่จุดรับได้ไม่เกิน N นาที (PickupWaitPolicy) — ข้อความแปลมาจากเซิร์ฟเวอร์ -->
+              <div v-if="trip.pickup_wait?.text" class="mt-6 flex items-start gap-3 rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3.5">
+                <span class="material-symbols-rounded text-amber-600 text-[20px] shrink-0 mt-0.5">timer</span>
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold text-gray-900 leading-snug">{{ $t('รถไม่รอคนมาสาย') }}</p>
+                  <p class="mt-0.5 text-sm font-medium text-gray-700 leading-relaxed">{{ trip.pickup_wait.text }}</p>
+                </div>
+              </div>
+
               <p v-if="trip.cancellation_policy.note" class="flex items-start gap-2 text-sm font-medium text-[var(--color-text-muted)] mt-6 pt-6 border-t border-gray-100">
                 <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)] shrink-0 mt-0.5">info</span>
                 {{ trip.cancellation_policy.note }}
@@ -1652,6 +1661,15 @@
                 <p class="text-xs text-[var(--color-text-muted)] font-medium leading-relaxed">
                   {{ $t('รายการเสริมเป็นตัวเลือก ไม่บังคับ เลือกได้อีกครั้งในขั้นตอนการจอง') }}
                 </p>
+              </section>
+
+              <!-- กติการถรอที่จุดรับ — ขึ้นเฉพาะตอนกล่องนี้เปิดอยู่แล้ว ไม่ทำให้ทุกทริปเด้งกล่อง -->
+              <section v-if="trip.pickup_wait?.text" class="space-y-2">
+                <h4 class="text-[13px] font-bold text-[var(--color-text-muted)]">{{ $t('รถไม่รอคนมาสาย') }}</h4>
+                <div class="rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3.5 flex items-start gap-2.5">
+                  <span class="material-symbols-rounded text-amber-600 text-[18px] shrink-0 mt-0.5">timer</span>
+                  <p class="text-sm text-gray-800 leading-relaxed font-medium">{{ trip.pickup_wait.text }}</p>
+                </div>
               </section>
 
               <!-- Notes / Remarks -->

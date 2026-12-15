@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\SmartNotification;
 use App\Services\HolidayRushService;
 use App\Services\TripFactsService;
+use App\Support\PickupWaitPolicy;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -71,6 +72,10 @@ class SendTripReminderNotificationsJob implements ShouldQueue
                     $body = "{$tripTitle} ออกเดินทางพรุ่งนี้{$timeNote}";
                     $body .= $facts !== '' ? " · {$facts}" : '';
                     $body .= ' อย่าลืมเช็กรายการสิ่งที่ต้องเตรียมให้พร้อม';
+                    // กติการถรอได้ไม่เกิน N นาที — ย้ำคืนก่อนเดินทาง (รอบที่มีรถมารับเท่านั้น)
+                    if (! $booking->is_join_trip && ! $booking->schedule?->isFlight()) {
+                        $body .= ' · '.PickupWaitPolicy::reminderText();
+                    }
 
                     // ตรงช่วงหยุดยาว รถไปถึงจุดรับช้ากว่านัดทุกครั้ง — บอกไว้ตั้งแต่คืนก่อน
                     // ลูกค้าจะได้ไม่รู้สึกว่าโดนเบี้ยวนัดตอนยืนรอ

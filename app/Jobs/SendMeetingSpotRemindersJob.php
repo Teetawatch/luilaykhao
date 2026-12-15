@@ -7,6 +7,7 @@ use App\Models\BookingMember;
 use App\Models\SmartNotification;
 use App\Services\PickupArrivalService;
 use App\Services\TripActivityViewer;
+use App\Support\PickupWaitPolicy;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -88,6 +89,8 @@ class SendMeetingSpotRemindersJob implements ShouldQueue
 
             $booking->ensureBriefToken();
             $time = $guide['pickup_time'] ? ' เวลา '.substr((string) $guide['pickup_time'], 0, 5).' น.' : '';
+            // กติการถรอได้ไม่เกิน N นาที — ข้อความนี้ไปถึง LINE ด้วย (คนไม่มีแอป)
+            $time .= ' (รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที)';
             $body = $guide['landmark']
                 ? "{$guide['pickup_location']}{$time} — รอตรง {$guide['landmark']} แตะเพื่อดูรูปทางเดินไปจุดรอรถ"
                 : "{$guide['pickup_location']}{$time} — แตะเพื่อดูรูปทางเดินไปจุดรอรถทีละขั้น";

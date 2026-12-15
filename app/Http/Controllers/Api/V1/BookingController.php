@@ -13,20 +13,22 @@ use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\Review;
 use App\Models\StayBooking;
-use App\Models\VanHire;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
+use App\Models\VanHire;
 use App\Services\BookingService;
 use App\Services\ConvoyService;
 use App\Services\ForceMajeureService;
 use App\Services\ModerationService;
 use App\Services\MyBookingsFeedService;
-use App\Services\VanHireService;
+use App\Services\PartnerRewardService;
 use App\Services\PartnerService;
 use App\Services\PickupStatusService;
+use App\Services\PickupWaitService;
 use App\Services\RefundService;
 use App\Services\StayPresenter;
+use App\Services\VanHireService;
 use App\Services\WeatherService;
 use App\Support\ClientChannel;
 use App\Support\TermsConsent;
@@ -110,7 +112,7 @@ class BookingController extends Controller
             }
 
             if (! $skipPayment && $booking->partner_id) {
-                app(\App\Services\PartnerRewardService::class)->bookingStarted($booking);
+                app(PartnerRewardService::class)->bookingStarted($booking);
             }
 
             return $this->success(
@@ -735,13 +737,19 @@ class BookingController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
+        // กด "อาจมาสาย" = บอกกติการถรอได้ไม่เกิน N นาที พร้อมเวลารถออกจริงทันที
+        $waitNote = $booking->pickup_status === Booking::PICKUP_STATUS_LATE
+            ? app(PickupWaitService::class)->lateNote($booking)
+            : null;
+
         return $this->success([
             'booking_ref' => $booking->booking_ref,
             'pickup_status' => $booking->pickup_status,
             'pickup_status_at' => $booking->pickup_status_at?->toISOString(),
             'pickup_status_eta_minutes' => $booking->pickup_status_eta_minutes,
             'label' => PickupStatusService::label($booking->pickup_status, $booking->pickup_status_eta_minutes),
-        ], 'แจ้งทีมงานแล้ว');
+            'wait_note' => $waitNote,
+        ], $waitNote ? __('แจ้งทีมงานแล้ว').' · '.$waitNote : 'แจ้งทีมงานแล้ว');
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Services\PickupStatusService;
+use App\Services\PickupWaitService;
 use App\Services\TripAttendanceService;
 use App\Services\TripBriefService;
 use App\Support\TripBriefCalendar;
@@ -125,7 +126,12 @@ class PublicTripBriefController extends Controller
             return $back->with('pickup_error', $e->getMessage());
         }
 
-        return $back->with('pickup_saved', true);
+        return $back->with('pickup_saved', true)->with(
+            'pickup_wait_note',
+            $booking->pickup_status === Booking::PICKUP_STATUS_LATE
+                ? app(PickupWaitService::class)->lateNote($booking)
+                : null,
+        );
     }
 
     /**

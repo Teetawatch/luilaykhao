@@ -53,6 +53,7 @@ class BookingPassenger extends Model
             'self_filled_at' => 'datetime',
             'checked_in_at' => 'datetime',
             'not_going_at' => 'datetime',
+            'missed_pickup_at' => 'datetime',
             'permit_signed_at' => 'datetime',
             'permit_sign_meta' => 'array',
             // ภูมิลำเนา/โทรศัพท์บ้าน/คำถามที่ตั้งเองที่อุทยานบังคับ — ถามตอนเซ็นเท่านั้น ดู PermitFormFields::askSpec
@@ -183,6 +184,15 @@ class BookingPassenger extends Model
     public function isAwaitingBoarding(): bool
     {
         return $this->checked_in_at === null && $this->not_going_at === null;
+    }
+
+    /**
+     * ยังยืนรออยู่ที่จุดรับของตัวเองไหม — คนที่ตกรถ (สตาฟกดออกรถไปแล้ว) ไม่นับ
+     * แยกจาก isAwaitingBoarding() เพราะคนตกรถยังตามไปขึ้นจุดถัดไปแล้วเช็คอินได้
+     */
+    public function isWaitingAtPickup(): bool
+    {
+        return $this->isAwaitingBoarding() && $this->missed_pickup_at === null;
     }
 
     /** ลิงก์ของเพื่อนคนนี้ — ออกครั้งแรกตอนมีคนขอ แล้วใช้ตัวเดิมตลอด */
