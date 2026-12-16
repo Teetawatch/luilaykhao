@@ -7,6 +7,7 @@ use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Support\Countries;
 use App\Support\MedalDesign;
+use App\Support\PaymentGateway;
 use App\Support\PickupWaitPolicy;
 use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
@@ -136,6 +137,13 @@ class TripResource extends JsonResource
             'package_group' => $this->package_group,
             'package_label' => $this->package_label ? $trip->tr('package_label') : null,
             'package_sort' => (int) $this->package_sort,
+            // วิธีจ่ายตอนนี้ (beam = QR/แอปธนาคาร/บัตร ยืนยันทันทีเมื่อเงินเข้า, manual = โอน
+            // แล้วอัปสลิป) — กล่องจองบนหน้าทริปเขียนตามนี้ ไม่ใช่ข้อความตายตัว เพื่อให้สลับ
+            // PAYMENT_PROVIDER แล้วทุกหน้าพูดตรงกัน. มีเฉพาะหน้าทริปเดี่ยว (ตัวเดียวกับ packages)
+            'payment_gateway' => $this->when(
+                $this->resource->relationLoaded('packageSiblings'),
+                fn () => PaymentGateway::publicConfig(),
+            ),
             'packages' => $this->when(
                 $this->resource->relationLoaded('packageSiblings'),
                 fn () => $this->resource->getRelation('packageSiblings')->map(fn (Trip $p) => [

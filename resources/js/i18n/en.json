@@ -3545,5 +3545,10 @@
   "ศูนย์พาร์ทเนอร์": "Partner Center",
   "จากลิงก์ที่คุณเปิด — ไม่ต้องกรอกรหัส": "From the link you opened — no code needed",
   "รถไม่รอคนมาสาย": "The van does not wait for latecomers",
-  "รถรอที่จุดรับได้ไม่เกิน {minutes} นาทีหลังเวลานัด เพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ": "The van waits at the pickup point for no more than {minutes} minutes after the pickup time, so other travellers are not kept waiting."
+  "รถรอที่จุดรับได้ไม่เกิน {minutes} นาทีหลังเวลานัด เพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ": "The van waits at the pickup point for no more than {minutes} minutes after the pickup time, so other travellers are not kept waiting.",
+  "โอนผ่าน PromptPay แล้วอัปโหลดสลิป": "Transfer via PromptPay and upload the slip",
+  "จ่ายด้วย QR PromptPay แอปธนาคาร หรือบัตรเครดิต": "Pay by PromptPay QR, banking app or credit card",
+  "จ่ายด้วย QR PromptPay หรือแอปธนาคาร": "Pay by PromptPay QR or banking app",
+  "ยืนยันที่นั่งทันทีเมื่อชำระสำเร็จ ไม่ต้องส่งสลิป": "Your seat is confirmed as soon as payment goes through — no slip needed",
+  "อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง": "Your seat is confirmed once you upload the slip; our team double-checks the amount"
 }

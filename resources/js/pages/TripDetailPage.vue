@@ -1188,19 +1188,20 @@
                 </template>
 
                 <!--
-                  วิธีจ่ายจริงของระบบ ไม่ใช่ตรารับรอง
-                  — เดิมตรงนี้เขียน "ยืนยันทันที" (ที่จริง booking เป็น pending รอตรวจสลิป),
-                    "ชำระปลอดภัย" (ไม่มี gateway มีแต่โอนบัญชี) และ "มีประกันเดินทาง"
-                    (ไม่มีข้อมูลประกันในระบบเลย) — ทั้งสามอันไม่ตรงกับที่ระบบทำได้
+                  วิธีจ่ายจริงของระบบ ไม่ใช่ตรารับรอง — อ่านจาก trip.payment_gateway (ค่าเดียวกับ
+                  หน้าชำระเงิน) จึงเปลี่ยนตาม PAYMENT_PROVIDER เอง:
+                  beam = QR/แอปธนาคาร/บัตร เงินเข้าแล้วยืนยันทันที ไม่มีสลิป
+                  manual = โอนแล้วอัปสลิป สลิปยืนยันที่นั่งทันที ทีมงานตรวจยอดตามหลัง
+                  ห้ามใส่ "ประกันเดินทาง" (ไม่มีข้อมูลประกันในระบบ)
                 -->
                 <div class="mt-6 pt-6 border-t border-gray-100 space-y-2.5">
                   <div class="flex items-start gap-2.5">
-                    <span class="material-symbols-rounded text-[18px] text-[var(--color-text-muted)] mt-px">qr_code_2</span>
-                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug">{{ $t('จ่ายด้วย PromptPay แล้วอัปโหลดสลิป') }}</span>
+                    <span class="material-symbols-rounded text-[18px] text-[var(--color-text-muted)] mt-px">{{ payByBeam ? 'payments' : 'qr_code_2' }}</span>
+                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug">{{ payMethodsLine }}</span>
                   </div>
                   <div class="flex items-start gap-2.5">
                     <span class="material-symbols-rounded text-[18px] text-[var(--color-text-muted)] mt-px">fact_check</span>
-                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug">{{ $t('ที่นั่งยืนยันหลังทีมงานตรวจสลิป ไม่ใช่ทันทีที่กดจอง') }}</span>
+                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug">{{ payByBeam ? $t('ยืนยันที่นั่งทันทีเมื่อชำระสำเร็จ ไม่ต้องส่งสลิป') : $t('อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง') }}</span>
                   </div>
                   <button
                     type="button"
@@ -2181,6 +2182,18 @@ const route = useRoute();
 const reviewTranslation = useReviewTranslation();
 const trip = ref(null);
 const relatedTrips = ref([]);
+
+// วิธีจ่ายตอนนี้ — มาจากเซิร์ฟเวอร์ (trip.payment_gateway) เหมือนหน้าชำระเงิน ไม่เดาจาก env
+// ฝั่งเว็บ; ไม่มีค่า (API เก่า/แคช) = Beam เพราะเป็นทางที่ลูกค้าจ่ายจริงตอนนี้
+const payByBeam = computed(() => (trip.value?.payment_gateway?.provider ?? 'beam') === 'beam');
+const payMethodsLine = computed(() => {
+  if (!payByBeam.value) return $t('โอนผ่าน PromptPay แล้วอัปโหลดสลิป');
+  const methods = trip.value?.payment_gateway?.methods;
+  // CHECKOUT = หน้าชำระเงินของ Beam (บัตร/Apple Pay/ผ่อนบัตร) — ปิดไว้ก็ไม่พูดถึงบัตร
+  return !Array.isArray(methods) || methods.includes('CHECKOUT')
+    ? $t('จ่ายด้วย QR PromptPay แอปธนาคาร หรือบัตรเครดิต')
+    : $t('จ่ายด้วย QR PromptPay หรือแอปธนาคาร');
+});
 const nearbyStays = ref([]);
 
 /** ลิงก์ที่พัก — ถ้าเลือกรอบไว้แล้ว เติมวันให้เป็นคืนก่อนวันเดินทาง */
@@ -3787,7 +3800,7 @@ async function fetchAlbumPhotos() {
 /* Highlight card icon must beat the unlayered 24px icon rule */
 .hl-card .hl-icon { font-size: 28px; }
 
-/* Book-now: solid single-colour fill for a cleaner, more professional look */
+/* Book-now: solid single-colour fill, flat — no coloured glow (owner 2026-12-16) */
 .book-cta {
   display: block;
   text-align: center;
@@ -3797,12 +3810,11 @@ async function fetchAlbumPhotos() {
   font-weight: 800;
   color: #fff;
   background-color: var(--color-accent);
-  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--color-accent) 60%, transparent);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.25s ease, background-color 0.25s ease;
 }
 .book-cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 34px -12px color-mix(in srgb, var(--color-accent) 75%, transparent);
+  background-color: color-mix(in srgb, var(--color-accent) 88%, #000);
 }
 .book-cta:active {
   transform: translateY(0) scale(0.99);
