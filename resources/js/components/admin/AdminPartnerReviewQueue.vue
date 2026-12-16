@@ -72,7 +72,7 @@
           <p class="row-sub warn-text"><i class="fas fa-triangle-exclamation"></i> {{ c.review_flag }}</p>
           <div class="actions">
             <button class="ghost-btn sm" :disabled="busy" @click="clearFlag(c)"><i class="fas fa-check"></i> ตรวจแล้ว ไม่มีปัญหา</button>
-            <button class="ghost-btn sm danger" :disabled="busy" @click="voidCommission(c)"><i class="fas fa-ban"></i> ตัดคอม</button>
+            <button class="ghost-btn sm danger" :disabled="busy" @click="voidCommission(c)"><i class="fas fa-ban"></i> ตัดคอมมิชชัน</button>
           </div>
         </div>
       </section>
@@ -202,16 +202,16 @@ async function clearFlag(c) {
 async function voidCommission(c) {
   const res = await swal.confirm({
     input: 'text',
-    title: `ตัดคอมของ ${c.booking_ref}?`,
+    title: `ตัดคอมมิชชันของ ${c.booking_ref}?`,
     text: 'พาร์ทเนอร์จะเห็นเหตุผลนี้ (โบนัสแคมเปญของใบนี้ถูกตัดด้วย)',
-    inputPlaceholder: 'เช่น จองให้คนในบ้านเพื่อเอาคอม',
+    inputPlaceholder: 'เช่น จองให้คนในบ้านเพื่อเอาคอมมิชชัน',
     confirmText: 'ตัดทิ้ง',
   });
   if (!res.isConfirmed || !String(res.value || '').trim() || busy.value) return;
   busy.value = true;
   try {
     await api.post(`/admin/partner-commissions/${c.id}/void`, { reason: res.value });
-    toast.success('ตัดคอมแล้ว');
+    toast.success('ตัดคอมมิชชันแล้ว');
     await load();
   } catch (e) {
     toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');

@@ -300,7 +300,7 @@
           <span class="switch"></span>
           <span>เปิดโครงการครีเอเตอร์</span>
         </label>
-        <span class="help">ปิด = ไม่รับสมัครใหม่ คัดเลือกโพสต์ได้แต่ไม่มีโบนัส และการจองจากโพสต์ไม่นับคอม (ยอดที่ได้ไปแล้วยังโอนได้ตามปกติ)</span>
+        <span class="help">ปิด = ไม่รับสมัครใหม่ คัดเลือกโพสต์ได้แต่ไม่มีโบนัส และการจองจากโพสต์ไม่นับคอมมิชชัน (ยอดที่ได้ไปแล้วยังโอนได้ตามปกติ)</span>
 
         <div class="field" :class="{ disabled: !form.creator_program_enabled }">
           <label>โบนัสโพสต์รูปที่ถูกคัดเลือก</label>
@@ -327,7 +327,7 @@
         </div>
 
         <div class="field" :class="{ disabled: !form.creator_program_enabled }">
-          <label>ค่าคอมเมื่อมีคนจองจากโพสต์</label>
+          <label>ค่าคอมมิชชันเมื่อมีคนจองจากโพสต์</label>
           <div class="input-row">
             <input v-model.number="form.creator_commission_percent" type="number" min="0" max="30" step="0.5" />
             <span class="unit">%</span>
@@ -339,7 +339,7 @@
         </div>
 
         <div class="field" :class="{ disabled: !form.creator_program_enabled }">
-          <label>ค่าคอมสูงสุดต่อใบจอง</label>
+          <label>ค่าคอมมิชชันสูงสุดต่อใบจอง</label>
           <div class="input-row">
             <input v-model.number="form.creator_commission_cap" type="number" min="0" max="10000" step="10" />
             <span class="unit">บาท</span>

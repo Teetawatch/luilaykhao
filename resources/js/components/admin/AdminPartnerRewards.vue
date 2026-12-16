@@ -15,7 +15,7 @@
           <div class="meter" role="progressbar" :aria-valuenow="data.budget.percent" aria-valuemin="0" aria-valuemax="100">
             <span :style="{ width: data.budget.percent + '%' }" :class="{ full: data.budget.exhausted }"></span>
           </div>
-          <small v-if="data.budget.exhausted" class="warn-text">งบหมดแล้ว — หยุดให้ค่าคลิกใหม่ (ค่าคอมการจองยังเดินปกติ)</small>
+          <small v-if="data.budget.exhausted" class="warn-text">งบหมดแล้ว — หยุดให้ค่าคลิกใหม่ (ค่าคอมมิชชันการจองยังเดินปกติ)</small>
         </div>
         <div class="card">
           <span class="label">คลิกวันนี้</span>

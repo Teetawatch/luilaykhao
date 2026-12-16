@@ -272,7 +272,7 @@ class AdminPartnerOpsController extends Controller
             return;
         }
 
-        yield ['รหัส', 'ชื่อ', 'ประเภท', 'สถานะ', 'อัตราคอม', 'ค่าคลิกเฉพาะคน', 'อีเมล', 'เบอร์', 'รอยืนยัน', 'รอโอน', 'โอนแล้ว', 'เปิดเมื่อ'];
+        yield ['รหัส', 'ชื่อ', 'ประเภท', 'สถานะ', 'อัตราคอมมิชชัน', 'ค่าคลิกเฉพาะคน', 'อีเมล', 'เบอร์', 'รอยืนยัน', 'รอโอน', 'โอนแล้ว', 'เปิดเมื่อ'];
 
         foreach (Partner::with('user:id,name,email,phone')->orderBy('code')->cursor() as $partner) {
             $summary = $this->partners->summary($partner);

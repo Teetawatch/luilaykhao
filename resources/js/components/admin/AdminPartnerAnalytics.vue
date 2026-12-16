@@ -18,7 +18,7 @@
         <div class="card">
           <span class="label">ต้นทุนรวม</span>
           <b>฿{{ money(t.cost) }}</b>
-          <small>คอม ฿{{ money(t.commission_cost) }} · ค่าคลิก ฿{{ money(t.activity_cost) }}<template v-if="t.cost_ratio !== null"> · {{ t.cost_ratio }}% ของยอดขาย</template></small>
+          <small>คอมมิชชัน ฿{{ money(t.commission_cost) }} · ค่าคลิก ฿{{ money(t.activity_cost) }}<template v-if="t.cost_ratio !== null"> · {{ t.cost_ratio }}% ของยอดขาย</template></small>
         </div>
         <div class="card">
           <span class="label">ต้นทุนต่อใบจอง</span>
@@ -85,7 +85,7 @@
           <div v-if="!data.top_trips.length" class="muted">ยังไม่มี</div>
           <div v-else class="table-wrap">
             <table>
-              <thead><tr><th>ทริป</th><th>คลิก</th><th>ใบจอง</th><th>ยอดขาย</th><th>คอม</th></tr></thead>
+              <thead><tr><th>ทริป</th><th>คลิก</th><th>ใบจอง</th><th>ยอดขาย</th><th>คอมมิชชัน</th></tr></thead>
               <tbody>
                 <tr v-for="trip in data.top_trips" :key="trip.id">
                   <td>{{ trip.title }}</td>
@@ -125,7 +125,7 @@
       <div class="export">
         <select v-model="exportType" class="input">
           <option value="due">ยอดที่ต้องโอน + เลขบัญชี (ตอนนี้)</option>
-          <option value="commissions">รายการคอม/โบนัส/ค่าคลิกรายวัน</option>
+          <option value="commissions">รายการคอมมิชชัน/โบนัส/ค่าคลิกรายวัน</option>
           <option value="rewards">ค่าคลิกรายตัว (มีคะแนนเสี่ยง)</option>
           <option value="partners">รายชื่อพาร์ทเนอร์ + ยอดสะสม</option>
         </select>

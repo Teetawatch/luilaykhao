@@ -66,7 +66,7 @@
 
         <!-- ตัดสิน -->
         <div v-if="['pending', 'needs_info'].includes(detail.status)" class="pay-box">
-          <b>อนุมัติ — ตั้งอัตราค่าคอม</b>
+          <b>อนุมัติ — ตั้งอัตราค่าคอมมิชชัน</b>
           <div class="field-row">
             <div class="field">
               <label>แบบ</label>
@@ -196,7 +196,7 @@ async function act(path, body, done) {
 async function approve() {
   const f = approveForm.value;
   const rate = f.commission_type === 'percent' ? `${f.commission_rate}%` : `฿${f.commission_rate}/ที่นั่ง`;
-  const res = await swal.confirm({ title: 'อนุมัติและเปิดบัญชีพาร์ทเนอร์?', text: `${detail.value.display_name} · คอม ${rate}`, confirmText: 'อนุมัติ' });
+  const res = await swal.confirm({ title: 'อนุมัติและเปิดบัญชีพาร์ทเนอร์?', text: `${detail.value.display_name} · คอมมิชชัน ${rate}`, confirmText: 'อนุมัติ' });
   if (!res.isConfirmed) return;
   await act('approve', { ...f, code: f.code || null, message: f.message || null }, 'อนุมัติแล้ว');
 }

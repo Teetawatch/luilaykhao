@@ -13,14 +13,14 @@
             </dd>
           </div>
         </dl>
-        <p class="mt-3 text-[12px] text-[#8A9A92]">อยากเปลี่ยนชื่อที่ลูกค้าเห็น โค้ด หรืออัตราคอม ทักทีมงานได้เลย</p>
+        <p class="mt-3 text-[12px] text-[#8A9A92]">อยากเปลี่ยนชื่อที่ลูกค้าเห็น โค้ด หรืออัตราคอมมิชชัน ทักทีมงานได้เลย</p>
       </section>
 
       <!-- เอกสารรับเงิน / บัญชีรับเงิน -->
       <section class="pc-card p-5" :class="needsDocs ? '!border-amber-300' : ''">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="pc-title">{{ docsRequired ? 'เอกสารรับเงิน' : 'บัญชีรับค่าคอม' }}</p>
+            <p class="pc-title">{{ docsRequired ? 'เอกสารรับเงิน' : 'บัญชีรับค่าคอมมิชชัน' }}</p>
             <p class="pc-sub">โอนเข้าบัญชีชื่อเดียวกับบัตรประชาชนของคุณเท่านั้น</p>
           </div>
           <button v-if="!editing" class="pc-btn shrink-0" @click="startEdit">{{ editLabel }}</button>
@@ -132,7 +132,7 @@ const infoRows = computed(() => {
     { label: 'ชื่อที่ลูกค้าเห็น', value: p.display_name },
     { label: 'โค้ด', value: p.code },
     { label: 'ประเภท', value: p.kind === 'creator' ? 'ครีเอเตอร์' : 'พาร์ทเนอร์ช่วยขาย' },
-    { label: 'อัตราคอม', value: p.rate_label, chip: true, chipClass: 'pc-chip--accent' },
+    { label: 'อัตราคอมมิชชัน', value: p.rate_label, chip: true, chipClass: 'pc-chip--accent' },
     { label: 'สถานะ', value: p.status === 'active' ? 'เปิดใช้งาน' : 'หยุดชั่วคราว', chip: true, chipClass: p.status === 'active' ? 'pc-chip--accent' : '!bg-amber-50 !text-amber-800' },
     { label: 'ถอนขั้นต่ำ', value: baht(p.withdrawal?.minimum) },
   ];

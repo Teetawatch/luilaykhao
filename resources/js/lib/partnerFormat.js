@@ -28,7 +28,7 @@ export function commissionStatus(c) {
     pending: { label: 'รอเดินทาง', cls: 'bg-amber-50 text-amber-800' },
     approved: { label: 'รอโอน', cls: 'bg-emerald-50 text-emerald-800' },
     paid: { label: 'โอนแล้ว', cls: 'bg-[#E8EFE9] text-[var(--color-primary-light)]' },
-    void: { label: 'ไม่ได้คอม', cls: 'bg-gray-100 text-gray-500' },
+    void: { label: 'ไม่ได้คอมมิชชัน', cls: 'bg-gray-100 text-gray-500' },
   }[c.status] || { label: c.status, cls: 'bg-gray-100 text-gray-500' };
 }
 

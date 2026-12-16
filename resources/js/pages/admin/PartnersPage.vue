@@ -3,7 +3,7 @@
     <div class="pt-head">
       <div>
         <h2><i class="fas fa-handshake"></i> พาร์ทเนอร์ช่วยขาย</h2>
-        <p class="sub">คนช่วยขายแชร์ลิงก์/โค้ดของตัวเอง ลูกค้าจ่ายเงินเข้าบริษัทตรง คอมอนุมัติเองหลังวันเดินทางกลับ (เมื่อชำระครบ) แล้วกดบันทึกการโอนที่นี่</p>
+        <p class="sub">คนช่วยขายแชร์ลิงก์/โค้ดของตัวเอง ลูกค้าจ่ายเงินเข้าบริษัทตรง คอมมิชชันอนุมัติเองหลังวันเดินทางกลับ (เมื่อชำระครบ) แล้วกดบันทึกการโอนที่นี่</p>
       </div>
       <button class="primary-btn" @click="toggleCreate">
         <i class="fas" :class="showCreate ? 'fa-times' : 'fa-plus'"></i>
@@ -152,7 +152,7 @@
           <div><span>รอโอน</span><b class="due">฿{{ money(detail.summary.approved) }}</b></div>
           <div><span>รอเดินทาง</span><b>฿{{ money(detail.summary.pending) }}</b></div>
           <div><span>โอนแล้ว</span><b>฿{{ money(detail.summary.paid) }}</b></div>
-          <div><span>อัตราคอม</span><b>{{ detail.rate_label }}</b></div>
+          <div><span>อัตราคอมมิชชัน</span><b>{{ detail.rate_label }}</b></div>
           <div><span>บัญชีผู้ใช้</span><b>{{ detail.user?.name }} · {{ detail.user?.phone || detail.user?.email }}</b></div>
           <div>
             <span>บัญชีรับเงิน</span>
@@ -191,13 +191,13 @@
               <div><span>จอง</span><b>{{ linkStats.funnel.bookings }}</b><small>ยืนยัน {{ linkStats.funnel.confirmed }} · {{ linkStats.funnel.conversion ?? '–' }}%</small></div>
             </div>
             <p class="hint">
-              ค่าคอมจากใบจองช่วงนี้ ฿{{ money(linkStats.funnel.commission) }} ·
+              ค่าคอมมิชชันจากใบจองช่วงนี้ ฿{{ money(linkStats.funnel.commission) }} ·
               ที่มา: ลิงก์ {{ linkStats.bookings_detail.by_source.link }} · พิมพ์โค้ด {{ linkStats.bookings_detail.by_source.code }} · โพสต์ {{ linkStats.bookings_detail.by_source.post }} · ทีมงานผูก {{ linkStats.bookings_detail.by_source.admin }}
             </p>
             <p v-if="linkStats.clicks_detail.self || linkStats.clicks_detail.suspect" class="flag-note">
               <i class="fas fa-shield-alt"></i>
               ไม่นับ: พาร์ทเนอร์กดเอง {{ linkStats.clicks_detail.self }} · IP เดียวกันหลายเครื่องผิดปกติ {{ linkStats.clicks_detail.suspect }}
-              <span v-if="linkStats.clicks_detail.suspect" class="flag-hint">— ถ้าเยอะ อาจมีการปั๊มคลิก (ค่าคอมไม่ได้คิดจากคลิก จึงไม่เสียเงิน)</span>
+              <span v-if="linkStats.clicks_detail.suspect" class="flag-hint">— ถ้าเยอะ อาจมีการปั๊มคลิก (ค่าคอมมิชชันไม่ได้คิดจากคลิก จึงไม่เสียเงิน)</span>
             </p>
             <p v-if="linkStats.seen_in.length" class="hint">
               <i class="fas fa-check-circle pos"></i> พบลิงก์ถูกวางใน {{ linkStats.seen_in.map((x) => x.label).join(', ') }}
@@ -250,7 +250,7 @@
 
         <!-- โอนคอม -->
         <div v-if="detail.summary.approved > 0" class="pay-box">
-          <b>โอนคอม ฿{{ money(detail.summary.approved) }}</b>
+          <b>โอนคอมมิชชัน ฿{{ money(detail.summary.approved) }}</b>
           <span class="hint">รวมทุกใบที่อนุมัติแล้ว (หักยอดคืนจากใบที่คืนเงินหลังจ่ายแล้ว) — โอนเงินจริงก่อน แล้วบันทึกที่นี่ พาร์ทเนอร์จะได้รับแจ้งเตือน</span>
           <span v-if="belowMinimum" class="hint warn-text">
             ยอดยังไม่ถึงขั้นต่ำการโอนครีเอเตอร์ ฿{{ money(detail.summary.min_payout) }} — สะสมไว้โอนรอบถัดไป (แก้ขั้นต่ำได้ที่หน้าตั้งค่า)
@@ -286,11 +286,11 @@
           </div>
           <label class="check">
             <input v-model="edit.paused" type="checkbox" />
-            หยุดชั่วคราว (ไม่รับใบจองใหม่ ใบเดิมยังได้คอมตามปกติ)
+            หยุดชั่วคราว (ไม่รับใบจองใหม่ ใบเดิมยังได้คอมมิชชันตามปกติ)
           </label>
           <label class="check">
             <input v-model="edit.click_rewards" type="checkbox" />
-            รับค่าคลิกคุณภาพ / กดถูกใจ / เริ่มจอง (ปิด = ได้แค่ค่าคอมการจอง)
+            รับค่าคลิกคุณภาพ / กดถูกใจ / เริ่มจอง (ปิด = ได้แค่ค่าคอมมิชชันการจอง)
           </label>
           <div class="field-row">
             <div class="field">
@@ -313,11 +313,11 @@
           <button class="primary-btn sm" :disabled="busy" @click="save"><i class="fas fa-save"></i> บันทึก</button>
         </details>
 
-        <h4>ค่าคอมรายใบจอง</h4>
+        <h4>ค่าคอมมิชชันรายใบจอง</h4>
         <div v-if="!detail.commissions?.length" class="empty-hint sm">ยังไม่มีใบจองที่ยืนยันแล้ว</div>
         <table v-else class="ledger">
           <thead>
-            <tr><th>ใบจอง</th><th>สถานะ</th><th class="num">คอม</th><th></th></tr>
+            <tr><th>ใบจอง</th><th>สถานะ</th><th class="num">คอมมิชชัน</th><th></th></tr>
           </thead>
           <tbody>
             <tr v-for="c in detail.commissions" :key="c.id">
@@ -482,7 +482,7 @@ const RateFields = defineComponent({
   setup(props, { emit }) {
     return () => h('div', { class: 'field-row' }, [
       h('div', { class: 'field' }, [
-        h('label', 'คิดคอมแบบ'),
+        h('label', 'คิดคอมมิชชันแบบ'),
         h('select', {
           class: 'input',
           value: props.type,
@@ -795,16 +795,16 @@ async function rejectWithdrawal() {
 async function voidCommission(c) {
   const res = await swal.confirm({
     input: 'text',
-    title: `ตัดคอมของ ${c.booking_ref}?`,
+    title: `ตัดคอมมิชชันของ ${c.booking_ref}?`,
     text: 'พาร์ทเนอร์จะเห็นเหตุผลนี้',
-    inputPlaceholder: 'เช่น จองให้คนในบ้านเพื่อเอาคอม',
+    inputPlaceholder: 'เช่น จองให้คนในบ้านเพื่อเอาคอมมิชชัน',
     confirmText: 'ตัดทิ้ง',
   });
   if (!res.isConfirmed || !String(res.value || '').trim() || busy.value) return;
   busy.value = true;
   try {
     await api.post(`/admin/partner-commissions/${c.id}/void`, { reason: res.value });
-    toast.success('ตัดคอมแล้ว');
+    toast.success('ตัดคอมมิชชันแล้ว');
     await open(detail.value);
     await load();
   } catch (e) {

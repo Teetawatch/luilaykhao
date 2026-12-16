@@ -521,7 +521,7 @@
                   ขายโดยพาร์ทเนอร์ <strong>{{ detailBooking.partner.display_name }} ({{ detailBooking.partner.code }})</strong>
                   · {{ partnerSourceLabel(detailBooking.partner.source) }}
                   <template v-if="detailBooking.partner.commission">
-                    · คอม {{ formatMoney(detailBooking.partner.commission.amount) }} ({{ partnerCommissionLabel(detailBooking.partner.commission.status) }})
+                    · คอมมิชชัน {{ formatMoney(detailBooking.partner.commission.amount) }} ({{ partnerCommissionLabel(detailBooking.partner.commission.status) }})
                   </template>
                 </template>
                 <template v-else>ไม่ได้มาจากพาร์ทเนอร์</template>

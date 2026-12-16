@@ -40,7 +40,7 @@
 
         <p class="mt-3 text-[13px] text-[#4A5B53]">
           <template v-if="stats.funnel.conversion !== null">คนกด 100 คน จองประมาณ <b class="text-[var(--color-primary)]">{{ stats.funnel.conversion }}</b> คน · </template>
-          ยืนยันแล้ว {{ stats.funnel.confirmed }} ใบ ({{ stats.funnel.seats }} ที่นั่ง) · ค่าคอมจากช่วงนี้ <b class="text-[var(--color-primary)]">{{ baht(stats.funnel.commission) }}</b>
+          ยืนยันแล้ว {{ stats.funnel.confirmed }} ใบ ({{ stats.funnel.seats }} ที่นั่ง) · ค่าคอมมิชชันจากช่วงนี้ <b class="text-[var(--color-primary)]">{{ baht(stats.funnel.commission) }}</b>
         </p>
         <p v-if="stats.clicks_detail.self || stats.clicks_detail.suspect" class="mt-1 text-[12px] text-[#8A9A92]">
           ไม่นับ: <template v-if="stats.clicks_detail.self">คุณเปิดลิงก์เอง {{ stats.clicks_detail.self }} ครั้ง</template>
@@ -235,7 +235,7 @@ function copyLink(link) {
 }
 
 async function archiveLink(link) {
-  if (!window.confirm('เอาลิงก์นี้ออกจากรายการ? คนที่กดลิงก์เดิมยังจองแล้วได้คอมตามปกติ')) return;
+  if (!window.confirm('เอาลิงก์นี้ออกจากรายการ? คนที่กดลิงก์เดิมยังจองแล้วได้คอมมิชชันตามปกติ')) return;
   try {
     await api.delete(`/partner/links/${link.id}`);
     await loadStats();

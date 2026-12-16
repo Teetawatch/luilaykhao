@@ -80,7 +80,7 @@ class AdminPartnerApplicationController extends Controller
         ]);
 
         if ($data['commission_type'] === Partner::TYPE_PERCENT && (float) $data['commission_rate'] > 50) {
-            return $this->error('อัตราคอมแบบ % ต้องไม่เกิน 50% — ถ้าตั้งใจจ่ายเป็นบาท เลือกแบบ "บาทต่อที่นั่ง"', 422);
+            return $this->error('อัตราคอมมิชชันแบบ % ต้องไม่เกิน 50% — ถ้าตั้งใจจ่ายเป็นบาท เลือกแบบ "บาทต่อที่นั่ง"', 422);
         }
 
         try {

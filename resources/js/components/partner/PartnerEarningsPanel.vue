@@ -4,7 +4,7 @@
     <div class="mb-4 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-sm font-bold text-[#1a1c1c]">รายได้ของคุณ</p>
-        <p class="text-xs text-[#889696]">ค่าคอมจากการจอง + ค่าคลิกคุณภาพ + โบนัส</p>
+        <p class="text-xs text-[#889696]">ค่าคอมมิชชันจากการจอง + ค่าคลิกคุณภาพ + โบนัส</p>
       </div>
       <div class="flex shrink-0 gap-1 rounded-full bg-[#F1F4F4] p-1">
         <button
@@ -44,7 +44,7 @@
         </div>
       </div>
       <p class="mt-2 text-[11px] text-[#889696]">
-        ค่าคลิก ฿{{ money(earnings.period.click_amount) }} · คอมจากการจอง ฿{{ money(earnings.period.sales_amount) }}<template v-if="earnings.period.bonus_amount"> · โบนัส ฿{{ money(earnings.period.bonus_amount) }}</template>
+        ค่าคลิก ฿{{ money(earnings.period.click_amount) }} · คอมมิชชันจากการจอง ฿{{ money(earnings.period.sales_amount) }}<template v-if="earnings.period.bonus_amount"> · โบนัส ฿{{ money(earnings.period.bonus_amount) }}</template>
         <template v-if="earnings.period.not_counted"> · คลิกที่ไม่นับ {{ earnings.period.not_counted }}</template>
       </p>
 
@@ -71,7 +71,7 @@
           <span>{{ shortDate(earnings.from) }}</span>
           <span class="flex items-center gap-3">
             <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#A7D7BF]"></span>ค่าคลิก</span>
-            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[var(--color-accent-mid)]"></span>คอมจากการจอง</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[var(--color-accent-mid)]"></span>คอมมิชชันจากการจอง</span>
           </span>
           <span>วันนี้</span>
         </div>
@@ -88,11 +88,11 @@
           <template v-if="rewards.budget_exhausted"> · <b class="text-amber-700">งบค่าคลิกเดือนนี้หมดแล้ว คลิกใหม่ยังนับสถิติแต่ไม่ได้เงิน</b></template>
         </p>
       </div>
-      <p v-else-if="rewards" class="mt-4 rounded-2xl bg-[#F1F4F4] p-3 text-xs text-[#505E5E]">ตอนนี้ยังไม่เปิดจ่ายค่าคลิกสำหรับบัญชีนี้ — คอมจากการจองได้ตามปกติ</p>
+      <p v-else-if="rewards" class="mt-4 rounded-2xl bg-[#F1F4F4] p-3 text-xs text-[#505E5E]">ตอนนี้ยังไม่เปิดจ่ายค่าคลิกสำหรับบัญชีนี้ — คอมมิชชันจากการจองได้ตามปกติ</p>
 
       <!-- ยอดสะสม -->
       <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
-        <div><span class="text-[#889696]">คอมสะสม</span> <b class="text-[#1a1c1c]">฿{{ money(earnings.lifetime.commission) }}</b></div>
+        <div><span class="text-[#889696]">คอมมิชชันสะสม</span> <b class="text-[#1a1c1c]">฿{{ money(earnings.lifetime.commission) }}</b></div>
         <div><span class="text-[#889696]">ค่าคลิกสะสม</span> <b class="text-[#1a1c1c]">฿{{ money(earnings.lifetime.activity) }}</b></div>
         <div><span class="text-[#889696]">โบนัสสะสม</span> <b class="text-[#1a1c1c]">฿{{ money(earnings.lifetime.bonus) }}</b></div>
         <div v-if="earnings.lifetime.clawback"><span class="text-[#889696]">หักคืน</span> <b class="text-red-600">฿{{ money(earnings.lifetime.clawback) }}</b></div>
@@ -154,7 +154,7 @@ const pipeline = computed(() => {
   const s = props.partner.summary || {};
   return [
     { key: 'waiting', label: 'ค่าคลิกรอตรวจ', value: rewards.value?.waiting?.amount || 0, hint: 'ผ่านช่วงตรวจสอบแล้วเข้ายอดถอนได้', bg: 'bg-[#F4F7F5]', color: 'text-[var(--color-accent-mid)]' },
-    { key: 'pending', label: 'คอมรอเดินทาง', value: s.pending || 0, hint: 'ได้หลังลูกค้าเดินทางกลับ', bg: 'bg-orange-50', color: 'text-[#c2410c]' },
+    { key: 'pending', label: 'คอมมิชชันรอเดินทาง', value: s.pending || 0, hint: 'ได้หลังลูกค้าเดินทางกลับ', bg: 'bg-orange-50', color: 'text-[#c2410c]' },
     { key: 'approved', label: 'ถอนได้', value: s.approved || 0, hint: 'กดขอถอนด้านล่าง', bg: 'bg-green-50', color: 'text-green-700' },
     { key: 'paid', label: 'โอนแล้ว', value: s.paid || 0, hint: 'รวมทุกรอบ', bg: 'bg-[#F1F4F4]', color: 'text-[#1a1c1c]' },
   ];

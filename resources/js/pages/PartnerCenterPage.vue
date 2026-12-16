@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-24">
     <PageHeader
       title="ศูนย์พาร์ทเนอร์"
-      :subtitle="partner ? `${partner.display_name} · โค้ด ${partner.code} · คอม ${partner.rate_label}` : 'ลิงก์ ยอดขาย รายได้ และการถอนเงินของคุณในที่เดียว'"
+      :subtitle="partner ? `${partner.display_name} · โค้ด ${partner.code} · คอมมิชชัน ${partner.rate_label}` : 'ลิงก์ ยอดขาย รายได้ และการถอนเงินของคุณในที่เดียว'"
       :crumbs="[{ to: '/profile', label: 'บัญชีของฉัน' }]"
       container="max-w-6xl px-4 sm:px-6"
     >

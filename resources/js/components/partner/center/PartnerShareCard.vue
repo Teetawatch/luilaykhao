@@ -12,7 +12,7 @@
         </div>
         <p class="mt-1.5 text-[13px] text-[#5B6B63]">ลูกค้ากรอกโค้ดนี้ตอนจอง หรือกดลิงก์ของคุณ = นับเป็นยอดของคุณ</p>
       </div>
-      <span class="shrink-0 rounded-full bg-[var(--color-accent-tint)] px-3 py-1 text-[13px] font-bold text-[var(--color-accent)]">คอม {{ partner.rate_label }}</span>
+      <span class="shrink-0 rounded-full bg-[var(--color-accent-tint)] px-3 py-1 text-[13px] font-bold text-[var(--color-accent)]">คอมมิชชัน {{ partner.rate_label }}</span>
     </div>
 
     <div class="mt-4 flex items-center gap-2 rounded-xl border border-[#E3E8E5] bg-[#F7F9F8] py-1.5 pl-3 pr-1.5">

@@ -12,7 +12,7 @@
         class="mb-5 flex items-center gap-3 rounded-[18px] border border-[#F3E3BF] bg-[#FFF7E6] px-4 py-3 hover:border-[#B45309] transition-colors"
       >
         <span class="material-symbols-rounded text-[24px] text-[#B45309]">edit_note</span>
-        <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[#505E5E]">· {{ $t('เล่าทริปที่ไปมา ได้โบนัสและค่าคอมจริง') }}</span></span>
+        <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[#505E5E]">· {{ $t('เล่าทริปที่ไปมา ได้โบนัสและค่าคอมมิชชันจริง') }}</span></span>
         <span class="material-symbols-rounded text-[20px] text-[#B45309]">chevron_right</span>
       </router-link>
       <!-- ทั้งหมด / เรื่องเล่า / รูปจากทริป + ปุ่มเขียนโพสต์ -->

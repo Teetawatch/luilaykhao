@@ -9,8 +9,8 @@
       <div v-if="!hideIntro" class="bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-primary-light)] rounded-[24px] p-7 text-white mb-5 relative overflow-hidden">
         <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>
         <span class="material-symbols-rounded text-[36px]">handshake</span>
-        <p class="mt-2 text-2xl font-black">ชวนคนมาเที่ยว ได้ค่าคอมจริง</p>
-        <p class="mt-1 text-sm text-white/85">มีเพจ กลุ่ม หรือเพื่อนที่ชอบเที่ยว? แชร์ลิงก์ทริปของเรา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมเมื่อเขาเดินทางจริง</p>
+        <p class="mt-2 text-2xl font-black">ชวนคนมาเที่ยว ได้ค่าคอมมิชชันจริง</p>
+        <p class="mt-1 text-sm text-white/85">มีเพจ กลุ่ม หรือเพื่อนที่ชอบเที่ยว? แชร์ลิงก์ทริปของเรา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมมิชชันเมื่อเขาเดินทางจริง</p>
         <ul class="mt-4 space-y-1.5 text-sm">
           <li v-for="b in state.options.benefits" :key="b" class="flex gap-2"><span class="material-symbols-rounded text-[18px]">check_circle</span><span>{{ b }}</span></li>
         </ul>
@@ -98,7 +98,7 @@
         <!-- บัญชีรับค่าคอม + เอกสาร (บังคับ — เจ้าของสั่ง 2026-12-14) -->
         <div class="rounded-2xl border border-[#E8EEEF] p-4 space-y-3">
           <div>
-            <p class="text-sm font-bold text-[#1a1c1c]">บัญชีรับค่าคอมและเอกสารยืนยันตัวตน *</p>
+            <p class="text-sm font-bold text-[#1a1c1c]">บัญชีรับค่าคอมมิชชันและเอกสารยืนยันตัวตน *</p>
             <p class="mt-0.5 text-xs text-[#505E5E]">โอนเข้าบัญชีชื่อเดียวกับบัตรประชาชนของคุณเท่านั้น · รูปเก็บแบบส่วนตัว ทีมงานใช้ตรวจตัวตนและโอนเงินเท่านั้น</p>
           </div>
           <p v-if="keepsAccount" class="rounded-xl bg-[#F4F7F5] px-3 py-2 text-xs text-[#505E5E]">
@@ -124,7 +124,7 @@
           </ul>
           <label class="mt-3 flex items-start gap-2 text-sm text-[#1a1c1c]">
             <input v-model="form.accept_terms" type="checkbox" class="mt-1" />
-            <span>ฉันอ่านและยอมรับกติกาพาร์ทเนอร์ รวมถึงขั้นต่ำการถอนเงิน ฿{{ money(state.options.minimum_payout) }} อัตราค่าคอมทีมงานจะแจ้งตอนอนุมัติ</span>
+            <span>ฉันอ่านและยอมรับกติกาพาร์ทเนอร์ รวมถึงขั้นต่ำการถอนเงิน ฿{{ money(state.options.minimum_payout) }} อัตราค่าคอมมิชชันทีมงานจะแจ้งตอนอนุมัติ</span>
           </label>
           <p class="mt-1 text-[11px] text-[#889696]">กติกาฉบับ {{ state.options.terms_version }}</p>
         </div>

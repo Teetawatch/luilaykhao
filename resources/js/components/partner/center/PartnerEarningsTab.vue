@@ -30,12 +30,12 @@
     <!-- รายการคอม -->
     <section class="pc-card p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="pc-title">รายการค่าคอม</p>
+        <p class="pc-title">รายการค่าคอมมิชชัน</p>
         <div class="pc-seg max-w-full overflow-x-auto">
           <button v-for="t in tabs" :key="t.key || 'all'" class="shrink-0" :class="{ 'is-on': filter === t.key }" @click="setFilter(t.key)">{{ t.label }}</button>
         </div>
       </div>
-      <p class="mt-1 text-[12px] text-[#8A9A92]">รอเดินทาง = ลูกค้ายังไม่เดินทาง · รอโอน = อนุมัติแล้ว ถอนได้ · ไม่ได้คอม = ยกเลิก/คืนเงิน</p>
+      <p class="mt-1 text-[12px] text-[#8A9A92]">รอเดินทาง = ลูกค้ายังไม่เดินทาง · รอโอน = อนุมัติแล้ว ถอนได้ · ไม่ได้คอมมิชชัน = ยกเลิก/คืนเงิน</p>
       <div v-if="!rows.length && !loading" class="py-10 text-center">
         <span class="material-symbols-rounded text-[36px] text-[#C5D0CA]">receipt_long</span>
         <p class="mt-1 text-[14px] text-[#6B7C73]">ยังไม่มีรายการ</p>
@@ -69,7 +69,7 @@ const tabs = [
   { key: 'pending', label: 'รอเดินทาง' },
   { key: 'approved', label: 'รอโอน' },
   { key: 'paid', label: 'โอนแล้ว' },
-  { key: 'void', label: 'ไม่ได้คอม' },
+  { key: 'void', label: 'ไม่ได้คอมมิชชัน' },
 ];
 const filter = ref(null);
 const rows = ref([]);

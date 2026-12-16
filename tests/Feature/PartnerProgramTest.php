@@ -346,7 +346,7 @@ class PartnerProgramTest extends TestCase
             $service->recordPayout($partner, $this->admin(), []);
             $this->fail('A payout with only a clawback should be refused');
         } catch (\Exception $e) {
-            $this->assertStringContainsString('ยังไม่มียอดคอม', $e->getMessage());
+            $this->assertStringContainsString('ยังไม่มียอดคอมมิชชัน', $e->getMessage());
         }
 
         // ขายใบใหม่ได้ 300 → โอนรอบถัดไป 300 − 200 = 100

@@ -240,7 +240,7 @@ class PartnerService
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
 
             if ($partner && $partner->user_id === $booking->user_id) {
-                throw new \Exception('ใบจองนี้เป็นของพาร์ทเนอร์เอง ผูกคอมให้ตัวเองไม่ได้');
+                throw new \Exception('ใบจองนี้เป็นของพาร์ทเนอร์เอง ผูกคอมมิชชันให้ตัวเองไม่ได้');
             }
 
             if ($partner?->id === $booking->partner_id) {
@@ -253,7 +253,7 @@ class PartnerService
                 ->first();
 
             if ($current && $current->status === PartnerCommission::STATUS_PAID) {
-                throw new \Exception('จ่ายคอมของใบนี้ให้พาร์ทเนอร์เดิมไปแล้ว เปลี่ยนไม่ได้');
+                throw new \Exception('จ่ายคอมมิชชันของใบนี้ให้พาร์ทเนอร์เดิมไปแล้ว เปลี่ยนไม่ได้');
             }
 
             // แถวเดิมยังไม่มีใครได้เงิน ลบทิ้งเลยเพื่อให้ unique(booking_id, type) ว่างให้คนใหม่
@@ -389,7 +389,7 @@ class PartnerService
                 'rate' => $ref->rate,
                 'amount' => -1 * round($paid, 2),
                 'approved_at' => now(),
-                'void_reason' => $reason.' หลังจ่ายคอมแล้ว',
+                'void_reason' => $reason.' หลังจ่ายคอมมิชชันแล้ว',
             ],
         );
     }
@@ -555,7 +555,7 @@ class PartnerService
     public function voidCommission(PartnerCommission $commission, string $reason): PartnerCommission
     {
         if (! in_array($commission->status, [PartnerCommission::STATUS_PENDING, PartnerCommission::STATUS_APPROVED], true)) {
-            throw new \Exception('ตัดได้เฉพาะคอมที่ยังไม่ได้จ่าย');
+            throw new \Exception('ตัดได้เฉพาะคอมมิชชันที่ยังไม่ได้จ่าย');
         }
 
         $this->voidRow($commission, $reason);
@@ -587,7 +587,7 @@ class PartnerService
             $total = round((float) $rows->sum('amount'), 2);
 
             if ($rows->isEmpty() || $total <= 0) {
-                throw new \Exception('ยังไม่มียอดคอมที่อนุมัติแล้วให้จ่าย');
+                throw new \Exception('ยังไม่มียอดคอมมิชชันที่อนุมัติแล้วให้จ่าย');
             }
 
             $minimum = $this->minimumPayout($partner);

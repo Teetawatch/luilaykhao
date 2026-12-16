@@ -171,7 +171,7 @@ class AdminPartnerController extends Controller
         return $this->success([
             'payout' => $this->payoutRow($payout),
             'partner' => $this->row($model->fresh('user'), detail: true),
-        ], 'บันทึกการโอนคอม ฿'.number_format((float) $payout->amount, 2).' แล้ว');
+        ], 'บันทึกการโอนคอมมิชชัน ฿'.number_format((float) $payout->amount, 2).' แล้ว');
     }
 
     /** ยังโอนให้ไม่ได้ (เช่น เลขบัญชีผิด) — พาร์ทเนอร์เห็นเหตุผล ยอดยังอยู่ ขอใหม่ได้ */
@@ -205,7 +205,7 @@ class AdminPartnerController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        return $this->success(PartnerController::commissionRow($model), 'ตัดคอมรายการนี้แล้ว');
+        return $this->success(PartnerController::commissionRow($model), 'ตัดคอมมิชชันรายการนี้แล้ว');
     }
 
     /** ตรวจแล้วไม่ใช่การจองเอง/คนในบ้าน — ปล่อยคอมให้อนุมัติตามปกติ */
@@ -215,7 +215,7 @@ class AdminPartnerController extends Controller
 
         return $this->success(
             PartnerController::commissionRow($model) + ['review_flag' => null],
-            'ยืนยันแล้ว คอมรายการนี้จะอนุมัติตามปกติหลังทริปจบ',
+            'ยืนยันแล้ว คอมมิชชันรายการนี้จะอนุมัติตามปกติหลังทริปจบ',
         );
     }
 
@@ -243,7 +243,7 @@ class AdminPartnerController extends Controller
     private function rateError(string $type, float $rate): ?string
     {
         return $type === Partner::TYPE_PERCENT && $rate > 50
-            ? 'อัตราคอมแบบ % ต้องไม่เกิน 50% — ถ้าตั้งใจจ่ายเป็นบาท เลือกแบบ "บาทต่อที่นั่ง"'
+            ? 'อัตราคอมมิชชันแบบ % ต้องไม่เกิน 50% — ถ้าตั้งใจจ่ายเป็นบาท เลือกแบบ "บาทต่อที่นั่ง"'
             : null;
     }
 

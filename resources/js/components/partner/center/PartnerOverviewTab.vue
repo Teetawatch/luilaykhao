@@ -109,12 +109,12 @@
     <!-- คอมล่าสุด -->
     <section class="pc-card p-5">
       <div class="flex items-center justify-between gap-3">
-        <p class="pc-title">ค่าคอมล่าสุด</p>
+        <p class="pc-title">ค่าคอมมิชชันล่าสุด</p>
         <button class="text-[13px] font-bold text-[var(--color-accent)]" @click="$emit('go', 'earnings')">ดูทั้งหมด ›</button>
       </div>
       <div v-if="!recent.length" class="py-8 text-center">
         <span class="material-symbols-rounded text-[36px] text-[#C5D0CA]">receipt_long</span>
-        <p class="mt-1 text-[14px] font-bold text-[var(--color-primary)]">ยังไม่มีค่าคอม</p>
+        <p class="mt-1 text-[14px] font-bold text-[var(--color-primary)]">ยังไม่มีค่าคอมมิชชัน</p>
         <p class="text-[13px] text-[#6B7C73]">เมื่อมีคนจองจากลิงก์หรือโค้ดของคุณ จะขึ้นที่นี่ทันที</p>
       </div>
       <PartnerCommissionRow v-for="c in recent" :key="c.id" :row="c" />
@@ -157,7 +157,7 @@ const todos = computed(() => {
   const p = props.partner;
   const list = [];
   if (p.status !== 'active') {
-    list.push({ key: 'paused', tone: 'warn', icon: 'pause_circle', title: 'บัญชีพาร์ทเนอร์หยุดชั่วคราว', text: 'ลิงก์ยังเปิดได้ แต่ใบจองใหม่จะไม่นับคอม ใบเดิมได้คอมตามปกติ' });
+    list.push({ key: 'paused', tone: 'warn', icon: 'pause_circle', title: 'บัญชีพาร์ทเนอร์หยุดชั่วคราว', text: 'ลิงก์ยังเปิดได้ แต่ใบจองใหม่จะไม่นับคอมมิชชัน ใบเดิมได้คอมมิชชันตามปกติ' });
   }
   const docs = p.documents;
   if (docs?.required && !docs.complete) {
@@ -175,7 +175,7 @@ const weekStats = computed(() => {
   return [
     { label: 'คนกดลิงก์', value: (f.clicks || 0).toLocaleString() },
     { label: 'จองแล้ว', value: `${f.bookings || 0} ใบ` },
-    { label: 'คอมจากช่วงนี้', value: `฿${money(f.commission)}` },
+    { label: 'คอมมิชชันจากช่วงนี้', value: `฿${money(f.commission)}` },
   ];
 });
 
