@@ -46,12 +46,21 @@ class TripPostService
 
     public const PLACE_MAX_CHARS = 120;
 
+    /** พาร์ทเนอร์/ครีเอเตอร์ที่ได้รับอนุมัติ: เล่าทริปที่เปิดขายได้ทุกทริป */
+    public const ANY_TRIP_LIMIT = 300;
+
     /**
-     * โพสต์ได้เฉพาะคนที่เคยเดินทางทริปนี้จริง: มี booking confirmed
+     * โพสต์ได้ถ้าเคยเดินทางทริปนี้จริง: มี booking confirmed
      * (เป็นเจ้าของ หรือสมาชิก active) บนรอบที่ออกเดินทางไปแล้ว
+     * หรือเป็นพาร์ทเนอร์/ครีเอเตอร์ที่ active อยู่ ซึ่งเล่าทริปที่เปิดขายได้ทุกทริป
+     * (เจ้าของ 2026-12-18: คนที่อยากเล่าแต่ยังไม่เคยไปกับเราก็เล่าได้)
      */
     public function canPost(User $user, Trip $trip): bool
     {
+        if ($trip->status === 'active' && $this->canPostAnyTrip($user)) {
+            return true;
+        }
+
         return Booking::where('status', 'confirmed')
             ->whereHas('schedule', function ($q) use ($trip) {
                 $q->where('trip_id', $trip->id)
@@ -74,6 +83,15 @@ class TripPostService
      *
      * @return list<array<string, mixed>>
      */
+    /**
+     * พาร์ทเนอร์/ครีเอเตอร์ที่ active (กติกาเดียวกับป้ายโค้ดบนโพสต์) — ไม่ต้องเคยเดินทาง
+     * ทีมงานอนุมัติพาร์ทเนอร์แล้ว หรือสมัครครีเอเตอร์แล้วและโครงการยังเปิดอยู่
+     */
+    public function canPostAnyTrip(User $user): bool
+    {
+        return $this->creatorCode($user) !== null;
+    }
+
     public function postableTrips(User $user, int $limit = 50): array
     {
         $rows = TripSchedule::query()
@@ -94,6 +112,20 @@ class TripPostService
             ->orderByDesc('last_departure')
             ->limit($limit)
             ->get();
+
+        // พาร์ทเนอร์/ครีเอเตอร์: ต่อท้ายด้วยทริปที่เปิดขายอยู่ที่ยังไม่เคยไป (คนดูเยอะก่อน)
+        // แถวที่ไม่ได้ไปมี last_travelled_on = null — แอปรุ่นที่ออกไปแล้วข้ามบรรทัดวันที่ให้เอง
+        if ($this->canPostAnyTrip($user)) {
+            $others = Trip::query()
+                ->where('status', 'active')
+                ->whereNotIn('id', $rows->pluck('trip_id'))
+                ->orderByDesc('views_count')
+                ->orderByDesc('id')
+                ->limit(self::ANY_TRIP_LIMIT)
+                ->pluck('id');
+
+            $rows = $rows->concat($others->map(fn ($id) => (object) ['trip_id' => $id, 'last_departure' => null]));
+        }
 
         if ($rows->isEmpty()) {
             return [];
@@ -119,7 +151,7 @@ class TripPostService
                     'title' => $trip->tr('title'),
                     'province' => $trip->province,
                     'image' => $trip->cardImageUrl() ?: $trip->cardImageSource(),
-                    'last_travelled_on' => substr((string) $row->last_departure, 0, 10),
+                    'last_travelled_on' => $row->last_departure !== null ? substr((string) $row->last_departure, 0, 10) : null,
                     'my_posts_count' => (int) ($postCounts[$trip->id] ?? 0),
                 ];
             })
@@ -142,7 +174,7 @@ class TripPostService
         ?string $placeName = null,
     ): TripPost {
         if (! $this->canPost($user, $trip)) {
-            throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้เท่านั้น');
+            throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้ หรือครีเอเตอร์ที่ได้รับอนุมัติ');
         }
 
         if ($images === [] || count($images) > self::MAX_PHOTOS) {
@@ -180,7 +212,7 @@ class TripPostService
         ?int $scheduleId = null,
     ): TripPost {
         if (! $this->canPost($user, $trip)) {
-            throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้เท่านั้น');
+            throw new \Exception('โพสต์ได้เฉพาะผู้ที่เคยเดินทางทริปนี้ หรือครีเอเตอร์ที่ได้รับอนุมัติ');
         }
 
         if ($images === [] || count($images) > self::MAX_STORY_PHOTOS) {

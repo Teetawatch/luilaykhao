@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\BookingMember;
+use App\Models\Partner;
+use App\Models\Setting;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\TripPostService;
 use App\Support\MediaDisk;
+use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -659,5 +662,57 @@ class TripPostTest extends TestCase
             ->getJson('/api/v1/me/trip-posts/trips')
             ->assertOk()
             ->assertJsonPath('data', []);
+    }
+
+    /** ครีเอเตอร์/พาร์ทเนอร์ที่ active — เล่าทริปที่เปิดขายได้ทุกทริป ไม่ต้องเคยไป */
+    public function test_active_creator_can_post_any_open_trip_without_travelling(): void
+    {
+        Setting::put(SiteSettings::KEY, array_merge(SiteSettings::all(), ['creator_program_enabled' => true]));
+
+        $travelled = $this->makeTrip('travelled-trip');
+        $popular = $this->makeTrip('popular-trip');
+        $quiet = $this->makeTrip('quiet-trip');
+        $draft = $this->makeTrip('draft-trip');
+        Trip::whereKey($popular->id)->update(['views_count' => 500]);
+        Trip::whereKey($quiet->id)->update(['views_count' => 10]);
+        $draft->update(['status' => 'draft']);
+
+        [$user] = $this->makeTraveler($travelled);
+        $partner = Partner::create([
+            'user_id' => $user->id, 'kind' => Partner::KIND_CREATOR, 'code' => 'CRT001',
+            'display_name' => 'Creator', 'commission_type' => Partner::TYPE_PERCENT,
+            'commission_rate' => 2, 'status' => Partner::STATUS_ACTIVE,
+        ]);
+
+        // ทริปที่เคยไปอยู่บนสุด แล้วต่อด้วยทริปที่เปิดขาย (คนดูเยอะก่อน) ไม่รวมทริปที่ไม่ได้เปิดขาย
+        $rows = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/me/trip-posts/trips')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(['travelled-trip', 'popular-trip', 'quiet-trip'], array_column($rows, 'slug'));
+        $this->assertNotNull($rows[0]['last_travelled_on']);
+        $this->assertNull($rows[1]['last_travelled_on']);
+
+        $post = $this->makePost($user, $quiet);
+        $this->assertNull($post->schedule_id);
+        $this->postStory($user, $popular)->assertCreated();
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson("/api/v1/trips/{$popular->slug}/posts")
+            ->assertJsonPath('meta.can_post', true);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/v1/trips/{$draft->slug}/posts", ['images' => [UploadedFile::fake()->image('a.jpg')]])
+            ->assertStatus(422);
+
+        // พักบัญชี = กลับไปเล่าได้เฉพาะทริปที่เคยไป
+        $partner->update(['status' => Partner::STATUS_PAUSED]);
+        $this->actingAs($user, 'sanctum')
+            ->postJson("/api/v1/trips/{$popular->slug}/posts", ['images' => [UploadedFile::fake()->image('a.jpg')]])
+            ->assertStatus(422);
+        $this->assertSame(['travelled-trip'], array_column(
+            $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/trip-posts/trips')->json('data'),
+            'slug',
+        ));
     }
 }
