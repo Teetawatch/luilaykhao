@@ -8,6 +8,7 @@ use App\Models\SmartNotification;
 use App\Services\PickupArrivalService;
 use App\Services\TripActivityViewer;
 use App\Support\PickupWaitPolicy;
+use App\Support\TransitLines;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -80,7 +81,7 @@ class SendMeetingSpotRemindersJob implements ShouldQueue
 
         foreach ($userIds as $userId) {
             $guide = TripActivityViewer::resolve($booking, $userId, $arrivals)?->point?->meetingGuide();
-            if ($guide === null || ($guide['landmark'] === null && $guide['steps'] === [])) {
+            if ($guide === null || ($guide['landmark'] === null && $guide['steps'] === [] && $guide['transit'] === [])) {
                 continue;
             }
             if ($this->alreadySent($booking, $userId)) {
@@ -91,9 +92,14 @@ class SendMeetingSpotRemindersJob implements ShouldQueue
             $time = $guide['pickup_time'] ? ' เวลา '.substr((string) $guide['pickup_time'], 0, 5).' น.' : '';
             // กติการถรอได้ไม่เกิน N นาที — ข้อความนี้ไปถึง LINE ด้วย (คนไม่มีแอป)
             $time .= ' (รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที)';
-            $body = $guide['landmark']
-                ? "{$guide['pickup_location']}{$time} — รอตรง {$guide['landmark']} แตะเพื่อดูรูปทางเดินไปจุดรอรถ"
-                : "{$guide['pickup_location']}{$time} — แตะเพื่อดูรูปทางเดินไปจุดรอรถทีละขั้น";
+            // นั่งรถไฟฟ้ามา — "ลง BTS อโศก ทางออก 3" บอกไปพร้อมกันเลย
+            $transit = TransitLines::summary($guide['transit']);
+            $train = $transit !== null ? " ลง {$transit}" : '';
+            $body = match (true) {
+                $guide['landmark'] !== null => "{$guide['pickup_location']}{$time}{$train} — รอตรง {$guide['landmark']} แตะเพื่อดูรูปทางเดินไปจุดรอรถ",
+                $guide['steps'] !== [] => "{$guide['pickup_location']}{$time}{$train} — แตะเพื่อดูรูปทางเดินไปจุดรอรถทีละขั้น",
+                default => "{$guide['pickup_location']}{$time} — นั่งรถไฟฟ้ามา{$train} แตะเพื่อดูทางไปจุดรอรถ",
+            };
 
             SmartNotification::send(
                 $userId,

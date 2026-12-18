@@ -6,6 +6,7 @@ use App\Jobs\ResolvePickupPointCoordinates;
 use App\Models\Concerns\HasContentTranslations;
 use App\Support\GoogleMapsUrl;
 use App\Support\MediaDisk;
+use App\Support\TransitLines;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,10 +16,13 @@ class SchedulePickupPoint extends Model
     use HasContentTranslations;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['region_label', 'pickup_location', 'notes', 'meeting_spot', 'meeting_steps'];
+    protected array $translatableContent = ['region_label', 'pickup_location', 'notes', 'meeting_spot', 'meeting_steps', 'transit'];
 
-    /** ช่องของคู่มือ "รอตรงไหน" — คัดลอกไปรอบใหม่/ทริปอื่นเป็นชุดเดียวกันเสมอ */
-    public const MEETING_FIELDS = ['meeting_spot', 'meeting_map_url', 'meeting_latitude', 'meeting_longitude', 'meeting_steps'];
+    /**
+     * ช่องของคู่มือ "รอตรงไหน" — คัดลอกไปรอบใหม่/ทริปอื่นเป็นชุดเดียวกันเสมอ
+     * (transit = BTS/MRT ใกล้จุด ลงสถานีไหน ทางออกไหน — ของสถานที่เหมือนจุดยืนจริง)
+     */
+    public const MEETING_FIELDS = ['meeting_spot', 'meeting_map_url', 'meeting_latitude', 'meeting_longitude', 'meeting_steps', 'transit'];
 
     /** รูปนำทางทีละขั้นได้ไม่เกินเท่านี้ — เกินนี้ลูกค้าไม่ไล่ดูจนจบ */
     public const MAX_MEETING_STEPS = 4;
@@ -31,6 +35,7 @@ class SchedulePickupPoint extends Model
         'completed_at', 'arrived_at', 'arrival_photo_path', 'arrival_note', 'arrived_by_id',
         'departed_at', 'departed_by_id',
         'meeting_spot', 'meeting_map_url', 'meeting_latitude', 'meeting_longitude', 'meeting_steps',
+        'transit',
     ];
 
     protected function casts(): array
@@ -42,6 +47,7 @@ class SchedulePickupPoint extends Model
             'meeting_latitude' => 'float',
             'meeting_longitude' => 'float',
             'meeting_steps' => 'array',
+            'transit' => 'array',
             'sort_order' => 'integer',
             'completed_at' => 'datetime',
             'arrived_at' => 'datetime',
@@ -181,7 +187,8 @@ class SchedulePickupPoint extends Model
             ->where('pickup_location', $location)
             ->where(fn ($q) => $q->whereNotNull('meeting_spot')
                 ->orWhereNotNull('meeting_latitude')
-                ->orWhereNotNull('meeting_steps'))
+                ->orWhereNotNull('meeting_steps')
+                ->orWhereNotNull('transit'))
             ->latest('updated_at')
             ->latest('id')
             ->first();
@@ -260,12 +267,13 @@ class SchedulePickupPoint extends Model
         return $clean;
     }
 
-    /** แอดมินกรอกคู่มือ "รอตรงไหน" ไว้แล้วอย่างน้อยหนึ่งอย่าง */
+    /** แอดมินกรอกคู่มือ "รอตรงไหน" (รวมรถไฟฟ้าใกล้จุด) ไว้แล้วอย่างน้อยหนึ่งอย่าง */
     public function hasMeetingGuide(): bool
     {
         return filled($this->meeting_spot)
             || ($this->meeting_latitude !== null && $this->meeting_longitude !== null)
-            || self::cleanMeetingSteps($this->meeting_steps) !== [];
+            || self::cleanMeetingSteps($this->meeting_steps) !== []
+            || TransitLines::clean($this->transit) !== [];
     }
 
     /** ค่าคู่มือชุดเดียวกันสำหรับคัดลอกไปจุดอื่น */
@@ -277,7 +285,18 @@ class SchedulePickupPoint extends Model
             'meeting_latitude' => $this->meeting_latitude,
             'meeting_longitude' => $this->meeting_longitude,
             'meeting_steps' => self::cleanMeetingSteps($this->meeting_steps) ?: null,
+            'transit' => TransitLines::clean($this->transit) ?: null,
         ];
+    }
+
+    /**
+     * รถไฟฟ้าใกล้จุดนี้ฉบับที่ไคลเอนต์วาด (ชื่อสถานีตามภาษาเนื้อหา + สีสาย)
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function transitForCustomer(): array
+    {
+        return TransitLines::presentList($this->tr('transit'));
     }
 
     /**
@@ -314,6 +333,8 @@ class SchedulePickupPoint extends Model
             'image_url' => $this->image_url,
             'notes' => $this->tr('notes'),
             'steps' => $steps,
+            // นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน (ว่าง = ไม่มีสถานีใกล้/ยังไม่กรอก)
+            'transit' => $this->transitForCustomer(),
         ];
     }
 }

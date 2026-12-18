@@ -32,6 +32,8 @@ class SchedulePickupPointResource extends JsonResource
             'meeting_longitude' => $this->meeting_longitude,
             'meeting_steps' => $this->resource->tr('meeting_steps') ?: [],
             'meeting_guide' => $this->resource->meetingGuide(),
+            // BTS/MRT ใกล้จุดนี้ — ลงสถานีไหน ทางออกไหน (หน้าเลือกจุดขึ้นรถโชว์ได้ทันที)
+            'transit' => $this->resource->transitForCustomer(),
             // รถถึงจุดนี้แล้วหรือยัง + รูปตรงที่จอดที่สตาฟถ่ายไว้ — null ทั้งชุด
             // จนกว่าจะถึงวันเดินทางจริง
             'arrived_at' => $this->arrived_at?->toISOString(),

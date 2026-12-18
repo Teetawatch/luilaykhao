@@ -61,6 +61,12 @@
         /* รอตรงไหน — จุดสังเกต + รูปนำทางทีละขั้น */
         .spot { margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; }
         .spot .k { font-size:11px; font-weight:800; color:var(--brand); letter-spacing:.4px; }
+        .spot .transit { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; font-size:14px; }
+        .spot .transit .rail { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; font-weight:900; font-size:12px; letter-spacing:.3px; }
+        .spot .transit .rail b { background:rgba(255,255,255,.92); color:#1f2937; border-radius:4px; padding:0 4px; font-size:11px; }
+        .spot .transit .st { font-weight:800; color:var(--ink); }
+        .spot .transit .exit { background:#FFD100; color:#1f2937; font-weight:800; border-radius:6px; padding:1px 7px; font-size:12px; }
+        .spot .transit .walk { color:var(--muted, #6b7280); font-size:12.5px; }
         .spot .landmark { font-size:15.5px; font-weight:800; color:var(--ink); margin-top:3px; line-height:1.5; }
         .steps { display:flex; gap:10px; overflow-x:auto; margin:12px -14px 0; padding:0 14px 2px; scroll-snap-type:x mandatory; }
         .step { flex:0 0 78%; max-width:260px; scroll-snap-align:start; }
@@ -340,6 +346,15 @@
                     @if($guide)
                         <div class="spot">
                             <div class="k">{{ __('รอตรงไหน') }}</div>
+                            @foreach($guide['transit'] ?? [] as $station)
+                                {{-- นั่งรถไฟฟ้ามา: ป้ายระบบ (BTS/MRT) สีประจำสาย + สถานี ทางออก เดินกี่นาที --}}
+                                <div class="transit">
+                                    <span class="rail" style="background:{{ $station['color'] }};color:{{ $station['text_color'] }}">{{ $station['system'] }}@if($station['code'])<b>{{ $station['code'] }}</b>@endif</span>
+                                    <span class="st">{{ $station['station'] }}</span>
+                                    @if($station['exit'])<span class="exit">{{ __('ทางออก :exit', ['exit' => $station['exit']]) }}</span>@endif
+                                    @if($station['walk_minutes'])<span class="walk">{{ __('เดิน :minutes นาที', ['minutes' => $station['walk_minutes']]) }}</span>@endif
+                                </div>
+                            @endforeach
                             @if($guide['landmark'])
                                 <div class="landmark">{{ $guide['landmark'] }}</div>
                             @endif

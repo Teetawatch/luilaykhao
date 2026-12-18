@@ -255,6 +255,7 @@
                   <span class="text-[11px] font-bold text-[var(--color-text-dark)]">{{ pt.pickup_location }}</span>
                   <span v-if="pt.notes" class="text-[10px] text-gray-400 truncate">· {{ pt.notes }}</span>
                 </div>
+                <TransitStops v-if="pt.transit?.length" :stops="pt.transit" dense class="ml-5" />
                 <a v-if="pt.map_url" :href="pt.map_url" target="_blank" @click.stop
                   class="ml-5 flex items-center gap-1 text-[10px] font-bold text-[var(--color-accent)] hover:underline"
                 >
@@ -284,6 +285,7 @@
 <script setup>
 import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
+import TransitStops from '@/components/pickup/TransitStops.vue';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import {
   bookableSeats,

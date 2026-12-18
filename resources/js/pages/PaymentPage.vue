@@ -480,6 +480,7 @@
                     <p v-if="booking.pickup_point?.region_label || booking.pickup_region" class="text-[11px] font-bold text-amber-600 mt-0.5">
                       {{ booking.pickup_point?.region_label || formatRegion(booking.pickup_region) }}
                     </p>
+                    <TransitStops v-if="booking.pickup_point?.transit?.length" :stops="booking.pickup_point.transit" dense class="mt-1.5" />
                  </div>
                </div>
 
@@ -680,6 +681,7 @@
 
 <script setup>
 import { $t } from '@/i18n';
+import TransitStops from '@/components/pickup/TransitStops.vue';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import QRCode from 'qrcode';

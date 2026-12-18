@@ -889,6 +889,29 @@
                           </div>
                           <input v-model="pickupForm.meeting_spot" maxlength="255" placeholder="จุดสังเกต เช่น หน้า 7-Eleven ข้างทางออก 3 ฝั่งถนนพหลโยธิน" class="mg-input" />
                           <input v-model="pickupForm.meeting_map_url" maxlength="500" placeholder="ลิงก์ Google Maps ของจุดยืนจริง (หรือพิกัด 13.7563, 100.5018) — ใช้นำทางเดินเท้า" class="mg-input" />
+                          <!-- รถไฟฟ้าใกล้จุด — ลูกค้ากรุงเทพฯ นั่ง BTS/MRT มา ต้องรู้ว่าลงสถานีไหน ทางออกไหน -->
+                          <div class="mg-transit">
+                            <div class="mg-transit-head">
+                              <span class="mg-rail" style="background:#76B82A;color:#fff">BTS</span>
+                              <span class="mg-rail" style="background:#1B4FA0;color:#fff">MRT</span>
+                              <b>รถไฟฟ้าใกล้จุดนี้</b>
+                              <small>ลงสถานีไหน ทางออกไหน เดินกี่นาที (สูงสุด {{ MAX_TRANSIT_STATIONS }} สถานี)</small>
+                            </div>
+                            <div v-for="(st, i) in pickupForm.transit" :key="i" class="mg-transit-row">
+                              <span class="mg-rail" :style="{ background: transitLine(st.line).color, color: transitLine(st.line).text }">{{ transitLine(st.line).system }}</span>
+                              <select v-model="st.line" class="mg-transit-line" title="สายรถไฟฟ้า">
+                                <option v-for="ln in TRANSIT_LINES" :key="ln.key" :value="ln.key">{{ ln.system }} {{ ln.name }}</option>
+                              </select>
+                              <input v-model="st.station" maxlength="80" placeholder="สถานี เช่น อโศก" class="mg-input mg-transit-station" />
+                              <input v-model="st.code" maxlength="8" :placeholder="`รหัส ${transitLine(st.line).code}…`" class="mg-transit-short" title="รหัสสถานีบนป้าย เช่น E4, BL22 (ไม่บังคับ)" />
+                              <input v-model="st.exit" maxlength="20" placeholder="ทางออก" class="mg-transit-short" title="ทางออกหมายเลข เช่น 3 หรือ 1A" />
+                              <input v-model.number="st.walk_minutes" type="number" min="0" max="60" placeholder="เดิน นาที" class="mg-transit-short" title="เดินจากทางออกถึงจุดรอรถกี่นาที" />
+                              <button type="button" class="btn-icon btn-delete" @click="pickupForm.transit.splice(i, 1)" title="ลบสถานีนี้"><span class="material-symbols-rounded">delete</span></button>
+                            </div>
+                            <button v-if="pickupForm.transit.length < MAX_TRANSIT_STATIONS" type="button" class="btn-sm btn-secondary mg-add" @click="pickupForm.transit.push(emptyTransitRow())">
+                              <span class="material-symbols-rounded">train</span> เพิ่มสถานีรถไฟฟ้า ({{ pickupForm.transit.length }}/{{ MAX_TRANSIT_STATIONS }})
+                            </button>
+                          </div>
                           <div class="mg-steps">
                             <div v-for="(step, i) in pickupForm.meeting_steps" :key="i" class="mg-step">
                               <span class="mg-step-n">{{ i + 1 }}</span>
@@ -926,8 +949,14 @@
                           <span class="pid-location"><span class="material-symbols-rounded" style="font-size:16px;">push_pin</span> {{ pt.pickup_location }}</span>
                           <span class="pid-notes" v-if="pt.notes"><span class="material-symbols-rounded" style="font-size:16px;">sticky_note_2</span> {{ pt.notes }}</span>
                           <span class="pid-guide" v-if="pt.meeting_guide">
-                            <span class="material-symbols-rounded">where_to_vote</span>
-                            {{ pt.meeting_spot || 'มีรูปนำทาง' }}<template v-if="pt.meeting_steps?.length"> · รูป {{ pt.meeting_steps.length }} ขั้น</template>
+                            <span v-for="(st, i) in pt.transit || []" :key="`tr-${i}`" class="pid-transit">
+                              <span class="mg-rail" :style="{ background: st.color, color: st.text_color }">{{ st.system }}<b v-if="st.code">{{ st.code }}</b></span>
+                              {{ st.station }}<template v-if="st.exit"> · ทางออก {{ st.exit }}</template>
+                            </span>
+                            <template v-if="pt.meeting_spot || pt.meeting_steps?.length">
+                              <span class="material-symbols-rounded">where_to_vote</span>
+                              {{ pt.meeting_spot || 'มีรูปนำทาง' }}<template v-if="pt.meeting_steps?.length"> · รูป {{ pt.meeting_steps.length }} ขั้น</template>
+                            </template>
                             <button type="button" class="pid-guide-sync" @click="syncMeetingGuide(pt)" :disabled="meetingSyncingId === pt.id" title="ใช้คู่มือนี้กับจุดชื่อเดียวกันทุกรอบที่ยังไม่ออก">
                               <span class="material-symbols-rounded" :class="{ 'animate-spin': meetingSyncingId === pt.id }">{{ meetingSyncingId === pt.id ? 'sync' : 'sync_alt' }}</span> ใช้กับทุกรอบ
                             </button>
@@ -2568,6 +2597,7 @@ import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue'
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { useToast } from '../../lib/toast';
 import { guideLanguageLabel } from '../../lib/tripDuration';
+import { TRANSIT_LINES, MAX_TRANSIT_STATIONS, transitLine, emptyTransitRow, buildTransitPayload } from '../../lib/transitLines';
 const toast = useToast();
 const route = useRoute();
 
@@ -4836,7 +4866,7 @@ const openManifest = async (sch) => {
 };
 
 
-const emptyMeetingGuide = () => ({ meeting_spot: '', meeting_map_url: '', meeting_steps: [] });
+const emptyMeetingGuide = () => ({ meeting_spot: '', meeting_map_url: '', meeting_steps: [], transit: [] });
 
 const pickupForm = reactive({
   region: '', region_label: '', pickup_location: '',
@@ -5000,11 +5030,13 @@ const submitPickupForm = async () => {
     payload.meeting_steps = (payload.meeting_steps || [])
       .map((st) => ({ image_url: st.image_url || null, caption: (st.caption || '').trim() || null }))
       .filter((st) => st.image_url || st.caption);
+    payload.transit = buildTransitPayload(payload.transit);
     // จุดใหม่ที่ไม่ได้กรอกคู่มือ — ไม่ส่งช่องคู่มือ ให้หลังบ้านเติมจากจุดชื่อเดียวกัน
-    if (!editingPickup.value && !payload.meeting_spot && !payload.meeting_map_url && !payload.meeting_steps.length) {
+    if (!editingPickup.value && !payload.meeting_spot && !payload.meeting_map_url && !payload.meeting_steps.length && !payload.transit.length) {
       delete payload.meeting_spot;
       delete payload.meeting_map_url;
       delete payload.meeting_steps;
+      delete payload.transit;
     }
 
     if (editingPickup.value) {
@@ -5040,6 +5072,9 @@ const editPickupPoint = (pt) => {
     meeting_spot: pt.meeting_spot || '',
     meeting_map_url: pt.meeting_map_url || '',
     meeting_steps: (pt.meeting_steps || []).map((st) => ({ image_url: st.image_url || '', caption: st.caption || '' })),
+    transit: (pt.transit || []).map((st) => ({
+      line: st.line, station: st.station || '', code: st.code || '', exit: st.exit || '', walk_minutes: st.walk_minutes || null,
+    })),
   });
 };
 
@@ -6818,6 +6853,17 @@ onMounted(async () => {
 .mg-step-n { flex-shrink: 0; width: 22px; height: 22px; border-radius: 11px; background: #006565; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .mg-caption { flex: 1; }
 .mg-add { align-self: flex-start; }
+.mg-transit { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--color-border, #e5e7eb); }
+.mg-transit-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.mg-transit-head b { font-size: 13px; }
+.mg-transit-head small { flex-basis: 100%; font-size: 12px; color: var(--color-muted, #6b7280); }
+.mg-transit-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.mg-transit-line { flex: 0 1 190px; min-width: 150px; }
+.mg-transit-station { flex: 1 1 140px; width: auto; }
+.mg-transit-short { flex: 0 0 84px; width: 84px; min-width: 0; }
+.mg-rail { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 800; letter-spacing: 0.3px; line-height: 1.6; }
+.mg-rail b { background: rgba(255, 255, 255, 0.92); color: #1f2937; border-radius: 3px; padding: 0 3px; font-size: 10.5px; }
+.pid-transit { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--color-text, #1f2937); font-weight: 600; }
 .pid-guide { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 12.5px; color: #006565; }
 .pid-guide .material-symbols-rounded { font-size: 16px; }
 .pid-guide-empty { color: var(--color-muted, #9ca3af); }

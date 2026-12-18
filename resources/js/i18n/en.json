@@ -3550,5 +3550,8 @@
   "จ่ายด้วย QR PromptPay แอปธนาคาร หรือบัตรเครดิต": "Pay by PromptPay QR, banking app or credit card",
   "จ่ายด้วย QR PromptPay หรือแอปธนาคาร": "Pay by PromptPay QR or banking app",
   "ยืนยันที่นั่งทันทีเมื่อชำระสำเร็จ ไม่ต้องส่งสลิป": "Your seat is confirmed as soon as payment goes through — no slip needed",
-  "อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง": "Your seat is confirmed once you upload the slip; our team double-checks the amount"
+  "อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง": "Your seat is confirmed once you upload the slip; our team double-checks the amount",
+  "ทางออก {exit}": "Exit {exit}",
+  "เดิน {minutes} นาที": "{minutes} min walk",
+  "นั่งรถไฟฟ้ามา": "Coming by BTS / MRT"
 }

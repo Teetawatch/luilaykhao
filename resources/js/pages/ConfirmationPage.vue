@@ -187,6 +187,11 @@
                         <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('จุดขึ้นรถ / จุดนัดพบ') }}</p>
                         <p v-if="!hasVariedPassengerPickups" class="font-black text-base text-gray-900 truncate">{{ pickupLabel }}</p>
                         <p v-else class="font-black text-base text-gray-900">{{ $t('หลายจุด (ดูรายชื่อด้านบน)') }}</p>
+                        <!-- นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน -->
+                        <div v-if="!hasVariedPassengerPickups && pickupTransit.length" class="mt-2">
+                          <p class="text-[11px] font-bold text-gray-400 mb-1">{{ $t('นั่งรถไฟฟ้ามา') }}</p>
+                          <TransitStops :stops="pickupTransit" />
+                        </div>
                         <template v-if="isCustomPickup">
                           <p v-if="booking.custom_pickup.note" class="text-sm text-gray-500 font-medium mt-0.5 truncate">{{ booking.custom_pickup.note }}</p>
                           <a :href="`https://www.google.com/maps/search/?api=1&query=${booking.custom_pickup.lat},${booking.custom_pickup.lng}`"
@@ -560,6 +565,7 @@
 <script setup>
 import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
+import TransitStops from '@/components/pickup/TransitStops.vue';
 import { ref, computed, onMounted, nextTick, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
@@ -604,6 +610,15 @@ const pickupLabel = computed(() => {
   // จุดรับที่ลูกค้าปักหมุดเอง (ไม่มีจุดรับตายตัว/ภูมิภาค)
   const cp = booking.value?.custom_pickup;
   return cp ? cp.label : '';
+});
+
+// รถไฟฟ้าใกล้จุดรับของใบนี้ (จุดที่จองไว้ ไม่งั้นจุดของรอบที่ตรงภูมิภาค)
+const pickupTransit = computed(() => {
+  const pt = booking.value?.pickup_point;
+  if (pt) return pt.transit || [];
+  const region = booking.value?.pickup_region;
+  if (!region) return [];
+  return (booking.value?.schedule?.pickup_points || []).find((p) => p.region === region)?.transit || [];
 });
 
 // จุดรับปักหมุดเอง (ไม่มีจุดรับตายตัวหรือภูมิภาค)

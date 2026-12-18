@@ -100,6 +100,7 @@ class BookingResource extends JsonResource
                     'arrival_note' => $sameRound ? $this->pickupPoint->arrival_note : null,
                     'arrival_photo_url' => $sameRound ? $this->pickupPoint->arrival_photo_url : null,
                     'meeting_guide' => $sameRound ? $this->pickupPoint->meetingGuide() : null,
+                    'transit' => $this->pickupPoint->transitForCustomer(),
                 ];
             }),
             // รถที่เลือกไว้ อ่านจากสำเนาบนใบจอง ไม่ใช่จากตัวเลือกปัจจุบันของรอบ

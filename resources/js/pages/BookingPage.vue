@@ -183,7 +183,7 @@
                       :class="selectedPickup?.id === pt.id ? 'bg-accent text-white' : 'bg-gray-100 text-gray-600 group-hover:bg-accent-tint group-hover:text-accent'">
                       {{ pt.region_label }}
                     </span>
-                    <span v-if="pt.pickup_location.includes('BTS') || pt.pickup_location.includes('MRT')" class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-100">
+                    <span v-if="!pt.transit?.length && (pt.pickup_location.includes('BTS') || pt.pickup_location.includes('MRT'))" class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-100">
                       <span class="material-symbols-rounded text-[14px]">train</span> {{ $t('ใกล้รถไฟฟ้า') }}
                     </span>
                   </div>
@@ -197,6 +197,8 @@
                 </div>
 
                 <h3 class="font-bold text-gray-900 text-lg mb-1 group-hover:text-accent transition-colors">{{ pt.pickup_location }}</h3>
+                <!-- นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน ช่วยเลือกจุดที่ใกล้ที่สุด -->
+                <TransitStops v-if="pt.transit?.length" :stops="pt.transit" dense class="mt-2 mb-3" />
                 
                 <div v-if="pt.notes" class="flex items-center gap-2 text-gray-500 mb-4">
                   <span class="material-symbols-rounded text-[18px] text-accent">schedule</span>
@@ -306,6 +308,7 @@
                     <p class="text-xs text-gray-500 font-medium">{{ $t('จุดขึ้นรถ') }}</p>
                     <p class="text-sm font-bold text-gray-900 leading-tight">{{ selectedPickup.pickup_location }}</p>
                     <p class="text-[11px] text-accent font-bold mt-1 bg-accent/10 px-2 py-0.5 rounded-full w-fit">{{ selectedPickup.region_label }}</p>
+                    <TransitStops v-if="selectedPickup.transit?.length" :stops="selectedPickup.transit" dense class="mt-2" />
                     <img v-if="selectedPickup.image_url" :src="selectedPickup.image_url" :alt="selectedPickup.pickup_location" class="mt-2 w-full max-w-[220px] h-28 object-cover rounded-xl border border-gray-100" loading="lazy" />
                   </div>
                 </div>
@@ -1592,6 +1595,7 @@
                 <div>
                   <p class="text-sm font-bold text-gray-900 leading-tight">{{ selectedPickup.pickup_location }}</p>
                   <p class="text-[11px] text-accent font-bold mt-1 bg-accent/10 px-2 py-0.5 rounded-full w-fit">{{ $t('ภูมิภาค: {region_label}', { region_label: selectedPickup.region_label }) }}</p>
+                  <TransitStops v-if="selectedPickup.transit?.length" :stops="selectedPickup.transit" dense class="mt-2" />
                   
                   <a v-if="selectedPickup.map_url" :href="selectedPickup.map_url" target="_blank"
                     class="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-accent hover:text-accent-mid bg-white border border-gray-200 px-3 py-1.5 rounded-lg transition-all active:scale-95">
@@ -1982,6 +1986,7 @@
 <script setup>
 import { $t, isForeign, localePath, LOCALE } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
+import TransitStops from '@/components/pickup/TransitStops.vue';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';

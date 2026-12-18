@@ -8,6 +8,7 @@ use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Support\ThaiDate;
+use App\Support\TransitLines;
 use App\Support\TripItinerary;
 use Carbon\CarbonImmutable;
 
@@ -641,6 +642,12 @@ class TripFactsService
         $spot = trim((string) $point->meeting_spot);
         if ($spot !== '') {
             $line .= "\n   รอตรง: {$spot}";
+        }
+        // นั่งรถไฟฟ้ามา — ลงสถานีไหน ทางออกไหน
+        foreach (TransitLines::presentList($point->transit) as $station) {
+            $line .= "\n   {$station['system']} {$station['line_name']}: สถานี{$station['station']}"
+                .($station['exit'] !== null ? " ทางออก {$station['exit']}" : '')
+                .($station['walk_minutes'] !== null ? " เดินราว {$station['walk_minutes']} นาที" : '');
         }
 
         return $line;

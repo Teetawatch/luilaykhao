@@ -71,6 +71,7 @@ use App\Support\PaymentQuote;
 use App\Support\Polyline;
 use App\Support\SlipStatus;
 use App\Support\ThaiDate;
+use App\Support\TransitLines;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
@@ -4383,6 +4384,13 @@ class AdminController extends Controller
             'meeting_steps' => ['nullable', 'array', 'max:'.SchedulePickupPoint::MAX_MEETING_STEPS],
             'meeting_steps.*.image_url' => ['nullable', 'url', 'max:500'],
             'meeting_steps.*.caption' => ['nullable', 'string', 'max:200'],
+            // BTS/MRT ใกล้จุด — แถวที่ไม่มีชื่อสถานีถูกตัดทิ้งใน normalizeMeetingGuide()
+            'transit' => ['nullable', 'array', 'max:'.TransitLines::MAX_STATIONS],
+            'transit.*.line' => ['required_with:transit.*.station', 'nullable', Rule::in(TransitLines::keys())],
+            'transit.*.station' => ['nullable', 'string', 'max:80'],
+            'transit.*.code' => ['nullable', 'string', 'max:8'],
+            'transit.*.exit' => ['nullable', 'string', 'max:20'],
+            'transit.*.walk_minutes' => ['nullable', 'integer', 'min:0', 'max:60'],
         ];
     }
 
@@ -4415,6 +4423,10 @@ class AdminController extends Controller
 
         if (array_key_exists('meeting_steps', $validated)) {
             $validated['meeting_steps'] = SchedulePickupPoint::cleanMeetingSteps($validated['meeting_steps']) ?: null;
+        }
+
+        if (array_key_exists('transit', $validated)) {
+            $validated['transit'] = TransitLines::clean($validated['transit']) ?: null;
         }
 
         return $validated;
