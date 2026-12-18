@@ -135,6 +135,28 @@ class PickupTransitTest extends TestCase
         $this->assertStringContainsString('BTS สายสุขุมวิท: สถานีอโศก ทางออก 3 เดินราว 2 นาที', $text);
     }
 
+    public function test_chat_trip_info_and_room_carry_the_station(): void
+    {
+        $schedule = $this->schedule();
+        $point = $this->point($schedule, ['transit' => [self::ASOK]]);
+        [$booking] = $this->booking($schedule, $point, 1);
+
+        // ชีต "จุดรับอยู่ไหน" ในแชท — จุดรับของฉัน + จุดอื่นของรอบ
+        $this->actingAs($booking->user, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/trip-info")
+            ->assertOk()
+            ->assertJsonPath('data.pickup.transit.0.station', 'อโศก')
+            ->assertJsonPath('data.pickup.transit.0.system', 'BTS')
+            ->assertJsonPath('data.pickup_points.0.transit.0.exit', '3');
+
+        // ชีต "จุดขึ้นรถ/ลงรถ" จาก payload ห้องแชท
+        $this->actingAs($booking->user, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/room")
+            ->assertOk()
+            ->assertJsonPath('data.pickup_points.0.transit.0.code', 'E4')
+            ->assertJsonPath('data.pickup_points.0.transit.0.color', '#76B82A');
+    }
+
     public function test_line_names_follow_the_content_language(): void
     {
         ContentLocale::use('en');

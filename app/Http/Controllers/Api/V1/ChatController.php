@@ -857,6 +857,8 @@ class ChatController extends Controller
                 'map_url' => $p->map_url,
                 'latitude' => $p->latitude,
                 'longitude' => $p->longitude,
+                // สถานี BTS/MRT + ทางออกใกล้จุดรับ — ชีต "จุดขึ้นรถ/ลงรถ" ในแชท
+                'transit' => $p->transitForCustomer(),
             ])->values()->all(),
             'pinned_message' => ($pins = $this->chatService->pinnedPayloads($schedule))[0] ?? null,
             // หมุดทั้งหมด (สูงสุด ChatService::MAX_PINS) ปักล่าสุดก่อน

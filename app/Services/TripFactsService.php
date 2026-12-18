@@ -595,6 +595,7 @@ class TripFactsService
                         .$booking->custom_pickup_lat.','.$booking->custom_pickup_lng
                     : null,
                 'notes' => $booking->custom_pickup_note,
+                'transit' => [],
                 'is_custom' => true,
             ];
         }
@@ -621,6 +622,8 @@ class TripFactsService
             'time' => trim((string) $point->pickup_time) ?: null,
             'map_url' => trim((string) $point->map_url) ?: null,
             'notes' => trim((string) $point->notes) ?: null,
+            // รถไฟฟ้าใกล้จุดรับ (สถานี + ทางออก) — ว่าง = ไม่มี/ยังไม่กรอก
+            'transit' => $point->transitForCustomer(),
             'is_custom' => false,
         ];
     }

@@ -81,6 +81,7 @@
             <p class="text-[11px] font-bold text-[var(--color-accent)] mb-1">{{ $t('จุดรับของคุณ') }}</p>
             <p class="text-[15px] font-bold text-[#1a1c1c] leading-snug">{{ info.pickup.location }}</p>
             <p v-if="info.pickup.time" class="text-[13px] text-[#505E5E] mt-1"> {{ $t('พร้อมกันเวลา {time} น.', { time: info.pickup.time }) }} </p>
+            <TransitStops v-if="info.pickup.transit?.length" :stops="info.pickup.transit" dense class="mt-2" />
             <p v-if="info.pickup.notes" class="text-[12.5px] text-[#889696] mt-1.5 leading-relaxed whitespace-pre-line">{{ info.pickup.notes }}</p>
             <a
               v-if="info.pickup.map_url"
@@ -100,6 +101,7 @@
               <div v-for="(p, i) in otherPickupPoints" :key="i" class="p-3 rounded-[12px] bg-[#F4F7F6]">
                 <p class="text-[13.5px] font-medium text-[#1a1c1c]">{{ p.location }}</p>
                 <p v-if="p.time" class="text-[12px] text-[#889696] mt-0.5">{{ $t('{time} น.', { time: p.time }) }}</p>
+                <TransitStops v-if="p.transit?.length" :stops="p.transit" dense class="mt-1.5" />
               </div>
             </div>
           </template>
@@ -178,6 +180,7 @@ import { $t } from '@/i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
 import PersonRow from './TripInfoPersonRow.vue';
+import TransitStops from './pickup/TransitStops.vue';
 
 const props = defineProps({
   scheduleId: { type: [String, Number], required: true },
