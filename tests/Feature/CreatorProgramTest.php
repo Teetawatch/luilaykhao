@@ -13,6 +13,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\PartnerService;
 use App\Services\PublicProfileService;
+use App\Services\TripPostService;
 use App\Support\MediaDisk;
 use App\Support\SiteSettings;
 use Carbon\Carbon;
@@ -148,13 +149,13 @@ class CreatorProgramTest extends TestCase
 
     // ── สมัคร ──────────────────────────────────────────────────────
 
-    public function test_only_people_who_have_travelled_can_join(): void
+    public function test_people_who_never_travelled_can_join_and_tell_any_open_trip(): void
     {
         $stranger = User::factory()->create();
 
         $this->actingAs($stranger, 'sanctum')->getJson('/api/v1/me/creator')
             ->assertOk()
-            ->assertJsonPath('data.eligible', false)
+            ->assertJsonPath('data.eligible', true)
             ->assertJsonPath('data.joined', false)
             ->assertJsonPath('data.terms.bonus_moment', 20)
             ->assertJsonPath('data.terms.bonus_story', 80)
@@ -164,8 +165,10 @@ class CreatorProgramTest extends TestCase
 
         $this->actingAs($stranger, 'sanctum')
             ->postJson('/api/v1/me/creator', ['accept_terms' => true])
-            ->assertStatus(422);
-        $this->assertNull($stranger->fresh()->partner);
+            ->assertOk();
+        $this->assertSame(Partner::KIND_CREATOR, $stranger->fresh()->partner?->kind);
+
+        $this->assertTrue(app(TripPostService::class)->canPost($stranger->fresh(), $this->trip));
     }
 
     public function test_joining_needs_the_terms_and_opens_a_creator_account_at_once(): void

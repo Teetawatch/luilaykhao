@@ -27,7 +27,7 @@
                 {{ step === 'pick' ? $t('เล่าทริปไหนดี') : (story ? $t('เขียนเรื่องเล่า') : $t('โพสต์รูปจากทริป')) }}
               </h2>
               <p v-if="step === 'compose' && trip" class="text-[13px] font-bold text-[var(--color-accent)] truncate">{{ trip.title }}</p>
-              <p v-else class="text-[13px] text-[#505E5E]">{{ $t('เลือกทริปที่ไปมาแล้ว แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย') }}</p>
+              <p v-else class="text-[13px] text-[#505E5E]">{{ $t('เลือกทริปที่อยากเล่า แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย') }}</p>
             </div>
             <button type="button" class="tpc-icon-btn" :aria-label="$t('ปิด')" :disabled="posting" @click="requestClose">
               <span class="material-symbols-rounded text-[26px]">close</span>
@@ -47,7 +47,11 @@
               <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">photo_camera_back</span>
               <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีทริปให้เล่า') }}</p>
               <p class="text-[#505E5E] text-sm max-w-sm mx-auto">{{ $t('โพสต์ได้หลังกลับจากทริปที่ไปกับเรา แล้วกด + ตรงนี้เพื่อลงรูปหรือเล่าเรื่องได้เลย') }}</p>
-              <router-link to="/trips" class="tpc-secondary inline-flex mt-4" @click="close">{{ $t('ดูทริปที่เปิดจอง') }}</router-link>
+              <p class="text-[#505E5E] text-sm max-w-sm mx-auto mt-3">{{ $t('ยังไม่เคยไปกับเรา? สมัครครีเอเตอร์ แล้วเล่าทริปที่เปิดขายได้ทุกทริป') }}</p>
+              <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <router-link to="/creator" class="tpc-secondary inline-flex" @click="close">{{ $t('สมัครเป็นครีเอเตอร์') }}</router-link>
+                <router-link to="/trips" class="tpc-secondary inline-flex" @click="close">{{ $t('ดูทริปที่เปิดจอง') }}</router-link>
+              </div>
             </div>
             <div v-else class="space-y-2.5">
               <button

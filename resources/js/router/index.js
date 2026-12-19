@@ -111,7 +111,7 @@ const routes = [
   { path: '/referral', name: 'referral', component: () => import('../pages/ReferralPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
   // ร่วมงานกับเรา — อ่านได้ทุกคน ส่งใบสมัครต้องเข้าสู่ระบบ (หน้าเปิดหน้าต่างเข้าสู่ระบบเอง)
   { path: '/join-team', name: 'join-team', component: () => import('../pages/JoinTeamPage.vue'), meta: { title: 'ร่วมงานกับเรา', description: 'สมัครเป็นสตาฟฟรีแลนซ์ของลุยเลเขา พาลูกทริปเดินป่า ขึ้นดอย ลงทะเล ในวันที่คุณสะดวก' } },
-  { path: '/creator', name: 'creator', component: () => import('../pages/CreatorPage.vue'), meta: { title: 'ครีเอเตอร์ เล่าทริป', description: 'เล่าทริปที่ไปมา ได้โบนัสและค่าคอมมิชชันจริง' } },
+  { path: '/creator', name: 'creator', component: () => import('../pages/CreatorPage.vue'), meta: { title: 'ครีเอเตอร์ เล่าทริป', description: 'เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง ไม่ต้องเคยไปกับเราก็สมัครได้' } },
   // ไม่ต้องล็อกอิน: คนที่ยังไม่เป็นพาร์ทเนอร์เห็นหน้าชวนสมัคร (ลิงก์นี้แชร์ไปชวนคนได้)
   { path: '/partner', name: 'partner', component: () => import('../pages/PartnerLandingPage.vue'), meta: { title: 'พาร์ทเนอร์ช่วยขาย', description: 'แชร์ลิงก์ทริปของลุยเลเขา ลูกค้าจองและจ่ายกับเราโดยตรง คุณได้ค่าคอมมิชชันเมื่อเขาเดินทางจริง สมัครฟรี' } },
   // ศูนย์พาร์ทเนอร์ — แท็บ ภาพรวม (ไม่มี :tab) · links · earnings · account

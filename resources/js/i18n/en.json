@@ -3133,7 +3133,7 @@
   "คัดลอกลิงก์ไม่สำเร็จ": "Couldn't copy the link",
   "ดูทริปนี้": "See this trip",
   "รูปจริงจากทริป {trip} โดยคนที่ไปมาแล้ว": "Real photos from {trip}, by people who went",
-  "รูปและเรื่องเล่าจากคนที่ไปมาแล้วจริง ไม่ได้ผ่านการคัดของทีมงาน": "Photos and stories from people who actually went, not picked by our team",
+  "รูปและเรื่องเล่าจากนักเดินทางและครีเอเตอร์ ไม่ได้ผ่านการคัดของทีมงาน": "Photos and stories from travellers and storytellers, not picked by our team",
   "เข้าสู่ระบบเพื่อกดถูกใจ": "Sign in to like posts",
   "เรื่องเล่า": "Story",
   "เลื่อนดูรูปถัดไป": "Swipe for more",
@@ -3189,7 +3189,7 @@
   "เพื่อสมัครเป็นครีเอเตอร์": "to become a storyteller",
   "เรื่องเล่าที่ทีมงานคัดเลือก": "Story picked by our team",
   "เล่าทริป ได้เงินจริง": "Tell your trip, get paid",
-  "เล่าทริปที่ไปมา ได้โบนัสและค่าคอมมิชชันจริง": "Share your trips, earn real bonuses and commission",
+  "เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง": "Share trips you love, earn real bonuses and commission",
   "โค้ดของคุณ": "Your code",
   "โบนัสโพสต์ที่คัดเลือก": "Bonus for a picked post",
   "โบนัสได้ทันทีที่ทีมงานคัดเลือก · โพสต์ที่ถูกซ่อนหรือลบก่อนโอนจะไม่ได้โบนัส": "Bonuses land the moment our team picks a post · posts hidden or deleted before payout lose the bonus",
@@ -3502,7 +3502,7 @@
   "เพิ่มย่อหน้า": "Add paragraph",
   "เพิ่มรูป": "Add photos",
   "เรื่องเล่าต้องมีรูปอย่างน้อย 1 รูป": "A story needs at least 1 photo",
-  "เลือกทริปที่ไปมาแล้ว แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย": "Pick a trip you've been on, then post photos or write a story",
+  "เลือกทริปที่อยากเล่า แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย": "Pick a trip to share, then post photos or write a story",
   "เลือกทริปใหม่": "Pick another trip",
   "เลือกรูปอย่างน้อย 1 รูปก่อนโพสต์": "Choose at least 1 photo before posting",
   "เลือกได้อีก {n} รูป": "You can add {n} more photo(s)",
@@ -3553,5 +3553,9 @@
   "อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง": "Your seat is confirmed once you upload the slip; our team double-checks the amount",
   "ทางออก {exit}": "Exit {exit}",
   "เดิน {minutes} นาที": "{minutes} min walk",
-  "นั่งรถไฟฟ้ามา": "Coming by BTS / MRT"
+  "นั่งรถไฟฟ้ามา": "Coming by BTS / MRT",
+  "สมัครครีเอเตอร์ เล่าทริป": "Become a trip storyteller",
+  "เล่าทริป": "Trip stories",
+  "ยังไม่เคยไปกับเรา? สมัครครีเอเตอร์ แล้วเล่าทริปที่เปิดขายได้ทุกทริป": "Never travelled with us? Become a storyteller and share any trip on sale",
+  "เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง ไม่ต้องเคยไปกับเราก็สมัครได้": "Share trips you love, earn real bonuses and commission — no trip with us needed to join"
 }

@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32">
     <PageHeader
       :title="$t('ครีเอเตอร์ เล่าทริป')"
-      :subtitle="$t('เล่าทริปที่ไปมา ได้โบนัสและค่าคอมมิชชันจริง')"
+      :subtitle="$t('เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง')"
       :crumbs="[{ to: '/feed', label: $t('ฟีดจากนักเดินทาง') }]"
       container="max-w-2xl px-4 sm:px-6"
     />

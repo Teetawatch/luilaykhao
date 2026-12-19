@@ -1455,6 +1455,15 @@ const accountMoreLinks = computed(() => [
   ...(auth.user?.is_partner
     ? (auth.user?.partner_kind === 'creator' ? [] : [{ to: '/partner/dashboard', icon: 'handshake', label: $t('ศูนย์พาร์ทเนอร์'), short: $t('พาร์ทเนอร์') }])
     : [{ to: '/partner', icon: 'handshake', label: $t('สมัครพาร์ทเนอร์ช่วยขาย'), short: $t('พาร์ทเนอร์') }]),
+  // ครีเอเตอร์เล่าทริป — ไม่ต้องเคยไปกับเราก็สมัครได้; พาร์ทเนอร์ช่วยขายใช้ศูนย์พาร์ทเนอร์แทน
+  ...(auth.user?.is_partner && auth.user?.partner_kind !== 'creator'
+    ? []
+    : [{
+        to: '/creator',
+        icon: 'edit_note',
+        label: auth.user?.partner_kind === 'creator' ? $t('ครีเอเตอร์ เล่าทริป') : $t('สมัครครีเอเตอร์ เล่าทริป'),
+        short: $t('เล่าทริป'),
+      }]),
   // ชวนลูกค้าที่เดินทางกับเราบ่อยมาเป็นทีมงาน — ทีมงานอยู่แล้วไม่ต้องเห็น
   ...(isStaff.value || isAdmin.value ? [] : [{ to: '/join-team', icon: 'hiking', label: $t('สมัครเป็นสตาฟ') }]),
 ]);

@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  * 2. ค่าคอมเมื่อมีคนจองทริปจากโพสต์ — กติกาเดียวกับพาร์ทเนอร์ (เดินทางจริง จ่ายครบ
  *    ยกเลิกไม่ได้) แต่ % และเพดานต่อใบมาจาก SiteSettings
  *
- * สมัครได้เฉพาะคนที่เคยเดินทางกับเราจริง (กติกาเดียวกับสิทธิ์โพสต์)
+ * สมัครได้ทุกคนที่ล็อกอิน ไม่ต้องเคยเดินทางกับเรา (เจ้าของ 2026-12-19) — ครีเอเตอร์ที่ active
+ * เล่าทริปที่เปิดขายได้ทุกทริป (TripPostService::canPostAnyTrip)
  * โพสต์ที่ถูกคัดเลือกก่อนสมัคร ได้โบนัสย้อนหลังเมื่อสมัครภายใน BACKFILL_DAYS วัน
  */
 class CreatorService
@@ -121,21 +122,6 @@ class CreatorService
         ];
     }
 
-    /** เคยเดินทางกับเราจริง (เจ้าของใบจอง หรือสมาชิกในใบจอง) บนรอบที่ออกไปแล้ว */
-    public function hasTravelled(User $user): bool
-    {
-        return Booking::whereIn('status', PartnerService::EARNING_STATUSES)
-            ->whereHas('schedule', fn ($q) => $q
-                ->where('status', '!=', 'cancelled')
-                ->whereDate('departure_date', '<=', now('Asia/Bangkok')->toDateString()))
-            ->where(fn ($q) => $q
-                ->where('user_id', $user->id)
-                ->orWhereHas('members', fn ($m) => $m
-                    ->where('user_id', $user->id)
-                    ->where('status', 'active')))
-            ->exists();
-    }
-
     /**
      * สถานะครีเอเตอร์ของผู้ใช้ — สำหรับหน้าสมัคร/แดชบอร์ด
      */
@@ -145,7 +131,8 @@ class CreatorService
 
         return [
             'terms' => $this->terms(),
-            'eligible' => $partner !== null || $this->hasTravelled($user),
+            // ไม่ต้องเคยเดินทางแล้ว — คงคีย์ไว้ให้แอปรุ่นเก่าที่ยังเช็กค่านี้
+            'eligible' => true,
             'joined' => $partner !== null,
             'kind' => $partner?->kind,
             'code' => $partner?->code,
@@ -170,10 +157,6 @@ class CreatorService
 
         if (! $this->enabled()) {
             throw new \Exception('ตอนนี้ยังไม่เปิดรับสมัครครีเอเตอร์');
-        }
-
-        if (! $this->hasTravelled($user)) {
-            throw new \Exception('สมัครได้หลังเดินทางกับเราอย่างน้อย 1 ทริป');
         }
 
         $terms = $this->terms();
