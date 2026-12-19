@@ -2302,7 +2302,8 @@ function printMissing(people) {
 function printHelp() {
   console.log('\n👉 เปิดหน้าลงทะเบียนในหน้าต่าง Chrome ที่สคริปต์เปิดไว้ (เว็บไหนก็ได้ ไม่ต้องเป็น Google Form)');
   console.log('   แล้วพิมพ์ที่หน้าต่างดำนี้:');
-  console.log('     เลขคน เช่น 3      = กรอกคนนั้นลงหน้าที่เปิดอยู่ (Enter เฉย ๆ = คนถัดไป)');
+  console.log('     เลขคน เช่น 3      = กรอกคนนั้นลงแท็บที่เปิดดูอยู่ (Enter เฉย ๆ = คนถัดไป)');
+  console.log('                         เปิดหลายแท็บได้ — คลิกแท็บไหนใน Chrome ล่าสุด สคริปต์กรอกแท็บนั้น');
   console.log('                         Google Form หลายหน้า: เปิดหน้าแรกไว้ สคริปต์กด "ถัดไป" ให้จนถึงหน้าสุดท้าย');
   console.log('     หลายคน เช่น 1-4   = กรอกต่อกันในหน้าเดียว (เว็บที่มีช่องของหลายคนในหน้าเดียว)');
   console.log('     เลขตามด้วย ! เช่น 3! = กรอกทับช่องที่มีข้อมูลอยู่แล้ว (ปกติสคริปต์ข้ามช่องที่กรอกไว้)');
@@ -2432,28 +2433,42 @@ function rememberFormUrl(url) {
 // แท็บเปล่า/หน้าตั้งค่าของ Chrome ไม่ใช่หน้าที่จะกรอก
 const isWebPage = (p) => /^(https?|file):/i.test(p.url());
 
-/** แท็บที่กำลังเปิดดูอยู่ — มีหลายหน้าต่างก็ถามว่าแท็บไหน */
+/** id ของแท็บใน Chrome (ตรงกับ id ใน /json/list) */
+async function targetIdOf(page) {
+  if (!page.__llkTargetId) {
+    const s = await page.context().newCDPSession(page);
+    try {
+      page.__llkTargetId = (await s.send('Target.getTargetInfo')).targetInfo.targetId;
+    } finally {
+      await s.detach().catch(() => {});
+    }
+  }
+  return page.__llkTargetId;
+}
+
+/**
+ * แท็บที่กำลังเปิดดูอยู่ = แท็บที่ถูกคลิกเปิดดูล่าสุดใน Chrome (ทุกหน้าต่าง) — ไม่ถาม
+ * Chrome เรียง /json/list ตามเวลาที่แท็บถูกเปิดดูล่าสุด อันแรกคือแท็บที่คนเพิ่งคลิกไป
+ * (visibilityState/hasFocus ใช้ไม่ได้: พอสคริปต์ต่อ Chrome แล้วทุกแท็บตอบว่า visible + focus เหมือนกันหมด)
+ */
 async function activePage(context) {
   const pages = context.pages().filter(isWebPage);
   if (pages.length <= 1) return pages[0] || null;
-
-  const states = await Promise.all(
-    pages.map((p) =>
-      within(p.evaluate(() => [document.visibilityState === 'visible', document.hasFocus()]), FRAME_MS, [false, false])
-    )
-  );
-  const focused = pages.filter((_, i) => states[i][1]);
-  if (focused.length === 1) return focused[0];
-  const visible = pages.filter((_, i) => states[i][0]);
-  if (visible.length === 1) return visible[0];
-
-  const list = visible.length ? visible : pages;
-  console.log('\nเปิดอยู่หลายแท็บ — จะกรอกแท็บไหน');
-  for (const [i, p] of list.entries()) {
-    console.log(`   ${i + 1}. ${(await within(p.title(), FRAME_MS, '')) || p.url()}`);
+  try {
+    const res = await fetch(`${CHROME_URL}/json/list`, { signal: AbortSignal.timeout(FRAME_MS) });
+    const order = (await res.json()).filter((t) => t.type === 'page').map((t) => t.id);
+    const ids = await Promise.all(pages.map((p) => within(targetIdOf(p), FRAME_MS, null)));
+    let best = null;
+    let rank = Infinity;
+    pages.forEach((p, i) => {
+      const r = ids[i] ? order.indexOf(ids[i]) : -1;
+      if (r >= 0 && r < rank) [best, rank] = [p, r];
+    });
+    if (best) return best;
+  } catch {
+    // อ่านลำดับแท็บไม่ได้ — ใช้แท็บล่าสุดที่เปิดแทน
   }
-  const n = Number(await ask('เลขแท็บ > '));
-  return list[n - 1] || null;
+  return pages[pages.length - 1];
 }
 
 /** แท็บที่ยังไม่มีใครกรอกอะไร — แท็บที่กรอกค้างไว้ไม่ยุ่ง เปิดแท็บใหม่แทน */
@@ -2867,7 +2882,7 @@ async function main() {
 
 // AUTOFILL_TEST=1 = โหลดเป็นไลบรารีให้เทสต์เรียก fillPerson กับหน้าตัวอย่าง ไม่เปิด Chrome/ไม่ถามอะไร
 if (process.env.AUTOFILL_TEST) {
-  module.exports = { fillPerson, fillOne, fillGoogleForm, restartGoogleForm, birthText, yearStyle, optionIndex, pickByOptions, clearDone, datesIn, tripDateOption, isDateChoice };
+  module.exports = { activePage, fillPerson, fillOne, fillGoogleForm, restartGoogleForm, birthText, yearStyle, optionIndex, pickByOptions, clearDone, datesIn, tripDateOption, isDateChoice };
 } else {
   // พิมพ์ q ออกเอง = ปิดเลย · จบเพราะมีปัญหา = ค้างหน้าต่างไว้ให้อ่านข้อความก่อน
   main()
