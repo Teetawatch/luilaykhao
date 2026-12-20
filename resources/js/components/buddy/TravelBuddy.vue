@@ -23,7 +23,7 @@
           :aria-label="$t('คุยกับน้องนำทาง ผู้ช่วย AI')"
           @click="openPanel"
         >
-          <BuddyMascot :size="58" :wave="waving" />
+          <BuddyMascot :size="50" :wave="waving" />
           <span class="buddy-launcher-dot"></span>
         </button>
       </Transition>
@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
 
 .buddy-launcher {
   position: fixed; right: 20px; bottom: 20px;
-  width: 72px; height: 72px; border-radius: 50%;
+  width: 62px; height: 62px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E6F6EC 60%, #C9EBD7 100%);
   border: 2px solid #fff;
@@ -161,12 +161,12 @@ onBeforeUnmount(() => {
 }
 .buddy-launcher:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 36px rgba(4, 120, 87, 0.36), 0 2px 6px rgba(13, 43, 30, 0.12); }
 .buddy-launcher-dot {
-  position: absolute; right: 4px; top: 6px; width: 13px; height: 13px; border-radius: 50%;
+  position: absolute; right: 3px; top: 4px; width: 11px; height: 11px; border-radius: 50%;
   background: #22C55E; border: 2px solid #fff;
 }
 
 .buddy-greet {
-  position: fixed; right: 100px; bottom: 34px; max-width: 250px;
+  position: fixed; right: 92px; bottom: 30px; max-width: 250px;
   background: #fff; border: 1px solid #E2EDE6; border-radius: 16px 16px 4px 16px;
   box-shadow: 0 12px 32px rgba(13, 43, 30, 0.16);
 }
@@ -185,19 +185,20 @@ onBeforeUnmount(() => {
   z-index: 260;
 }
 
-/* หน้าทริปบนมือถือ/แท็บเล็ต: แถบจองสูงราว 72px ชิดขอบล่าง */
-/* หน้าแรกมีปุ่ม "แชทผ่าน LINE" อยู่ซ้ายมือของปุ่มลอย — บับเบิลทักทายขึ้นไปอยู่เหนือปุ่มนั้น */
-.has-side-fab .buddy-greet { bottom: 96px; }
+/* หน้าแรกมีปุ่ม "แชทผ่าน LINE" อยู่ซ้ายมือของปุ่มลอย (HomePage.vue) — บับเบิลทักทายขึ้นไปอยู่เหนือปุ่มนั้น */
+.has-side-fab .buddy-greet { bottom: 86px; }
 
+/* หน้าทริปบนมือถือ/แท็บเล็ต: แถบจองสูงราว 72px ชิดขอบล่าง */
 @media (max-width: 1023px) {
   .is-lifted .buddy-launcher { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .is-lifted .buddy-greet { bottom: calc(102px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 639px) {
-  .buddy-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
-  .buddy-greet { right: 88px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100vw - 104px); }
-  .has-side-fab .buddy-greet { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .buddy-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 54px; height: 54px; }
+  .buddy-launcher .buddy-mascot { width: 44px; height: 44px; }
+  .buddy-greet { right: 78px; bottom: calc(22px + env(safe-area-inset-bottom)); max-width: calc(100vw - 94px); }
+  .has-side-fab .buddy-greet { bottom: calc(74px + env(safe-area-inset-bottom)); }
   .buddy-panel { inset: 0; width: auto; height: 100dvh; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); background: #fff; }
 }
 

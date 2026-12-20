@@ -467,7 +467,7 @@
 
     <!-- ══════════════════════════════════════════
          FLOATING LINE OA CONTACT BUTTON
-         อยู่ซ้ายมือของปุ่มน้องนำทาง (components/buddy/TravelBuddy.vue: 72px ที่ right 20 / มือถือ 64px ที่ right 14)
+         อยู่ซ้ายมือของปุ่มน้องนำทาง (components/buddy/TravelBuddy.vue: 62px ที่ right 20 / มือถือ 54px ที่ right 14)
          กึ่งกลางแนวเดียวกัน — ย้ายปุ่มน้องนำทางต้องขยับตัวนี้ตาม
     ══════════════════════════════════════════ -->
     <a
@@ -475,9 +475,9 @@
       target="_blank"
       rel="noopener"
       :aria-label="$t('ติดต่อเราผ่าน LINE')"
-      class="fixed right-[88px] bottom-[calc(21px+env(safe-area-inset-bottom))] sm:right-[104px] sm:bottom-[31px] z-50 inline-flex items-center gap-2 rounded-full bg-[#06C755] text-white font-bold text-[0.95rem] px-5 py-3.5 hover:bg-[#05b34c] transition-colors"
+      class="fixed right-[78px] bottom-[calc(20px+env(safe-area-inset-bottom))] sm:right-[92px] sm:bottom-[29px] z-50 inline-flex items-center gap-1.5 rounded-full bg-[#06C755] text-white font-bold text-[0.85rem] px-4 py-2.5 hover:bg-[#05b34c] transition-colors"
     >
-      <span class="material-symbols-rounded text-[22px]">chat</span>
+      <span class="material-symbols-rounded text-[19px]">chat</span>
       <span>{{ $t('แชทผ่าน LINE') }}</span>
     </a>
 
