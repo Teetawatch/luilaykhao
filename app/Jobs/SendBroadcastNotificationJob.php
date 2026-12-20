@@ -73,15 +73,17 @@ class SendBroadcastNotificationJob implements ShouldQueue
         $capped = $this->audience === BroadcastDispatch::AUDIENCE_ALL
             && MarketingPushCap::applies($this->type);
         $cap = $capped ? app(MarketingPushCap::class) : null;
+        $candidates = 0;
 
         // Only resolves the audience; the sending happens in small slices — see
         // SendBroadcastNotificationChunkJob for why one job can't do it all.
         $this->audienceQuery()
             ->select('users.id')
-            ->chunkById(self::CHUNK_SIZE, function ($users) use (&$sent, $capped, $cap) {
+            ->chunkById(self::CHUNK_SIZE, function ($users) use (&$sent, &$candidates, $capped, $cap) {
                 $ids = $users->pluck('id')->all();
+                $candidates += count($ids);
                 if ($cap !== null) {
-                    $ids = $cap->allowed($ids);
+                    $ids = $cap->allowed($ids, type: $this->type);
                 }
                 if ($ids === []) {
                     return;
@@ -98,6 +100,20 @@ class SendBroadcastNotificationJob implements ShouldQueue
                 );
                 $sent += count($ids);
             });
+
+        // ทุกคนติดเพดานวันนี้ = ประกาศนี้ยังไม่ถึงใครเลย คืนคีย์กันซ้ำ (ลบแถว) ให้ยิงใหม่ได้
+        // ทีหลัง — ไม่งั้นประกาศแบบ "ครั้งเดียวต่อรอบ" (ใกล้เต็ม) จะถูกใช้ไปทั้งที่ไม่มีใครได้
+        // (2026-12-20) ผู้รับเป็นศูนย์เพราะไม่มีใครเปิดรับเลยไม่คืน — ยิงใหม่ก็ไม่ต่างกัน
+        if ($this->dispatchId && $capped && $sent === 0 && $candidates > 0) {
+            BroadcastDispatch::whereKey($this->dispatchId)->delete();
+            Log::info('SendBroadcastNotificationJob released: every recipient at the daily cap', [
+                'type' => $this->type,
+                'dispatch_id' => $this->dispatchId,
+                'candidates' => $candidates,
+            ]);
+
+            return;
+        }
 
         if ($this->dispatchId) {
             BroadcastDispatch::whereKey($this->dispatchId)->update(['recipients_count' => $sent]);

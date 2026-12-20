@@ -51,7 +51,7 @@ class SendBroadcastNotificationChunkJob implements ShouldQueue
     public function handle(): void
     {
         $userIds = $this->capped
-            ? app(MarketingPushCap::class)->allowed($this->userIds)
+            ? app(MarketingPushCap::class)->allowed($this->userIds, type: $this->type)
             : $this->userIds;
         if ($userIds === []) {
             return;

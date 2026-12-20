@@ -12,6 +12,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\BroadcastNotificationService;
 use App\Services\FcmService;
+use App\Services\MarketingPushCap;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -506,5 +507,72 @@ class BroadcastNotificationTest extends TestCase
         (new SendBroadcastNotificationJob('promo', 'ประกาศ', 'จากแอดมิน', []))->handle();
         Queue::assertPushed(SendBroadcastNotificationChunkJob::class, fn ($job) => $job->type === 'promo'
             && in_array($full->id, $job->userIds, true) && ! $job->capped);
+    }
+
+    public function test_daily_picks_do_not_use_up_the_low_seat_push(): void
+    {
+        Queue::fake();
+        $picked = $this->userWithToken();
+        foreach ([1, 2] as $i) {
+            SmartNotification::create(['user_id' => $picked->id, 'type' => 'daily_pick', 'title' => 't', 'body' => 'b', 'data' => []]);
+        }
+
+        (new SendBroadcastNotificationJob('low_seats', 'ใกล้เต็ม', 'เหลือ 3', []))->handle();
+        Queue::assertPushed(SendBroadcastNotificationChunkJob::class, fn ($job) => $job->type === 'low_seats'
+            && $job->userIds === [$picked->id] && $job->capped);
+
+        // the chunk re-checks the cap at send time with the same lane
+        $this->assertSame([$picked->id], app(MarketingPushCap::class)->allowed([$picked->id], type: 'low_seats'));
+        // other marketing types still stop at the shared cap
+        $this->assertSame([], app(MarketingPushCap::class)->allowed([$picked->id], type: 'new_trip'));
+    }
+
+    public function test_low_seat_pushes_still_stop_at_their_own_daily_cap(): void
+    {
+        Queue::fake();
+        $full = $this->userWithToken();
+        $fresh = $this->userWithToken();
+        foreach ([1, 2] as $i) {
+            SmartNotification::create(['user_id' => $full->id, 'type' => 'low_seats', 'title' => 't', 'body' => 'b', 'data' => []]);
+        }
+
+        (new SendBroadcastNotificationJob('low_seats', 'ใกล้เต็ม', 'เหลือ 3', []))->handle();
+
+        Queue::assertPushed(SendBroadcastNotificationChunkJob::class, fn ($job) => $job->userIds === [$fresh->id]);
+    }
+
+    public function test_a_broadcast_nobody_could_receive_releases_its_dedupe_key(): void
+    {
+        Queue::fake();
+        $user = $this->userWithToken();
+        foreach ([1, 2] as $i) {
+            SmartNotification::create(['user_id' => $user->id, 'type' => 'low_seats', 'title' => 't', 'body' => 'b', 'data' => []]);
+        }
+        $dispatch = BroadcastDispatch::create([
+            'event_type' => 'low_seats', 'dedupe_key' => 'low_seats:77',
+            'title' => 'ใกล้เต็ม', 'body' => 'เหลือ 3', 'audience' => BroadcastDispatch::AUDIENCE_ALL,
+        ]);
+
+        (new SendBroadcastNotificationJob('low_seats', 'ใกล้เต็ม', 'เหลือ 3', [], $dispatch->id))->handle();
+
+        Queue::assertNotPushed(SendBroadcastNotificationChunkJob::class);
+        $this->assertNull($dispatch->fresh());
+
+        // the key is free again, so the round can still be announced later
+        $this->assertTrue(app(BroadcastNotificationService::class)->broadcast('low_seats', 'low_seats:77', 'x', 'y'));
+    }
+
+    public function test_a_broadcast_with_no_audience_at_all_keeps_its_dedupe_key(): void
+    {
+        Queue::fake();
+        $this->userWithToken(marketing: false);
+        $dispatch = BroadcastDispatch::create([
+            'event_type' => 'low_seats', 'dedupe_key' => 'low_seats:78',
+            'title' => 'ใกล้เต็ม', 'body' => 'เหลือ 3', 'audience' => BroadcastDispatch::AUDIENCE_ALL,
+        ]);
+
+        (new SendBroadcastNotificationJob('low_seats', 'ใกล้เต็ม', 'เหลือ 3', [], $dispatch->id))->handle();
+
+        $this->assertSame(0, $dispatch->fresh()->recipients_count);
     }
 }
