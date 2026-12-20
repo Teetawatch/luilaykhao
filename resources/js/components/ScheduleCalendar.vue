@@ -208,42 +208,46 @@
                 : 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'
           ]"
         >
+          <!-- สองบรรทัด: บน = เวลา/รอบ + ราคา, ล่าง = ที่ว่าง + ดูผัง.
+               แถวเดียวเคยบีบป้าย "ว่าง 5 ที่" จนตัดเป็นสองบรรทัด (มือถือขยายฟอนต์ 140%) -->
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
               <!-- ทัวร์ครึ่งวัน: ช่วงเวลารอบ "05:30–13:30" บอกต่างกันชัดกว่า "รอบ 1/รอบ 2" -->
               <span
                 v-if="s.time_label"
-                class="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-dark)] bg-gray-100 px-2 py-0.5 rounded-full shrink-0"
-              ><span class="material-symbols-rounded text-[13px]">schedule</span>{{ s.time_label }}</span>
+                class="inline-flex items-center gap-1 text-[12px] font-black text-[var(--color-text-dark)] whitespace-nowrap shrink-0"
+              ><span class="material-symbols-rounded text-[15px] text-gray-400">schedule</span>{{ s.time_label }}</span>
               <span
                 v-else-if="activeDateSchedules.length > 1"
-                class="text-[10px] font-black text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full shrink-0"
+                class="text-[12px] font-black text-[var(--color-text-dark)] whitespace-nowrap shrink-0"
               >{{ $t('รอบ {v}', { v: idx + 1 }) }}</span>
-              <span
-                class="inline-flex items-center gap-1.5 text-[11px] font-black px-2.5 py-1 rounded-full border"
-                :class="scheduleAvailabilityBadgeClass(s)"
-              >
-                <span class="material-symbols-rounded text-[12px]"
-                  :class="{ 'animate-pulse': !s.is_charter && (!hasAvailableSeats(s) || bookableSeats(s) <= 3) }"
-                >{{ s.is_charter ? 'lock' : !hasAvailableSeats(s) ? 'block' : bookableSeats(s) <= 3 ? 'warning' : 'event_seat' }}</span>
-                {{ scheduleAvailabilityLabel(s) }}
-              </span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-black text-[var(--color-text-dark)]">{{ $t('฿{Number}', { Number: Number(s.price ?? 0).toLocaleString() }) }}</span>
-              <!-- รอบที่บินไปไม่มีผังที่นั่งให้ดู (allows_seat_selection = false) -->
-              <button
-                v-if="s.total_seats > 0 && s.allows_seat_selection !== false"
-                @click.stop="emit('preview-seats', s)"
-                class="flex items-center gap-1 text-[10px] font-bold text-gray-400 hover:text-[var(--color-accent)] transition-colors px-1.5 py-1 rounded-lg hover:bg-[var(--color-accent)]/8"
-              >
-                <span class="material-symbols-rounded text-[15px]">grid_view</span>
-                {{ $t('ดูผัง') }}
-              </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[14px] font-black text-[var(--color-text-dark)] whitespace-nowrap">{{ $t('฿{Number}', { Number: Number(s.price ?? 0).toLocaleString() }) }}</span>
               <span class="material-symbols-rounded text-[20px] transition-transform duration-300"
                 :class="selectedSchedule?.id === s.id ? 'text-[var(--color-accent)] rotate-180' : 'text-gray-300'"
               >expand_more</span>
             </div>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <span
+              class="inline-flex items-center gap-1 text-[11px] font-bold leading-none px-2 py-1 rounded-md border whitespace-nowrap min-w-0"
+              :class="scheduleAvailabilityBadgeClass(s)"
+            >
+              <span class="material-symbols-rounded text-[14px] leading-none"
+                :class="{ 'animate-pulse': !s.is_charter && (!hasAvailableSeats(s) || bookableSeats(s) <= 3) }"
+              >{{ s.is_charter ? 'lock' : !hasAvailableSeats(s) ? 'block' : bookableSeats(s) <= 3 ? 'warning' : 'event_seat' }}</span>
+              <span class="truncate">{{ scheduleAvailabilityLabel(s) }}</span>
+            </span>
+            <!-- รอบที่บินไปไม่มีผังที่นั่งให้ดู (allows_seat_selection = false) -->
+            <button
+              v-if="s.total_seats > 0 && s.allows_seat_selection !== false"
+              @click.stop="emit('preview-seats', s)"
+              class="flex items-center gap-1 text-[11px] font-bold text-gray-500 hover:text-[var(--color-accent)] transition-colors px-2 py-1 -mr-1 rounded-md hover:bg-[var(--color-accent)]/8 whitespace-nowrap shrink-0"
+            >
+              <span class="material-symbols-rounded text-[15px]">grid_view</span>
+              {{ $t('ดูผัง') }}
+            </button>
           </div>
 
           <!-- Expanded: pickup points -->
