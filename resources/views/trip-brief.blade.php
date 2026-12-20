@@ -64,6 +64,10 @@
         .spot .transit { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; font-size:14px; }
         .spot .transit .rail { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; font-weight:900; font-size:12px; letter-spacing:.3px; }
         .spot .transit .rail b { background:rgba(255,255,255,.92); color:#1f2937; border-radius:4px; padding:0 4px; font-size:11px; }
+        .spot .transit .logo-rail { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 2px 0 4px; border:1.5px solid; border-radius:6px; background:#fff; box-sizing:border-box; }
+        .spot .transit .logo-rail img { display:block; width:auto; height:16px; }
+        .spot .transit .logo-rail img.mrt { height:14px; }
+        .spot .transit .logo-rail b { display:inline-flex; align-items:center; height:calc(100% - 4px); padding:0 4px; border-radius:4px; font-size:11px; font-weight:800; }
         .spot .transit .st { font-weight:800; color:var(--ink); }
         .spot .transit .exit { background:#FFD100; color:#1f2937; font-weight:800; border-radius:6px; padding:1px 7px; font-size:12px; }
         .spot .transit .walk { color:var(--muted, #6b7280); font-size:12.5px; }
@@ -349,7 +353,12 @@
                             @foreach($guide['transit'] ?? [] as $station)
                                 {{-- นั่งรถไฟฟ้ามา: ป้ายระบบ (BTS/MRT) สีประจำสาย + สถานี ทางออก เดินกี่นาที --}}
                                 <div class="transit">
-                                    <span class="rail" style="background:{{ $station['color'] }};color:{{ $station['text_color'] }}">{{ $station['system'] }}@if($station['code'])<b>{{ $station['code'] }}</b>@endif</span>
+                                    @if(in_array($station['system'], ['BTS', 'MRT'], true))
+                                        {{-- โลโก้จริงของ BTS/MRT บนพื้นขาว ขอบ + รหัสสถานีเป็นสีประจำสาย --}}
+                                        <span class="logo-rail" style="border-color:{{ $station['color'] }}"><img src="{{ asset('images/transit/'.strtolower($station['system']).'.svg') }}" alt="{{ $station['system'] }}" class="{{ strtolower($station['system']) }}">@if($station['code'])<b style="background:{{ $station['color'] }};color:{{ $station['text_color'] }}">{{ $station['code'] }}</b>@endif</span>
+                                    @else
+                                        <span class="rail" style="background:{{ $station['color'] }};color:{{ $station['text_color'] }}">{{ $station['system'] }}@if($station['code'])<b>{{ $station['code'] }}</b>@endif</span>
+                                    @endif
                                     <span class="st">{{ $station['station'] }}</span>
                                     @if($station['exit'])<span class="exit">{{ __('ทางออก :exit', ['exit' => $station['exit']]) }}</span>@endif
                                     @if($station['walk_minutes'])<span class="walk">{{ __('เดิน :minutes นาที', ['minutes' => $station['walk_minutes']]) }}</span>@endif
