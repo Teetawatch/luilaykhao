@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="travel-buddy" :class="{ 'is-lifted': lifted }">
+    <div v-if="visible" class="travel-buddy" :class="{ 'is-lifted': lifted, 'has-side-fab': route.name === 'home' }">
       <!-- บับเบิลทักทาย — ครั้งเดียวต่อแท็บ -->
       <Transition name="buddy-bubble">
         <div v-if="showGreeting" class="buddy-greet" role="status">
@@ -186,6 +186,9 @@ onBeforeUnmount(() => {
 }
 
 /* หน้าทริปบนมือถือ/แท็บเล็ต: แถบจองสูงราว 72px ชิดขอบล่าง */
+/* หน้าแรกมีปุ่ม "แชทผ่าน LINE" อยู่ซ้ายมือของปุ่มลอย — บับเบิลทักทายขึ้นไปอยู่เหนือปุ่มนั้น */
+.has-side-fab .buddy-greet { bottom: 96px; }
+
 @media (max-width: 1023px) {
   .is-lifted .buddy-launcher { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .is-lifted .buddy-greet { bottom: calc(102px + env(safe-area-inset-bottom)); }
@@ -194,6 +197,7 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .buddy-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
   .buddy-greet { right: 88px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100vw - 104px); }
+  .has-side-fab .buddy-greet { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .buddy-panel { inset: 0; width: auto; height: 100dvh; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); background: #fff; }
 }
 
