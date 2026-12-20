@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Events\SupportInboxUpdated;
-use App\Events\SupportMessageSent;
 use App\Http\Controllers\Controller;
-use App\Jobs\SendSupportPushJob;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Services\ChatTranslationMeter;
@@ -206,12 +204,7 @@ class SupportController extends Controller
             $imagePath,
         );
 
-        broadcast(new SupportMessageSent($message))->toOthers();
-        broadcast(new SupportInboxUpdated($conversation->fresh()));
-
-        SendSupportPushJob::dispatch($message->id);
-        // ลูกค้าต่างชาติ ↔ ทีมงานไทย — แปลให้ในคิว (ลูกค้าอ่านไทยก็ไม่ทำอะไร)
-        $this->translations->queueFor($message);
+        $this->support->announce($message, $conversation);
 
         return $message;
     }

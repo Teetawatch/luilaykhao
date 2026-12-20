@@ -1,0 +1,215 @@
+<template>
+  <Teleport to="body">
+    <div v-if="visible" class="travel-buddy" :class="{ 'is-lifted': lifted }">
+      <!-- บับเบิลทักทาย — ครั้งเดียวต่อแท็บ -->
+      <Transition name="buddy-bubble">
+        <div v-if="showGreeting" class="buddy-greet" role="status">
+          <button type="button" class="buddy-greet-close" :aria-label="$t('ปิด')" @click="buddy.markGreeted()">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+          <button type="button" class="buddy-greet-body" @click="openPanel">
+            <strong>{{ $t('สวัสดี! น้องนำทางเอง') }}</strong>
+            <span>{{ $t('อยากไปเที่ยวไหน ถามน้องได้เลยนะ') }}</span>
+          </button>
+        </div>
+      </Transition>
+
+      <!-- ปุ่มลอย -->
+      <Transition name="buddy-launcher">
+        <button
+          v-if="!buddy.open"
+          type="button"
+          class="buddy-launcher"
+          :aria-label="$t('คุยกับน้องนำทาง ผู้ช่วย AI')"
+          @click="openPanel"
+        >
+          <BuddyMascot :size="58" :wave="waving" />
+          <span class="buddy-launcher-dot"></span>
+        </button>
+      </Transition>
+
+      <!-- หน้าต่างแชท: มุมขวาล่างบนจอใหญ่ เต็มจอบนมือถือ -->
+      <Transition name="buddy-panel">
+        <section
+          v-if="buddy.open"
+          class="buddy-panel"
+          role="dialog"
+          :aria-label="$t('น้องนำทาง')"
+          @keydown.esc="buddy.toggle(false)"
+        >
+          <BuddyChat :context="context" autofocus @close="buddy.toggle(false)" @navigate="onNavigate" />
+        </section>
+      </Transition>
+    </div>
+  </Teleport>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useBuddyStore } from '../../stores/buddy';
+import { trackEvent } from '../../lib/analytics';
+import BuddyMascot from './BuddyMascot.vue';
+import BuddyChat from './BuddyChat.vue';
+
+/**
+ * น้องนำทาง — ปุ่มลอยมุมขวาล่างทุกหน้าลูกค้า
+ *
+ * ไม่โผล่บนหน้าที่ต้องโฟกัส (จอง จ่ายเงิน แชท ศูนย์ช่วยเหลือ เข้าสู่ระบบ หน้าทีมงาน)
+ * และหน้า /assistant ที่ฝังแชทเต็มหน้าอยู่แล้ว
+ */
+const HIDDEN_ROUTES = new Set([
+  'assistant', 'booking', 'payment', 'extra-payment', 'installment-payment',
+  'booking-rentals', 'booking-transfers', 'trip-chat', 'stay-chat', 'support',
+  'login', 'register', 'forgot-password', 'reset-password', 'social-callback',
+  'qr-login', 'stay-host', 'my-staff-trips', 'my-staff-earnings', 'join-booking',
+  'handover-claim',
+]);
+
+const PAGE_BY_ROUTE = {
+  home: 'home',
+  trips: 'trips',
+  'trip-calendar': 'trips',
+  'trip-finder': 'trips',
+  'explore-map': 'trips',
+  'trip-detail': 'trip',
+  confirmation: 'booking',
+  'my-bookings': 'my_bookings',
+  stays: 'stays',
+  'stay-detail': 'stays',
+  'saved-stays': 'stays',
+  'van-hire': 'van_hire',
+  'van-hire-detail': 'van_hire',
+};
+
+const route = useRoute();
+const buddy = useBuddyStore();
+
+const visible = computed(() => !HIDDEN_ROUTES.has(route.name) && !route.meta.hideBuddy);
+
+// หน้าทริปบนมือถือมีแถบจองติดขอบล่าง — ยกปุ่มขึ้นเหนือแถบนั้น
+const lifted = computed(() => route.name === 'trip-detail');
+
+const context = computed(() => {
+  const page = PAGE_BY_ROUTE[route.name] || 'other';
+  return {
+    page,
+    trip_slug: page === 'trip' ? String(route.params.slug || '') : null,
+    booking_ref: page === 'booking' ? String(route.params.bookingRef || '') : null,
+  };
+});
+
+const greetingReady = ref(false);
+const waving = ref(false);
+const showGreeting = computed(() => greetingReady.value && !buddy.greeted && !buddy.open);
+let greetTimer = null;
+let hideTimer = null;
+
+const isPhone = () => window.matchMedia?.('(max-width: 639px)').matches;
+
+function openPanel() {
+  buddy.toggle(true);
+  trackEvent('buddy_open', { page: context.value.page });
+}
+
+function onNavigate() {
+  // มือถือ: แชทเต็มจอ ต้องปิดให้เห็นหน้าที่กดไป / จอใหญ่: เปิดค้างไว้คุยต่อ
+  if (isPhone()) buddy.toggle(false);
+}
+
+// เปิดแชทหรือเปลี่ยนหน้าระหว่างเปิด — โหลดคำทักทาย/คำถามแนะนำของหน้านั้น (ไม่เสียค่า AI)
+watch([() => buddy.open, context], ([open]) => {
+  if (open && visible.value) buddy.loadHello(context.value);
+}, { immediate: true });
+
+// มือถือเปิดเต็มจอ — ล็อกหน้าข้างหลังไม่ให้เลื่อน
+watch(() => buddy.open && visible.value, (locked) => {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('buddy-locked', locked && isPhone());
+}, { immediate: true });
+
+onMounted(() => {
+  if (buddy.greeted) return;
+  greetTimer = setTimeout(() => {
+    greetingReady.value = true;
+    waving.value = true;
+    hideTimer = setTimeout(() => {
+      if (!buddy.open) buddy.markGreeted();
+    }, 14000);
+  }, 3500);
+});
+
+onBeforeUnmount(() => {
+  clearTimeout(greetTimer);
+  clearTimeout(hideTimer);
+  document.documentElement.classList.remove('buddy-locked');
+});
+</script>
+
+<style scoped>
+.travel-buddy { position: fixed; right: 0; bottom: 0; z-index: 240; pointer-events: none; }
+.travel-buddy > * { pointer-events: auto; }
+
+.buddy-launcher {
+  position: fixed; right: 20px; bottom: 20px;
+  width: 72px; height: 72px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E6F6EC 60%, #C9EBD7 100%);
+  border: 2px solid #fff;
+  box-shadow: 0 10px 30px rgba(4, 120, 87, 0.28), 0 2px 6px rgba(13, 43, 30, 0.12);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.buddy-launcher:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 36px rgba(4, 120, 87, 0.36), 0 2px 6px rgba(13, 43, 30, 0.12); }
+.buddy-launcher-dot {
+  position: absolute; right: 4px; top: 6px; width: 13px; height: 13px; border-radius: 50%;
+  background: #22C55E; border: 2px solid #fff;
+}
+
+.buddy-greet {
+  position: fixed; right: 100px; bottom: 34px; max-width: 250px;
+  background: #fff; border: 1px solid #E2EDE6; border-radius: 16px 16px 4px 16px;
+  box-shadow: 0 12px 32px rgba(13, 43, 30, 0.16);
+}
+.buddy-greet-body { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 30px 12px 14px; font-size: 13px; line-height: 1.45; color: #35584A; }
+.buddy-greet-body strong { color: var(--color-text-dark); font-size: 14px; }
+.buddy-greet-close { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #6B8F7A; }
+.buddy-greet-close:hover { background: #F2F7F4; }
+.buddy-greet-close .material-symbols-rounded { font-size: 18px; }
+
+.buddy-panel {
+  position: fixed; right: 20px; bottom: 20px;
+  width: 400px; height: min(660px, calc(100vh - 40px));
+  border-radius: 20px; overflow: hidden;
+  border: 1px solid #DCE8E0;
+  box-shadow: 0 24px 60px rgba(13, 43, 30, 0.24);
+  z-index: 260;
+}
+
+/* หน้าทริปบนมือถือ/แท็บเล็ต: แถบจองสูงราว 72px ชิดขอบล่าง */
+@media (max-width: 1023px) {
+  .is-lifted .buddy-launcher { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .is-lifted .buddy-greet { bottom: calc(102px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 639px) {
+  .buddy-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+  .buddy-greet { right: 88px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100vw - 104px); }
+  .buddy-panel { inset: 0; width: auto; height: 100dvh; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); background: #fff; }
+}
+
+.buddy-launcher-enter-active, .buddy-launcher-leave-active { transition: opacity 0.2s, transform 0.2s; }
+.buddy-launcher-enter-from, .buddy-launcher-leave-to { opacity: 0; transform: scale(0.6); }
+.buddy-bubble-enter-active, .buddy-bubble-leave-active { transition: opacity 0.3s, transform 0.3s; }
+.buddy-bubble-enter-from, .buddy-bubble-leave-to { opacity: 0; transform: translateY(8px) scale(0.96); }
+.buddy-panel-enter-active, .buddy-panel-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; transform-origin: bottom right; }
+.buddy-panel-enter-from, .buddy-panel-leave-to { opacity: 0; transform: translateY(16px) scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .buddy-launcher, .buddy-panel-enter-active, .buddy-panel-leave-active { transition: none; }
+}
+</style>
+
+<style>
+/* ล็อกหน้าข้างหลังตอนแชทเต็มจอบนมือถือ */
+html.buddy-locked, html.buddy-locked body { overflow: hidden; }
+</style>

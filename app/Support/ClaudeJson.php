@@ -36,18 +36,26 @@ class ClaudeJson
         int $maxTokens = 2048,
         string $context = 'ClaudeJson',
         ?callable $onUsage = null,
+        ?string $systemSuffix = null,
     ): array {
+        // system prompt ยาวและเปลี่ยนไม่บ่อย จึงแคช prefix ไว้ให้คำถามถัด ๆ ไปถูกลง
+        // ส่วนที่เปลี่ยนทุกคำถาม/ทุกคน (เวลา ข้อมูลผู้ใช้ หน้าที่เปิดอยู่) ส่งเป็น
+        // $systemSuffix ต่อท้ายหลังจุดแคช ไม่งั้นแคชแตกทุกครั้ง
+        $system = [
+            [
+                'type' => 'text',
+                'text' => $systemPrompt,
+                'cache_control' => ['type' => 'ephemeral'],
+            ],
+        ];
+        if (filled($systemSuffix)) {
+            $system[] = ['type' => 'text', 'text' => $systemSuffix];
+        }
+
         $payload = [
             'model' => $model,
             'max_tokens' => $maxTokens,
-            // system prompt ยาวและเปลี่ยนไม่บ่อย จึงแคช prefix ไว้ให้คำถามถัด ๆ ไปถูกลง
-            'system' => [
-                [
-                    'type' => 'text',
-                    'text' => $systemPrompt,
-                    'cache_control' => ['type' => 'ephemeral'],
-                ],
-            ],
+            'system' => $system,
             'output_config' => [
                 'format' => [
                     'type' => 'json_schema',

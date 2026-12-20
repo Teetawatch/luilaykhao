@@ -87,6 +87,8 @@
   <AuthModal v-if="!isAdminRoute" />
   <UrgentTripsPopup v-if="!isAdminRoute" />
   <CookieConsentBanner v-if="!isAdminRoute" />
+  <!-- น้องนำทาง ผู้ช่วย AI ปุ่มลอย (ซ่อนเองบนหน้าจอง/จ่ายเงิน/แชท) -->
+  <TravelBuddy v-if="!isAdminRoute" />
 
   <!-- Wishlist Toast (Teleported to body to avoid transform conflicts) -->
   <Teleport to="body">
@@ -116,7 +118,8 @@
       <button
         v-if="showBackToTop && !route.meta.hideBackToTop"
         @click="scrollToTop"
-        class="fixed bottom-24 right-8 z-[150] w-14 h-14 bg-[var(--color-accent)] text-white rounded-2xl shadow-[0_15px_40px_rgba(45,122,79,0.3)] hover:shadow-[0_20px_50px_rgba(45,122,79,0.5)] hover:bg-[var(--color-primary)] transition-all duration-500 hover:-translate-y-2 group flex items-center justify-center cursor-pointer border border-white/20 backdrop-blur-md"
+        :class="route.name === 'trip-detail' ? 'max-lg:bottom-44' : ''"
+        class="fixed bottom-28 right-8 z-[150] w-14 h-14 bg-[var(--color-accent)] text-white rounded-2xl shadow-[0_15px_40px_rgba(45,122,79,0.3)] hover:shadow-[0_20px_50px_rgba(45,122,79,0.5)] hover:bg-[var(--color-primary)] transition-all duration-500 hover:-translate-y-2 group flex items-center justify-center cursor-pointer border border-white/20 backdrop-blur-md"
         aria-label="Back to Top"
       >
         <span class="material-symbols-rounded text-3xl transition-transform duration-500 group-hover:-translate-y-1">arrow_upward</span>
@@ -129,7 +132,7 @@
 <script setup>
 import { $t, LOCALE, absoluteUrl } from '@/i18n';
 import LanguageSuggestBar from './components/LanguageSuggestBar.vue';
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Navbar from './components/Navbar.vue';
 import Footer from './components/Footer.vue';
@@ -137,6 +140,8 @@ import ToastNotification from './components/ToastNotification.vue';
 import AuthModal from './components/auth/AuthModal.vue';
 import UrgentTripsPopup from './components/UrgentTripsPopup.vue';
 import CookieConsentBanner from './components/CookieConsentBanner.vue';
+// โหลดแยกไฟล์ — ปุ่มลอยไม่ต้องถ่วงการเปิดหน้าแรก
+const TravelBuddy = defineAsyncComponent(() => import('./components/buddy/TravelBuddy.vue'));
 import SaleCampaignBar from './components/SaleCampaignBar.vue';
 import { useSeatsStore } from './stores/seats';
 import { useBookingStore } from './stores/booking';

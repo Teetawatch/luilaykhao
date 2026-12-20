@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Trip;
 use App\Models\TripSchedule;
+use App\Services\Buddy\TripCatalogForAi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +18,7 @@ class TripConciergeTest extends TestCase
     {
         parent::setUp();
 
-        Cache::forget('concierge-catalog');
+        Cache::forget(TripCatalogForAi::CACHE_KEY);
         config(['services.anthropic.key' => 'test-key']);
     }
 
@@ -231,7 +232,7 @@ class TripConciergeTest extends TestCase
 
         $this->postJson('/api/v1/concierge', ['message' => 'งบ 4000 ไปไหนดี'])->assertOk();
 
-        $cached = unserialize(serialize(Cache::get('concierge-catalog')), ['allowed_classes' => false]);
+        $cached = unserialize(serialize(Cache::get(TripCatalogForAi::CACHE_KEY)), ['allowed_classes' => false]);
 
         $this->assertIsList($cached);
         $this->assertSame('phu-kradueng', $cached[0]['slug']);

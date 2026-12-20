@@ -27,6 +27,24 @@
         </div>
       </div>
 
+      <!-- น้องนำทาง (ผู้ช่วย AI ปุ่มลอย) เดือนนี้ — ครบเพดานแล้วน้องพักและพาลูกค้ามาคุยกับทีมงาน -->
+      <div
+        v-if="buddyUsage && buddyUsage.enabled"
+        class="translate-usage"
+        :class="{ warn: buddyUsage.percent >= 80, paused: buddyUsage.paused }"
+        :title="`เพดาน ${buddyUsage.cap_thb.toLocaleString()} บาท/เดือน · โมเดล ${buddyUsage.model} · ครบ 100% น้องนำทางพักและชวนลูกค้าคุยกับทีมงาน · ถูกกันไว้ ${buddyUsage.blocked.toLocaleString()} ครั้ง`"
+      >
+        <div class="translate-usage-row">
+          <span><i class="fas fa-robot"></i> น้องนำทางเดือนนี้</span>
+          <strong>฿{{ formatThb(buddyUsage.spent_thb) }} / {{ buddyUsage.cap_thb.toLocaleString() }}</strong>
+        </div>
+        <div class="translate-usage-bar"><span :style="{ width: Math.min(100, buddyUsage.percent) + '%' }"></span></div>
+        <div class="translate-usage-note">
+          <template v-if="buddyUsage.paused">ครบเพดานแล้ว — น้องนำทางพักจนต้นเดือนหน้า</template>
+          <template v-else>วันนี้ ฿{{ formatThb(buddyUsage.today_thb) }} · ตอบ {{ buddyUsage.calls.toLocaleString() }} ครั้ง · ส่งต่อทีมงาน {{ buddyUsage.handoffs.toLocaleString() }}</template>
+        </div>
+      </div>
+
       <!-- โทรในแอป (เสียง) เดือนนี้ — แตะดูรายละเอียด -->
       <button
         v-if="callUsage && callUsage.configured"
@@ -306,6 +324,15 @@ async function loadTranslateUsage() {
     translateUsage.value = null; // ไม่สำคัญต่อการตอบลูกค้า — ไม่มีก็ไม่แสดง
   }
 }
+const buddyUsage = ref(null);
+async function loadBuddyUsage() {
+  try {
+    const res = await api.get('/admin/support/buddy-usage');
+    buddyUsage.value = res.data.data;
+  } catch {
+    buddyUsage.value = null; // การ์ดเสริม — โหลดไม่ได้ก็ไม่แสดง
+  }
+}
 const callUsage = ref(null);
 const callUsageOpen = ref(false);
 async function loadCallUsage() {
@@ -559,6 +586,7 @@ function scrollToBottom() {
 onMounted(() => {
   loadConversations();
   loadTranslateUsage();
+  loadBuddyUsage();
   loadCallUsage();
   subscribeInbox();
 });

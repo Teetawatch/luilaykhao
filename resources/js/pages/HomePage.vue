@@ -585,7 +585,7 @@ const loading = ref(true);
 
 const helpOptions = [
   { to: '/find', icon: 'travel_explore', title: $t('ช่วยเลือกทริป'), desc: $t('ตอบคำถามสั้น ๆ ไม่กี่ข้อ แล้วให้ระบบแนะนำทริปที่เหมาะ') },
-  { to: '/assistant', icon: 'auto_awesome', title: $t('ถามผู้ช่วย'), desc: $t('พิมพ์บอกงบ วันที่ว่าง และสิ่งที่อยากเจอ ผู้ช่วยหาให้') },
+  { to: '/assistant', icon: 'auto_awesome', title: $t('ถามน้องนำทาง'), desc: $t('พิมพ์บอกงบ วันที่ว่าง และสิ่งที่อยากเจอ ผู้ช่วยหาให้') },
   { to: supportLineUrl(), external: true, line: true, title: $t('คุยกับทีมงาน'), desc: $t('ทักไลน์ได้เลย ทีมงานตอบ{supportHours}', { supportHours: supportHours() }) },
 ];
 

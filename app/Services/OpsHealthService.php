@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Buddy\TravelBuddyMeter;
 use App\Services\Maps\MapsUsageMeter;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Support\Carbon;
@@ -141,6 +142,7 @@ class OpsHealthService
         $checks[] = $this->smsCheck();
         $checks[] = $this->mapsBudgetCheck();
         $checks[] = $this->chatTranslateBudgetCheck();
+        $checks[] = $this->travelBuddyBudgetCheck();
         $checks[] = $this->chatCallBudgetCheck();
         $checks[] = $this->realtimeCheck();
         $checks[] = $this->heartbeatCheck();
@@ -427,6 +429,32 @@ class OpsHealthService
         }
 
         return $this->result('chat_translate_budget', $label, self::OK, $detail);
+    }
+
+    /** งบน้องนำทาง (ผู้ช่วย AI, config/travel_buddy.php) — ครบเพดานน้องนำทางพักแล้วส่งต่อทีมงานจนขึ้นเดือนใหม่ */
+    private function travelBuddyBudgetCheck(): array
+    {
+        $label = 'งบน้องนำทาง (ผู้ช่วย AI)';
+
+        if (blank(config('services.anthropic.key')) || ! config('travel_buddy.enabled', true)) {
+            return $this->result('travel_buddy_budget', $label, self::OK, 'ปิดอยู่หรือไม่ได้ตั้งคีย์ — ไม่มีค่าใช้จ่าย');
+        }
+
+        $meter = app(TravelBuddyMeter::class);
+        $percent = $meter->percentOfCap();
+        $detail = sprintf('ใช้ไป %s/%s บาท (%s%%) ของเดือนนี้', number_format($meter->monthSpendThb(), 2), number_format($meter->capThb()), $percent);
+
+        if ($percent >= 100) {
+            return $this->result('travel_buddy_budget', $label, self::FAIL, $detail.' — ครบเพดานแล้ว น้องนำทางพักและส่งลูกค้าไปคุยกับทีมงานจนขึ้นเดือนใหม่ เพิ่มเพดานได้ที่ TRAVEL_BUDDY_MONTHLY_CAP_THB');
+        }
+        if ($percent >= (int) config('travel_buddy.alert_percent', 80)) {
+            return $this->result('travel_buddy_budget', $label, self::FAIL, $detail.' — ใกล้ครบเพดาน ตรวจการ์ดบนหน้าแอดมิน "แชทช่วยเหลือ"');
+        }
+        if ($percent >= 50) {
+            return $this->result('travel_buddy_budget', $label, self::WARN, $detail);
+        }
+
+        return $this->result('travel_buddy_budget', $label, self::OK, $detail);
     }
 
     /** งบค่าโทรในแอป (Agora, config/chat_calls.php) — ครบเพดานปุ่มโทรในแอปพักจนขึ้นเดือนใหม่ */

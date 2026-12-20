@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { useBuddyStore } from './buddy';
 import api from '../lib/axios';
 import { useSeatsStore } from './seats';
 
@@ -119,6 +120,9 @@ export const useAuthStore = defineStore('auth', {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       useSeatsStore().pauseSession();
+      // บทสนทนากับน้องนำทางอาจมีเรื่องการจองของบัญชีนี้ — ไม่ให้ค้างให้คนถัดไปเห็น
+      try { sessionStorage.removeItem('llk_buddy_v1'); } catch { /* ignore */ }
+      useBuddyStore().$reset();
     },
   },
 });

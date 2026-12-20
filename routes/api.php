@@ -72,6 +72,7 @@ use App\Http\Controllers\Api\V1\ChatTranslationController;
 use App\Http\Controllers\Api\V1\ChatWellnessController;
 use App\Http\Controllers\Api\V1\CoinController;
 use App\Http\Controllers\Api\V1\ConciergeController;
+use App\Http\Controllers\Api\V1\TravelBuddyController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ConvoyController;
 use App\Http\Controllers\Api\V1\CountryController;
@@ -309,6 +310,11 @@ Route::prefix('v1')->group(function () {
 
     // AI ผู้ช่วยวางทริป — ถามเป็นภาษาคนแล้วได้ทริปจริงที่เปิดจองอยู่
     Route::post('concierge', [ConciergeController::class, 'ask'])->middleware('throttle:concierge');
+
+    // น้องนำทาง — ผู้ช่วย AI ตัวเดียว (ปุ่มลอยบนเว็บ + แอป) ไม่ล็อกอินก็ถามได้
+    // ส่ง token มาด้วยก็ตอบเรื่องการจองของตัวเองได้ (อ่านจาก auth('sanctum') ในคอนโทรลเลอร์)
+    Route::get('buddy/hello', [TravelBuddyController::class, 'hello']);
+    Route::post('buddy/ask', [TravelBuddyController::class, 'ask'])->middleware('throttle:buddy');
 
     // Categories (public)
     Route::get('categories', [CategoryController::class, 'index']);
@@ -763,6 +769,8 @@ Route::prefix('v1')->group(function () {
         Route::post('support/read', [SupportController::class, 'markRead']);
         Route::get('support/unread-count', [SupportController::class, 'unreadCount']);
         Route::post('support/translations', [SupportController::class, 'translations'])->middleware('throttle:chat-translate-batch');
+        // น้องนำทาง → "คุยกับทีมงาน": ส่งบทสนทนาเข้าห้องศูนย์ช่วยเหลือ
+        Route::post('buddy/handoff', [TravelBuddyController::class, 'handoff'])->middleware('throttle:chat');
 
         // Operator announcements per schedule. Read side is open to any member;
         // write side is gated to staff/operators inside the controller (canModerate),
@@ -1134,6 +1142,8 @@ Route::prefix('v1')->group(function () {
         Route::get('support/conversations/unread-count', [SupportController::class, 'adminUnreadTotal']);
         // งบค่าแปลแชทเดือนนี้ (ทุกแชท) — การ์ดบนหน้า /admin/support
         Route::get('support/translation-usage', [SupportController::class, 'adminTranslationUsage']);
+        // งบน้องนำทาง (ผู้ช่วย AI) เดือนนี้ — การ์ดบนหน้า /admin/support
+        Route::get('support/buddy-usage', [TravelBuddyController::class, 'adminUsage']);
         // โทรในแอปเดือนนี้: นาที ค่าใช้จ่าย สายที่ไม่ได้รับ รอบที่โทรเยอะ — การ์ดบน /admin/support
         Route::get('support/call-usage', [ChatCallController::class, 'adminUsage']);
         Route::get('support/conversations/{id}', [SupportController::class, 'adminShow']);

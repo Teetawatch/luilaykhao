@@ -2,11 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Trip;
+use App\Services\Buddy\TripCatalogForAi;
 use App\Support\ClaudeJson;
-use App\Support\ThaiDate;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * AI ผู้ช่วยวางทริป — ตอบคำถามแบบภาษาคน ("งบ 3000 ไปเหนือ 2 วัน มือใหม่ไหวไหม")
@@ -18,9 +16,6 @@ use Illuminate\Support\Facades\Cache;
  */
 class TripConciergeService
 {
-    /** อายุแคชแคตตาล็อก — ทริป/รอบไม่ได้เปลี่ยนรายนาที. */
-    private const CATALOG_CACHE_MINUTES = 15;
-
     /** จำนวนข้อความย้อนหลังที่ส่งกลับไปเป็นบริบท (นับทั้งฝั่งผู้ใช้และผู้ช่วย). */
     private const MAX_HISTORY = 10;
 
@@ -64,55 +59,13 @@ class TripConciergeService
     }
 
     /**
-     * ทริปที่เปิดจองอยู่จริง พร้อมข้อมูลเท่าที่ใช้ตัดสินใจ — ไม่ส่งคำบรรยายยาว ๆ
-     * เข้าไปเพราะกินโทเคนโดยไม่ช่วยให้แนะนำได้ตรงขึ้น
+     * ทริปที่เปิดจองอยู่จริง — ชุดเดียวกับที่น้องนำทางใช้ (TripCatalogForAi)
      *
      * @return Collection<int, array<string, mixed>>
      */
     private function catalog()
     {
-        // เก็บเป็น array ธรรมดา แล้วค่อยห่อ Collection หลังอ่าน — Collection ใน
-        // แคชอ่านกลับมาเป็น __PHP_Incomplete_Class (cache.serializable_classes)
-        return collect(Cache::remember('concierge-catalog', now()->addMinutes(self::CATALOG_CACHE_MINUTES), function () {
-            return Trip::where('status', 'active')
-                ->with(['schedules' => function ($q) {
-                    $q->where('status', 'open')
-                        ->notDeparted()
-                        ->orderBy('departure_date');
-                }])
-                ->get()
-                ->filter(fn (Trip $trip) => $trip->schedules->isNotEmpty())
-                ->map(function (Trip $trip) {
-                    $next = $trip->schedules->first();
-
-                    return [
-                        'slug' => $trip->slug,
-                        'title' => $trip->title,
-                        'location' => $trip->location,
-                        'region' => $trip->region,
-                        'type' => $trip->type,
-                        'difficulty' => $trip->difficulty,
-                        'duration_days' => (int) $trip->duration_days,
-                        'distance_km' => $trip->distance_km ? (float) $trip->distance_km : null,
-                        'elevation_gain_m' => $trip->elevation_gain_m ? (int) $trip->elevation_gain_m : null,
-                        'is_women_only' => (bool) $trip->is_women_only,
-                        // "รวมอาหาร 5 มื้อ · จ่ายเอง 1 มื้อ" (null = ทริปยังไม่ได้ระบุ)
-                        'meals' => $trip->meals()['summary'] ?? null,
-                        'price_from' => (float) ($trip->schedules
-                            ->map(fn ($schedule) => $schedule->effective_price)
-                            ->min() ?? $trip->price_per_person),
-                        'next_departure' => $next?->departure_date?->toDateString(),
-                        'next_departure_label' => $next?->departure_date
-                            ? ThaiDate::short($next->departure_date)
-                            : null,
-                        'open_rounds' => $trip->schedules->count(),
-                        'seats_left' => (int) $trip->schedules
-                            ->sum(fn ($schedule) => max(0, $schedule->total_seats - $schedule->booked_seats)),
-                    ];
-                })
-                ->values()
-                ->all();
-        }));
+        return app(TripCatalogForAi::class)->all();
     }
 
     /**

@@ -164,6 +164,21 @@ return Application::configure(basePath: dirname(__DIR__))
             return Limit::perMinute(6)->by($key);
         });
 
+        // น้องนำทาง (ผู้ช่วย AI ปุ่มลอย) — ไม่ต้องล็อกอินก็ถามได้ ทุกคำถามเสียค่า API จริง
+        // จึงคุมทั้งต่อนาที (กดรัว) และต่อวัน (สคริปต์ไล่ถามจนงบเดือนหมด)
+        RateLimiter::for('buddy', function (Request $request) {
+            $user = $request->user('sanctum');
+            $key = 'buddy:'.($user?->id ?? $request->ip());
+            $message = fn (string $text) => fn () => response()->json(['success' => false, 'message' => __($text)], 429);
+
+            return [
+                Limit::perMinute((int) config('travel_buddy.per_minute', 8))->by($key.':m')
+                    ->response($message('น้องนำทางตอบไม่ทันแล้ว รอสักครู่แล้วถามใหม่นะ')),
+                Limit::perDay((int) config($user ? 'travel_buddy.per_day_member' : 'travel_buddy.per_day_guest', 40))->by($key.':d')
+                    ->response($message('วันนี้คุยกับน้องนำทางครบโควตาแล้ว พรุ่งนี้มาคุยกันใหม่นะ หรือคุยกับทีมงานได้เลย')),
+            ];
+        });
+
         // แปลข้อความแชท — ทุกครั้งที่ยังไม่มีในแคชคือค่า API จริง กดอ่านทีละข้อความ
         // ไล่ห้องได้สบาย ๆ แต่กันสคริปต์/กดรัวไม่ให้ไล่แปลทั้งห้องทุกภาษา
         // ปุ่มแปลรีวิวบนหน้าอังกฤษ (ไม่ต้องล็อกอิน) — รีวิวที่เคยแปลแล้วไม่เสียค่า

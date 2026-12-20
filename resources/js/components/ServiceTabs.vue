@@ -65,7 +65,7 @@ const more = computed(() => [
   { to: '/calendar', icon: 'event', label: $t('ปฏิทินทริป'), desc: $t('เดือนนี้เดือนหน้ามีรอบไหนบ้าง') },
   { to: '/explore', icon: 'map', label: $t('แผนที่ทริป'), desc: $t('ดูว่าแต่ละทริปอยู่ตรงไหนของประเทศ') },
   { to: '/find', icon: 'travel_explore', label: $t('ค้นหาทริปที่ใช่'), desc: $t('ตอบไม่กี่ข้อ แล้วให้เราแนะนำ') },
-  { to: '/assistant', icon: 'auto_awesome', label: $t('ถามผู้ช่วย'), desc: $t('พิมพ์บอกงบและวันที่ไหว แล้วให้ AI หาให้') },
+  { to: '/assistant', icon: 'auto_awesome', label: $t('ถามน้องนำทาง'), desc: $t('พิมพ์บอกงบและวันที่ไหว แล้วให้ AI หาให้') },
   { to: '/places', icon: 'landscape', label: $t('สถานที่ธรรมชาติ'), desc: $t('ความสูง ระยะเดิน และช่วงที่ควรไปของแต่ละที่') },
 ]);
 

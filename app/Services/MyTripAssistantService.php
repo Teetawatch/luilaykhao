@@ -109,10 +109,11 @@ class MyTripAssistantService
 
     /**
      * การจองที่ยังเกี่ยวข้องกับผู้ใช้คนนี้ — ทั้งที่จองเอง และที่เพื่อนจองให้
+     * (น้องนำทาง TravelBuddyService ใช้ข้อมูลชุดเดียวกันนี้)
      *
      * @return array<int, array<string, mixed>>
      */
-    private function bookings(User $user): array
+    public function bookings(User $user): array
     {
         $ids = Booking::where('user_id', $user->id)
             ->whereIn('status', TripSchedule::ACTIVE_BOOKING_STATUSES)

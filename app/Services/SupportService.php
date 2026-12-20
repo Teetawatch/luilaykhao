@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Events\SupportInboxUpdated;
+use App\Events\SupportMessageSent;
+use App\Jobs\SendSupportPushJob;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
@@ -64,6 +67,21 @@ class SupportService
         }
 
         return $message;
+    }
+
+    /**
+     * แจ้งทุกฝ่ายว่ามีข้อความใหม่: realtime ในห้อง + inbox ทีมงาน, push หาอีกฝั่ง
+     * และคิวแปล (ลูกค้าต่างชาติ ↔ ทีมงานไทย — ลูกค้าอ่านไทยก็ไม่ทำอะไร)
+     *
+     * ใช้ทั้งตอนพิมพ์ในห้องเอง และตอนน้องนำทางส่งต่อบทสนทนามาให้ทีมงาน
+     */
+    public function announce(SupportMessage $message, SupportConversation $conversation): void
+    {
+        broadcast(new SupportMessageSent($message))->toOthers();
+        broadcast(new SupportInboxUpdated($conversation->fresh()));
+
+        SendSupportPushJob::dispatch($message->id);
+        app(ChatTranslationService::class)->queueFor($message);
     }
 
     /**
