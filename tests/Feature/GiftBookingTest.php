@@ -92,6 +92,41 @@ class GiftBookingTest extends TestCase
         $this->assertSame(8, strlen($booking->gift_code));
     }
 
+    /**
+     * รูปทรงที่หน้าจองบนเว็บส่ง (BookingPage giftPassengersPayload) — หลายคน,
+     * คนที่ 2 เป็นชื่อชั่วคราว, ส่งช่องทั่วไปของหน้าเว็บมาด้วยเป็น null
+     */
+    public function test_web_gift_payload_with_several_travellers_is_accepted(): void
+    {
+        $buyer = User::factory()->create();
+        $schedule = $this->makeSchedule(['is_women_only' => true]);
+
+        $response = $this->actingAs($buyer, 'sanctum')->postJson('/api/v1/bookings', [
+            'schedule_id' => $schedule->id,
+            'pickup_region' => null,
+            'pickup_point_id' => null,
+            'vehicle_option_id' => null,
+            'guide_language' => null,
+            'is_group' => false,
+            'group_name' => null,
+            'group_notes' => null,
+            'booking_for' => 'self',
+            'accepted_terms' => true,
+            'consent_channel' => 'web',
+            'is_gift' => true,
+            'gift_from_name' => 'พี่หมี',
+            'passengers' => [
+                ['name' => 'น้องมายด์', 'nickname' => 'น้องมายด์', 'pickup_point_id' => null],
+                ['name' => 'ผู้ร่วมทริปของน้องมายด์ คนที่ 2', 'pickup_point_id' => null],
+            ],
+        ]);
+
+        $response->assertCreated();
+        $this->assertTrue($response->json('data.is_gift'));
+        $this->assertCount(2, $response->json('data.passengers'));
+        $this->assertNotEmpty($response->json('data.gift.code'));
+    }
+
     public function test_gift_booking_requires_from_name(): void
     {
         $buyer = User::factory()->create();
@@ -132,6 +167,28 @@ class GiftBookingTest extends TestCase
         // ห้ามหลุดราคาหรือเลขที่จองไปให้ผู้รับ
         $this->assertArrayNotHasKey('total_amount', $response->json('data'));
         $this->assertArrayNotHasKey('booking_ref', $response->json('data'));
+    }
+
+    public function test_preview_gives_full_image_urls_and_translated_block_reason(): void
+    {
+        $buyer = User::factory()->create();
+        $schedule = $this->makeSchedule(['cover_image' => 'trips/gift-cover.jpg']);
+        $booking = $this->makeGiftBooking($buyer, $schedule);
+
+        // หน้าเว็บใช้ค่านี้เป็น src ตรง ๆ — path ล้วนเปิดไม่ได้
+        $cover = $this->actingAs(User::factory()->create(), 'sanctum')
+            ->getJson("/api/v1/gifts/{$booking->gift_code}")
+            ->assertOk()
+            ->json('data.trip.cover_image');
+        $this->assertStringStartsWith('http', $cover);
+        $this->assertStringEndsWith('trips/gift-cover.jpg', $cover);
+
+        // ผู้ซื้อเปิดดูเอง (รับไม่ได้) บนเว็บ /en — เหตุผลต้องเป็นภาษาอังกฤษ
+        $this->actingAs($buyer, 'sanctum')
+            ->getJson("/api/v1/gifts/{$booking->gift_code}", ['X-App-Language' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.claimable', false)
+            ->assertJsonPath('data.claim_blocked_reason', "You can't redeem a gift you bought yourself.");
     }
 
     public function test_preview_unknown_code_returns_404(): void
@@ -361,6 +418,8 @@ class GiftBookingTest extends TestCase
         $response->assertSee('Gift Trip');
         $response->assertSee('พี่หมี');
         $response->assertSee('luilaykhao://gift/'.$booking->gift_code, false);
+        // ปุ่มรับบนเว็บ — ไปหน้า SPA /gifts/claim/{code}
+        $response->assertSee(url('/gifts/claim/'.$booking->gift_code), false);
         // ราคาต้องไม่โผล่บนหน้าเปิดของขวัญสาธารณะ
         $response->assertDontSee('2,000');
     }

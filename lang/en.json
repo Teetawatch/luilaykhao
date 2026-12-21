@@ -1953,5 +1953,13 @@
     "เข้าสู่ระบบเพื่อดูการจอง": "Sign in to see your bookings",
     ":count วัน": "{1} :count day|[2,*] :count days",
     "น้องนำทางตอบไม่ทันแล้ว รอสักครู่แล้วถามใหม่นะ": "Nong Namtang can't keep up — please wait a moment and ask again.",
-    "วันนี้คุยกับน้องนำทางครบโควตาแล้ว พรุ่งนี้มาคุยกันใหม่นะ หรือคุยกับทีมงานได้เลย": "You've reached today's chat limit with Nong Namtang. Come back tomorrow, or talk to our team."
+    "วันนี้คุยกับน้องนำทางครบโควตาแล้ว พรุ่งนี้มาคุยกันใหม่นะ หรือคุยกับทีมงานได้เลย": "You've reached today's chat limit with Nong Namtang. Come back tomorrow, or talk to our team.",
+    "ไม่พบโค้ดของขวัญนี้ กรุณาตรวจสอบอีกครั้ง": "Gift code not found. Please check and try again.",
+    "ของขวัญนี้ถูกรับไปแล้ว": "This gift has already been redeemed.",
+    "การจองของขวัญนี้ถูกยกเลิกแล้ว": "This gift booking has been cancelled.",
+    "ไม่สามารถรับของขวัญที่คุณเป็นผู้ซื้อเองได้": "You can't redeem a gift you bought yourself.",
+    "ผู้ให้ยังชำระเงินไม่ครบ ของขวัญจะรับได้เมื่อชำระเงินเรียบร้อยแล้ว": "The giver hasn't finished paying yet. The gift can be redeemed once payment is complete.",
+    "รอบเดินทางของของขวัญนี้ผ่านไปแล้ว": "The departure for this gift has already passed.",
+    "ทริปนี้เป็นทริปสำหรับผู้หญิงเท่านั้น": "This trip is for women only.",
+    "รับของขวัญสำเร็จ": "Gift redeemed"
 }

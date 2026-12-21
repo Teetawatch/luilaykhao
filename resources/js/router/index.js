@@ -362,6 +362,8 @@ const routes = [
   // ปลายทางของลิงก์ "เชิญเพื่อนร่วมทริป" ที่แอปแชร์ออกไป (url('/join/{token}'))
   // requiresAuth พาไปล็อกอินแล้วเด้งกลับมาที่ลิงก์เดิมเอง
   { path: '/join/:token', name: 'join-booking', component: () => import('../pages/JoinBookingPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
+  // รับของขวัญทริปบนเว็บ — ปลายทางของปุ่มในหน้า /gift/{code} (Blade) และเมนูบัญชี
+  { path: '/gifts/claim/:code?', name: 'gift-claim', component: () => import('../pages/GiftClaimPage.vue'), meta: { requiresAuth: true, title: 'รับของขวัญ', robots: 'noindex, nofollow' } },
   // ปลายทางของลิงก์ "ส่งต่อที่นั่ง" (url('/handover/{token}')) — ล็อกอินก่อน ระบบเด้งกลับมาที่ลิงก์เดิมผ่าน ?redirect
   { path: '/handover/:token', name: 'handover-claim', component: () => import('../pages/HandoverClaimPage.vue'), meta: { requiresAuth: true, robots: 'noindex, nofollow' } },
 

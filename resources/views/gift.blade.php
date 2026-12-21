@@ -141,6 +141,7 @@
         }
         .btn-primary { background: var(--brand); color: #fff; }
         .btn-primary:active { background: var(--brand-dark); }
+        .btn-outline { background: #fff; color: var(--brand); border: 1.5px solid var(--brand); }
 
         .code-box {
             margin-top: 6px;
@@ -219,8 +220,12 @@
 
                         @unless ($gift['cancelled'] || $gift['claimed'])
                             <div class="actions">
-                                <a class="btn btn-primary" href="luilaykhao://gift/{{ $gift['gift_code'] }}">
-                                    🎉 เปิดในแอปเพื่อรับของขวัญ
+                                {{-- รับบนเว็บได้แล้ว (ล็อกอินแล้วกดรับ) — แอปยังเป็นอีกทางเลือก --}}
+                                <a class="btn btn-primary" href="{{ url('/gifts/claim/'.$gift['gift_code']) }}">
+                                    🎁 รับของขวัญบนเว็บไซต์
+                                </a>
+                                <a class="btn btn-outline" href="luilaykhao://gift/{{ $gift['gift_code'] }}">
+                                    📱 เปิดในแอป
                                 </a>
 
                                 <div class="code-box" onclick="copyCode()">
@@ -236,8 +241,8 @@
                             </div>
 
                             <div class="hint">
-                                ยังไม่มีแอป? ติดตั้งแอป "ลุยเลเขา" แล้วเข้าที่<br>
-                                <strong>โปรไฟล์ → ของขวัญ</strong> จากนั้นกรอกโค้ดด้านบนเพื่อรับทริป
+                                กดรับบนเว็บไซต์ได้เลย (เข้าสู่ระบบหรือสมัครสมาชิกก่อน)<br>
+                                หรือในแอป "ลุยเลเขา" ที่ <strong>โปรไฟล์ → ของขวัญ</strong> แล้วกรอกโค้ดด้านบน
                             </div>
                         @endunless
                     </div>

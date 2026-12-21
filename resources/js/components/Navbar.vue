@@ -1452,6 +1452,7 @@ const accountMoreLinks = computed(() => [
   { to: '/passport', icon: 'hiking', label: $t('สมุดสะสมการเดินทาง'), short: $t('สมุดสะสมทริป') },
   { to: '/my-tracks', icon: 'route', label: $t('บันทึกการเดินของฉัน'), short: $t('บันทึกการเดิน') },
   { to: '/referral', icon: 'group_add', label: $t('ชวนเพื่อน') },
+  { to: '/gifts/claim', icon: 'redeem', label: $t('รับของขวัญ') },
   ...(auth.user?.is_partner
     ? (auth.user?.partner_kind === 'creator' ? [] : [{ to: '/partner/dashboard', icon: 'handshake', label: $t('ศูนย์พาร์ทเนอร์'), short: $t('พาร์ทเนอร์') }])
     : [{ to: '/partner', icon: 'handshake', label: $t('สมัครพาร์ทเนอร์ช่วยขาย'), short: $t('พาร์ทเนอร์') }]),

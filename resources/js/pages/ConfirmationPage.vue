@@ -63,6 +63,9 @@
           <!-- Left Column: Summary & Travelers -->
           <div class="lg:col-span-7 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-left-8 duration-700 delay-300 fill-mode-both">
 
+            <!-- ซื้อเป็นของขวัญ — ผู้ให้ได้โค้ด/ลิงก์ไว้ส่งต่อ, ผู้รับเห็นการ์ดอวยพร -->
+            <GiftShareCard v-if="booking.gift" :booking="booking" />
+
             <!-- ติดตามการคืนเงิน + กรอกบัญชีรับเงินคืน -->
             <RefundTracker v-if="booking.refund" :booking="booking" @updated="(updated) => (booking = updated)" />
 
@@ -577,6 +580,7 @@ import RefundTracker from '../components/RefundTracker.vue';
 import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
+import GiftShareCard from '../components/GiftShareCard.vue';
 
 const route = useRoute();
 const booking = ref(null);

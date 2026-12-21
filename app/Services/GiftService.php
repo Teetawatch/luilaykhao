@@ -36,7 +36,7 @@ class GiftService
             'claimed' => $booking->gift_claimed_at !== null,
             'claimed_at' => $booking->gift_claimed_at?->toISOString(),
             'claimable' => $claimBlockedReason === null,
-            'claim_blocked_reason' => $claimBlockedReason,
+            'claim_blocked_reason' => $claimBlockedReason !== null ? __($claimBlockedReason) : null,
             'viewer_is_giver' => $booking->giftGiverUserId() === $viewer->id,
             'traveler_count' => $booking->passengers()->count(),
             'departure_date' => $booking->schedule?->departure_date?->toDateString(),
@@ -45,9 +45,10 @@ class GiftService
                 'title' => $trip->title,
                 'slug' => $trip->slug,
                 'location' => $trip->location,
-                'cover_image' => $trip->cover_image,
+                // URL เต็ม (path ใน storage ล้วน ๆ เว็บเปิดไม่ได้) — URL เต็มอยู่แล้วคงเดิม
+                'cover_image' => MediaDisk::url($trip->cover_image),
                 // แอปใช้รูปประจำทริปก่อน ไม่มีค่อยใช้รูปปก
-                'thumbnail_image' => $trip->thumbnail_image,
+                'thumbnail_image' => MediaDisk::url($trip->thumbnail_image),
                 'duration_days' => $trip->duration_days,
             ] : null,
         ];
