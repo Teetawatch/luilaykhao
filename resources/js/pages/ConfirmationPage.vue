@@ -1,67 +1,161 @@
 <template>
-  <div class="min-h-screen bg-gray-50/30 flex flex-col pt-6 sm:pt-8 pb-14 sm:pb-24 relative overflow-hidden font-anuphan">
-    
+  <div class="cf-page min-h-screen bg-[#F4F7F6] flex flex-col pt-4 sm:pt-8 pb-14 sm:pb-24 font-anuphan">
 
     <!-- Loading -->
-    <div v-if="loading" class="grow flex items-center justify-center relative z-10">
-      <div class="flex flex-col items-center gap-5">
-        <div class="relative">
-          <div class="w-16 h-16 rounded-full border-4 border-accent/15 border-t-accent animate-spin"></div>
-          <div class="absolute inset-0 flex items-center justify-center">
-            <span class="material-symbols-rounded text-accent text-xl animate-pulse">map</span>
-          </div>
-        </div>
-        <p class="text-base font-black text-gray-400 tracking-wide animate-pulse uppercase">{{ $t('กำลังเตรียมข้อมูลการจอง...') }}</p>
+    <div v-if="loading" class="grow flex items-center justify-center">
+      <div class="flex flex-col items-center gap-4">
+        <div class="w-12 h-12 rounded-full border-4 border-accent/15 border-t-accent animate-spin"></div>
+        <p class="text-sm font-bold text-gray-400">{{ $t('กำลังเตรียมข้อมูลการจอง...') }}</p>
       </div>
     </div>
 
-    <!-- Success State -->
-    <main v-else-if="booking" class="grow flex items-start justify-center px-4 py-6 sm:py-8 relative z-10">
-      <div class="max-w-4xl w-full">
+    <main v-else-if="booking" class="grow px-4 sm:px-6">
+      <div class="max-w-5xl mx-auto">
 
-        <!-- Hero Header -->
-        <div class="text-center mb-10 sm:mb-16 flex flex-col items-center animate-in fade-in slide-in-from-top-8 duration-1000">
-          <div class="mb-6 sm:mb-8 relative">
-            <template v-if="booking.status === 'confirmed'">
-              <img src="/images/suscess_show.webp" alt="Success" class="w-56 h-auto mx-auto object-contain animate-in zoom-in fade-in duration-700 hover:scale-105 transition-transform" />
-            </template>
-            <template v-else-if="booking.status === 'cancelled'">
-              <img src="/images/cancel_booking.webp" alt="Cancelled" class="w-56 h-auto mx-auto object-contain animate-in zoom-in fade-in duration-700" />
-            </template>
-            <template v-else-if="booking.status === 'pending'">
-              <img src="/images/pending_show.webp" alt="Pending" class="w-56 h-auto mx-auto object-contain animate-in zoom-in fade-in duration-700" />
-            </template>
-            <template v-else-if="booking.status === 'refunded'">
-              <img src="/images/refund_show.webp" alt="Refunded" class="w-56 h-auto mx-auto object-contain animate-in zoom-in fade-in duration-700" />
-            </template>
-            <div v-else class="text-gray-400">
-              <span class="material-symbols-rounded text-[120px]" style="font-variation-settings:'FILL' 1,'wght' 400">info</span>
+        <!-- ── สถานะการจอง ── -->
+        <section class="cf-hero" :class="`cf-hero--${tone}`">
+          <div class="flex items-center gap-4 sm:gap-6">
+            <img v-if="statusImage" :src="statusImage" alt=""
+              class="w-20 h-20 sm:w-28 sm:h-28 object-contain shrink-0 animate-in zoom-in fade-in duration-500" />
+            <span v-else class="cf-hero__icon material-symbols-rounded">info</span>
+            <div class="min-w-0">
+              <span class="cf-status">
+                <span class="material-symbols-rounded text-[16px]" style="font-variation-settings:'FILL' 1">{{ statusIcon }}</span>
+                {{ statusLabel }}
+              </span>
+              <h1 class="cf-hero__title">{{ heroTitle }}</h1>
+              <p class="cf-hero__text">{{ heroText }}</p>
             </div>
           </div>
-          
-          <h1 class="text-4xl md:text-6xl font-black tracking-tight mb-4"
-            :class="{
-              'text-accent-mid': booking.status === 'confirmed',
-              'text-amber-700': booking.status === 'pending',
-              'text-red-700': booking.status === 'cancelled',
-              'text-blue-700': booking.status === 'refunded',
-            }">
-            {{ { confirmed: $t('การจองเสร็จสมบูรณ์!'), under_review: $t('กำลังตรวจสอบการชำระเงิน'), pending: $t('รอการยืนยัน'), cancelled: $t('การจองถูกยกเลิก'), refunded: $t('คืนเงินเรียบร้อย') }[displayStatus] ?? booking.status }}
-          </h1>
-          <p class="text-gray-500 text-lg md:text-xl max-w-xl mx-auto font-bold leading-relaxed">
-            {{ {
-              confirmed: $t('ยินดีด้วย! เราได้รับการจองของคุณเรียบร้อยแล้ว เตรียมตัวออกไปลุยกันได้เลย'),
-              under_review: $t('เราได้รับสลิปของคุณแล้ว ทีมงานกำลังตรวจสอบยอดโอนและจะยืนยันการจองให้เร็วที่สุด ที่นั่งของคุณถูกกันไว้แล้ว'),
-              pending: $t('เราได้รับคำขอจองของคุณแล้ว กรุณาดำเนินการชำระเงินเพื่อยืนยันสิทธิ์'),
-              cancelled: $t('การจองนี้ถูกยกเลิกแล้ว หากคุณต้องการจองใหม่หรือมีข้อสงสัย โปรดติดต่อเรา'),
-              refunded: $t('ดำเนินการคืนเงินเสร็จสิ้น ยอดเงินจะกลับเข้าบัญชีของคุณภายในระยะเวลาที่กำหนด'),
-            }[displayStatus] ?? '' }}
-          </p>
-        </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-          <!-- Left Column: Summary & Travelers -->
-          <div class="lg:col-span-7 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-left-8 duration-700 delay-300 fill-mode-both">
+          <div class="cf-hero__meta">
+            <button type="button" class="cf-chip cf-chip--ref" :title="$t('คัดลอกรหัสการจอง')" @click="copyRef">
+              <span class="text-gray-500 font-semibold">{{ $t('รหัสการจอง') }}</span>
+              <span class="font-mono font-black text-gray-900 tracking-tight">{{ booking.booking_ref }}</span>
+              <span class="material-symbols-rounded text-[16px] text-accent">{{ refCopied ? 'check' : 'content_copy' }}</span>
+            </button>
+            <span v-if="booking.schedule?.departure_date" class="cf-chip">
+              <span class="material-symbols-rounded text-[16px] text-accent">calendar_today</span>
+              {{ formatDate(booking.schedule.departure_date) }}
+            </span>
+            <span v-if="departureCountdown" class="cf-chip cf-chip--accent">
+              <span class="material-symbols-rounded text-[16px]">hourglass_top</span>{{ departureCountdown }}
+            </span>
+          </div>
+
+          <!-- ยังไม่จ่าย / สลิปไม่ผ่าน — ปุ่มชำระเงินอยู่ตรงนี้เลย ไม่ต้องไปหาในหน้าการจองของฉัน -->
+          <div v-if="needsPayment" class="cf-hero__cta">
+            <p class="text-[13px] font-semibold text-amber-900 flex items-center gap-1.5">
+              <span class="material-symbols-rounded text-[18px]">timer</span>
+              <template v-if="payCountdown">{{ $t('ชำระภายใน {time} ก่อนที่นั่งจะถูกปล่อยคืน', { time: payCountdown }) }}</template>
+              <template v-else-if="slipRejected">{{ $t('สลิปไม่ผ่านการตรวจสอบ กรุณาส่งสลิปใหม่') }}</template>
+              <template v-else>{{ $t('ชำระเงินเพื่อยืนยันที่นั่งของคุณ') }}</template>
+            </p>
+            <router-link :to="`/payment/${booking.booking_ref}`" class="cf-btn cf-btn--pay sm:w-auto sm:px-6">
+              <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1">payments</span>
+              {{ slipRejected ? $t('ส่งสลิปใหม่') : $t('ชำระเงิน') }}
+            </router-link>
+          </div>
+        </section>
+
+        <div class="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 mt-4 sm:mt-6">
+
+          <!-- ── คอลัมน์ขวา (มือถือขึ้นก่อน): ตั๋ว QR + ยอดเงิน + ขั้นตอนถัดไป ── -->
+          <aside class="lg:col-span-5 lg:col-start-8 lg:row-start-1 space-y-4 sm:space-y-5">
+
+            <!-- ตั๋ว QR เช็คอิน -->
+            <section v-if="booking.qr_code && booking.status === 'confirmed'" class="cf-card cf-ticket">
+              <div class="cf-ticket__head">
+                <div>
+                  <h2 class="cf-card__title">{{ $t('ใช้ QR นี้สำหรับเช็คอิน') }}</h2>
+                  <p class="cf-card__sub">{{ $t('โปรดแสดงรหัสนี้แก่เจ้าหน้าที่เมื่อถึงจุดนัดหมาย') }}</p>
+                </div>
+                <span class="material-symbols-rounded text-accent text-[26px]">qr_code_2</span>
+              </div>
+
+              <div class="cf-ticket__qr">
+                <canvas ref="qrCanvas" class="mx-auto block max-w-full" style="image-rendering:pixelated"></canvas>
+                <div v-if="booking.checked_in" class="cf-ticket__done">
+                  <span class="material-symbols-rounded text-[44px] text-green-600" style="font-variation-settings:'FILL' 1">verified</span>
+                  <p class="font-black text-green-700 text-lg mt-1">{{ $t('เช็คอินเรียบร้อย') }}</p>
+                  <p v-if="booking.checked_in_at" class="text-green-700/70 font-semibold text-xs mt-0.5">{{ formatDateTime(booking.checked_in_at) }}</p>
+                </div>
+              </div>
+
+              <div class="cf-ticket__perf" aria-hidden="true"></div>
+
+              <div class="px-5 pb-5 sm:px-6 sm:pb-6 space-y-3">
+                <p class="font-mono font-black text-gray-700 text-sm tracking-widest text-center break-all">{{ booking.qr_code }}</p>
+                <button type="button" class="cf-btn" @click="saveQR">
+                  <span class="material-symbols-rounded text-[20px]">download</span>
+                  {{ $t('บันทึก QR Code สำหรับเช็คอิน') }}
+                </button>
+                <p class="text-[12px] text-gray-500 text-center">{{ $t('กรุณาเก็บ QR นี้ไว้เพื่อใช้ในวันเดินทาง') }}</p>
+              </div>
+            </section>
+
+            <!-- สรุปยอดเงิน -->
+            <section class="cf-card p-5 sm:p-6">
+              <h2 class="cf-card__title flex items-center gap-2">
+                <span class="material-symbols-rounded text-accent text-[20px]">receipt_long</span>{{ $t('สรุปยอดชำระ') }}
+              </h2>
+              <p v-if="priceLines.length" class="cf-card__sub">{{ $t('รายการด้านล่างรวมอยู่ในยอดรวมแล้ว') }}</p>
+              <dl class="mt-3 space-y-2 text-[14px]">
+                <div v-for="line in priceLines" :key="line.label" class="flex justify-between gap-3">
+                  <dt class="text-gray-600">{{ line.label }}</dt>
+                  <dd class="font-bold tabular-nums" :class="line.tone || 'text-gray-900'">{{ line.value }}</dd>
+                </div>
+                <div class="flex justify-between gap-3 pt-3 mt-1 border-t border-dashed border-gray-200">
+                  <dt class="font-bold text-gray-900">{{ $t('ยอดรวมทั้งหมด') }}</dt>
+                  <dd class="font-black text-xl text-accent tabular-nums">{{ baht(booking.total_amount) }}</dd>
+                </div>
+              </dl>
+
+              <!-- มัดจำ: ยอดคงเหลือ + วันครบกำหนด -->
+              <div v-if="hasOpenBalance" class="cf-note cf-note--amber mt-4">
+                <span class="material-symbols-rounded text-[18px]">event_upcoming</span>
+                <span>
+                  {{ $t('ส่วนที่เหลือ ฿{money}', { money: num(booking.balance_amount) }) }}
+                  <template v-if="booking.balance_due_at"> · {{ $t('ภายใน {date}', { date: formatDate(booking.balance_due_at) }) }}</template>
+                </span>
+              </div>
+
+              <p v-if="booking.paid_at" class="mt-4 text-[12px] text-gray-500 flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-[16px] text-accent">check_circle</span>
+                {{ $t('ชำระเงินเรียบร้อยแล้วเมื่อ {formatDateTime}', { formatDateTime: formatDateTime(booking.paid_at) }) }}
+              </p>
+
+              <!-- แผนผ่อนชำระ — ใช้ component เดียวกับหน้าการจองของฉัน -->
+              <div v-if="booking.payment_type === 'installment' && booking.installment_payments?.length" class="mt-4 pt-4 border-t border-gray-100">
+                <InstallmentPlanPanel
+                  :booking-ref="booking.booking_ref"
+                  :installments="booking.installment_payments"
+                  :installment-count="booking.installment_count" />
+              </div>
+
+              <!-- มัดจำที่ยังมียอดคงเหลือ — แบ่งจ่ายกับเพื่อน / จ่ายส่วนที่เหลือ -->
+              <SplitPaymentPanel v-if="hasOpenBalance && booking.status === 'confirmed'" :booking-ref="booking.booking_ref" class="mt-4" />
+            </section>
+
+            <!-- ขั้นตอนถัดไป -->
+            <section v-if="booking.status === 'confirmed'" class="cf-card p-5 sm:p-6">
+              <h2 class="cf-card__title flex items-center gap-2">
+                <span class="material-symbols-rounded text-amber-500 text-[20px]" style="font-variation-settings:'FILL' 1">bolt</span>{{ $t('ขั้นตอนถัดไป') }}
+              </h2>
+              <ol class="mt-3 space-y-3">
+                <li v-for="(step, i) in nextSteps" :key="i" class="flex gap-3">
+                  <span class="cf-step" :class="{ 'is-done': step.done }">
+                    <span v-if="step.done" class="material-symbols-rounded text-[15px]">check</span>
+                    <template v-else>{{ i + 1 }}</template>
+                  </span>
+                  <p class="text-[13px] text-gray-700 leading-relaxed pt-0.5">{{ step.text }}</p>
+                </li>
+              </ol>
+            </section>
+          </aside>
+
+          <!-- ── คอลัมน์ซ้าย: รายละเอียดทริป ── -->
+          <div class="lg:col-span-7 lg:row-start-1 space-y-4 sm:space-y-5">
 
             <!-- ซื้อเป็นของขวัญ — ผู้ให้ได้โค้ด/ลิงก์ไว้ส่งต่อ, ผู้รับเห็นการ์ดอวยพร -->
             <GiftShareCard v-if="booking.gift" :booking="booking" />
@@ -78,345 +172,162 @@
               v-if="booking.status === 'confirmed' && booking.schedule?.id"
               :schedule-id="booking.schedule.id" />
 
-            <!-- Booking Summary Card -->
-            <section class="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden transition-all">
-              <div class="flex flex-col">
-                <!-- Trip Image Banner -->
-                <div class="w-full h-48 md:h-56 overflow-hidden relative group">
-                  <img
-                    v-if="booking.schedule?.trip?.thumbnail_image || booking.schedule?.trip?.cover_image"
-                    :src="booking.schedule.trip.thumbnail_image || booking.schedule.trip.cover_image"
-                    :alt="booking.schedule.trip.title"
-                    class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                  />
-                  <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                  <div class="absolute bottom-4 left-6">
-                    <span class="text-[10px] font-black tracking-widest text-white bg-accent/80 backdrop-blur-md px-3 py-1.5 rounded-full mb-2 inline-block uppercase border border-white/20">
-                      {{ $t('สรุปการจอง') }}
-                    </span>
-                    <h2 class="text-xl md:text-2xl font-black text-white leading-tight">
-                      {{ booking.schedule?.trip?.title }}
-                    </h2>
-                  </div>
+            <!-- รายละเอียดทริป -->
+            <section class="cf-card overflow-hidden">
+              <div class="cf-banner">
+                <img v-if="tripImage" :src="tripImage" :alt="booking.schedule?.trip?.title" class="absolute inset-0 w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent"></div>
+                <div class="absolute inset-x-0 bottom-0 p-4 sm:p-5">
+                  <p class="text-[11px] font-bold text-white/80 mb-0.5">{{ $t('สรุปการจอง') }}</p>
+                  <h2 class="text-lg sm:text-xl font-black text-white leading-snug line-clamp-2">{{ booking.schedule?.trip?.title }}</h2>
                 </div>
+              </div>
 
-                <div class="p-6 md:p-10 space-y-6 sm:space-y-8">
-                  <!-- Meta Header: Ref & Status -->
-                  <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div class="bg-gray-50 px-5 py-3 rounded-2xl border border-gray-100 flex flex-col">
-                      <span class="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-1">{{ $t('รหัสการจอง') }}</span>
-                      <span class="font-mono font-black text-accent-mid text-lg leading-none tracking-tight">{{ booking.booking_ref }}</span>
-                    </div>
-                    <div class="flex items-center gap-2 font-black px-4 py-2.5 rounded-xl border-2"
-                      :class="{
-                        'bg-accent-tint text-accent border-accent/15': booking.status === 'confirmed',
-                        'bg-amber-50 text-amber-600 border-amber-100': booking.status === 'pending',
-                        'bg-red-50 text-red-600 border-red-100': booking.status === 'cancelled',
-                        'bg-blue-50 text-blue-600 border-blue-100': booking.status === 'refunded',
-                      }">
-                      <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1">
-                        {{ { confirmed: 'verified', under_review: 'hourglass_top', pending: 'schedule', cancelled: 'cancel', refunded: 'currency_exchange' }[displayStatus] ?? 'info' }}
-                      </span>
-                      <span class="text-sm uppercase tracking-wide">{{ statusLabel }}</span>
-                    </div>
-                  </div>
-
-                  <!-- Details Grid -->
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-6 sm:gap-x-8">
-                    <div v-if="booking.passengers?.length" class="sm:col-span-2 rounded-3xl bg-gray-50 border border-gray-100 p-5">
-                      <div class="flex items-center gap-3 mb-4">
-                        <div class="w-10 h-10 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15">
-                          <span class="material-symbols-rounded text-accent text-[22px]">badge</span>
-                        </div>
-                        <div>
-                          <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('รายชื่อผู้ร่วมทริป') }}</p>
-                          <p class="text-sm font-bold text-gray-500">{{ $t('คำนำหน้า / ชื่อ / นามสกุล') }}</p>
-                        </div>
-                      </div>
-                      <div class="grid grid-cols-1 gap-3">
-                        <div
-                          v-for="(p, i) in booking.passengers"
-                          :key="p.id || i"
-                          class="bg-white rounded-2xl border border-gray-100 px-4 py-3"
-                        >
-                          <div class="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_0.8fr_1fr_1fr] gap-3 items-center">
-                            <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-black flex items-center justify-center">{{ i + 1 }}</span>
-                            <div>
-                              <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">{{ $t('คำนำหน้า') }}</p>
-                              <p class="font-black text-gray-900">{{ p.title || '-' }}</p>
-                            </div>
-                            <div>
-                              <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">{{ $t('ชื่อ') }}</p>
-                              <p class="font-black text-gray-900">{{ passengerNameParts(p).firstName }}</p>
-                            </div>
-                            <div class="col-span-2 sm:col-span-1">
-                              <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">{{ $t('นามสกุล') }}</p>
-                              <p class="font-black text-gray-900">{{ passengerNameParts(p).lastName }}</p>
-                            </div>
-                          </div>
-                          <div v-if="passengerPickupLabel(p)" class="mt-2 pt-2 border-t border-gray-50 flex items-center gap-1.5">
-                            <span class="material-symbols-rounded text-accent text-[14px]">location_on</span>
-                            <p class="text-xs font-bold text-accent">{{ passengerPickupLabel(p) }}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-4 group">
-                      <div class="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15 transition-colors group-hover:bg-accent/10 group-hover:scale-110 duration-300">
-                        <span class="material-symbols-rounded text-accent text-[24px]">calendar_today</span>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('วันที่เดินทาง') }}</p>
-                        <p class="font-black text-base text-gray-900 leading-tight">{{ formatDate(booking.schedule?.departure_date) }}</p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-4 group">
-                      <div class="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15 transition-colors group-hover:bg-accent/10 group-hover:scale-110 duration-300">
-                        <span class="material-symbols-rounded text-accent text-[24px]">payments</span>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('ยอดรวมทั้งหมด') }}</p>
-                        <p class="font-black text-xl text-accent leading-tight">{{ $t('฿{Number}', { Number: Number(booking.total_amount).toLocaleString() }) }}</p>
-                      </div>
-                    </div>
-
-                    <div v-if="booking.pickup_point || booking.pickup_region || booking.custom_pickup" class="flex items-center gap-4 group sm:col-span-2">
-                      <div class="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15 transition-colors group-hover:bg-accent/10 group-hover:scale-110 duration-300">
-                        <span class="material-symbols-rounded text-accent text-[24px]">{{ booking.custom_pickup && !booking.pickup_point && !booking.pickup_region ? 'add_location_alt' : 'location_on' }}</span>
-                      </div>
-                      <div class="min-w-0">
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('จุดขึ้นรถ / จุดนัดพบ') }}</p>
-                        <p v-if="!hasVariedPassengerPickups" class="font-black text-base text-gray-900 truncate">{{ pickupLabel }}</p>
-                        <p v-else class="font-black text-base text-gray-900">{{ $t('หลายจุด (ดูรายชื่อด้านบน)') }}</p>
-                        <!-- นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน -->
-                        <div v-if="!hasVariedPassengerPickups && pickupTransit.length" class="mt-2">
-                          <p class="text-[11px] font-bold text-gray-400 mb-1">{{ $t('นั่งรถไฟฟ้ามา') }}</p>
-                          <TransitStops :stops="pickupTransit" />
-                        </div>
-                        <template v-if="isCustomPickup">
-                          <p v-if="booking.custom_pickup.note" class="text-sm text-gray-500 font-medium mt-0.5 truncate">{{ booking.custom_pickup.note }}</p>
-                          <a :href="`https://www.google.com/maps/search/?api=1&query=${booking.custom_pickup.lat},${booking.custom_pickup.lng}`"
-                            target="_blank" rel="noopener"
-                            class="inline-flex items-center gap-1 text-xs font-black text-accent mt-1 hover:text-accent-mid">
-                            <span class="material-symbols-rounded text-[16px]">map</span> {{ $t('ดูหมุดบนแผนที่') }}
-                          </a>
-                        </template>
-                      </div>
-                    </div>
-
-                    <div v-if="booking.seats?.length" class="flex items-center gap-4 group">
-                      <div class="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15 transition-colors group-hover:bg-accent/10 group-hover:scale-110 duration-300">
-                        <span class="material-symbols-rounded text-accent text-[24px]">{{ isFlightSchedule ? 'flight' : 'event_seat' }}</span>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ isFlightSchedule ? $t('ที่นั่งบนเครื่อง') : $t('ตำแหน่งที่นั่ง') }}</p>
-                        <p class="font-black text-base text-gray-900 leading-tight">{{ booking.seats.map(s => s.seat_id).join(', ') }}</p>
-                      </div>
-                    </div>
-
-                    <!-- รอบที่บินไป แต่ทีมงานยังไม่ได้กรอกเลขที่นั่งจากสายการบิน -->
-                    <div v-else-if="isFlightSchedule" class="flex items-center gap-4 group">
-                      <div class="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center shrink-0 border border-sky-100">
-                        <span class="material-symbols-rounded text-sky-600 text-[24px]">flight</span>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('ที่นั่งบนเครื่อง') }}</p>
-                        <p class="font-bold text-sm text-gray-600 leading-tight">{{ $t('สายการบินเป็นผู้จัดที่นั่ง — ทีมงานจะแจ้งเลขที่นั่งให้ก่อนวันเดินทาง') }}</p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-4 group">
-                      <div class="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0 border border-accent/15 transition-colors group-hover:bg-accent/10 group-hover:scale-110 duration-300">
-                        <span class="material-symbols-rounded text-accent text-[24px]">group</span>
-                      </div>
-                      <div>
-                        <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">{{ $t('จำนวนผู้ร่วมทริป') }}</p>
-                        <p class="font-black text-base text-gray-900 leading-tight">{{ $t('{v} ท่าน', { v: booking.passengers?.length || 0 }) }}</p>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  <!-- Group Info if exists -->
-                  <div v-if="booking.is_group && booking.group_name" class="p-5 bg-accent-tint/50 rounded-3xl border border-accent/15 flex items-start gap-4">
-                    <span class="material-symbols-rounded text-accent mt-1">groups</span>
+              <div class="p-5 sm:p-6 space-y-5">
+                <ul class="cf-facts">
+                  <li>
+                    <span class="cf-facts__icon material-symbols-rounded">calendar_today</span>
                     <div>
-                      <p class="text-[10px] font-black text-accent uppercase tracking-widest mb-1">{{ $t('จองเป็นกลุ่ม: {group_name}', { group_name: booking.group_name }) }}</p>
-                      <p v-if="booking.group_notes" class="text-sm font-bold text-accent-mid italic">"{{ booking.group_notes }}"</p>
+                      <p class="cf-facts__label">{{ $t('วันที่เดินทาง') }}</p>
+                      <p class="cf-facts__value">{{ formatDate(booking.schedule?.departure_date) }}</p>
                     </div>
-                  </div>
-
-                  <div v-if="booking.selected_addons?.length" class="p-5 bg-amber-50/70 rounded-3xl border border-amber-100">
-                    <div class="flex items-center gap-2 mb-3">
-                      <span class="material-symbols-rounded text-amber-600">add_task</span>
-                      <p class="text-[10px] font-black text-amber-700 uppercase tracking-widest">{{ $t('ตัวเลือกเสริม') }}</p>
+                  </li>
+                  <li>
+                    <span class="cf-facts__icon material-symbols-rounded">group</span>
+                    <div>
+                      <p class="cf-facts__label">{{ $t('จำนวนผู้ร่วมทริป') }}</p>
+                      <p class="cf-facts__value">{{ $t('{v} ท่าน', { v: booking.passengers?.length || 0 }) }}</p>
                     </div>
-                    <div class="space-y-2">
-                      <div v-for="(addon, idx) in booking.selected_addons" :key="idx" class="flex justify-between gap-3 text-sm">
-                        <span class="font-bold text-gray-800">{{ addon.name }}</span>
-                        <span class="font-black text-amber-700">{{ $t('+฿{Number}', { Number: Number(addon.total_price || 0).toLocaleString() }) }}</span>
+                  </li>
+                  <li v-if="booking.seats?.length">
+                    <span class="cf-facts__icon material-symbols-rounded">{{ isFlightSchedule ? 'flight' : 'event_seat' }}</span>
+                    <div>
+                      <p class="cf-facts__label">{{ isFlightSchedule ? $t('ที่นั่งบนเครื่อง') : $t('ตำแหน่งที่นั่ง') }}</p>
+                      <p class="cf-facts__value">{{ booking.seats.map(s => s.seat_id).join(', ') }}</p>
+                    </div>
+                  </li>
+                  <!-- รอบที่บินไป แต่ทีมงานยังไม่ได้กรอกเลขที่นั่งจากสายการบิน -->
+                  <li v-else-if="isFlightSchedule" class="sm:col-span-2">
+                    <span class="cf-facts__icon material-symbols-rounded !bg-sky-50 !text-sky-600">flight</span>
+                    <div>
+                      <p class="cf-facts__label">{{ $t('ที่นั่งบนเครื่อง') }}</p>
+                      <p class="text-[13px] text-gray-600 leading-snug">{{ $t('สายการบินเป็นผู้จัดที่นั่ง — ทีมงานจะแจ้งเลขที่นั่งให้ก่อนวันเดินทาง') }}</p>
+                    </div>
+                  </li>
+                  <li v-if="booking.pickup_point || booking.pickup_region || booking.custom_pickup" class="sm:col-span-2">
+                    <span class="cf-facts__icon material-symbols-rounded">{{ isCustomPickup ? 'add_location_alt' : 'location_on' }}</span>
+                    <div class="min-w-0">
+                      <p class="cf-facts__label">{{ $t('จุดขึ้นรถ / จุดนัดพบ') }}</p>
+                      <p v-if="!hasVariedPassengerPickups" class="cf-facts__value">
+                        {{ pickupLabel }}<template v-if="pickupTime"> · {{ pickupTime }}</template>
+                      </p>
+                      <p v-else class="cf-facts__value">{{ $t('หลายจุด (ดูรายชื่อด้านบน)') }}</p>
+                      <!-- นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน -->
+                      <div v-if="!hasVariedPassengerPickups && pickupTransit.length" class="mt-2">
+                        <p class="text-[11px] font-bold text-gray-400 mb-1">{{ $t('นั่งรถไฟฟ้ามา') }}</p>
+                        <TransitStops :stops="pickupTransit" />
                       </div>
+                      <template v-if="isCustomPickup">
+                        <p v-if="booking.custom_pickup.note" class="text-[13px] text-gray-500 mt-0.5">{{ booking.custom_pickup.note }}</p>
+                        <a :href="`https://www.google.com/maps/search/?api=1&query=${booking.custom_pickup.lat},${booking.custom_pickup.lng}`"
+                          target="_blank" rel="noopener"
+                          class="inline-flex items-center gap-1 text-xs font-bold text-accent mt-1 hover:text-accent-mid">
+                          <span class="material-symbols-rounded text-[16px]">map</span> {{ $t('ดูหมุดบนแผนที่') }}
+                        </a>
+                      </template>
                     </div>
-                  </div>
+                  </li>
+                </ul>
 
-                  <div v-if="booking.selected_rentals?.length" class="p-5 bg-sky-50/70 rounded-3xl border border-sky-100">
-                    <div class="flex items-center gap-2 mb-3">
-                      <span class="material-symbols-rounded text-sky-600">backpack</span>
-                      <p class="text-[10px] font-black text-sky-700 uppercase tracking-widest">{{ $t('อุปกรณ์เช่า') }}</p>
-                    </div>
-                    <div class="space-y-2">
-                      <div v-for="(rental, idx) in booking.selected_rentals" :key="idx" class="flex justify-between gap-3 text-sm">
-                        <span class="font-bold text-gray-800">
-                          {{ rental.name }}
-                          <span v-if="Number(rental.quantity) > 1" class="text-sky-600">×{{ rental.quantity }}</span>
-                        </span>
-                        <span class="font-black text-sky-700">{{ $t('+฿{Number}', { Number: Number(rental.total_price || 0).toLocaleString() }) }}</span>
+                <!-- รายชื่อผู้ร่วมทริป -->
+                <div v-if="booking.passengers?.length">
+                  <p class="cf-section-title">{{ $t('รายชื่อผู้ร่วมทริป') }}</p>
+                  <ol class="cf-people">
+                    <li v-for="(p, i) in booking.passengers" :key="p.id || i">
+                      <span class="cf-people__no">{{ i + 1 }}</span>
+                      <div class="min-w-0 flex-1">
+                        <p class="font-bold text-gray-900 leading-snug break-words">
+                          {{ passengerFullName(p) }}
+                          <span v-if="p.nickname && p.nickname !== p.name" class="font-semibold text-gray-500">({{ p.nickname }})</span>
+                        </p>
+                        <p v-if="hasVariedPassengerPickups && passengerPickupLabel(p)" class="text-[12px] font-semibold text-accent flex items-center gap-1 mt-0.5">
+                          <span class="material-symbols-rounded text-[14px]">location_on</span>{{ passengerPickupLabel(p) }}
+                        </p>
                       </div>
-                    </div>
-                    <p class="mt-3 text-[11px] font-bold text-sky-600">{{ $t('รับอุปกรณ์จากทีมงานในวันเดินทาง') }}</p>
-                  </div>
+                    </li>
+                  </ol>
+                </div>
 
-                  <!-- ค่าทำ Border Pass (รวมอยู่ในยอดรวมแล้ว) -->
-                  <div v-if="Number(booking.border_pass_total) > 0" class="p-5 bg-amber-50/70 rounded-3xl border border-amber-100 flex justify-between gap-3 text-sm" data-testid="border-pass-line">
-                    <span class="font-bold text-gray-800 flex items-center gap-2">
-                      <span class="material-symbols-rounded text-amber-600">badge</span>{{ $t('ค่าทำ Border Pass') }}
-                    </span>
-                    <span class="font-black text-amber-700">{{ $t('+฿{Number}', { Number: Number(booking.border_pass_total).toLocaleString() }) }}</span>
-                  </div>
-
-                  <!-- Footer: Paid Timestamp -->
-                  <div v-if="booking.paid_at" class="pt-6 border-t border-gray-100 flex items-center gap-2 text-gray-400">
-                    <span class="material-symbols-rounded text-base">check_circle</span>
-                    <span class="text-xs font-bold uppercase tracking-wider">{{ $t('ชำระเงินเรียบร้อยแล้วเมื่อ {formatDateTime}', { formatDateTime: formatDateTime(booking.paid_at) }) }}</span>
-                  </div>
-
-                  <!-- แผนผ่อนชำระ — ใช้ component เดียวกับหน้าการจองของฉัน -->
-                  <div v-if="booking.payment_type === 'installment' && booking.installment_payments?.length"
-                    class="pt-6 border-t border-gray-100">
-                    <InstallmentPlanPanel
-                      :booking-ref="booking.booking_ref"
-                      :installments="booking.installment_payments"
-                      :installment-count="booking.installment_count" />
+                <!-- จองเป็นกลุ่ม -->
+                <div v-if="booking.is_group && booking.group_name" class="cf-note cf-note--accent">
+                  <span class="material-symbols-rounded text-[18px]">groups</span>
+                  <div>
+                    <p class="font-bold">{{ $t('จองเป็นกลุ่ม: {group_name}', { group_name: booking.group_name }) }}</p>
+                    <p v-if="booking.group_notes" class="text-[13px] mt-0.5 opacity-90">"{{ booking.group_notes }}"</p>
                   </div>
                 </div>
+
+                <p v-if="booking.selected_rentals?.length" class="text-[12px] text-gray-500 flex items-center gap-1.5">
+                  <span class="material-symbols-rounded text-[16px] text-sky-600">backpack</span>{{ $t('รับอุปกรณ์จากทีมงานในวันเดินทาง') }}
+                </p>
               </div>
             </section>
 
-            <!-- ── Trip Team: Staff & Driver ── -->
-            <section v-if="hasTeam" class="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden">
-              <!-- Header Band -->
-              <div class="relative bg-accent-mid px-6 md:px-10 py-7 overflow-hidden">
-                <div class="relative z-10 flex items-center gap-4">
-                  <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20 shrink-0">
-                    <span class="material-symbols-rounded text-white text-[30px]" style="font-variation-settings:'FILL' 1">diversity_3</span>
-                  </div>
-                  <div>
-                    <p class="text-[10px] font-black tracking-[0.2em] text-accent-tint uppercase mb-1">{{ $t('ทีมงานดูแลทริปของคุณ') }}</p>
-                    <h3 class="text-xl md:text-2xl font-black text-white leading-tight">{{ $t('พร้อมดูแลคุณตลอดการเดินทาง') }}</h3>
-                  </div>
-                </div>
-              </div>
+            <!-- ทีมงานดูแลทริป: คนขับ + สตาฟ -->
+            <section v-if="hasTeam" class="cf-card p-5 sm:p-6">
+              <h2 class="cf-card__title flex items-center gap-2">
+                <span class="material-symbols-rounded text-accent text-[20px]" style="font-variation-settings:'FILL' 1">diversity_3</span>{{ $t('ทีมงานดูแลทริปของคุณ') }}
+              </h2>
+              <p class="cf-card__sub">{{ $t('พร้อมดูแลคุณตลอดการเดินทาง') }}</p>
 
-              <div class="p-6 md:p-10 space-y-6">
-                <!-- Driver Card (highlighted) -->
-                <div v-if="driver" class="relative rounded-3xl border border-accent/15 bg-accent-tint/70 p-5 md:p-6 overflow-hidden">
-                  <span class="absolute top-5 right-5 text-[10px] font-black tracking-widest text-accent bg-accent/10 px-3 py-1.5 rounded-full uppercase flex items-center gap-1">
-                    <span class="material-symbols-rounded text-[14px]" style="font-variation-settings:'FILL' 1">directions_bus</span>
-                    {{ $t('คนขับรถ') }}
-                  </span>
-                  <div class="flex items-start gap-4 md:gap-5">
-                    <!-- Avatar -->
-                    <div class="shrink-0">
-                      <img v-if="driver.photo" :src="driver.photo" :alt="driver.name"
-                        class="w-20 h-20 md:w-24 md:h-24 rounded-2xl object-cover border-2 border-white" />
-                      <div v-else class="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-accent text-white flex items-center justify-center border-2 border-white">
-                        <span class="text-2xl font-black">{{ initials(driver.name) }}</span>
-                      </div>
-                    </div>
-                    <div class="flex-1 min-w-0 pt-1">
-                      <p class="text-lg md:text-xl font-black text-gray-900 leading-tight pr-16">{{ driver.name }}</p>
-                      <p class="text-xs font-bold text-accent mb-3">{{ $t('ผู้ขับขี่ประจำรถของคุณ') }}</p>
-
-                      <!-- Vehicle chips -->
-                      <div v-if="driver.plate || driver.vehicleName || driver.color" class="flex flex-wrap gap-2 mb-4">
-                        <span v-if="driver.plate" class="inline-flex items-center gap-1.5 text-xs font-black text-gray-700 bg-white border border-gray-200 px-3 py-1.5 rounded-xl">
-                          <span class="material-symbols-rounded text-[16px] text-accent">pin</span>{{ driver.plate }}
-                        </span>
-                        <span v-if="driver.vehicleName" class="inline-flex items-center gap-1.5 text-xs font-black text-gray-700 bg-white border border-gray-200 px-3 py-1.5 rounded-xl">
-                          <span class="material-symbols-rounded text-[16px] text-accent">airport_shuttle</span>{{ driver.vehicleName }}
-                        </span>
-                        <span v-if="driver.color" class="inline-flex items-center gap-1.5 text-xs font-black text-gray-700 bg-white border border-gray-200 px-3 py-1.5 rounded-xl">
-                          <span class="material-symbols-rounded text-[16px] text-accent">palette</span>{{ driver.color }}
-                        </span>
-                      </div>
-
-                      <a v-if="driver.phone" :href="`tel:${driver.phone}`"
-                        class="inline-flex items-center gap-2 bg-accent text-white font-black text-sm px-4 py-2.5 rounded-xl hover:bg-accent-mid active:scale-95 transition-all">
-                        <span class="material-symbols-rounded text-[18px]">call</span>
-                        {{ formatPhone(driver.phone) }}
-                      </a>
+              <ul class="mt-4 divide-y divide-gray-100">
+                <li v-if="driver" class="cf-person">
+                  <img v-if="driver.photo" :src="driver.photo" :alt="driver.name" class="cf-person__avatar" />
+                  <span v-else class="cf-person__avatar cf-person__avatar--initials">{{ initials(driver.name) }}</span>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-bold text-gray-900 leading-snug truncate">{{ driver.name }}</p>
+                    <p class="text-[12px] text-gray-500 flex items-center gap-1">
+                      <span class="material-symbols-rounded text-[14px] text-accent">directions_bus</span>{{ $t('คนขับรถ') }}
+                    </p>
+                    <div v-if="driver.plate || driver.vehicleName || driver.color" class="flex flex-wrap gap-1.5 mt-1.5">
+                      <span v-if="driver.plate" class="cf-tag">{{ driver.plate }}</span>
+                      <span v-if="driver.vehicleName" class="cf-tag">{{ driver.vehicleName }}</span>
+                      <span v-if="driver.color" class="cf-tag">{{ driver.color }}</span>
                     </div>
                   </div>
-                </div>
-
-                <!-- Staff Grid -->
-                <div v-if="assignedStaff.length">
-                  <p class="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                    <span class="material-symbols-rounded text-[18px] text-accent">groups</span>
-                    {{ $t('เจ้าหน้าที่ประจำทริป · {length} ท่าน', { length: assignedStaff.length }) }}
-                  </p>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div v-for="s in assignedStaff" :key="s.id"
-                      class="flex items-center gap-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-4 hover:border-accent/25 hover:bg-white transition-all duration-300">
-                      <!-- Avatar -->
-                      <div class="shrink-0">
-                        <img v-if="s.avatar_url" :src="s.avatar_url" :alt="s.name"
-                          class="w-14 h-14 rounded-2xl object-cover border-2 border-white" />
-                        <div v-else class="w-14 h-14 rounded-2xl bg-accent text-white flex items-center justify-center border-2 border-white">
-                          <span class="text-base font-black">{{ initials(s.name) }}</span>
-                        </div>
-                      </div>
-                      <div class="flex-1 min-w-0">
-                        <p class="font-black text-gray-900 leading-tight truncate">{{ s.name }}</p>
-                        <p class="text-xs font-bold text-gray-400 mb-2">
-                          <span v-if="s.nickname">({{ s.nickname }}) · </span>{{ $t('ทีมงานดูแลทริป') }}
-                        </p>
-                        <a v-if="s.phone" :href="`tel:${s.phone}`"
-                          class="inline-flex items-center gap-1.5 text-xs font-black text-accent bg-accent-tint px-3 py-1.5 rounded-lg hover:bg-accent hover:text-white active:scale-95 transition-all border border-accent/15">
-                          <span class="material-symbols-rounded text-[16px]">call</span>
-                          {{ formatPhone(s.phone) }}
-                        </a>
-                      </div>
-                    </div>
+                  <a v-if="driver.phone" :href="`tel:${driver.phone}`" class="cf-call" :aria-label="formatPhone(driver.phone)">
+                    <span class="material-symbols-rounded text-[18px]">call</span><span class="hidden sm:inline">{{ formatPhone(driver.phone) }}</span>
+                  </a>
+                </li>
+                <li v-for="s in assignedStaff" :key="s.id" class="cf-person">
+                  <img v-if="s.avatar_url" :src="s.avatar_url" :alt="s.name" class="cf-person__avatar" />
+                  <span v-else class="cf-person__avatar cf-person__avatar--initials">{{ initials(s.name) }}</span>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-bold text-gray-900 leading-snug truncate">{{ s.name }}<span v-if="s.nickname" class="font-semibold text-gray-500"> ({{ s.nickname }})</span></p>
+                    <p class="text-[12px] text-gray-500">{{ $t('ทีมงานดูแลทริป') }}</p>
                   </div>
-                </div>
-
-                <!-- Reassurance footer -->
-                <div class="flex items-start gap-2.5 pt-1 text-gray-400">
-                  <span class="material-symbols-rounded text-[18px] mt-0.5 text-accent">verified_user</span>
-                  <p class="text-xs font-bold leading-relaxed">{{ $t('ทีมงานทุกคนผ่านการอบรมและพร้อมดูแลความปลอดภัยของคุณ หากมีข้อสงสัยก่อนเดินทาง สามารถติดต่อได้โดยตรง') }}</p>
-                </div>
-              </div>
+                  <a v-if="s.phone" :href="`tel:${s.phone}`" class="cf-call" :aria-label="formatPhone(s.phone)">
+                    <span class="material-symbols-rounded text-[18px]">call</span><span class="hidden sm:inline">{{ formatPhone(s.phone) }}</span>
+                  </a>
+                </li>
+              </ul>
+              <p class="mt-3 text-[12px] text-gray-500 leading-relaxed flex items-start gap-1.5">
+                <span class="material-symbols-rounded text-[16px] text-accent">verified_user</span>
+                {{ $t('ทีมงานทุกคนผ่านการอบรมและพร้อมดูแลความปลอดภัยของคุณ หากมีข้อสงสัยก่อนเดินทาง สามารถติดต่อได้โดยตรง') }}
+              </p>
             </section>
 
             <!-- พาสปอร์ตที่ยังไม่ได้กรอก (เลือก "กรอกทีหลัง" ตอนจอง) — ปุ่มพาไปหน้ากรอก
                  /booking-passport/ เดียวกับลิงก์ในอีเมล ไม่ต้องไปค้นอีเมล -->
-            <section v-if="booking.passport_url && booking.passport?.missing_count"
-              class="bg-amber-50/60 rounded-[2rem] border-2 border-amber-200 p-6 sm:p-8">
-              <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
-                  <span class="material-symbols-rounded text-amber-600 text-[26px]">badge</span>
-                </div>
+            <section v-if="booking.passport_url && booking.passport?.missing_count" class="cf-card cf-card--amber p-5 sm:p-6">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                <span class="material-symbols-rounded text-amber-600 text-[26px]">badge</span>
                 <div class="flex-1 min-w-0">
-                  <h5 class="text-gray-900 font-black text-lg">{{ $t('ยังขาดข้อมูลพาสปอร์ต {count} คน', { count: booking.passport.missing_count }) }}</h5>
-                  <p class="text-sm text-gray-600 mt-1">{{ $t('กรอกเลขและวันหมดอายุพาสปอร์ตให้ครบก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร') }}</p>
+                  <h2 class="cf-card__title">{{ $t('ยังขาดข้อมูลพาสปอร์ต {count} คน', { count: booking.passport.missing_count }) }}</h2>
+                  <p class="text-[13px] text-gray-600 mt-0.5">{{ $t('กรอกเลขและวันหมดอายุพาสปอร์ตให้ครบก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร') }}</p>
                 </div>
-                <a :href="booking.passport_url"
-                  class="inline-flex items-center justify-center gap-2 bg-accent text-white font-black text-sm px-5 py-3 rounded-xl hover:bg-accent-mid transition-colors shrink-0">
-                  {{ $t('กรอกข้อมูลพาสปอร์ต') }}
-                  <span class="material-symbols-rounded text-sm">arrow_forward</span>
+                <a :href="booking.passport_url" class="cf-btn sm:w-auto sm:px-5 shrink-0">
+                  {{ $t('กรอกข้อมูลพาสปอร์ต') }}<span class="material-symbols-rounded text-[18px]">arrow_forward</span>
                 </a>
               </div>
             </section>
@@ -429,135 +340,50 @@
               @updated="(payload) => (booking.documents = payload)"
             />
 
-            <!-- Support / Help Area -->
-            <section class="bg-white rounded-[2rem] border border-gray-100 p-6 sm:p-8 group">
-              <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-                <div class="w-16 h-16 bg-gray-50 rounded-2.5rem flex items-center justify-center border border-gray-100 group-hover:scale-110 group-hover:bg-accent-tint group-hover:border-accent/15 transition-all duration-500">
-                  <span class="material-symbols-rounded text-accent text-[32px]">support_agent</span>
-                </div>
-                <div class="flex-1">
-                  <h5 class="text-gray-900 font-black text-lg mb-1">{{ $t('มีปัญหาเกี่ยวกับการจอง?') }}</h5>
-                  <p class="text-gray-400 font-bold text-xs mb-4">{{ $t('ทักหาทีมงานได้ พร้อมแจ้งรหัสการจอง {booking_ref}', { booking_ref: booking.booking_ref }) }}</p>
-                  <router-link to="/contact" class="inline-flex items-center gap-2 text-accent font-black text-sm bg-accent-tint px-5 py-2.5 rounded-xl hover:bg-accent hover:text-white transition-all duration-300 border border-accent/15">
-                    {{ $t('ติดต่อฝ่ายบริการลูกค้า') }}
-                    <span class="material-symbols-rounded text-sm">arrow_forward</span>
-                  </router-link>
-                </div>
+            <!-- ติดต่อทีมงาน -->
+            <section class="cf-card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
+              <span class="cf-facts__icon material-symbols-rounded">support_agent</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-gray-900 text-[14px]">{{ $t('มีปัญหาเกี่ยวกับการจอง?') }}</p>
+                <p class="text-[12px] text-gray-500">{{ $t('ทักหาทีมงานได้ พร้อมแจ้งรหัสการจอง {booking_ref}', { booking_ref: booking.booking_ref }) }}</p>
               </div>
-            </section>
-          </div>
-
-          <!-- Right Column: QR Code & Guidance -->
-          <div class="lg:col-span-5 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-right-8 duration-700 delay-500 fill-mode-both">
-            
-            <!-- QR Ticket Card (MAIN FOCUS) -->
-            <section v-if="booking.qr_code && booking.status === 'confirmed'" class="bg-white rounded-[2.5rem] border-2 border-accent/10 p-6 sm:p-8 md:p-10 flex flex-col items-center text-center relative overflow-hidden group">
-              
-              <div class="relative z-10 w-full mb-6 sm:mb-8">
-                <h3 class="text-2xl font-black text-gray-900 mb-2">{{ $t('ใช้ QR นี้สำหรับเช็คอิน') }}</h3>
-                <p class="text-accent/70 font-bold text-sm tracking-wide">{{ $t('โปรดแสดงรหัสนี้แก่เจ้าหน้าที่เมื่อถึงจุดนัดหมาย') }}</p>
-              </div>
-
-              <!-- QR Visual Container -->
-              <div class="relative z-10 p-6 bg-white rounded-[2.5rem] border-2 border-dashed border-accent/15 group-hover:border-accent/50 transition-all duration-500 mb-6 sm:mb-8 scale-100 group-hover:scale-[1.02]">
-                <canvas ref="qrCanvas" class="mx-auto block" style="image-rendering:pixelated"></canvas>
-                
-                <!-- If checked in overlay -->
-                <div v-if="booking.checked_in" class="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 rounded-[2.5rem] animate-in fade-in zoom-in duration-500">
-                  <div class="w-20 h-20 bg-green-600 text-white rounded-full flex items-center justify-center mb-4 animate-bounce">
-                    <span class="material-symbols-rounded text-[48px]">verified</span>
-                  </div>
-                  <p class="font-black text-green-700 text-xl">{{ $t('เช็คอินเรียบร้อย') }}</p>
-                  <p v-if="booking.checked_in_at" class="text-green-600/60 font-bold text-xs mt-1">{{ formatDateTime(booking.checked_in_at) }}</p>
-                </div>
-              </div>
-
-              <!-- QR Code Text Ref -->
-              <div class="relative z-10 max-w-full overflow-x-auto whitespace-nowrap bg-gray-50 px-6 py-2.5 rounded-2xl border border-gray-100 mb-6 sm:mb-8 font-mono font-black text-accent-mid text-lg tracking-widest group-hover:bg-accent-tint group-hover:border-accent/15 transition-colors">
-                {{ booking.qr_code }}
-              </div>
-
-              <!-- Primary Action: Download -->
-              <button @click="saveQR"
-                class="w-full relative z-10 flex items-center justify-center gap-3 px-6 sm:px-8 py-5 bg-accent text-white font-black text-lg rounded-[1.5rem] hover:bg-accent-mid hover:-translate-y-1 active:scale-95 transition-all duration-300 group/btn">
-                <span class="material-symbols-rounded text-[24px] group-hover/btn:animate-bounce">download</span>
-                <span>{{ $t('บันทึก QR Code สำหรับเช็คอิน') }}</span>
-              </button>
-              
-              <p class="mt-6 text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] relative z-10 flex items-center gap-2 justify-center">
-                <span class="material-symbols-rounded text-sm">info</span>
-                {{ $t('กรุณาเก็บ QR นี้ไว้เพื่อใช้ในวันเดินทาง') }}
-              </p>
-            </section>
-
-            <!-- Next Steps Guide -->
-            <section v-if="booking.status === 'confirmed'" class="bg-amber-50/50 rounded-[2rem] border border-amber-100 p-6 sm:p-8 space-y-6">
-              <h4 class="text-amber-800 font-black text-lg flex items-center gap-2.5">
-                <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 1">bolt</span>
-                {{ $t('ขั้นตอนถัดไป') }}
-              </h4>
-              <div class="space-y-4">
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center text-amber-900 font-black text-sm shrink-0">1</div>
-                  <p class="text-amber-900/80 font-bold text-sm leading-relaxed">{{ $t('บันทึกรูปภาพ QR Code ด้านบนลงในโทรศัพท์มือถือของคุณ') }}</p>
-                </div>
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center text-amber-900 font-black text-sm shrink-0">2</div>
-                  <p class="text-amber-900/80 font-bold text-sm leading-relaxed">{{ $t('เดินทางไปถึงจุดนัดพบอย่างน้อย 15-30 นาทีก่อนเวลาออกเดินทาง') }}</p>
-                </div>
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center text-amber-900 font-black text-sm shrink-0">3</div>
-                  <p class="text-amber-900/80 font-bold text-sm leading-relaxed">{{ $t('แสดง QR Code ให้ทีมงานสแกนเพื่อยืนยันการเช็คอินขึ้นรถ') }}</p>
-                </div>
-              </div>
-            </section>
-
-            <!-- จังหวะที่ลูกค้าตื่นเต้นที่สุดในทั้ง journey — เพิ่งจองเสร็จ
-                 การ์ดซ่อนตัวเองเมื่อลูกค้ามีแอปอยู่แล้ว -->
-            <div class="pt-4">
-              <AppInviteCard />
-            </div>
-
-            <!-- More Actions (Secondary/Tertiary) -->
-            <div class="flex flex-col gap-3 pt-4">
-              <router-link to="/my-bookings"
-                class="w-full flex items-center justify-center gap-2 py-4 bg-white border-2 border-gray-100 text-gray-700 rounded-2xl font-black text-base hover:bg-gray-50 hover:border-gray-200 active:scale-95 transition-all duration-300">
-                <span>{{ $t('ดูประวัติการจองทั้งหมด') }}</span>
-                <span class="material-symbols-rounded text-[20px]">history</span>
+              <router-link to="/support" class="cf-btn cf-btn--ghost !w-auto px-4 shrink-0">
+                {{ $t('ติดต่อ') }}
               </router-link>
-              <router-link to="/trips"
-                class="w-full flex items-center justify-center gap-2 py-4 text-accent font-black text-sm hover:bg-accent-tint rounded-2xl transition-all duration-300 underline underline-offset-4 decoration-accent/30">
-                <span class="material-symbols-rounded text-[20px]">explore</span>
-                <span>{{ $t('ค้นหากิจกรรมที่น่าสนใจเพิ่มเติม') }}</span>
-              </router-link>
-            </div>
+            </section>
           </div>
         </div>
 
+        <!-- ── ท้ายหน้า: ชวนโหลดแอป + ปุ่มไปต่อ ── -->
+        <!-- จังหวะที่ลูกค้าตื่นเต้นที่สุดในทั้ง journey — เพิ่งจองเสร็จ
+             การ์ดซ่อนตัวเองเมื่อลูกค้ามีแอปอยู่แล้ว -->
+        <div class="mt-5 sm:mt-8">
+          <AppInviteCard />
+        </div>
+        <div class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <router-link to="/my-bookings" class="cf-btn cf-btn--ghost">
+            <span class="material-symbols-rounded text-[20px]">confirmation_number</span>{{ $t('ดูการจองของฉัน') }}
+          </router-link>
+          <router-link to="/trips" class="cf-btn cf-btn--ghost">
+            <span class="material-symbols-rounded text-[20px]">explore</span>{{ $t('ค้นหากิจกรรมที่น่าสนใจเพิ่มเติม') }}
+          </router-link>
+        </div>
       </div>
     </main>
 
-    <!-- Not Found -->
-    <div v-else class="grow flex items-center justify-center text-center py-10 sm:py-16 relative z-10">
-      <div class="bg-white p-8 sm:p-12 rounded-[3rem] border border-gray-100 flex flex-col items-center max-w-sm mx-4">
-        <div class="w-24 h-24 bg-red-50 rounded-full flex items-center justify-center mb-6 text-red-400">
-          <span class="material-symbols-rounded text-[56px]" style="font-variation-settings:'wght' 300">
-            {{ loadError === 'forbidden' ? 'lock' : 'error' }}
-          </span>
-        </div>
+    <!-- Not Found / ไม่มีสิทธิ์ -->
+    <div v-else class="grow flex items-center justify-center px-4 py-10 sm:py-16">
+      <div class="cf-card p-6 sm:p-8 flex flex-col items-center text-center max-w-sm w-full">
+        <span class="material-symbols-rounded text-[44px] text-red-400">{{ loadError === 'forbidden' ? 'lock' : 'error' }}</span>
         <template v-if="loadError === 'forbidden'">
-          <h3 class="text-gray-900 font-black text-2xl mb-2">{{ $t('การจองนี้ไม่ใช่ของบัญชีนี้') }}</h3>
-          <p class="text-gray-400 font-bold text-sm mb-6 sm:mb-8 leading-relaxed">{{ $t('ลองสลับไปบัญชีที่ใช้จอง หรือให้เจ้าของการจองเชิญคุณเข้าร่วมเดินทาง') }}</p>
-          <router-link to="/my-bookings" class="w-full bg-accent text-white py-4 rounded-2xl font-black text-base hover:bg-accent-mid transition-all">
-            {{ $t('ดูการจองของฉัน') }}
-          </router-link>
+          <h1 class="text-gray-900 font-black text-xl mt-2 mb-1.5">{{ $t('การจองนี้ไม่ใช่ของบัญชีนี้') }}</h1>
+          <p class="text-gray-500 text-sm mb-5 leading-relaxed">{{ $t('ลองสลับไปบัญชีที่ใช้จอง หรือให้เจ้าของการจองเชิญคุณเข้าร่วมเดินทาง') }}</p>
+          <router-link to="/my-bookings" class="cf-btn">{{ $t('ดูการจองของฉัน') }}</router-link>
         </template>
         <template v-else>
-          <h3 class="text-gray-900 font-black text-2xl mb-2">{{ $t('ไม่พบข้อมูลการจอง') }}</h3>
-          <p class="text-gray-400 font-bold text-sm mb-6 sm:mb-8 leading-relaxed">{{ $t('รหัสการจองอาจไม่ถูกต้อง หรือถูกลบออกจากระบบ กรุณาตรวจสอบอีกครั้ง') }}</p>
-          <router-link to="/trips" class="w-full bg-accent text-white py-4 rounded-2xl font-black text-base hover:bg-accent-mid transition-all">
-            {{ $t('กลับไปหน้าทริปทั้งหมด') }}
-          </router-link>
+          <h1 class="text-gray-900 font-black text-xl mt-2 mb-1.5">{{ $t('ไม่พบข้อมูลการจอง') }}</h1>
+          <p class="text-gray-500 text-sm mb-5 leading-relaxed">{{ $t('รหัสการจองอาจไม่ถูกต้อง หรือถูกลบออกจากระบบ กรุณาตรวจสอบอีกครั้ง') }}</p>
+          <router-link to="/trips" class="cf-btn">{{ $t('กลับไปหน้าทริปทั้งหมด') }}</router-link>
         </template>
       </div>
     </div>
@@ -569,13 +395,15 @@
 import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import TransitStops from '@/components/pickup/TransitStops.vue';
-import { ref, computed, onMounted, nextTick, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import QRCode from 'qrcode';
 import { purchase } from '../lib/analytics';
+import { useToast } from '../lib/toast';
 import BookingDocuments from '../components/BookingDocuments.vue';
 import InstallmentPlanPanel from '../components/InstallmentPlanPanel.vue';
+import SplitPaymentPanel from '../components/SplitPaymentPanel.vue';
 import RefundTracker from '../components/RefundTracker.vue';
 import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import RallyCard from '../components/RallyCard.vue';
@@ -583,15 +411,24 @@ import AppInviteCard from '../components/AppInviteCard.vue';
 import GiftShareCard from '../components/GiftShareCard.vue';
 
 const route = useRoute();
+const toast = useToast();
 const booking = ref(null);
 const loading = ref(true);
 const loadError = ref(null);
 const qrCanvas = ref(null);
+const refCopied = ref(false);
+const now = ref(Date.now());
+let clock = null;
 
-// "รอตรวจสอบยอด" = จองที่ส่งสลิปแล้วแต่ยอดไม่ตรง ระบบกันไว้ให้แอดมินยืนยัน (status ยัง pending)
+// สลิปที่ส่งแล้ว (status ยัง pending) — "rejected" = ต้องส่งใหม่, อย่างอื่น = รอแอดมินตรวจยอด
+const slipRejected = computed(() =>
+  booking.value?.status === 'pending' && booking.value?.slip_ocr_status === 'rejected');
 const isUnderReview = computed(() =>
-  booking.value?.status === 'pending' && !!booking.value?.slip_ocr_status);
+  booking.value?.status === 'pending' && !!booking.value?.slip_ocr_status && !slipRejected.value);
 const displayStatus = computed(() => isUnderReview.value ? 'under_review' : booking.value?.status);
+
+// ยังต้องจ่าย: pending ที่ยังไม่ได้ส่งสลิป หรือสลิปถูกปฏิเสธ (ส่งแล้วรอตรวจไม่ต้องจ่ายซ้ำ)
+const needsPayment = computed(() => booking.value?.status === 'pending' && !isUnderReview.value);
 
 // รอบที่บินไป — ที่นั่งมาจากสายการบิน ทีมงานกรอกให้ทีหลัง ไม่ใช่ผังรถของเรา
 const isFlightSchedule = computed(() =>
@@ -599,6 +436,98 @@ const isFlightSchedule = computed(() =>
 
 const statusMap = { pending: $t('รอชำระเงิน'), under_review: $t('กำลังตรวจสอบยอด'), confirmed: $t('ยืนยันแล้ว'), cancelled: $t('ยกเลิกแล้ว'), refunded: $t('คืนเงินแล้ว') };
 const statusLabel = computed(() => statusMap[displayStatus.value] || booking.value?.status);
+const statusIcon = computed(() => ({ confirmed: 'verified', under_review: 'hourglass_top', pending: 'schedule', cancelled: 'cancel', refunded: 'currency_exchange' }[displayStatus.value] ?? 'info'));
+const tone = computed(() => ({ confirmed: 'ok', under_review: 'wait', pending: 'wait', cancelled: 'bad', refunded: 'info' }[displayStatus.value] ?? 'info'));
+const statusImage = computed(() => ({
+  confirmed: '/images/suscess_show.webp',
+  under_review: '/images/pending_show.webp',
+  pending: '/images/pending_show.webp',
+  cancelled: '/images/cancel_booking.webp',
+  refunded: '/images/refund_show.webp',
+}[displayStatus.value] ?? null));
+
+const heroTitle = computed(() => ({
+  confirmed: $t('การจองเสร็จสมบูรณ์!'),
+  under_review: $t('กำลังตรวจสอบการชำระเงิน'),
+  pending: $t('รอการยืนยัน'),
+  cancelled: $t('การจองถูกยกเลิก'),
+  refunded: $t('คืนเงินเรียบร้อย'),
+}[displayStatus.value] ?? booking.value?.status));
+
+const heroText = computed(() => ({
+  confirmed: $t('ยินดีด้วย! เราได้รับการจองของคุณเรียบร้อยแล้ว เตรียมตัวออกไปลุยกันได้เลย'),
+  under_review: $t('เราได้รับสลิปของคุณแล้ว ทีมงานกำลังตรวจสอบยอดโอนและจะยืนยันการจองให้เร็วที่สุด ที่นั่งของคุณถูกกันไว้แล้ว'),
+  pending: $t('เราได้รับคำขอจองของคุณแล้ว กรุณาดำเนินการชำระเงินเพื่อยืนยันสิทธิ์'),
+  cancelled: $t('การจองนี้ถูกยกเลิกแล้ว หากคุณต้องการจองใหม่หรือมีข้อสงสัย โปรดติดต่อเรา'),
+  refunded: $t('ดำเนินการคืนเงินเสร็จสิ้น ยอดเงินจะกลับเข้าบัญชีของคุณภายในระยะเวลาที่กำหนด'),
+}[displayStatus.value] ?? ''));
+
+// วันเดินทางนับตามปฏิทินไทย — เทียบวันที่ล้วน ไม่สนเวลาของเครื่อง
+function bangkokToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(now.value));
+}
+const departureCountdown = computed(() => {
+  const b = booking.value;
+  const date = b?.schedule?.departure_date?.slice(0, 10);
+  if (!date || !['confirmed', 'pending'].includes(b.status)) return '';
+  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${bangkokToday()}T00:00:00Z`)) / 86400000);
+  if (days < 0) return '';
+  if (days === 0) return $t('เดินทางวันนี้');
+  if (days === 1) return $t('เดินทางพรุ่งนี้');
+  return $t('อีก {days} วันได้เที่ยว', { days });
+});
+
+// เส้นตายชำระของใบ pending (เซิร์ฟเวอร์ส่ง expires_at มา) — นับถอยหลังบนหน้า
+const payCountdown = computed(() => {
+  const exp = booking.value?.expires_at ? Date.parse(booking.value.expires_at) : NaN;
+  if (!needsPayment.value || Number.isNaN(exp)) return '';
+  const left = Math.max(0, Math.floor((exp - now.value) / 1000));
+  if (left <= 0) return '';
+  const h = Math.floor(left / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const s = left % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+});
+
+const tripImage = computed(() => {
+  const t = booking.value?.schedule?.trip;
+  return t?.card_image || t?.thumbnail_image || t?.cover_image || null;
+});
+
+function num(v) {
+  return Number(v || 0).toLocaleString(DATE_LOCALE);
+}
+function baht(v) {
+  return $t('฿{Number}', { Number: num(v) });
+}
+
+// รายการที่รวมอยู่ในยอดแล้ว — ยอดรวมใช้ total_amount ของเซิร์ฟเวอร์ ห้ามบวกเอง
+const priceLines = computed(() => {
+  const b = booking.value;
+  if (!b) return [];
+  const lines = [];
+  for (const addon of b.selected_addons || []) {
+    lines.push({ label: addon.name, value: `+${baht(addon.total_price)}` });
+  }
+  for (const rental of b.selected_rentals || []) {
+    const qty = Number(rental.quantity) > 1 ? ` ×${rental.quantity}` : '';
+    lines.push({ label: `${rental.name}${qty}`, value: `+${baht(rental.total_price)}` });
+  }
+  if (Number(b.border_pass_total) > 0) lines.push({ label: $t('ค่าทำ Border Pass'), value: `+${baht(b.border_pass_total)}` });
+  if (Number(b.transfers_total) > 0) lines.push({ label: $t('รถรับส่ง'), value: `+${baht(b.transfers_total)}` });
+  if (Number(b.points_discount) > 0) lines.push({ label: $t('ใช้แต้มสะสม'), value: `−${baht(b.points_discount)}`, tone: 'text-accent' });
+  if (Number(b.voucher_amount) > 0) lines.push({ label: $t('ใช้บัตรของขวัญ'), value: `−${baht(b.voucher_amount)}`, tone: 'text-accent' });
+  if (Number(b.paid_amount) > 0 && Number(b.paid_amount) < Number(b.total_amount)) {
+    lines.push({ label: $t('ชำระแล้ว'), value: baht(b.paid_amount), tone: 'text-accent' });
+  }
+  return lines;
+});
+
+const hasOpenBalance = computed(() => {
+  const b = booking.value;
+  return b?.payment_type === 'deposit' && !b.balance_paid_at && Number(b.balance_amount) > 0 && b.status !== 'cancelled' && b.status !== 'refunded';
+});
 
 const pickupLabel = computed(() => {
   const pt = booking.value?.pickup_point;
@@ -614,6 +543,14 @@ const pickupLabel = computed(() => {
   // จุดรับที่ลูกค้าปักหมุดเอง (ไม่มีจุดรับตายตัว/ภูมิภาค)
   const cp = booking.value?.custom_pickup;
   return cp ? cp.label : '';
+});
+
+// เวลารถมารับที่จุดนี้ ("05:30") — ใช้ทั้งในรายละเอียดและขั้นตอนถัดไป
+const pickupTime = computed(() => {
+  const pt = booking.value?.pickup_point;
+  const raw = pt?.pickup_time
+    || (booking.value?.schedule?.pickup_points || []).find((p) => p.region === booking.value?.pickup_region)?.pickup_time;
+  return raw ? String(raw).slice(0, 5) : '';
 });
 
 // รถไฟฟ้าใกล้จุดรับของใบนี้ (จุดที่จองไว้ ไม่งั้นจุดของรอบที่ตรงภูมิภาค)
@@ -642,6 +579,25 @@ const hasVariedPassengerPickups = computed(() => {
   const ids = passengers.map(p => p.pickup_point_id).filter(Boolean);
   if (!ids.length) return false;
   return new Set(ids).size > 1;
+});
+
+function passengerFullName(p) {
+  const name = String(p?.name || '').trim() || '-';
+  return p?.title ? `${p.title} ${name}` : name;
+}
+
+const nextSteps = computed(() => {
+  const place = !hasVariedPassengerPickups.value && pickupLabel.value ? pickupLabel.value : '';
+  return [
+    { text: $t('บันทึกรูปภาพ QR Code ด้านบนลงในโทรศัพท์มือถือของคุณ'), done: qrSaved.value },
+    {
+      text: place && pickupTime.value
+        ? $t('ไปถึง {place} ก่อน {time} อย่างน้อย 15 นาที', { place, time: pickupTime.value })
+        : $t('เดินทางไปถึงจุดนัดพบอย่างน้อย 15-30 นาทีก่อนเวลาออกเดินทาง'),
+      done: false,
+    },
+    { text: $t('แสดง QR Code ให้ทีมงานสแกนเพื่อยืนยันการเช็คอินขึ้นรถ'), done: !!booking.value?.checked_in },
+  ];
 });
 
 // ── Trip team: staff & driver ──
@@ -686,15 +642,17 @@ function formatDateTime(d) {
   return new Date(d).toLocaleString(DATE_LOCALE, { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function passengerNameParts(passenger) {
-  const name = String(passenger?.name || '').trim();
-  if (!name) return { firstName: '-', lastName: '-' };
-
-  const parts = name.split(/\s+/);
-  return {
-    firstName: parts[0] || '-',
-    lastName: parts.slice(1).join(' ') || '-',
-  };
+async function copyRef() {
+  const text = booking.value?.booking_ref;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    refCopied.value = true;
+    toast.success($t('คัดลอกรหัสการจองแล้ว'));
+    setTimeout(() => { refCopied.value = false; }, 2000);
+  } catch {
+    toast.error($t('คัดลอกไม่สำเร็จ'));
+  }
 }
 
 async function renderQrCode() {
@@ -702,9 +660,9 @@ async function renderQrCode() {
   if (qrCanvas.value && booking.value?.qr_code) {
     try {
       await QRCode.toCanvas(qrCanvas.value, booking.value.qr_code, {
-        width: 240,
+        width: 220,
         margin: 2,
-        color: { dark: '#0d2b1e', light: '#ffffff' }, // Darker forest green for premium feel
+        color: { dark: '#0d2b1e', light: '#ffffff' },
       });
     } catch (e) {
       console.error('QR render error:', e);
@@ -712,16 +670,28 @@ async function renderQrCode() {
   }
 }
 
+const qrSaved = ref(false);
 function saveQR() {
   if (!qrCanvas.value) return;
   const link = document.createElement('a');
   link.download = `luilaykhao-ticket-${booking.value?.booking_ref || 'qr'}.png`;
   link.href = qrCanvas.value.toDataURL('image/png');
   link.click();
+  qrSaved.value = true;
 }
 
 watch(() => booking.value?.qr_code, (val) => {
   if (val) renderQrCode();
+});
+
+// นาฬิกาเดินเฉพาะตอนมีเส้นตายชำระให้นับถอยหลัง
+watch(needsPayment, (need) => {
+  if (need && !clock) clock = setInterval(() => { now.value = Date.now(); }, 1000);
+  if (!need && clock) { clearInterval(clock); clock = null; }
+});
+
+onBeforeUnmount(() => {
+  if (clock) clearInterval(clock);
 });
 
 onMounted(async () => {
@@ -749,3 +719,126 @@ onMounted(async () => {
 });
 </script>
 
+<style scoped>
+.cf-card { background: #fff; border: 1px solid #E8EEEF; border-radius: 20px; }
+.cf-card--amber { background: #FFFBEB; border-color: #FDE68A; }
+.cf-card__title { font-size: 16px; font-weight: 800; color: #1a1c1c; line-height: 1.35; }
+.cf-card__sub { font-size: 12.5px; color: #6B7878; margin-top: 2px; }
+
+/* สถานะด้านบน */
+.cf-hero { border-radius: 20px; padding: 18px; border: 1px solid #E8EEEF; background: #fff; }
+.cf-hero--ok { background: linear-gradient(180deg, #ECF7F1 0%, #fff 70%); border-color: #CDE7D8; }
+.cf-hero--wait { background: linear-gradient(180deg, #FFF8E8 0%, #fff 70%); border-color: #F6E2B8; }
+.cf-hero--bad { background: linear-gradient(180deg, #FEF2F2 0%, #fff 70%); border-color: #FBD5D5; }
+.cf-hero--info { background: linear-gradient(180deg, #EFF6FF 0%, #fff 70%); border-color: #D6E6FB; }
+.cf-hero__icon { font-size: 56px; color: #9CA3AF; }
+.cf-hero__title { font-size: 22px; font-weight: 900; color: #1a1c1c; line-height: 1.25; margin-top: 6px; letter-spacing: -0.01em; }
+.cf-hero__text { font-size: 13.5px; color: #505E5E; line-height: 1.6; margin-top: 4px; }
+.cf-hero__meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.cf-hero__cta {
+  margin-top: 14px; padding-top: 14px; border-top: 1px dashed #F0D9A8;
+  display: flex; flex-direction: column; gap: 10px;
+}
+@media (min-width: 640px) {
+  .cf-hero { padding: 24px 28px; }
+  .cf-hero__title { font-size: 28px; }
+  .cf-hero__text { font-size: 15px; }
+  .cf-hero__cta { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+
+.cf-status {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; background: #fff; border: 1px solid currentColor;
+}
+.cf-hero--ok .cf-status { color: var(--color-accent); }
+.cf-hero--wait .cf-status { color: #B45309; }
+.cf-hero--bad .cf-status { color: #B91C1C; }
+.cf-hero--info .cf-status { color: #1D4ED8; }
+
+.cf-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px;
+  background: #fff; border: 1px solid #E2E8E8; font-size: 13px; font-weight: 700; color: #374151;
+}
+.cf-chip--ref { cursor: pointer; transition: border-color .15s; }
+.cf-chip--ref:hover { border-color: var(--color-accent); }
+.cf-chip--accent { background: var(--color-accent-tint); border-color: transparent; color: var(--color-accent-mid); }
+
+/* ปุ่ม */
+.cf-btn {
+  width: 100%; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 16px; border-radius: 12px; background: var(--color-accent); color: #fff;
+  font-size: 14.5px; font-weight: 800; text-align: center; transition: background .15s;
+}
+.cf-btn:hover { background: var(--color-accent-mid); }
+.cf-btn--pay { background: #D97706; }
+.cf-btn--pay:hover { background: #B45309; }
+.cf-btn--ghost { background: #fff; color: #1a1c1c; border: 1px solid #D5DEDE; }
+.cf-btn--ghost:hover { background: #F7FAF9; border-color: var(--color-accent); color: var(--color-accent); }
+
+/* ตั๋ว */
+.cf-ticket { overflow: hidden; }
+.cf-ticket__head { display: flex; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
+.cf-ticket__qr {
+  position: relative; margin: 14px auto 0; width: fit-content; padding: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-accent) 25%, transparent); border-radius: 16px;
+}
+.cf-ticket__done {
+  position: absolute; inset: 0; border-radius: 16px; background: rgba(255, 255, 255, .93);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.cf-ticket__perf {
+  position: relative; height: 22px; margin: 14px 0 6px;
+  background: radial-gradient(circle at 0 50%, #F4F7F6 10px, transparent 11px) left / 22px 22px no-repeat,
+              radial-gradient(circle at 100% 50%, #F4F7F6 10px, transparent 11px) right / 22px 22px no-repeat;
+}
+.cf-ticket__perf::after { content: ''; position: absolute; left: 18px; right: 18px; top: 50%; border-top: 1.5px dashed #E2E8E8; }
+@media (min-width: 640px) { .cf-ticket__head { padding: 22px 24px 0; } }
+
+/* ข้อมูลทริป */
+.cf-banner { position: relative; height: 128px; background: var(--color-accent-tint); }
+@media (min-width: 640px) { .cf-banner { height: 168px; } }
+.cf-facts { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 640px) { .cf-facts { grid-template-columns: 1fr 1fr; gap: 16px 20px; } }
+.cf-facts li { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.cf-facts__icon {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--color-accent-tint); color: var(--color-accent); font-size: 20px;
+}
+.cf-facts__label { font-size: 12px; color: #6B7878; font-weight: 600; }
+.cf-facts__value { font-size: 14.5px; font-weight: 800; color: #1a1c1c; line-height: 1.4; word-break: break-word; }
+
+.cf-section-title { font-size: 13px; font-weight: 800; color: #1a1c1c; margin-bottom: 8px; }
+.cf-people { border: 1px solid #EEF2F2; border-radius: 14px; overflow: hidden; }
+.cf-people li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.cf-people li + li { border-top: 1px solid #EEF2F2; }
+.cf-people__no {
+  flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--color-accent-tint); color: var(--color-accent);
+  font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+
+.cf-note { display: flex; align-items: flex-start; gap: 8px; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+.cf-note--amber { background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
+.cf-note--accent { background: var(--color-accent-tint); color: var(--color-accent-mid); }
+
+/* ขั้นตอน */
+.cf-step {
+  flex: none; width: 24px; height: 24px; border-radius: 999px; background: #FEF3C7; color: #92400E;
+  font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.cf-step.is-done { background: var(--color-accent); color: #fff; }
+
+/* ทีมงาน */
+.cf-person { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.cf-person:first-child { padding-top: 0; }
+.cf-person__avatar { flex: none; width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+.cf-person__avatar--initials {
+  display: inline-flex; align-items: center; justify-content: center; background: var(--color-accent); color: #fff;
+  font-size: 14px; font-weight: 800;
+}
+.cf-tag { font-size: 11.5px; font-weight: 700; color: #374151; background: #F4F7F6; border-radius: 6px; padding: 2px 8px; }
+.cf-call {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px;
+  background: var(--color-accent-tint); color: var(--color-accent); font-size: 13px; font-weight: 800; transition: background .15s, color .15s;
+}
+.cf-call:hover { background: var(--color-accent); color: #fff; }
+</style>

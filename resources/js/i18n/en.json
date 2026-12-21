@@ -3668,5 +3668,20 @@
   "ถ้ามีเพื่อนร่วมทริป ส่งลิงก์ให้เพื่อนกรอกข้อมูลของตัวเองได้จากหน้าการจอง": "Travelling with friends? Send them a link from the booking page to fill in their own details.",
   "ไม่พบโค้ดของขวัญนี้ กรุณาตรวจสอบอีกครั้ง": "Gift code not found. Please check and try again.",
   "รับของขวัญสำเร็จ 🎉": "Gift redeemed 🎉",
-  "รับของขวัญไม่สำเร็จ ลองใหม่อีกครั้ง": "Couldn't redeem the gift. Please try again."
+  "รับของขวัญไม่สำเร็จ ลองใหม่อีกครั้ง": "Couldn't redeem the gift. Please try again.",
+  "คัดลอกรหัสการจอง": "Copy booking reference",
+  "ชำระภายใน {time} ก่อนที่นั่งจะถูกปล่อยคืน": "Pay within {time} before your seats are released",
+  "สลิปไม่ผ่านการตรวจสอบ กรุณาส่งสลิปใหม่": "Your slip didn't pass the check. Please send a new one.",
+  "ชำระเงินเพื่อยืนยันที่นั่งของคุณ": "Pay to confirm your seats",
+  "สรุปยอดชำระ": "Payment summary",
+  "ส่วนที่เหลือ ฿{money}": "Balance ฿{money}",
+  "ภายใน {date}": "by {date}",
+  "เดินทางวันนี้": "Departing today",
+  "เดินทางพรุ่งนี้": "Departing tomorrow",
+  "อีก {days} วันได้เที่ยว": "{days} days to go",
+  "ใช้แต้มสะสม": "Points used",
+  "ใช้บัตรของขวัญ": "Gift voucher used",
+  "ไปถึง {place} ก่อน {time} อย่างน้อย 15 นาที": "Arrive at {place} at least 15 minutes before {time}",
+  "คัดลอกรหัสการจองแล้ว": "Booking reference copied",
+  "รายการด้านล่างรวมอยู่ในยอดรวมแล้ว": "Items below are already included in the total"
 }
