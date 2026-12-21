@@ -14,11 +14,11 @@
 
         <!-- ── สถานะการจอง ── -->
         <section class="cf-hero" :class="`cf-hero--${tone}`">
-          <div class="flex items-center gap-4 sm:gap-6">
+          <div class="flex flex-col items-center text-center">
             <img v-if="statusImage" :src="statusImage" alt=""
-              class="w-20 h-20 sm:w-28 sm:h-28 object-contain shrink-0 animate-in zoom-in fade-in duration-500" />
+              class="w-28 h-28 sm:w-36 sm:h-36 object-contain animate-in zoom-in fade-in duration-500" />
             <span v-else class="cf-hero__icon material-symbols-rounded">info</span>
-            <div class="min-w-0">
+            <div class="min-w-0 max-w-xl mt-2">
               <span class="cf-status">
                 <span class="material-symbols-rounded text-[16px]" style="font-variation-settings:'FILL' 1">{{ statusIcon }}</span>
                 {{ statusLabel }}
@@ -734,16 +734,16 @@ onMounted(async () => {
 .cf-hero__icon { font-size: 56px; color: #9CA3AF; }
 .cf-hero__title { font-size: 22px; font-weight: 900; color: #1a1c1c; line-height: 1.25; margin-top: 6px; letter-spacing: -0.01em; }
 .cf-hero__text { font-size: 13.5px; color: #505E5E; line-height: 1.6; margin-top: 4px; }
-.cf-hero__meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.cf-hero__meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .cf-hero__cta {
   margin-top: 14px; padding-top: 14px; border-top: 1px dashed #F0D9A8;
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
 }
 @media (min-width: 640px) {
   .cf-hero { padding: 24px 28px; }
   .cf-hero__title { font-size: 28px; }
   .cf-hero__text { font-size: 15px; }
-  .cf-hero__cta { flex-direction: row; align-items: center; justify-content: space-between; }
+  .cf-hero__cta { flex-direction: row; justify-content: center; gap: 16px; }
 }
 
 .cf-status {
