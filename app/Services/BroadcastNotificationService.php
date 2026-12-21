@@ -32,6 +32,14 @@ class BroadcastNotificationService
     public const QUIET_END_HOUR = 8;
 
     /**
+     * Types that go out at once even inside quiet hours. "ใกล้เต็ม" fires once
+     * per round and only matters while seats are left — held until 08:00 the
+     * round is often gone (owner 2026-12-21: a 22:50 booking left 1 seat and
+     * nobody heard). Everything else still waits (2026-12-10 rule).
+     */
+    public const QUIET_HOURS_EXEMPT = ['low_seats'];
+
+    /**
      * Seats at or below this (and above zero) trigger an "almost sold out" blast.
      * Default only — read it through [lowSeatThreshold()], which honours the
      * admin-editable site settings.
@@ -468,9 +476,10 @@ class BroadcastNotificationService
         $job = new SendBroadcastNotificationJob($eventType, $title, $body, $data, $dispatch->id);
 
         // ทุกประกาศรอพ้นช่วงเงียบ (2026-12-10 เจ้าของเลือก — เดิม "ใกล้เต็ม/Flash Sale"
-        // ส่งทันทีแม้ตีสาม) ส่วนที่หมดความหมายระหว่างรอ (รอบเต็มแล้ว เซลจบแล้ว)
+        // ส่งทันทีแม้ตีสาม) ยกเว้น QUIET_HOURS_EXEMPT ("ใกล้เต็ม" ส่งทันที 2026-12-21)
+        // ส่วนที่หมดความหมายระหว่างรอ (รอบเต็มแล้ว เซลจบแล้ว)
         // SendBroadcastNotificationJob เช็คซ้ำตอนส่งแล้วทิ้งไป (BroadcastRelevance)
-        $delay = $this->quietHoursDelay();
+        $delay = in_array($eventType, self::QUIET_HOURS_EXEMPT, true) ? null : $this->quietHoursDelay();
         dispatch($delay !== null ? $job->delay($delay) : $job);
 
         return true;

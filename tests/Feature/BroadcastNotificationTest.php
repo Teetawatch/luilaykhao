@@ -448,7 +448,7 @@ class BroadcastNotificationTest extends TestCase
         );
     }
 
-    public function test_every_broadcast_waits_out_quiet_hours(): void
+    public function test_broadcasts_wait_out_quiet_hours_except_low_seats(): void
     {
         Queue::fake();
         // 23:30 Bangkok — deep inside quiet hours.
@@ -459,13 +459,19 @@ class BroadcastNotificationTest extends TestCase
         $service->broadcast('flash_sale', 'flash_sale:99:open:1', 'x', 'y');
         $service->broadcast('new_trip', 'new_trip:99', 'x', 'y');
 
-        // 2026-12-10: urgency pushes no longer wake customers at night either.
-        foreach (['low_seats', 'flash_sale', 'new_trip'] as $type) {
+        // 2026-12-10: urgency pushes no longer wake customers at night either…
+        foreach (['flash_sale', 'new_trip'] as $type) {
             Queue::assertPushed(
                 SendBroadcastNotificationJob::class,
                 fn ($job) => $job->type === $type && $job->delay !== null,
             );
         }
+
+        // …except "ใกล้เต็ม" (2026-12-21): held till 08:00 the round is often gone.
+        Queue::assertPushed(
+            SendBroadcastNotificationJob::class,
+            fn ($job) => $job->type === 'low_seats' && $job->delay === null,
+        );
 
         CarbonImmutable::setTestNow();
     }
