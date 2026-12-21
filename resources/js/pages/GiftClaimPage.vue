@@ -17,7 +17,7 @@
           :placeholder="$t('เช่น GIFT7K2P9Q')" @input="codeInput = codeInput.toUpperCase().replace(/[^A-Z0-9]/g, '')" />
         <p v-if="lookupError" class="text-[12px] font-semibold text-[#DC2626] mt-1.5">{{ lookupError }}</p>
         <p v-else class="text-[12px] text-[#889696] mt-1.5">{{ $t('โค้ดอยู่ในข้อความที่ผู้ให้ส่งมา หรือกดลิงก์ของขวัญแล้วระบบจะกรอกให้เอง') }}</p>
-        <button type="submit" :disabled="!codeInput || checking" class="gc-btn mt-4">
+        <button type="submit" :disabled="!codeInput || checking" data-buddy-avoid class="gc-btn mt-4">
           <span v-if="checking" class="gc-spin"></span>
           <span v-else class="material-symbols-rounded text-[19px]">redeem</span>
           {{ checking ? $t('กำลังตรวจโค้ด...') : $t('ดูของขวัญ') }}
@@ -74,7 +74,7 @@
             </li>
           </ol>
           <p v-if="claimError" class="mt-4 text-sm text-[#DC2626] bg-[#FEF2F2] border border-[#FECACA] rounded-[12px] p-3">{{ claimError }}</p>
-          <button type="button" class="gc-btn mt-5" :disabled="claiming" @click="claim">
+          <button type="button" data-buddy-avoid class="gc-btn mt-5" :disabled="claiming" @click="claim">
             <span v-if="claiming" class="gc-spin"></span>
             <span v-else class="material-symbols-rounded text-[20px]">redeem</span>
             {{ claiming ? $t('กำลังรับของขวัญ...') : $t('รับของขวัญนี้') }}
@@ -86,8 +86,8 @@
           <span class="material-symbols-rounded text-[36px]" :class="blocked.tone">{{ blocked.icon }}</span>
           <p class="mt-2 text-sm font-bold text-[#1a1c1c] leading-relaxed">{{ preview.claim_blocked_reason }}</p>
           <div class="mt-4 flex flex-col sm:flex-row gap-2 justify-center">
-            <router-link v-if="preview.viewer_is_giver" to="/my-bookings" class="gc-btn gc-btn--ghost sm:w-auto sm:px-5">{{ $t('ไปที่การจองของฉัน') }}</router-link>
-            <button type="button" class="gc-btn gc-btn--ghost sm:w-auto sm:px-5" @click="reset">{{ $t('ใช้โค้ดอื่น') }}</button>
+            <router-link v-if="preview.viewer_is_giver" to="/my-bookings" data-buddy-avoid class="gc-btn gc-btn--ghost gc-btn--auto">{{ $t('ไปที่การจองของฉัน') }}</router-link>
+            <button type="button" data-buddy-avoid class="gc-btn gc-btn--ghost gc-btn--auto" @click="reset">{{ $t('ใช้โค้ดอื่น') }}</button>
           </div>
         </section>
 
@@ -239,6 +239,10 @@ onMounted(() => {
 .gc-btn:disabled { opacity: .55; cursor: not-allowed; }
 .gc-btn--ghost { background: #fff; color: var(--color-accent); border: 1px solid #D5DEDE; height: 44px; font-size: 14px; }
 .gc-btn--ghost:hover:not(:disabled) { background: var(--color-accent-tint, #F0FAFA); }
+/* width: 100% ของ .gc-btn ชนะ sm:w-auto ของ Tailwind — ใช้ class นี้แทน */
+@media (min-width: 640px) {
+  .gc-btn--auto { width: auto; padding: 0 20px; white-space: nowrap; }
+}
 .gc-step {
   flex: none; width: 22px; height: 22px; border-radius: 999px; background: var(--color-accent-tint, #F0FAFA);
   color: var(--color-accent); font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;

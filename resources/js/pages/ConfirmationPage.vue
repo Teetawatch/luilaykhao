@@ -51,7 +51,7 @@
               <template v-else-if="slipRejected">{{ $t('สลิปไม่ผ่านการตรวจสอบ กรุณาส่งสลิปใหม่') }}</template>
               <template v-else>{{ $t('ชำระเงินเพื่อยืนยันที่นั่งของคุณ') }}</template>
             </p>
-            <router-link :to="`/payment/${booking.booking_ref}`" class="cf-btn cf-btn--pay sm:w-auto sm:px-6">
+            <router-link :to="`/payment/${booking.booking_ref}`" data-buddy-avoid class="cf-btn cf-btn--pay cf-btn--auto">
               <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1">payments</span>
               {{ slipRejected ? $t('ส่งสลิปใหม่') : $t('ชำระเงิน') }}
             </router-link>
@@ -86,7 +86,7 @@
 
               <div class="px-5 pb-5 sm:px-6 sm:pb-6 space-y-3">
                 <p class="font-mono font-black text-gray-700 text-sm tracking-widest text-center break-all">{{ booking.qr_code }}</p>
-                <button type="button" class="cf-btn" @click="saveQR">
+                <button type="button" data-buddy-avoid class="cf-btn" @click="saveQR">
                   <span class="material-symbols-rounded text-[20px]">download</span>
                   {{ $t('บันทึก QR Code สำหรับเช็คอิน') }}
                 </button>
@@ -326,7 +326,7 @@
                   <h2 class="cf-card__title">{{ $t('ยังขาดข้อมูลพาสปอร์ต {count} คน', { count: booking.passport.missing_count }) }}</h2>
                   <p class="text-[13px] text-gray-600 mt-0.5">{{ $t('กรอกเลขและวันหมดอายุพาสปอร์ตให้ครบก่อนวันเดินทาง ทีมงานต้องใช้ออกตั๋วและเอกสาร') }}</p>
                 </div>
-                <a :href="booking.passport_url" class="cf-btn sm:w-auto sm:px-5 shrink-0">
+                <a :href="booking.passport_url" data-buddy-avoid class="cf-btn cf-btn--auto shrink-0">
                   {{ $t('กรอกข้อมูลพาสปอร์ต') }}<span class="material-symbols-rounded text-[18px]">arrow_forward</span>
                 </a>
               </div>
@@ -347,7 +347,7 @@
                 <p class="font-bold text-gray-900 text-[14px]">{{ $t('มีปัญหาเกี่ยวกับการจอง?') }}</p>
                 <p class="text-[12px] text-gray-500">{{ $t('ทักหาทีมงานได้ พร้อมแจ้งรหัสการจอง {booking_ref}', { booking_ref: booking.booking_ref }) }}</p>
               </div>
-              <router-link to="/support" class="cf-btn cf-btn--ghost !w-auto px-4 shrink-0">
+              <router-link to="/support" data-buddy-avoid class="cf-btn cf-btn--ghost cf-btn--fit shrink-0">
                 {{ $t('ติดต่อ') }}
               </router-link>
             </section>
@@ -361,10 +361,10 @@
           <AppInviteCard />
         </div>
         <div class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <router-link to="/my-bookings" class="cf-btn cf-btn--ghost">
+          <router-link to="/my-bookings" data-buddy-avoid class="cf-btn cf-btn--ghost">
             <span class="material-symbols-rounded text-[20px]">confirmation_number</span>{{ $t('ดูการจองของฉัน') }}
           </router-link>
-          <router-link to="/trips" class="cf-btn cf-btn--ghost">
+          <router-link to="/trips" data-buddy-avoid class="cf-btn cf-btn--ghost">
             <span class="material-symbols-rounded text-[20px]">explore</span>{{ $t('ค้นหากิจกรรมที่น่าสนใจเพิ่มเติม') }}
           </router-link>
         </div>
@@ -378,12 +378,12 @@
         <template v-if="loadError === 'forbidden'">
           <h1 class="text-gray-900 font-black text-xl mt-2 mb-1.5">{{ $t('การจองนี้ไม่ใช่ของบัญชีนี้') }}</h1>
           <p class="text-gray-500 text-sm mb-5 leading-relaxed">{{ $t('ลองสลับไปบัญชีที่ใช้จอง หรือให้เจ้าของการจองเชิญคุณเข้าร่วมเดินทาง') }}</p>
-          <router-link to="/my-bookings" class="cf-btn">{{ $t('ดูการจองของฉัน') }}</router-link>
+          <router-link to="/my-bookings" data-buddy-avoid class="cf-btn">{{ $t('ดูการจองของฉัน') }}</router-link>
         </template>
         <template v-else>
           <h1 class="text-gray-900 font-black text-xl mt-2 mb-1.5">{{ $t('ไม่พบข้อมูลการจอง') }}</h1>
           <p class="text-gray-500 text-sm mb-5 leading-relaxed">{{ $t('รหัสการจองอาจไม่ถูกต้อง หรือถูกลบออกจากระบบ กรุณาตรวจสอบอีกครั้ง') }}</p>
-          <router-link to="/trips" class="cf-btn">{{ $t('กลับไปหน้าทริปทั้งหมด') }}</router-link>
+          <router-link to="/trips" data-buddy-avoid class="cf-btn">{{ $t('กลับไปหน้าทริปทั้งหมด') }}</router-link>
         </template>
       </div>
     </div>
@@ -774,6 +774,11 @@ onMounted(async () => {
 .cf-btn--pay:hover { background: #B45309; }
 .cf-btn--ghost { background: #fff; color: #1a1c1c; border: 1px solid #D5DEDE; }
 .cf-btn--ghost:hover { background: #F7FAF9; border-color: var(--color-accent); color: var(--color-accent); }
+/* ปุ่มกว้างพอดีข้อความ — ต้องเป็น class ใน scoped CSS เพราะ width: 100% ด้านบนชนะ sm:w-auto ของ Tailwind (อยู่ใน @layer) */
+.cf-btn--fit { width: auto; white-space: nowrap; }
+@media (min-width: 640px) {
+  .cf-btn--auto { width: auto; padding: 0 22px; white-space: nowrap; }
+}
 
 /* ตั๋ว */
 .cf-ticket { overflow: hidden; }

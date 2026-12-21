@@ -3,7 +3,7 @@
     <div v-if="visible" class="travel-buddy" :class="{ 'is-lifted': lifted, 'has-side-fab': route.name === 'home' }">
       <!-- บับเบิลทักทาย — ครั้งเดียวต่อแท็บ -->
       <Transition name="buddy-bubble">
-        <div v-if="showGreeting" class="buddy-greet" role="status">
+        <div v-if="showGreeting && !tucked" class="buddy-greet" role="status">
           <button type="button" class="buddy-greet-close" :aria-label="$t('ปิด')" @click="buddy.markGreeted()">
             <span class="material-symbols-rounded">close</span>
           </button>
@@ -14,19 +14,23 @@
         </div>
       </Transition>
 
-      <!-- ปุ่มลอย -->
-      <Transition name="buddy-launcher">
-        <button
-          v-if="!buddy.open"
-          type="button"
-          class="buddy-launcher"
-          :aria-label="$t('คุยกับน้องนำทาง ผู้ช่วย AI')"
-          @click="openPanel"
-        >
-          <BuddyMascot :size="50" :wave="waving" />
-          <span class="buddy-launcher-dot"></span>
-        </button>
-      </Transition>
+      <!-- ปุ่มลอย — dock อยู่กับที่เสมอ ใช้วัดว่าทับปุ่มสำคัญของหน้าไหม (ตัวปุ่มขยับ/จางได้ แต่ dock ไม่ขยับ) -->
+      <div ref="dock" class="buddy-dock" :class="{ 'is-tucked': tucked }">
+        <Transition name="buddy-launcher">
+          <button
+            v-if="!buddy.open"
+            type="button"
+            class="buddy-launcher"
+            :aria-label="$t('คุยกับน้องนำทาง ผู้ช่วย AI')"
+            :aria-hidden="tucked ? 'true' : undefined"
+            :tabindex="tucked ? -1 : undefined"
+            @click="openPanel"
+          >
+            <BuddyMascot :size="50" :wave="waving" />
+            <span class="buddy-launcher-dot"></span>
+          </button>
+        </Transition>
+      </div>
 
       <!-- หน้าต่างแชท: มุมขวาล่างบนจอใหญ่ เต็มจอบนมือถือ -->
       <Transition name="buddy-panel">
@@ -99,6 +103,35 @@ const context = computed(() => {
   };
 });
 
+/**
+ * หลบปุ่มของหน้า: ปุ่มที่ติด data-buddy-avoid (เช่น "บันทึก QR Code" หน้า confirmation)
+ * เลื่อนมาอยู่ใต้ปุ่มลอยเมื่อไหร่ ปุ่มลอยหลบออกไปก่อน แล้วกลับมาเองเมื่อเลื่อนพ้น
+ */
+const dock = ref(null);
+const tucked = ref(false);
+const AVOID_GAP = 8;
+let overlapFrame = 0;
+let mutationObserver = null;
+
+function checkOverlap() {
+  overlapFrame = 0;
+  const el = dock.value;
+  if (!el || buddy.open) { tucked.value = false; return; }
+  const r = el.getBoundingClientRect();
+  tucked.value = Array.from(document.querySelectorAll('[data-buddy-avoid]')).some((target) => {
+    const b = target.getBoundingClientRect();
+    if (!b.width || !b.height) return false;
+    return b.left < r.right + AVOID_GAP && b.right > r.left - AVOID_GAP
+      && b.top < r.bottom + AVOID_GAP && b.bottom > r.top - AVOID_GAP;
+  });
+}
+
+function scheduleOverlapCheck() {
+  if (!overlapFrame) overlapFrame = requestAnimationFrame(checkOverlap);
+}
+
+watch([() => route.fullPath, () => buddy.open, visible], () => scheduleOverlapCheck(), { flush: 'post' });
+
 const greetingReady = ref(false);
 const waving = ref(false);
 const showGreeting = computed(() => greetingReady.value && !buddy.greeted && !buddy.open);
@@ -129,6 +162,15 @@ watch(() => buddy.open && visible.value, (locked) => {
 }, { immediate: true });
 
 onMounted(() => {
+  window.addEventListener('scroll', scheduleOverlapCheck, { passive: true, capture: true });
+  window.addEventListener('resize', scheduleOverlapCheck, { passive: true });
+  // หน้าโหลดข้อมูลทีหลัง (ปุ่มโผล่หลังเรียก API) — ตรวจใหม่เมื่อ DOM เปลี่ยน
+  if (typeof MutationObserver !== 'undefined') {
+    mutationObserver = new MutationObserver(scheduleOverlapCheck);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  scheduleOverlapCheck();
+
   if (buddy.greeted) return;
   greetTimer = setTimeout(() => {
     greetingReady.value = true;
@@ -140,6 +182,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('scroll', scheduleOverlapCheck, { capture: true });
+  window.removeEventListener('resize', scheduleOverlapCheck);
+  mutationObserver?.disconnect();
+  if (overlapFrame) cancelAnimationFrame(overlapFrame);
   clearTimeout(greetTimer);
   clearTimeout(hideTimer);
   document.documentElement.classList.remove('buddy-locked');
@@ -150,15 +196,18 @@ onBeforeUnmount(() => {
 .travel-buddy { position: fixed; right: 0; bottom: 0; z-index: 240; pointer-events: none; }
 .travel-buddy > * { pointer-events: auto; }
 
+.buddy-dock { position: fixed; right: 20px; bottom: 20px; width: 62px; height: 62px; pointer-events: none !important; }
 .buddy-launcher {
-  position: fixed; right: 20px; bottom: 20px;
-  width: 62px; height: 62px; border-radius: 50%;
+  position: relative; pointer-events: auto;
+  width: 100%; height: 100%; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E6F6EC 60%, #C9EBD7 100%);
   border: 2px solid #fff;
   box-shadow: 0 10px 30px rgba(4, 120, 87, 0.28), 0 2px 6px rgba(13, 43, 30, 0.12);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.2s ease;
 }
+/* ทับปุ่มของหน้าอยู่ — หลบไปทางขวา */
+.buddy-dock.is-tucked .buddy-launcher { opacity: 0; transform: translateX(28px) scale(0.6); pointer-events: none; }
 .buddy-launcher:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 36px rgba(4, 120, 87, 0.36), 0 2px 6px rgba(13, 43, 30, 0.12); }
 .buddy-launcher-dot {
   position: absolute; right: 3px; top: 4px; width: 11px; height: 11px; border-radius: 50%;
@@ -190,12 +239,12 @@ onBeforeUnmount(() => {
 
 /* หน้าทริปบนมือถือ/แท็บเล็ต: แถบจองสูงราว 72px ชิดขอบล่าง */
 @media (max-width: 1023px) {
-  .is-lifted .buddy-launcher { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .is-lifted .buddy-dock { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .is-lifted .buddy-greet { bottom: calc(102px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 639px) {
-  .buddy-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 54px; height: 54px; }
+  .buddy-dock { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 54px; height: 54px; }
   .buddy-launcher .buddy-mascot { width: 44px; height: 44px; }
   .buddy-greet { right: 78px; bottom: calc(22px + env(safe-area-inset-bottom)); max-width: calc(100vw - 94px); }
   .has-side-fab .buddy-greet { bottom: calc(74px + env(safe-area-inset-bottom)); }
