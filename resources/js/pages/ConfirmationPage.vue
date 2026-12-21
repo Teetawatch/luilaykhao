@@ -726,11 +726,8 @@ onMounted(async () => {
 .cf-card__sub { font-size: 12.5px; color: #6B7878; margin-top: 2px; }
 
 /* สถานะด้านบน */
-.cf-hero { border-radius: 20px; padding: 18px; border: 1px solid #E8EEEF; background: #fff; }
-.cf-hero--ok { background: linear-gradient(180deg, #ECF7F1 0%, #fff 70%); border-color: #CDE7D8; }
-.cf-hero--wait { background: linear-gradient(180deg, #FFF8E8 0%, #fff 70%); border-color: #F6E2B8; }
-.cf-hero--bad { background: linear-gradient(180deg, #FEF2F2 0%, #fff 70%); border-color: #FBD5D5; }
-.cf-hero--info { background: linear-gradient(180deg, #EFF6FF 0%, #fff 70%); border-color: #D6E6FB; }
+/* วางบนพื้นหลังหน้าเลย ไม่มีการ์ดรอง (เจ้าของสั่ง 2026-12-21) — สีตามสถานะอยู่ที่ป้ายสถานะ */
+.cf-hero { padding: 4px 0 6px; }
 .cf-hero__icon { font-size: 56px; color: #9CA3AF; }
 .cf-hero__title { font-size: 22px; font-weight: 900; color: #1a1c1c; line-height: 1.25; margin-top: 6px; letter-spacing: -0.01em; }
 .cf-hero__text { font-size: 13.5px; color: #505E5E; line-height: 1.6; margin-top: 4px; }
@@ -740,7 +737,7 @@ onMounted(async () => {
   display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
 }
 @media (min-width: 640px) {
-  .cf-hero { padding: 24px 28px; }
+  .cf-hero { padding: 8px 0 10px; }
   .cf-hero__title { font-size: 28px; }
   .cf-hero__text { font-size: 15px; }
   .cf-hero__cta { flex-direction: row; justify-content: center; gap: 16px; }
