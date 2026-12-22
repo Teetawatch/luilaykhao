@@ -215,6 +215,8 @@ class HomeWidgetTest extends TestCase
         $this->assertSame('1,000 บาท', $payment['amount_label']);
         $this->assertSame(6, $payment['days_left']);
         $this->assertFalse($payment['overdue']);
+        // ปุ่ม "จ่าย" บนวิดเจ็ตเปิดหน้าชำระของงวดนี้ตรง ๆ
+        $this->assertSame(2, $payment['installment_no']);
     }
 
     public function test_it_reports_the_deposit_balance_and_flags_overdue(): void
@@ -232,6 +234,7 @@ class HomeWidgetTest extends TestCase
         $this->assertSame('2,000 บาท', $payment['amount_label']);
         $this->assertTrue($payment['overdue']);
         $this->assertSame('เกินกำหนด 3 วัน', $payment['due_label']);
+        $this->assertNull($payment['installment_no']);
     }
 
     public function test_an_attached_slip_is_never_shown_as_overdue(): void

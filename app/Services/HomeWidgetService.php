@@ -211,6 +211,8 @@ class HomeWidgetService
             'days_left' => $daysLeft,
             'overdue' => ! $slipPending && $daysLeft !== null && $daysLeft < 0,
             'slip_pending' => $slipPending,
+            // งวดที่ต้องจ่าย — ปุ่ม "จ่าย" บนวิดเจ็ตเปิดหน้าชำระของงวดนี้ตรง ๆ (null = ไม่ใช่แบบผ่อน)
+            'installment_no' => $next ? (int) $next->installment_no : null,
         ];
     }
 
