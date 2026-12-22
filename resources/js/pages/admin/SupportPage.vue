@@ -285,6 +285,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useChatAutoTranslate } from '../../lib/chatAutoTranslate';
+import { useEchoReady } from '../../lib/echo';
+import { apiErrorMessage } from '../../lib/apiError';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
 const conversations = ref([]);
 const loadingList = ref(false);
@@ -513,7 +517,7 @@ async function send() {
     scrollToBottom();
     bumpConversation(res.data.data);
   } catch (e) {
-    alert(e.response?.data?.message || 'ส่งข้อความไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ส่งข้อความไม่สำเร็จ'));
   } finally {
     sending.value = false;
   }
@@ -531,7 +535,7 @@ async function toggleStatus() {
     const conv = conversations.value.find((c) => c.id === activeId.value);
     if (conv) conv.status = res.data.data.status;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปเดตสถานะไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปเดตสถานะไม่สำเร็จ'));
   } finally {
     updatingStatus.value = false;
   }
@@ -547,7 +551,7 @@ function bumpConversation(msg) {
 }
 
 function subscribe(conversationId) {
-  if (!window.Echo) return;
+  if (!window.Echo) return whenEcho(() => activeId.value === conversationId && subscribe(conversationId));
   currentChannel = window.Echo.private(`support.conversation.${conversationId}`)
     .listen('.support.message', (data) => {
       if (data.sender_role === 'admin') return; // our own reply, already appended
@@ -571,7 +575,7 @@ function leaveChannel() {
 
 // รับสัญญาณห้องใหม่/ข้อความใหม่จากทุกห้อง เพื่ออัปเดตลิสต์ด้านซ้ายแบบเรียลไทม์
 function subscribeInbox() {
-  if (!window.Echo) return;
+  if (!window.Echo) return whenEcho(subscribeInbox);
   window.Echo.private('support.admins').listen('.support.inbox', () => {
     scheduleListRefresh();
   });

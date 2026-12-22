@@ -111,6 +111,9 @@ import { onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime, thaiShortYY as formatDate } from '../../lib/thaiDate';
 
 // Creator Partner: ค่าคลิกคุณภาพ (หลังบ้าน) — ดู App\Http\Controllers\Api\V1\AdminPartnerRewardController
 // เซิร์ฟเวอร์คำนวณ/ตัดสินทั้งหมด หน้านี้แค่แสดงและสั่งงาน
@@ -137,20 +140,6 @@ const filters = [
 const kindLabel = { click: 'คลิกคุณภาพ', favorite: 'กดถูกใจ', booking_start: 'เริ่มจอง' };
 const statusLabel = { pending: 'รอครบกำหนด', held: 'พักไว้ตรวจ', approved: 'เข้ายอดรอโอน', rejected: 'ไม่อนุมัติ' };
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-function formatDate(d) {
-  if (!d) return '';
-  const date = new Date(String(d).length === 10 ? `${d}T00:00:00` : d);
-  return Number.isNaN(date.getTime()) ? d : date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
-
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  return Number.isNaN(date.getTime()) ? d : date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
 async function loadOverview() {
   loading.value = true;
   try {
@@ -159,7 +148,7 @@ async function loadOverview() {
     form.value = { ...res.data.data.settings, pilot_ends_on: res.data.data.settings.pilot_ends_on || '' };
     emit('held', res.data.data.held?.count || 0);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -174,7 +163,7 @@ async function loadEvents(p = 1) {
     const meta = res.data.meta || res.data.pagination || {};
     hasMore.value = (meta.current_page || p) < (meta.last_page || 1);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -193,7 +182,7 @@ async function saveSettings() {
     toast.success(res.data.message || 'บันทึกแล้ว');
     await loadOverview();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -207,7 +196,7 @@ async function clear(e) {
     toast.success('ปล่อยรายการแล้ว');
     await Promise.all([loadOverview(), loadEvents(1)]);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ทำรายการไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -231,7 +220,7 @@ async function reject(e) {
     toast.success('ไม่อนุมัติแล้ว คืนงบเรียบร้อย');
     await Promise.all([loadOverview(), loadEvents(1)]);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ทำรายการไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

@@ -353,6 +353,10 @@ Route::prefix('v1')->group(function () {
     // แทนที่จะพิมพ์เงื่อนไขซ้ำไว้ในตัวเอง
     Route::get('legal/policy', [LegalController::class, 'policy']);
 
+    // บัญชีรับเงินของบริษัท (พร้อมเพย์ + บัญชีธนาคาร) ที่หน้าจ่ายเงินโชว์/ใช้สร้าง QR
+    // — เดิมเลขฝังอยู่ในโค้ดเว็บ เปลี่ยนบัญชีต้อง build ใหม่ ต้องอยู่ก่อน payments/{booking_ref}
+    Route::get('payments/receiving-account', [PaymentController::class, 'receivingAccount'])->middleware('throttle:api');
+
     // Schedules (public)
     Route::get('schedules/{id}', [ScheduleController::class, 'show']);
     // เส้นทางเดินรถของรอบ (จุดรับ → ปลายทาง) — public เพราะโชว์ตั้งแต่หน้าทริปก่อนจอง

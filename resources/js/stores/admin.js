@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 export const useAdminStore = defineStore('admin', {
   state: () => ({
@@ -27,7 +28,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/dashboard');
         this.dashboard = res.data.data;
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -40,7 +41,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/trips', { params });
         this.trips = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -68,7 +69,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/schedules', { params });
         this.schedules = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -116,7 +117,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/bookings', { params });
         this.bookings = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -188,7 +189,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/vehicles', { params });
         this.vehicles = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -264,7 +265,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/users', { params });
         this.users = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -307,7 +308,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/calendar/schedules', { params });
         this.calendarEvents = res.data.data;
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -320,7 +321,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/customers', { params });
         this.customers = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -338,7 +339,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/maintenances', { params });
         this.maintenances = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -393,7 +394,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/contacts', { params });
         this.contacts = { data: res.data };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }
@@ -540,7 +541,7 @@ export const useAdminStore = defineStore('admin', {
         const res = await api.get('/admin/articles', { params });
         this.articles = { data: res.data.data, meta: res.data.meta };
       } catch (e) {
-        this.error = e.response?.data?.message || 'เกิดข้อผิดพลาด';
+        this.error = apiErrorMessage(e, 'เกิดข้อผิดพลาด');
       } finally {
         this.loading = false;
       }

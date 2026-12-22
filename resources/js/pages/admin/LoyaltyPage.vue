@@ -206,6 +206,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const rewards = ref([]);
 const loyaltyStats = ref(null);
@@ -305,7 +306,7 @@ async function saveReward() {
     showModal.value = false;
     await loadData();
   } catch (e) {
-    alert(e?.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -326,7 +327,7 @@ async function uploadImage(event) {
     const res = await api.post('/admin/upload-image', data);
     form.image = res.data.data.url;
   } catch (e) {
-    alert(e?.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     uploading.value = false;
     event.target.value = '';

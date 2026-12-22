@@ -124,6 +124,8 @@ import { computed, onMounted, ref } from 'vue';
 import { DATE_LOCALE } from '@/i18n';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const props = defineProps({
   // summary + activity_rewards + withdrawal จาก GET /partner
@@ -141,8 +143,6 @@ const activityLast = ref(1);
 const activityLoading = ref(false);
 
 const rewards = computed(() => props.partner.activity_rewards || null);
-
-const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
 
 function shortDate(d) {
   if (!d) return '';
@@ -194,7 +194,7 @@ async function load() {
     const res = await api.get('/partner/earnings', { params: { days: days.value } });
     earnings.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายได้ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายได้ไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }

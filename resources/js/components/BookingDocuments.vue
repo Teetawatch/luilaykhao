@@ -79,6 +79,7 @@ import api from '../lib/axios';
 import DocumentGuideButton from './DocumentGuideButton.vue';
 import DocumentFilePicker from './DocumentFilePicker.vue';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   bookingRef: { type: String, required: true },
@@ -119,7 +120,7 @@ async function uploadFile(passengerId, requirementKey, file) {
     emit('updated', local.value);
     toast.success($t('แนบเอกสารแล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('แนบเอกสารไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('แนบเอกสารไม่สำเร็จ')));
   } finally {
     uploadingSlot.value = '';
   }
@@ -136,7 +137,7 @@ async function removeFile(file) {
     emit('updated', local.value);
     toast.success($t('ลบเอกสารแล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('ลบเอกสารไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ลบเอกสารไม่สำเร็จ')));
   } finally {
     deletingId.value = null;
   }

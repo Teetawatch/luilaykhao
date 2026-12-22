@@ -89,9 +89,10 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { ref, onMounted } from 'vue';
 import api from '../lib/axios';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   bookingRef: { type: String, required: true },
@@ -101,10 +102,6 @@ const split = ref(null);
 const loading = ref(true);
 const busy = ref(false);
 const copiedId = ref(null);
-
-function money(v) {
-  return Number(v || 0).toLocaleString(DATE_LOCALE, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
 
 async function load() {
   try {
@@ -123,7 +120,7 @@ async function setup() {
     const res = await api.post(`/bookings/${props.bookingRef}/split`);
     split.value = res.data.data;
   } catch (e) {
-    alert(e?.response?.data?.message || $t('เริ่มแบ่งจ่ายไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('เริ่มแบ่งจ่ายไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -135,7 +132,7 @@ async function remind(s) {
     await api.post(`/bookings/${props.bookingRef}/split/shares/${s.id}/remind`);
     alert($t('ส่งเตือน {name} แล้ว', { name: s.name }));
   } catch (e) {
-    alert(e?.response?.data?.message || $t('ส่งเตือนไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('ส่งเตือนไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -148,7 +145,7 @@ async function cancel() {
     await api.delete(`/bookings/${props.bookingRef}/split`);
     await load();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('ยกเลิกไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('ยกเลิกไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }

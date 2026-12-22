@@ -5,7 +5,7 @@
     <div v-if="loading" class="grow flex items-center justify-center">
       <div class="flex flex-col items-center gap-4">
         <div class="w-12 h-12 rounded-full border-4 border-accent/15 border-t-accent animate-spin"></div>
-        <p class="text-sm font-bold text-gray-400">{{ $t('กำลังเตรียมข้อมูลการจอง...') }}</p>
+        <p class="text-sm font-bold text-gray-500">{{ $t('กำลังเตรียมข้อมูลการจอง...') }}</p>
       </div>
     </div>
 
@@ -224,7 +224,7 @@
                       <p v-else class="cf-facts__value">{{ $t('หลายจุด (ดูรายชื่อด้านบน)') }}</p>
                       <!-- นั่ง BTS/MRT มา — ลงสถานีไหน ทางออกไหน -->
                       <div v-if="!hasVariedPassengerPickups && pickupTransit.length" class="mt-2">
-                        <p class="text-[11px] font-bold text-gray-400 mb-1">{{ $t('นั่งรถไฟฟ้ามา') }}</p>
+                        <p class="text-[11px] font-bold text-gray-500 mb-1">{{ $t('นั่งรถไฟฟ้ามา') }}</p>
                         <TransitStops :stops="pickupTransit" />
                       </div>
                       <template v-if="isCustomPickup">
@@ -409,6 +409,7 @@ import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
 import GiftShareCard from '../components/GiftShareCard.vue';
+import { thaiLong as formatDate } from '../lib/thaiDate';
 
 const route = useRoute();
 const toast = useToast();
@@ -629,11 +630,6 @@ function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   return phone;
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 function formatDateTime(d) {

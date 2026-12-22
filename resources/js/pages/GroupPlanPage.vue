@@ -225,6 +225,7 @@
     <!-- ฟอร์มข้อมูลผู้เดินทางตอนเลือกที่นั่ง -->
     <div
       v-if="claimSeat"
+      v-dialog="() => (claimSeat = null)"
       class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
       @click.self="claimSeat = null"
     >
@@ -283,6 +284,7 @@ import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
 import { useSwal } from '../lib/swal';
 import { thaiShort } from '../lib/thaiDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 const router = useRouter();
@@ -409,7 +411,7 @@ async function loadPlan() {
     if (err.response?.status === 404) {
       notFound.value = true;
     } else {
-      toast.error(err.response?.data?.message || $t('โหลดกลุ่มไม่สำเร็จ'));
+      toast.error(apiErrorMessage(err, $t('โหลดกลุ่มไม่สำเร็จ')));
     }
   } finally {
     loading.value = false;
@@ -439,7 +441,7 @@ async function joinPlan() {
     toast.success(res.data?.message || $t('เข้าร่วมกลุ่มแล้ว'));
     await loadSeats();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('เข้าร่วมกลุ่มไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('เข้าร่วมกลุ่มไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -470,7 +472,7 @@ async function submitClaim() {
     toast.success(res.data?.message || $t('เลือกที่นั่งแล้ว'));
     await loadSeats();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('เลือกที่นั่งไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('เลือกที่นั่งไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -484,7 +486,7 @@ async function releaseSeat() {
     toast.success($t('ปล่อยที่นั่งแล้ว'));
     await loadSeats();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ปล่อยที่นั่งไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ปล่อยที่นั่งไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -504,7 +506,7 @@ async function leavePlan() {
     toast.success($t('ออกจากกลุ่มแล้ว'));
     router.push('/group-plans');
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ออกจากกลุ่มไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ออกจากกลุ่มไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -525,7 +527,7 @@ async function cancelPlan() {
     toast.success($t('ยกเลิกกลุ่มแล้ว'));
     router.push('/group-plans');
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ยกเลิกกลุ่มไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ยกเลิกกลุ่มไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -553,7 +555,7 @@ async function checkout() {
       await loadPlan();
     }
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('จองรวมไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('จองรวมไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }

@@ -157,6 +157,8 @@ import { useToast } from '../../lib/toast';
 import { trackEvent } from '../../lib/analytics';
 import BuddyMascot from './BuddyMascot.vue';
 import BuddyTypewriter from './BuddyTypewriter.vue';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const props = defineProps({
   // { page, trip_slug, booking_ref } ของหน้าที่เปิดอยู่
@@ -186,8 +188,6 @@ const FALLBACK_SUGGESTIONS = [
 const suggestions = computed(() => buddy.hello?.suggestions?.length
   ? buddy.hello.suggestions
   : FALLBACK_SUGGESTIONS.map((text) => $t(text)));
-
-const money = (value) => Number(value || 0).toLocaleString(DATE_LOCALE);
 
 function stickToBottom() {
   const el = scroller.value;
@@ -247,7 +247,7 @@ async function handoff() {
     trackEvent('buddy_handoff', { page: props.context.page });
     go('/support');
   } catch (error) {
-    toast.error(error?.response?.data?.message || $t('ส่งเรื่องไม่สำเร็จ ลองใหม่อีกครั้งนะ'));
+    toast.error(apiErrorMessage(error, $t('ส่งเรื่องไม่สำเร็จ ลองใหม่อีกครั้งนะ')));
   }
 }
 

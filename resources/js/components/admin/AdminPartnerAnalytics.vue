@@ -147,6 +147,9 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useAuthStore } from '../../stores/auth';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShortYY as formatDate } from '../../lib/thaiDate';
 
 // ภาพรวมพาร์ทเนอร์ + ส่งออก (Creator Partner เฟส 3) — ดู App\Services\PartnerAnalyticsService
 
@@ -179,21 +182,13 @@ const platformLabel = {
   telegram: 'Telegram', whatsapp: 'WhatsApp', discord: 'Discord', google: 'Google', direct: 'เปิดตรง', other: 'อื่น ๆ',
 };
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-function formatDate(d) {
-  if (!d) return '';
-  const date = new Date(`${d}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? d : date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
-
 async function load() {
   loading.value = true;
   try {
     const res = await api.get('/admin/partner-analytics', { params: { days: days.value } });
     data.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }

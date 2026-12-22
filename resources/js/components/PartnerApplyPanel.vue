@@ -146,6 +146,8 @@ import { useToast } from '../lib/toast';
 import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import PartnerDocumentPicker from './partner/PartnerDocumentPicker.vue';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 // สมัครพาร์ทเนอร์ช่วยขายเอง — GET partner-program (อ่านได้โดยไม่ล็อกอิน) / POST me/partner-application
 // ดู App\Services\PartnerApplicationService · หน้าพาร์ทเนอร์เป็นภาษาไทยอย่างเดียวโดยตั้งใจ
@@ -166,10 +168,6 @@ const app = computed(() => state.value?.application || null);
 // แก้ใบที่ทีมงานขอข้อมูลเพิ่ม — รูป/บัญชีเดิมยังอยู่ ไม่ต้องส่งซ้ำ
 const editingNeedsInfo = computed(() => app.value?.status === 'needs_info');
 const keepsAccount = computed(() => editingNeedsInfo.value && !!app.value?.payout_account);
-
-function money(n) {
-  return Number(n || 0).toLocaleString('th-TH');
-}
 
 const statusLabel = computed(() => ({
   pending: 'รอพิจารณา',
@@ -241,7 +239,7 @@ async function load() {
     if (state.value.signed_in && !app.value && state.value.can_apply) startEdit();
     if (app.value?.status === 'approved') emit('approved');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -290,7 +288,7 @@ async function submit() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     const errors = e.response?.data?.errors;
-    toast.error((errors && Object.values(errors)[0]?.[0]) || e.response?.data?.message || 'ส่งใบสมัครไม่สำเร็จ');
+    toast.error((errors && Object.values(errors)[0]?.[0]) || apiErrorMessage(e, 'ส่งใบสมัครไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -303,7 +301,7 @@ async function withdraw() {
     await api.post('/me/partner-application/withdraw');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ถอนไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ถอนไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

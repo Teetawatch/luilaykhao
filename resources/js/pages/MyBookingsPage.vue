@@ -64,6 +64,13 @@
         <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูลการจอง...') }}</p>
       </div>
 
+      <!-- โหลดไม่สำเร็จ — เดิมขึ้น "ยังไม่มีการจอง" + ปุ่มจองทริป ทั้งที่ลูกค้ามีการจองอยู่ -->
+      <LoadErrorState
+        v-else-if="loadFailed && entries.length === 0"
+        :message="loadFailed"
+        :on-retry="() => load(feedMeta?.current_page || 1)"
+      />
+
       <!-- Empty State -->
       <div v-else-if="entries.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
         <div class="relative z-10 flex flex-col items-center px-4">
@@ -402,7 +409,7 @@
       </div>
 
       <!-- Staff Review Modal -->
-      <div v-if="showStaffReviewModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="showStaffReviewModal = false">
+      <div v-if="showStaffReviewModal" v-dialog="() => (showStaffReviewModal = false)" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="showStaffReviewModal = false">
         <div class="bg-white w-full max-w-lg rounded-2xl border border-[#E8EEEF] overflow-hidden">
           <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-center justify-between">
             <div>
@@ -473,7 +480,7 @@
 
     <!-- SOS Modal -->
     <Teleport to="body">
-      <div v-if="showSosModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 px-4 pb-4 sm:pb-0" @click.self="showSosModal = false">
+      <div v-if="showSosModal" v-dialog="() => (showSosModal = false)" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 px-4 pb-4 sm:pb-0" @click.self="showSosModal = false">
         <div class="bg-white w-full max-w-md rounded-[24px] overflow-hidden">
           <!-- Header -->
           <div class="bg-red-600 px-5 py-4 flex items-center gap-3">
@@ -592,6 +599,9 @@ import PermitSignModal from '../components/PermitSignModal.vue';
 import StayBookingRow from '../components/StayBookingRow.vue';
 import VanHireRow from '../components/VanHireRow.vue';
 import { useRoute, useRouter } from 'vue-router';
+import { apiErrorMessage } from '../lib/apiError';
+import LoadErrorState from '../components/LoadErrorState.vue';
+import { thaiLong as formatDate } from '../lib/thaiDate';
 
 const swal = useSwal();
 const toast = useToast();
@@ -768,6 +778,8 @@ const pageNumbers = computed(() => {
 });
 
 let loadSeq = 0;
+/** ข้อความ error ของการโหลดครั้งล่าสุด ('' = โหลดได้) */
+const loadFailed = ref('');
 
 async function load(page = 1) {
   // สลับแท็บเร็ว ๆ — คำตอบของแท็บก่อนหน้าที่มาช้าต้องไม่ทับรายการของแท็บปัจจุบัน
@@ -780,8 +792,13 @@ async function load(page = 1) {
     if (seq !== loadSeq) return;
     entries.value = res.data.data || [];
     feedMeta.value = res.data.meta ?? null;
+    loadFailed.value = '';
   } catch (e) {
-    if (seq === loadSeq) toast.error(e?.response?.data?.message || $t('โหลดการจองไม่สำเร็จ'));
+    if (seq !== loadSeq) return;
+    const message = apiErrorMessage(e, $t('โหลดการจองไม่สำเร็จ'));
+    // สลับแท็บแล้วโหลดพัง = รายการที่ค้างเป็นของแท็บก่อน ห้ามโชว์ปนกัน
+    entries.value = [];
+    loadFailed.value = message;
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -837,11 +854,6 @@ function statusDotClass(s) {
     completed: 'bg-[#2563EB]',
   };
   return map[s] || 'bg-[#A0B0B0]';
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 function formatShortDate(d) {
@@ -906,7 +918,7 @@ async function submitStaffReview() {
     await load(currentPage.value);
     toast.success($t('บันทึกรีวิวสตาฟเรียบร้อยแล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('ส่งรีวิวสตาฟไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ส่งรีวิวสตาฟไม่สำเร็จ')));
   } finally {
     reviewSubmitting.value = false;
   }
@@ -963,7 +975,7 @@ async function openShareTracking(b) {
     await navigator.clipboard.writeText(url);
     toast.success($t('คัดลอกลิงก์แล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('ขอลิงก์ติดตามไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ขอลิงก์ติดตามไม่สำเร็จ')));
   }
 }
 
@@ -1039,7 +1051,7 @@ async function submitSos() {
     // SOS ต้องยืนยันแบบที่ผู้ใช้ต้องกดรับรู้ ไม่ใช่ toast ที่หายไปเอง
     await swal.success($t('ส่งสัญญาณ SOS แล้ว'), $t('สตาฟและผู้ร่วมทริปได้รับการแจ้งเตือนแล้ว'));
   } catch (e) {
-    swal.error($t('ส่ง SOS ไม่สำเร็จ'), e?.response?.data?.message || $t('กรุณาลองใหม่อีกครั้ง'));
+    swal.error($t('ส่ง SOS ไม่สำเร็จ'), apiErrorMessage(e, $t('กรุณาลองใหม่อีกครั้ง')));
   } finally {
     sosSubmitting.value = false;
   }
@@ -1061,7 +1073,7 @@ async function handleCancel(b) {
     await load(currentPage.value);
     toast.success($t('ยกเลิกการจองแล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('ยกเลิกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ยกเลิกไม่สำเร็จ')));
   }
 }
 

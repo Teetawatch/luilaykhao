@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Jobs\GenerateTripCardImageJob;
+use App\Jobs\GenerateTripHeroImagesJob;
 use App\Models\Trip;
 use App\Services\BroadcastNotificationService;
 
@@ -18,6 +19,7 @@ class TripObserver
     public function created(Trip $trip): void
     {
         $this->queueCardImage($trip);
+        $this->queueHeroImages($trip);
 
         // A trip created already-live → announce it.
         if ($trip->status === 'active' && self::$quietDepth === 0) {
@@ -29,6 +31,9 @@ class TripObserver
     {
         if ($trip->wasChanged(['thumbnail_image', 'cover_image'])) {
             $this->queueCardImage($trip);
+        }
+        if ($trip->wasChanged('cover_image')) {
+            $this->queueHeroImages($trip);
         }
 
         // Fire only when a draft/hidden trip is published. The dedupe ledger
@@ -60,6 +65,14 @@ class TripObserver
     {
         if ($trip->cardImageSource() && $trip->cardImageUrl() === null) {
             GenerateTripCardImageJob::dispatch($trip->id)->afterCommit();
+        }
+    }
+
+    /** ย่อรูปปกหลายขนาดสำหรับ hero/สไลด์ เมื่อรูปปกเปลี่ยน */
+    private function queueHeroImages(Trip $trip): void
+    {
+        if ($trip->cover_image && $trip->heroImageSet() === []) {
+            GenerateTripHeroImagesJob::dispatch($trip->id)->afterCommit();
         }
     }
 }

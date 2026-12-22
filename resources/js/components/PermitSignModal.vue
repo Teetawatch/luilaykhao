@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
+    <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-2xl rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[94vh]">
         <!-- Header -->
         <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
@@ -173,6 +173,7 @@ import { $t } from '@/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * เซ็นแบบฟอร์มอุทยาน — สิทธิ์ว่าใครเซ็นให้ใครได้ และกำหนดเซ็น มาจาก
@@ -214,7 +215,7 @@ async function loadSummary() {
     summary.value = res.data.data;
     if (!summary.value) loadError.value = $t('ทริปนี้ไม่ต้องเซ็นแบบฟอร์ม');
   } catch (e) {
-    loadError.value = e.response?.data?.message || $t('โหลดข้อมูลไม่สำเร็จ');
+    loadError.value = apiErrorMessage(e, $t('โหลดข้อมูลไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -232,7 +233,7 @@ async function openPassenger(p) {
     signError.value = '';
     resigning.value = false;
   } catch (e) {
-    loadError.value = e.response?.data?.message || $t('เปิดแบบฟอร์มไม่สำเร็จ');
+    loadError.value = apiErrorMessage(e, $t('เปิดแบบฟอร์มไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -440,7 +441,7 @@ async function submit() {
     current.value = null;
     emit('changed');
   } catch (e) {
-    signError.value = e.response?.data?.message || $t('บันทึกลายเซ็นไม่สำเร็จ ลองใหม่อีกครั้ง');
+    signError.value = apiErrorMessage(e, $t('บันทึกลายเซ็นไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     signing.value = false;
   }

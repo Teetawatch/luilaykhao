@@ -200,6 +200,8 @@ class TripResource extends JsonResource
             'thumbnail_image' => $this->thumbnail_image,
             // รูปการ์ดที่ย่อเหลือ 1200px — null = ยังไม่มี ให้ใช้ thumbnail_image/cover_image
             'card_image' => $this->resource->cardImageUrl(),
+            // รูปปกย่อหลายขนาดสำหรับ srcset ของ hero/สไลด์ [{w, url}] — ว่าง = ใช้ cover_image
+            'hero_images' => $this->resource->heroImageSet(),
             'gallery' => $this->gallery ?? [],
             'videos' => $this->videos ?? [],
             'photos' => TripPhotoResource::collection($this->whenLoaded('photos')),

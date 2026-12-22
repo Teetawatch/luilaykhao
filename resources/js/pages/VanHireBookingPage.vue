@@ -159,6 +159,8 @@ import BeamPayPanel from '../components/BeamPayPanel.vue';
 import VanHirePhotos from '../components/VanHirePhotos.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
 import { vanHireStatusClass as statusClass, vanHireStatusLabel as statusLabel } from '../lib/vanHire';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /** ใบเหมารถตู้หนึ่งใบ — สถานะ จ่ายเงิน (QR+สลิป หรือ Beam) รถ/คนขับ ยกเลิก */
 const route = useRoute();
@@ -210,10 +212,6 @@ const dateRange = computed(() => {
   return h.value.days > 1 ? `${fmt(h.value.start_date)} – ${fmt(h.value.end_date)}` : fmt(h.value.start_date);
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
-}
-
 async function load() {
   loading.value = !h.value;
   try {
@@ -246,7 +244,7 @@ async function uploadSlip() {
     slipPreview.value = '';
     await load();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งสลิปไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งสลิปไม่สำเร็จ')));
   } finally {
     uploading.value = false;
   }
@@ -269,7 +267,7 @@ async function cancel() {
     toast.success(res.data.message);
     await load();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ยกเลิกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ยกเลิกไม่สำเร็จ')));
   } finally {
     cancelling.value = false;
   }

@@ -142,6 +142,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { baht as money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const toast = useToast();
 const loading = ref(true);
@@ -150,8 +152,6 @@ const error = ref('');
 const data = ref(null);
 const editingAccount = ref(false);
 const account = reactive({ bank: '', number: '', name: '', promptpay: '', address: '' });
-
-const money = (n) => `฿${Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
 
 function formatDate(iso) {
   if (!iso) return '-';
@@ -175,7 +175,7 @@ async function load() {
     data.value = res.data.data;
     error.value = '';
   } catch (e) {
-    error.value = e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -195,7 +195,7 @@ async function saveAccount() {
     editingAccount.value = false;
     toast.success(res.data.message || 'บันทึกแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -210,7 +210,7 @@ async function openCertificate(p) {
     else window.location.href = res.data.data.url;
   } catch (e) {
     tab?.close();
-    toast.error(e.response?.data?.message || 'เปิดหนังสือรับรองไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'เปิดหนังสือรับรองไม่สำเร็จ'));
   }
 }
 

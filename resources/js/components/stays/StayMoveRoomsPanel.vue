@@ -32,6 +32,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { apiErrorMessage } from '../../lib/apiError';
 
 /**
  * ย้ายแขกไปห้องอื่นของแบบเดียวกันบนผัง — ใช้ทั้งหลังบ้านและหน้าเจ้าของที่พัก
@@ -59,7 +60,7 @@ onMounted(async () => {
     options.value = await props.load();
     chosen.value = options.value.filter(r => r.current).map(r => r.id);
   } catch (err) {
-    error.value = err.response?.data?.message || 'โหลดห้องไม่สำเร็จ';
+    error.value = apiErrorMessage(err, 'โหลดห้องไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -82,7 +83,7 @@ async function submit() {
     const result = await props.move(chosen.value);
     emit('moved', result);
   } catch (err) {
-    error.value = err.response?.data?.message || 'ย้ายห้องไม่สำเร็จ';
+    error.value = apiErrorMessage(err, 'ย้ายห้องไม่สำเร็จ');
   } finally {
     busy.value = false;
   }

@@ -111,6 +111,7 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import './admin-shared.css';
+import { thaiShort as formatDate } from '../../lib/thaiDate';
 
 const toast = useToast();
 
@@ -124,11 +125,6 @@ const staffFilter = ref(null);
 const filteredStaffName = computed(
   () => leaderboard.value.find((s) => s.staff_user_id === staffFilter.value)?.staff_name || '',
 );
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 async function load() {
   loading.value = true;

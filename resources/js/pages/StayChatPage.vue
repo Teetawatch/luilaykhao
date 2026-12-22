@@ -62,6 +62,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 const toast = useToast();
@@ -117,7 +118,7 @@ async function send() {
     draft.value = '';
     scrollDown();
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งข้อความไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งข้อความไม่สำเร็จ')));
   } finally {
     sending.value = false;
   }

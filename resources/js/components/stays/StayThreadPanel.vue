@@ -62,6 +62,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const props = defineProps({
   // เช่น /host/stays/{token} หรือ /admin
@@ -157,7 +158,7 @@ async function send() {
     loadList();
     emit('changed');
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ส่งไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ส่งไม่สำเร็จ'));
   } finally {
     sending.value = false;
   }

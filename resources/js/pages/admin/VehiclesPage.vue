@@ -891,6 +891,7 @@ import SeatMapEditor from '../../components/SeatMapEditor.vue';
 import MediaLibrary from '../../components/MediaLibrary.vue';
 import api from '../../lib/axios';
 import { colorHex, vehicleTypeIcon, vehicleTypeLabel, VEHICLE_TYPES } from '../../lib/vehicleDisplay';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 const filters = reactive({ type: '' });
@@ -972,7 +973,7 @@ const uploadPickupImage = async (event) => {
     });
     pickupForm.image_url = res.data.data.url;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     pickupImageUploading.value = false;
     event.target.value = '';
@@ -1176,7 +1177,7 @@ const doBulkDelete = async () => {
     alert(message);
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }
@@ -1378,7 +1379,7 @@ const submitForm = async () => {
     if (!editing.value && statusFilter.value === 'active') setStatusFilter('never_used');
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }
@@ -1398,7 +1399,7 @@ const clearDriverPin = async () => {
     form.driver_pin = '';
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'ลบรหัสไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ลบรหัสไม่สำเร็จ'));
   } finally {
     pinBusy.value = false;
   }
@@ -1421,7 +1422,7 @@ const openLoginQr = async () => {
     qrImage.value = await QRCode.toDataURL(data.code, { width: 320, margin: 1 });
     showLoginQr.value = true;
   } catch (e) {
-    alert(e.response?.data?.message || 'สร้าง QR ไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'สร้าง QR ไม่สำเร็จ'));
   } finally {
     qrBusy.value = false;
   }
@@ -1494,7 +1495,7 @@ const doDelete = async () => {
     showDeleteConfirm.value = false;
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }
@@ -1554,7 +1555,7 @@ const submitPickupForm = async () => {
     pickupPoints.value = res.data;
     resetPickupForm();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     pickupSubmitting.value = false;
   }
@@ -1570,7 +1571,7 @@ const doDeletePickup = async () => {
     pickupPoints.value = res.data;
     showDeletePickupConfirm.value = false;
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     pickupSubmitting.value = false;
   }
@@ -1601,7 +1602,7 @@ const saveLayout = async () => {
     fetchData();
     alert('บันทึกผังที่นั่งสำเร็จ');
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึกผังที่นั่ง');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการบันทึกผังที่นั่ง'));
   } finally {
     submittingLayout.value = false;
   }

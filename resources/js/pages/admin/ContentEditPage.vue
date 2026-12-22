@@ -73,6 +73,7 @@ import AdminContentTranslationPanel from '../../components/AdminContentTranslati
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const route = useRoute();
 const toast = useToast();
@@ -106,7 +107,7 @@ async function save() {
     content.value = { ...(res.data?.data || content.value) };
     toast.success('บันทึกเนื้อหาแล้ว');
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -126,7 +127,7 @@ async function resetContent() {
     content.value = { ...(res.data?.data || {}) };
     toast.success('คืนค่าเนื้อหาเริ่มต้นแล้ว');
   } catch (err) {
-    toast.error(err.response?.data?.message || 'คืนค่าไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'คืนค่าไม่สำเร็จ'));
   }
 }
 

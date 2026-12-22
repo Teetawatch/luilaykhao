@@ -221,6 +221,8 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../lib/axios';
 import { useSwal } from '../lib/swal';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * รถรับส่งโรงแรม ↔ สถานที่ท่องเที่ยว / สนามบิน (TransferBookingService)
@@ -288,10 +290,6 @@ const canSubmit = computed(() => {
   return fits(tier.value);
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
-
 function formatDate(d) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 }
@@ -350,7 +348,7 @@ async function load() {
     form.passengers = d.passengers || 1;
     if (!service.value && services.value.length === 1) pickService(services.value[0]);
   } catch (e) {
-    loadError.value = e?.response?.data?.message || $t('ไม่พบข้อมูลการจอง');
+    loadError.value = apiErrorMessage(e, $t('ไม่พบข้อมูลการจอง'));
   } finally {
     loading.value = false;
   }
@@ -381,7 +379,7 @@ async function submit() {
     });
     router.push({ path: `/extra-payment/${ref_}`, query: { for: 'transfer' } });
   } catch (e) {
-    submitError.value = e?.response?.data?.message || $t('จองรถรับส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+    submitError.value = apiErrorMessage(e, $t('จองรถรับส่งไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     submitting.value = false;
   }
@@ -401,7 +399,7 @@ async function cancel(order) {
     const res = await api.delete(`/bookings/${ref_}/transfers/${order.id}`);
     overview.value = res.data.data.overview;
   } catch (e) {
-    swal.error($t('ยกเลิกไม่สำเร็จ'), e?.response?.data?.message || '');
+    swal.error($t('ยกเลิกไม่สำเร็จ'), apiErrorMessage(e, ''));
   } finally {
     cancelling.value = false;
   }

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
+    <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-lg rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
         <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
@@ -169,6 +169,7 @@ import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, onMounted } from 'vue';
 import api from '../lib/axios';
 import { bangkokToday } from '../lib/bangkokDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * เลื่อนรอบเดินทางเอง — ใช้ทั้งเลื่อนปกติ (ครั้งเดียว ก่อน 20 วัน) และสิทธิ์เลือกรอบใหม่
@@ -271,7 +272,7 @@ async function loadSchedules() {
     const data = res.data?.data;
     schedules.value = Array.isArray(data) ? data : (data?.data ?? []);
   } catch (e) {
-    loadError.value = e?.response?.data?.message || $t('โหลดรอบเดินทางไม่สำเร็จ');
+    loadError.value = apiErrorMessage(e, $t('โหลดรอบเดินทางไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -302,7 +303,7 @@ async function loadSeats() {
     // ผู้ใช้อาจสลับไปรอบอื่นระหว่างรอ — ทิ้งผลของรอบเก่า
     if (selected.value?.id === scheduleId) seatMap.value = res.data?.data ?? null;
   } catch (e) {
-    submitError.value = e?.response?.data?.message || $t('โหลดผังที่นั่งไม่สำเร็จ');
+    submitError.value = apiErrorMessage(e, $t('โหลดผังที่นั่งไม่สำเร็จ'));
   } finally {
     seatsLoading.value = false;
   }
@@ -330,7 +331,7 @@ async function submit() {
     const res = await api.post(`/bookings/${encodeURIComponent(props.booking.booking_ref)}/reschedule`, body);
     emit('done', res.data?.data);
   } catch (e) {
-    submitError.value = e?.response?.data?.message || $t('ย้ายรอบไม่สำเร็จ กรุณาลองใหม่');
+    submitError.value = apiErrorMessage(e, $t('ย้ายรอบไม่สำเร็จ กรุณาลองใหม่'));
     // ที่นั่งอาจถูกจองไปก่อน — โหลดผังใหม่ให้เห็นสถานะล่าสุด
     if (pickSeats.value) loadSeats();
   } finally {

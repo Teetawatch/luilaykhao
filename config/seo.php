@@ -59,6 +59,13 @@ return [
         '/group/',
         '/join/',
         '/handover/',
+        // หน้าของบัญชี/ลิงก์ลับ — เดิม /partner ตัวเก่า (noindex) ถูก key ซ้ำข้างล่างทับจนไม่มีผล
+        // /partner เองเป็นหน้าชวนสมัครสาธารณะแล้ว แต่ศูนย์พาร์ทเนอร์ต้องไม่ถูก index
+        '/partner/dashboard',
+        '/stays/bookings/',
+        '/van-hire/bookings/',
+        '/host/',
+        '/qr-login/',
     ],
 
     'pages' => [
@@ -112,11 +119,6 @@ return [
         ],
         '/my-reviews' => [
             'title' => null,
-            'description' => null,
-            'robots' => 'noindex, nofollow',
-        ],
-        '/partner' => [
-            'title' => 'พาร์ทเนอร์ช่วยขาย',
             'description' => null,
             'robots' => 'noindex, nofollow',
         ],

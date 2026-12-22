@@ -117,4 +117,19 @@ class SeoPageMetaSyncTest extends TestCase
             );
         }
     }
+
+    /**
+     * PHP ไม่เตือนเมื่อ array มี key ซ้ำ — ตัวหลังทับตัวแรกเงียบ ๆ (เคยเกิดกับ /partner:
+     * ตัว noindex ถูกทับจนไม่มีผล) อ่านไฟล์ดิบแล้วนับ key ของ 'pages' เอง
+     */
+    public function test_config_seo_has_no_duplicate_page_keys(): void
+    {
+        $source = file_get_contents(config_path('seo.php'));
+        preg_match_all("/^\s{8}'(\/[^']*)'\s*=>\s*\[/m", $source, $matches);
+
+        $this->assertGreaterThan(20, count($matches[1]), 'The page-key pattern no longer matches config/seo.php.');
+
+        $duplicates = array_keys(array_filter(array_count_values($matches[1]), fn ($n) => $n > 1));
+        $this->assertSame([], $duplicates, 'config/seo.php declares these pages twice: '.implode(', ', $duplicates));
+    }
 }

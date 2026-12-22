@@ -83,6 +83,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@unhead/vue';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 useHead({ title: $t('คำเชิญร่วมทริป — ลุยเลเขา') });
 
@@ -113,7 +114,7 @@ const departureText = computed(() => {
 });
 
 function message(e, fallback) {
-  return e?.response?.data?.message || fallback;
+  return apiErrorMessage(e, fallback);
 }
 
 async function join() {

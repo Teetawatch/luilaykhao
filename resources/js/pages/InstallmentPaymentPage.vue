@@ -71,7 +71,7 @@
                 <td class="px-4 py-3 text-center">
                   <span v-if="inst.status === 'paid'" class="text-[10px] font-black px-3 py-1.5 rounded-full bg-green-100 text-green-700"> {{ $t('✓ ชำระแล้ว') }} </span>
                   <span v-else-if="isNextDue(inst)" class="text-[10px] font-black px-3 py-1.5 rounded-full bg-amber-500 text-white animate-pulse"> {{ $t('→ ชำระงวดนี้') }} </span>
-                  <span v-else class="text-[10px] font-black px-3 py-1.5 rounded-full bg-gray-100 text-gray-400"> {{ $t('รอชำระ') }} </span>
+                  <span v-else class="text-[10px] font-black px-3 py-1.5 rounded-full bg-gray-100 text-gray-500"> {{ $t('รอชำระ') }} </span>
                 </td>
               </tr>
             </tbody>
@@ -84,7 +84,7 @@
         <div class="flex items-center justify-between mb-6">
           <h2 class="text-lg font-black text-gray-900">{{ $t('ชำระงวดที่ {installment_no}', { installment_no: nextInstallment.installment_no }) }}</h2>
           <div class="text-right">
-            <p class="text-[10px] font-black text-gray-400 uppercase tracking-wider">{{ $t('ยอดชำระ') }}</p>
+            <p class="text-[10px] font-black text-gray-500 uppercase tracking-wider">{{ $t('ยอดชำระ') }}</p>
             <p class="text-2xl font-black text-amber-600">฿{{ Number(nextInstallment.amount).toLocaleString() }}</p>
           </div>
         </div>
@@ -128,32 +128,33 @@
                   <canvas ref="qrCanvas" class="block rounded-xl w-full h-auto mx-auto"></canvas>
                 </div>
                 <p class="text-sm font-bold text-gray-700">{{ $t('ยอดงวดนี้') }} <span class="text-accent tabular-nums">฿{{ Number(nextInstallment.amount).toLocaleString() }}</span></p>
-                <p class="text-xs font-medium text-gray-500">{{ $t('พร้อมเพย์ / e-Wallet') }} <span class="font-bold text-gray-900 tabular-nums">004-99923936-2071</span></p>
+                <p class="text-xs font-medium text-gray-500">{{ $t('พร้อมเพย์ / e-Wallet') }} <span class="font-bold text-gray-900 tabular-nums">{{ paymentAccount.promptpay_id_display || '…' }}</span></p>
               </div>
             </PayMethodRow>
 
             <PayMethodRow badge="kbank" :title="$t('โอนผ่านบัญชีธนาคาร')"
-              :subtitle="$t('กสิกรไทย · โอนแล้วแนบสลิปด้านล่าง')"
+              :subtitle="$t('{bank} · โอนแล้วแนบสลิปด้านล่าง', { bank: $t(paymentAccount.bank_name || 'ธนาคาร') })"
               :selected="paymentMethod === 'mobile_banking'" @select="paymentMethod = 'mobile_banking'">
               <div class="bg-gray-50 rounded-2xl p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl border border-gray-100 text-sm">
                   <span class="text-xs font-bold text-gray-500">{{ $t('ธนาคาร') }}</span>
-                  <span class="font-bold text-gray-900">{{ $t('กสิกรไทย (KBANK)') }}</span>
+                  <span class="font-bold text-gray-900">{{ paymentAccount.bank_name ? $t(paymentAccount.bank_name) : '…' }}<template v-if="paymentAccount.bank_short"> ({{ paymentAccount.bank_short }})</template></span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl border border-gray-100 text-sm">
                   <span class="text-xs font-bold text-gray-500">{{ $t('ชื่อบัญชี') }}</span>
-                  <span class="font-bold text-gray-900">{{ $t('ลุยเลเขา') }}</span>
+                  <span class="font-bold text-gray-900">{{ paymentAccount.account_label ? $t(paymentAccount.account_label) : '…' }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl border border-gray-100 text-sm">
                   <span class="text-xs font-bold text-gray-500">{{ $t('เลขที่บัญชี') }}</span>
                   <span class="flex items-center gap-2">
-                    <span class="font-black text-gray-900 text-base tracking-wider tabular-nums">230-1-39095-8</span>
+                    <span class="font-black text-gray-900 text-base tracking-wider tabular-nums">{{ paymentAccount.bank_account || '…' }}</span>
                     <button @click="copyAccount" :aria-label="$t('คัดลอกเลขบัญชี')"
                       class="p-1.5 rounded-lg bg-accent-tint text-accent hover:bg-accent/10 active:scale-90 transition-all">
                       <span class="material-symbols-rounded icon-18">{{ accountCopied ? 'check' : 'content_copy' }}</span>
                     </button>
                   </span>
                 </div>
+                <p v-if="accountCopyFailed" class="text-xs font-bold text-amber-700 px-1" role="alert">{{ $t('คัดลอกอัตโนมัติไม่ได้ กรุณาจดเลขบัญชีด้านบน') }}</p>
               </div>
             </PayMethodRow>
 
@@ -182,11 +183,11 @@
         <!-- Transfer Date/Time -->
         <div v-if="!useBeam" class="grid grid-cols-2 gap-4 mb-6 sm:mb-8">
           <div>
-            <label class="text-xs font-black text-gray-400 uppercase tracking-widest mb-1 block">{{ $t('วันที่โอน') }}</label>
+            <label class="text-xs font-black text-gray-500 uppercase tracking-widest mb-1 block">{{ $t('วันที่โอน') }}</label>
             <input v-model="transferDate" type="date" class="w-full px-4 py-3 rounded-xl border border-gray-100 bg-white text-sm font-bold focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 outline-none" />
           </div>
           <div>
-            <label class="text-xs font-black text-gray-400 uppercase tracking-widest mb-1 block">{{ $t('เวลาที่โอน') }}</label>
+            <label class="text-xs font-black text-gray-500 uppercase tracking-widest mb-1 block">{{ $t('เวลาที่โอน') }}</label>
             <input v-model="transferTime" type="time" class="w-full px-4 py-3 rounded-xl border border-gray-100 bg-white text-sm font-bold focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 outline-none" />
           </div>
         </div>
@@ -220,7 +221,6 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import QRCode from 'qrcode';
@@ -228,6 +228,11 @@ import api from '../lib/axios';
 import BeamPayPanel from '../components/BeamPayPanel.vue';
 import PayMethodRow from '../components/PayMethodRow.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
+import { buildPromptPayPayload } from '../lib/promptpay';
+import { paymentAccount, loadPaymentAccount } from '../lib/paymentAccount';
+import { copyText } from '../lib/clipboard';
+import { apiErrorMessage } from '../lib/apiError';
+import { thaiLong as formatDate } from '../lib/thaiDate';
 
 const route = useRoute();
 const router = useRouter();
@@ -301,17 +306,15 @@ function getDaysUntil(dateStr) {
   return $t('อีก {diffDays} วัน', { diffDays });
 }
 
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 // ปุ่มอยู่ข้าง "เลขที่บัญชี" — เดิมคัดลอกเลขพร้อมเพย์ไปแทน ลูกค้าวางในแอปธนาคารแล้วได้คนละเลข
 const accountCopied = ref(false);
-function copyAccount() {
-  navigator.clipboard.writeText('2301390958');
-  accountCopied.value = true;
-  setTimeout(() => { accountCopied.value = false; }, 1800);
+const accountCopyFailed = ref(false);
+async function copyAccount() {
+  if (!paymentAccount.bank_account_digits) return;
+  const ok = await copyText(paymentAccount.bank_account_digits);
+  accountCopied.value = ok;
+  accountCopyFailed.value = !ok;
+  setTimeout(() => { accountCopied.value = false; accountCopyFailed.value = false; }, ok ? 1800 : 4000);
 }
 
 function onSlipChange(e) {
@@ -323,45 +326,18 @@ function onSlipChange(e) {
   reader.readAsDataURL(file);
 }
 
-// PromptPay QR
-function buildPromptPayPayload(identifier, amount) {
-  const cleanId = identifier.replace(/\D/g, '');
-  let normalized = cleanId;
-  let typeTag = '03';
-  if (cleanId.length === 10 && cleanId.startsWith('0')) {
-    normalized = '0066' + cleanId.slice(1);
-    typeTag = '01';
-  } else if (cleanId.length === 13) {
-    typeTag = '02';
-  }
-  const tag = (id, value) => {
-    const len = value.length.toString().padStart(2, '0');
-    return `${id}${len}${value}`;
-  };
-  const merchantAccInfo = tag('00', 'A000000677010111') + tag(typeTag, normalized);
-  const merchantInfo = tag('29', merchantAccInfo);
-  const amtStr = amount.toFixed(2);
-  let payload = tag('00', '01') + tag('01', '12') + merchantInfo + tag('53', '764') + tag('54', amtStr) + tag('58', 'TH') + tag('62', tag('07', 'LUILAYKHAO')) + '6304';
-  const crc = crc16(payload);
-  return payload + crc;
-}
-
-function crc16(str) {
-  let crc = 0xffff;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i) << 8;
-    for (let j = 0; j < 8; j++) {
-      crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
-    }
-  }
-  return ((crc & 0xffff).toString(16).toUpperCase()).padStart(4, '0');
-}
-
+// PromptPay QR (payload: lib/promptpay.js, เลขบัญชี: lib/paymentAccount.js)
 async function generateQR() {
   await nextTick();
   if (loading.value || paymentMethod.value !== 'promptpay' || !qrCanvas.value || !nextInstallment.value) return;
   const amount = parseFloat(nextInstallment.value.amount);
-  const payload = buildPromptPayPayload('004999239362071', amount);
+  try {
+    await loadPaymentAccount();
+  } catch {
+    return; // ไม่รู้เลขพร้อมเพย์ = ไม่วาด QR ผิดเลข
+  }
+  if (!qrCanvas.value) return;
+  const payload = buildPromptPayPayload(paymentAccount.promptpay_id, amount, paymentAccount.merchant_name);
 
   const ctx = qrCanvas.value.getContext('2d');
   const bgImg = new Image();
@@ -385,8 +361,8 @@ async function generateQR() {
 }
 
 async function processPayment() {
-  if (!slipFile.value) { paymentError.value = 'กรุณาอัปโหลดสลิป'; return; }
-  if (!transferDate.value || !transferTime.value) { paymentError.value = 'กรุณาระบุวันเวลาที่โอน'; return; }
+  if (!slipFile.value) { paymentError.value = $t('กรุณาอัปโหลดสลิป'); return; }
+  if (!transferDate.value || !transferTime.value) { paymentError.value = $t('กรุณาระบุวันเวลาที่โอน'); return; }
 
   paying.value = true;
   paymentError.value = '';
@@ -418,7 +394,7 @@ async function processPayment() {
       if (paymentMethod.value === 'promptpay') generateQR();
     }
   } catch (e) {
-    paymentError.value = e?.response?.data?.message || $t('การชำระเงินล้มเหลว กรุณาลองใหม่');
+    paymentError.value = apiErrorMessage(e, $t('การชำระเงินล้มเหลว กรุณาลองใหม่'));
   } finally {
     paying.value = false;
   }
@@ -431,6 +407,7 @@ watch([paymentMethod, nextInstallment, loading], ([method, installment, isLoadin
 }, { flush: 'post' });
 
 onMounted(async () => {
+  loadPaymentAccount().catch(() => {});
   try {
     const res = await api.get(`/bookings/${route.params.bookingRef}`);
     booking.value = res.data.data;

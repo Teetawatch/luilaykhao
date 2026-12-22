@@ -86,6 +86,7 @@ import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import { useToast } from '../lib/toast';
 import { privateTourPricePerPerson } from '../lib/privateTour';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   trip: { type: Object, required: true },
@@ -152,7 +153,7 @@ async function book() {
     const scheduleId = res.data?.data?.id;
     if (scheduleId) router.push(`/booking/${scheduleId}`);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('กันคิวไม่สำเร็จ กรุณาลองใหม่'));
+    toast.error(apiErrorMessage(err, $t('กันคิวไม่สำเร็จ กรุณาลองใหม่')));
     loadAvailability();
   } finally {
     busy.value = false;

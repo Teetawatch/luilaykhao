@@ -98,6 +98,8 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 const toast = useToast();
@@ -114,10 +116,6 @@ const cancelledBy = computed(() => ({
   staff: $t('ทีมงาน'),
   host: $t('ที่พัก'),
 }[refund.value?.cancelled_by] || '—'));
-
-function money(n) {
-  return Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
-}
 
 function dateTime(iso) {
   if (!iso) return '—';
@@ -146,7 +144,7 @@ async function saveAccount() {
     editing.value = false;
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('บันทึกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('บันทึกไม่สำเร็จ')));
   } finally {
     saving.value = false;
   }

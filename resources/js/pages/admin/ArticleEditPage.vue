@@ -134,6 +134,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { useAdminStore } from '../../stores/admin';
 import { useToast } from '../../lib/toast';
 import api from '../../lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const route = useRoute();
 const router = useRouter();
@@ -207,7 +208,7 @@ async function addCategory() {
     form.category_id = cat.id;
     newCategory.value = '';
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เพิ่มหมวดหมู่ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'เพิ่มหมวดหมู่ไม่สำเร็จ'));
   }
 }
 
@@ -255,7 +256,7 @@ async function save(status) {
     }
     toast.success(status === 'published' ? 'เผยแพร่บทความแล้ว' : 'บันทึกฉบับร่างแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }

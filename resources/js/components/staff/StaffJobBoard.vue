@@ -104,6 +104,8 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShort as formatDate } from '../../lib/thaiDate';
 
 const props = defineProps({ cutoffDays: { type: Number, default: 7 } });
 const emit = defineEmits(['claimed']);
@@ -155,16 +157,11 @@ async function request(job) {
     toast.success(r.data?.message || 'ส่งคำขอแล้ว');
     replace(r.data?.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งคำขอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งคำขอไม่สำเร็จ'));
     load();
   } finally {
     busyId.value = null;
   }
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 async function claim(job) {
@@ -181,7 +178,7 @@ async function claim(job) {
     replace(r.data?.data);
     emit('claimed');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'รับงานไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'รับงานไม่สำเร็จ'));
     load();
   } finally {
     busyId.value = null;
@@ -197,7 +194,7 @@ async function withdraw(job) {
     toast.success(r.data?.message || 'ถอนคำขอแล้ว');
     replace(r.data?.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ถอนคำขอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ถอนคำขอไม่สำเร็จ'));
     load();
   } finally {
     busyId.value = null;

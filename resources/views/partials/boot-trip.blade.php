@@ -18,7 +18,9 @@
     @if ($shell['cover'])
         {{-- Same URL the SPA's hero uses, so fetching it here costs nothing
              twice — it starts the download before the bundle has even parsed. --}}
-        <img class="llk-trip__cover" src="{{ $shell['cover'] }}" alt="{{ $shell['title'] }}" fetchpriority="high">
+        <img class="llk-trip__cover" src="{{ $shell['cover'] }}"
+            @if (! empty($shell['cover_srcset'])) srcset="{{ $shell['cover_srcset'] }}" sizes="100vw" @endif
+            alt="{{ $shell['title'] }}" fetchpriority="high">
     @endif
 
     @foreach ($shell['summary'] as $paragraph)

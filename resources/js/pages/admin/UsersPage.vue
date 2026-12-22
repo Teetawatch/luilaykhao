@@ -211,6 +211,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 const filters = reactive({ search: '', role: '' });
@@ -324,7 +325,7 @@ const doDelete = async () => {
     showDeleteConfirm.value = false;
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }

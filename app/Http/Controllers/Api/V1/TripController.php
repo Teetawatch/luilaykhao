@@ -93,6 +93,38 @@ class TripController extends Controller
                     ->when($to, fn ($q) => $q->where('departure_date', '<=', $to));
             });
         }
+        // ช่วงราคาต่อคน (ตัวกรองบนหน้ารวมทริป) — ตรงเมื่อมีราคาที่จองได้จริงอย่างน้อยหนึ่งราคา
+        // อยู่ในช่วง: ราคาจุดรับของรอบที่เปิด, ราคาของรอบที่ไม่มีจุดรับ (ราคาพิเศษของรอบ
+        // หรือราคาทริป) หรือราคาทริปเมื่อยังไม่มีรอบเปิด — ราคาลดของแคมเปญไม่นับ
+        $minPrice = is_numeric($request->input('min_price')) ? max(0, (float) $request->input('min_price')) : null;
+        $maxPrice = is_numeric($request->input('max_price')) ? max(0, (float) $request->input('max_price')) : null;
+        if ($minPrice !== null || $maxPrice !== null) {
+            $inRange = function ($q, string $column) use ($minPrice, $maxPrice) {
+                if ($minPrice !== null) {
+                    $q->whereRaw("{$column} >= ?", [$minPrice]);
+                }
+                if ($maxPrice !== null) {
+                    $q->whereRaw("{$column} <= ?", [$maxPrice]);
+                }
+            };
+            $openRounds = fn ($q) => $q->withoutPrivate()->where('trip_schedules.status', 'open')->notDeparted();
+
+            $query->where(function ($q) use ($inRange, $openRounds) {
+                $q->whereHas('schedules', function ($s) use ($inRange, $openRounds) {
+                    $openRounds($s);
+                    $s->where(function ($s) use ($inRange) {
+                        $s->whereHas('pickupPoints', fn ($p) => $inRange($p, 'schedule_pickup_points.price'))
+                            ->orWhere(function ($s) use ($inRange) {
+                                $s->whereDoesntHave('pickupPoints');
+                                $inRange($s, 'COALESCE(trip_schedules.price_override, trips.price_per_person)');
+                            });
+                    });
+                })->orWhere(function ($q) use ($inRange, $openRounds) {
+                    $q->whereDoesntHave('schedules', $openRounds);
+                    $inRange($q, 'trips.price_per_person');
+                });
+            });
+        }
         if ($request->filled('search')) {
             $search = $request->search;
             $locale = ContentLocale::current();

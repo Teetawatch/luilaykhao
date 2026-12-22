@@ -1500,6 +1500,7 @@ import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const route = useRoute();
 const router = useRouter();
@@ -1765,7 +1766,7 @@ const announceNow = async () => {
     const res = await api.post(`/admin/trips/${route.params.id}/announce`);
     announcement.value = res.data.data?.new_trip_announcement || { announced: true };
   } catch (e) {
-    alert(e.response?.data?.message || 'ส่งแจ้งเตือนไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ส่งแจ้งเตือนไม่สำเร็จ'));
   } finally {
     announcing.value = false;
   }
@@ -1896,7 +1897,7 @@ const guessMealPlan = async () => {
     form.meal_plan = { ...cloneMealPlan(guessed), note };
     alert(`เติมให้ ${found} มื้อจากกำหนดการแล้ว — ตรวจทุกช่องก่อนบันทึก โดยเฉพาะมื้อที่ "จ่ายเอง"`);
   } catch (e) {
-    alert(e.response?.data?.message || 'อ่านกำหนดการไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อ่านกำหนดการไม่สำเร็จ'));
   } finally {
     mealGuessing.value = false;
   }
@@ -2044,7 +2045,7 @@ const buildTripPayload = () => {
 
 const formatApiValidationErrors = (error) => {
   const errors = error.response?.data?.errors;
-  if (!errors) return error.response?.data?.message || 'เกิดข้อผิดพลาด';
+  if (!errors) return apiErrorMessage(error, 'เกิดข้อผิดพลาด');
 
   return Object.entries(errors)
     .map(([field, messages]) => {
@@ -2142,7 +2143,7 @@ const handleMedalImageSelect = async (event) => {
     const res = await api.post('/admin/upload-image', formData);
     form.medal_image = res.data.data.url;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดภาพเหรียญไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดภาพเหรียญไม่สำเร็จ'));
   } finally {
     medalImageUploading.value = false;
     if (medalImageInput.value) medalImageInput.value.value = '';
@@ -2199,7 +2200,7 @@ const handleMustKnowImageSelect = async (event) => {
     const res = await api.post('/admin/upload-image', formData);
     if (form.must_know.items[idx]) form.must_know.items[idx].image_url = res.data.data.url;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     mustKnowImageUploading.value = false;
     mustKnowImageTargetIdx.value = null;
@@ -2253,7 +2254,7 @@ const handleItineraryImageSelect = async (event) => {
       stop.images.push(res.data.data.url);
     }
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     itineraryImageUploading.value = false;
     itineraryImageTarget.value = null;
@@ -2330,7 +2331,7 @@ const handleRentalImageSelect = async (event) => {
     const res = await api.post('/admin/upload-image', formData);
     if (form.rental_items[idx]) form.rental_items[idx].image_url = res.data.data.url;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     rentalImageUploading.value = false;
     rentalImageTargetIdx.value = null;
@@ -2364,7 +2365,7 @@ const handleDocExampleSelect = async (event) => {
     const res = await api.post('/admin/upload-image', formData);
     if (form.document_requirements[idx]) form.document_requirements[idx].example_image_url = res.data.data.url;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     docExampleUploading.value = false;
     docExampleTargetIdx.value = null;
@@ -2554,7 +2555,7 @@ const uploadFile = async (file) => {
     form.cover_image = res.data.data.url;
     imagePreview.value = null;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
     imagePreview.value = null;
   } finally {
     uploading.value = false;
@@ -2588,7 +2589,7 @@ const uploadThumbnail = async (file) => {
     form.thumbnail_image = res.data.data.url;
     thumbnailPreview.value = null;
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
     thumbnailPreview.value = null;
   } finally {
     uploading.value = false;
@@ -2650,7 +2651,7 @@ const handleGalleryReplaceSelect = async (event) => {
     const res = await api.post('/admin/upload-image', formData);
     form.gallery.splice(idx, 1, res.data.data.url);
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     galleryReplacingIdx.value = null;
     if (galleryReplaceInput.value) galleryReplaceInput.value.value = '';

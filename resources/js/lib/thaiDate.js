@@ -9,7 +9,11 @@ import { DATE_LOCALE, isChinese, isForeign } from '../i18n/index.js';
 function toDate(value) {
   if (!value) return null;
 
-  const date = value instanceof Date ? value : new Date(value);
+  // "2026-12-22" เปล่า ๆ = วันนั้นตามปฏิทิน — new Date() จะอ่านเป็นเที่ยงคืน UTC
+  // คนที่เปิดจากโซนเวลาหลัง UTC (อเมริกา) จะเห็นเป็นวันก่อนหน้า จึงอ่านเป็นเวลาเครื่องแทน
+  const date = value instanceof Date
+    ? value
+    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? `${value}T00:00:00` : value);
 
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -38,6 +42,33 @@ export function thaiDayMonth(value) {
 
   return date
     ? date.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' })
+    : '';
+}
+
+/** 5 ม.ค. 69 — ปีสองหลัก สำหรับตารางแอดมินที่คอลัมน์แคบ */
+export function thaiShortYY(value) {
+  const date = toDate(value);
+
+  return date
+    ? date.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: '2-digit' })
+    : '';
+}
+
+/** 5 ม.ค. 14:30 — วันที่ + เวลา ไม่มีปี */
+export function thaiDateTime(value) {
+  const date = toDate(value);
+
+  return date
+    ? date.toLocaleString(DATE_LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : '';
+}
+
+/** 5 ม.ค. 69 14:30 — วันที่ + เวลา ปีสองหลัก */
+export function thaiDateTimeYY(value) {
+  const date = toDate(value);
+
+  return date
+    ? date.toLocaleString(DATE_LOCALE, { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })
     : '';
 }
 

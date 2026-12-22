@@ -377,6 +377,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { bangkokToday } from '../../lib/bangkokDate';
 import './admin-shared.css';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -999,7 +1000,7 @@ async function load() {
     });
     sheet.value = res.data.data || {};
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดราคาทริปไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดราคาทริปไม่สำเร็จ'));
     sheet.value = {};
   } finally {
     loading.value = false;

@@ -188,7 +188,6 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { computed, defineComponent, h, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
@@ -197,6 +196,8 @@ import BeamPayPanel from '../components/BeamPayPanel.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
 import StayContactCard from '../components/stays/StayContactCard.vue';
 import StayPolicyTimeline from '../components/stays/StayPolicyTimeline.vue';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /** ช่องกรอกบัญชีรับเงินคืน — ใช้ทั้งตอนยกเลิกและตอนแจ้งบัญชีทีหลัง */
 const AccountForm = defineComponent({
@@ -240,7 +241,7 @@ async function resendEmail() {
     const res = await api.post(`/stay-bookings/${b.value.ref}/email`);
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งอีเมลไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งอีเมลไม่สำเร็จ')));
   } finally {
     emailing.value = false;
   }
@@ -289,10 +290,6 @@ const mapLink = computed(() => {
   if (s.map_url) return s.map_url;
   return s.latitude && s.longitude ? `https://www.google.com/maps/search/?api=1&query=${s.latitude},${s.longitude}` : null;
 });
-
-function money(n) {
-  return Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
-}
 
 function thaiDate(ymd) {
   if (!ymd) return '';
@@ -344,7 +341,7 @@ async function uploadSlip() {
     slipFile.value = null;
     slipPreview.value = '';
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งสลิปไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งสลิปไม่สำเร็จ')));
   } finally {
     uploading.value = false;
   }
@@ -355,7 +352,7 @@ async function loadCancel() {
     const res = await api.get(`/stay-bookings/${b.value.ref}/cancel-preview`);
     cancelInfo.value = res.data.data;
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('โหลดไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('โหลดไม่สำเร็จ')));
   }
 }
 
@@ -370,7 +367,7 @@ async function doCancel() {
     cancelInfo.value = null;
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ยกเลิกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ยกเลิกไม่สำเร็จ')));
   } finally {
     cancelling.value = false;
   }
@@ -383,7 +380,7 @@ async function sendReview() {
     b.value = res.data.data;
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งรีวิวไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งรีวิวไม่สำเร็จ')));
   } finally {
     reviewing.value = false;
   }

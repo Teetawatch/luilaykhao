@@ -449,6 +449,8 @@ import StayPolicyTimeline from '../components/stays/StayPolicyTimeline.vue';
 import StaySaveButton from '../components/stays/StaySaveButton.vue';
 import StayRoomMap from '../components/stays/StayRoomMap.vue';
 import { useSavedStaysStore } from '../stores/savedStays';
+import { moneyWhole as money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 const router = useRouter();
@@ -685,10 +687,6 @@ function onMapRoom(mapRoom) {
   refreshQuote();
 }
 
-function money(n) {
-  return Math.round(Number(n || 0)).toLocaleString(DATE_LOCALE);
-}
-
 async function onDates() {
   picked.value = null;
   selectedRoomIds.value = [];
@@ -703,7 +701,7 @@ async function onDates() {
     availability.value = res.data.data;
   } catch (err) {
     availability.value = null;
-    availError.value = err.response?.data?.message || $t('ดูห้องว่างไม่สำเร็จ');
+    availError.value = apiErrorMessage(err, $t('ดูห้องว่างไม่สำเร็จ'));
   }
 }
 
@@ -727,7 +725,7 @@ async function refreshQuote() {
     quote.value = res.data.data;
   } catch (err) {
     quote.value = null;
-    quoteError.value = err.response?.data?.message || $t('คิดราคาไม่สำเร็จ');
+    quoteError.value = apiErrorMessage(err, $t('คิดราคาไม่สำเร็จ'));
   }
 }
 
@@ -755,7 +753,7 @@ async function submit() {
     toast.success(res.data.message);
     router.push(`/stays/bookings/${res.data.data.ref}`);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('จองไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('จองไม่สำเร็จ')));
     // ห้องอาจเพิ่งเต็ม — โหลดห้องว่างใหม่
     if (err.response?.status === 422) onDates();
   } finally {

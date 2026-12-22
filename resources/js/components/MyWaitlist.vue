@@ -50,9 +50,10 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { ref, reactive, onMounted, onUnmounted } from 'vue';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
+import { thaiShort } from '../lib/thaiDate';
 
 const entries = ref([]);
 const busyId = ref(null);
@@ -60,8 +61,7 @@ const countdowns = reactive({});
 let timer = null;
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 async function load() {
@@ -81,7 +81,7 @@ async function leave(e) {
     await api.delete(`/schedules/${e.schedule_id}/waitlist`);
     entries.value = entries.value.filter(x => x.id !== e.id);
   } catch (err) {
-    alert(err?.response?.data?.message || $t('ออกจากคิวไม่สำเร็จ'));
+    alert(apiErrorMessage(err, $t('ออกจากคิวไม่สำเร็จ')));
   } finally {
     busyId.value = null;
   }

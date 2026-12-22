@@ -164,4 +164,11 @@ return [
         'timeout' => env('THAIBULKSMS_TIMEOUT', 10),
     ],
 
+    // หน้าเว็บ (Vue SPA) — DSN ของโปรเจกต์ Sentry ฝั่งเบราว์เซอร์ ว่าง = หน้าเว็บไม่โหลด Sentry เลย
+    // resources/js/lib/errorReporting.js อ่านจาก <meta name="sentry-dsn"> ใน app.blade.php
+    // (อยู่ที่นี่ไม่ใช่ config/sentry.php เพราะ sentry-laravel ส่งทุก key ในไฟล์นั้นเข้า SDK แล้วพังถ้าไม่รู้จัก)
+    'sentry_browser' => [
+        'dsn' => env('SENTRY_BROWSER_DSN'),
+    ],
+
 ];

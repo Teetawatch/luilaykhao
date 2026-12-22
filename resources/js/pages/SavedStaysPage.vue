@@ -105,10 +105,11 @@
 </template>
 
 <script setup>
-import { $t, DATE_LOCALE } from '@/i18n';
+import { $t } from '@/i18n';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import StaySaveButton from '../components/stays/StaySaveButton.vue';
 import { useSavedStaysStore } from '../stores/savedStays';
+import { moneyWhole as money } from '../lib/money';
 
 const store = useSavedStaysStore();
 const loading = ref(true);
@@ -117,10 +118,6 @@ const compareEl = ref(null);
 
 const stays = computed(() => store.items);
 const compared = computed(() => picked.value.map((slug) => stays.value.find((s) => s.slug === slug)).filter(Boolean));
-
-function money(n) {
-  return Math.round(Number(n || 0)).toLocaleString(DATE_LOCALE);
-}
 
 const minPrice = computed(() => Math.min(...compared.value.map((s) => s.price_from ?? Infinity)));
 const maxRating = computed(() => Math.max(...compared.value.map((s) => (s.rating_count ? s.rating_avg : 0))));

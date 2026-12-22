@@ -138,6 +138,8 @@ import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import BeamPayPanel from '../components/BeamPayPanel.vue';
 import { useBeamCharge } from '../composables/useBeamCharge';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ยอดเพิ่มเติมบนใบที่ยืนยันแล้ว (booking.extra_due) — ค่าทำ Border Pass ที่เพิ่มทีหลัง,
@@ -179,10 +181,6 @@ const reasons = computed(() => {
   return out;
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
-
 async function reload() {
   const res = await api.get(`/bookings/${route.params.bookingRef}`);
   booking.value = res.data.data;
@@ -211,7 +209,7 @@ async function loadQr() {
     const res = await api.get(`/payments/${booking.value.booking_ref}/promptpay`, { params: { purpose: 'extra' } });
     qr.value = res.data.data;
   } catch (e) {
-    qrError.value = e?.response?.data?.message || $t('สร้าง QR ไม่สำเร็จ ลองโหลดหน้าใหม่อีกครั้ง');
+    qrError.value = apiErrorMessage(e, $t('สร้าง QR ไม่สำเร็จ ลองโหลดหน้าใหม่อีกครั้ง'));
   }
 }
 
@@ -248,7 +246,7 @@ async function submitSlip() {
     slipFile.value = null;
     slipPreview.value = null;
   } catch (e) {
-    paymentError.value = e?.response?.data?.message || $t('การชำระเงินล้มเหลว กรุณาลองใหม่');
+    paymentError.value = apiErrorMessage(e, $t('การชำระเงินล้มเหลว กรุณาลองใหม่'));
   } finally {
     paying.value = false;
   }

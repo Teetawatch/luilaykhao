@@ -4,9 +4,8 @@ import { ref } from 'vue';
 import { DATE_LOCALE } from '@/i18n';
 import api from './axios';
 
-export const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
-
-export const baht = (n) => `฿${money(n)}`;
+// จำนวนเงิน — ใช้ตัวกลางของทั้งเว็บ (lib/money.js)
+export { money, baht } from './money';
 
 /** "2026-11-01" → "1 พ.ย. 69" */
 export function thaiDate(d) {

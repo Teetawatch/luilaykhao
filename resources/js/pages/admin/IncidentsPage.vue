@@ -98,6 +98,8 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime, thaiShort } from '../../lib/thaiDate';
 
 const toast = useToast();
 const swal = useSwal();
@@ -129,12 +131,7 @@ function sevColor(v) {
 }
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-function formatDateTime(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return thaiShort(d) || '-';
 }
 
 async function load() {
@@ -172,7 +169,7 @@ async function resolve(it) {
     toast.success('ปิดเคสแล้ว');
     load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ปิดเคสไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ปิดเคสไม่สำเร็จ'));
   } finally {
     resolvingId.value = null;
   }

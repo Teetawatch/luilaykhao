@@ -262,6 +262,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import api from '../../../js/lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const campaigns = ref([]);
 const trips = ref([]);
@@ -448,7 +449,7 @@ const submit = async () => {
     await fetchCampaigns();
   } catch (e) {
     const errors = e.response?.data?.errors;
-    alert(errors ? Object.values(errors).flat().join('\n') : e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(errors ? Object.values(errors).flat().join('\n') : apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }

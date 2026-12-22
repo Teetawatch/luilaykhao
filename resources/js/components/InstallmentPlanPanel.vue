@@ -88,9 +88,9 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { computed } from 'vue';
 import { daysUntil } from '../lib/bangkokDate';
+import { thaiShort as formatDate } from '../lib/thaiDate';
 
 const props = defineProps({
   bookingRef: { type: String, required: true },
@@ -123,8 +123,4 @@ function isNext(inst) {
   return nextPending.value?.installment_no === inst.installment_no;
 }
 
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
-}
 </script>

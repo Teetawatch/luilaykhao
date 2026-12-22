@@ -221,6 +221,8 @@ import { useToast } from '../../lib/toast';
 import StayThreadPanel from '../../components/stays/StayThreadPanel.vue';
 import StayMoveRoomsPanel from '../../components/stays/StayMoveRoomsPanel.vue';
 import { useAuthStore } from '../../stores/auth';
+import { baht } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const FILTERS = [
   { key: '', label: 'ทั้งหมด' },
@@ -273,10 +275,6 @@ const q = ref('');
 const detail = ref(null);
 const note = ref('');
 const adjustTotal = ref('');
-
-function baht(n) {
-  return '฿' + Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
-}
 
 function shortDate(iso) {
   if (!iso) return '—';
@@ -417,7 +415,7 @@ async function open(ref) {
     note.value = detail.value.admin_note || '';
     adjustTotal.value = '';
   } catch (err) {
-    toast.error(err.response?.data?.message || 'โหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'โหลดไม่สำเร็จ'));
   }
 }
 
@@ -428,7 +426,7 @@ async function act(action, body = {}) {
     toast.success(res.data.message);
     fetchPage(meta.value.current_page);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   }
 }
 
@@ -490,7 +488,7 @@ async function deleteBooking(b) {
     const page = rows.value.length === 1 && meta.value.current_page > 1 ? meta.value.current_page - 1 : meta.value.current_page;
     fetchPage(page);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   }
 }
 

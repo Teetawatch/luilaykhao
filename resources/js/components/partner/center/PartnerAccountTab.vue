@@ -98,6 +98,7 @@ import api from '../../../lib/axios';
 import { useToast } from '../../../lib/toast';
 import { baht, thaiDate } from '../../../lib/partnerFormat';
 import PartnerDocumentPicker from '../PartnerDocumentPicker.vue';
+import { apiErrorMessage } from '../../../lib/apiError';
 
 const props = defineProps({ partner: { type: Object, required: true } });
 const emit = defineEmits(['patch']);
@@ -157,7 +158,7 @@ function startEdit() {
 
 function firstError(e, fallback) {
   const errors = e.response?.data?.errors;
-  return (errors && Object.values(errors)[0]?.[0]) || e.response?.data?.message || fallback;
+  return (errors && Object.values(errors)[0]?.[0]) || apiErrorMessage(e, fallback);
 }
 
 async function save() {

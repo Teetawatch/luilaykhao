@@ -290,6 +290,7 @@ import { computed, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 // จัดห้องพักของรอบ (ฝั่งหลังบ้าน) — ใช้ API ชุดเดียวกับแอปสตาฟ
 // (ScheduleRoomController) ทุกคำสั่งตอบ payload ทั้งก้อนกลับมา จึงแทนที่ทั้งหน้า
@@ -447,7 +448,7 @@ async function loadRooms() {
     // ผู้ใช้กดไปรอบอื่นระหว่างรอ — ทิ้งผลของรอบเก่า
     if (id === activeId.value) data.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดห้องพักไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดห้องพักไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -464,7 +465,7 @@ async function run(request, done) {
     if (done) toast.success(typeof done === 'function' ? done(res) : done);
     return true;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
     return false;
   } finally {
     busy.value = false;

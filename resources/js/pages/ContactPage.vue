@@ -254,6 +254,7 @@
 
 <script setup>
 import { $t } from '@/i18n';
+import { apiErrorMessage } from '../lib/apiError';
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '../lib/axios'
 import { useAuthStore } from '../stores/auth'
@@ -336,7 +337,7 @@ async function handleSubmit() {
     // 429 = ส่งถี่เกินไป (rate limiter 'contact') — บอกให้ชัดว่าให้รอ ไม่ใช่ "เกิดข้อผิดพลาด"
     const message = error.response?.status === 429
       ? $t('ส่งข้อความถี่เกินไป รบกวนรอสักครู่แล้วลองใหม่อีกครั้งครับ')
-      : error.response?.data?.message || $t('ส่งข้อความไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+      : apiErrorMessage(error, $t('ส่งข้อความไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'))
     toast.error(message)
   } finally {
     submitting.value = false

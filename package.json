@@ -5,7 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:web": "node tests/Web/wishlist-sync.test.mjs && node tests/Web/i18n.test.mjs && node tests/Web/chat-auto-translate.test.mjs && node tests/Web/pickup-flow.test.mjs && node tests/Web/partner-engagement.test.mjs && node tests/Web/buddy-text.test.mjs",
+        "test:web": "node tests/Web/wishlist-sync.test.mjs && node tests/Web/i18n.test.mjs && node tests/Web/chat-auto-translate.test.mjs && node tests/Web/pickup-flow.test.mjs && node tests/Web/partner-engagement.test.mjs && node tests/Web/buddy-text.test.mjs && node tests/Web/api-error.test.mjs && node tests/Web/recently-viewed.test.mjs && node tests/Web/money.test.mjs && node tests/Web/booking-draft.test.mjs && TZ=America/New_York node tests/Web/thai-date.test.mjs",
         "test:liff": "node tests/Liff/booking-flow.test.mjs && node tests/Liff/scenarios.test.mjs && node tests/Liff/detail.test.mjs && node tests/Liff/parity.test.mjs && node tests/Liff/trip-day.test.mjs && node tests/Liff/force-majeure.test.mjs && node tests/Liff/underfilled.test.mjs && node tests/Liff/seat-handover.test.mjs && node tests/Liff/money-extras.test.mjs"
     },
     "devDependencies": {
@@ -17,6 +17,7 @@
         "vite": "^8.0.0"
     },
     "dependencies": {
+        "@sentry/vue": "^11.29.0",
         "@tiptap/extension-image": "^3.31.3",
         "@tiptap/extension-placeholder": "^3.31.3",
         "@tiptap/starter-kit": "^3.31.3",

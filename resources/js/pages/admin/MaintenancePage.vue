@@ -226,6 +226,9 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import { vehicleTypeIcon } from '../../lib/vehicleDisplay';
+import { baht as formatMoney } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShort } from '../../lib/thaiDate';
 
 const admin = useAdminStore();
 const searchQuery = ref('');
@@ -266,13 +269,8 @@ const statusCounts = computed(() => {
   };
 });
 
-function formatMoney(amount) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', minimumFractionDigits: 0 }).format(amount || 0);
-}
-
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 function filterLocal() { /* reactive computed handles this */ }
@@ -315,7 +313,7 @@ async function submitForm() {
     showForm.value = false;
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }
@@ -330,7 +328,7 @@ async function doDelete() {
     showDeleteConfirm.value = false;
     fetchData();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }

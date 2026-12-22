@@ -107,6 +107,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import AdminPartnerDocuments from './AdminPartnerDocuments.vue';
+import { apiErrorMessage } from '../../lib/apiError';
 
 // ใบสมัครพาร์ทเนอร์ช่วยขาย — ดู App\Services\PartnerApplicationService
 // อนุมัติ = เปิดแถว partners ด้วยอัตราที่ตั้งตรงนี้ (เหมือนปุ่ม "เปิดบัญชีพาร์ทเนอร์")
@@ -152,7 +153,7 @@ async function load() {
     rows.value = res.data.data.applications || [];
     counts.value = { ...(res.data.data.counts || {}), all: null };
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดใบสมัครไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดใบสมัครไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -168,7 +169,7 @@ async function open(a) {
     const res = await api.get(`/admin/partner-applications/${a.id}`);
     setDetail(res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -187,7 +188,7 @@ async function act(path, body, done) {
     await load();
     emit('changed');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ทำรายการไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -220,7 +221,7 @@ async function saveNote() {
     setDetail(res.data.data);
     toast.success('บันทึกแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

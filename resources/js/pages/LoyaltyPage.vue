@@ -245,7 +245,7 @@
       </template>
 
       <!-- Redeem Success Modal -->
-      <div v-if="redeemResult" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
+      <div v-if="redeemResult" v-dialog="() => (redeemResult = null)" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
         <div class="bg-white rounded-[24px] w-full max-w-sm p-6 sm:p-8 text-center relative">
           <div class="w-20 h-20 bg-[#E3F2F2] rounded-full flex items-center justify-center mx-auto mb-5 border-4 border-white">
             <span class="material-symbols-rounded text-[40px] text-[var(--color-accent)]">check_circle</span>
@@ -274,14 +274,14 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import TierBadge from '../components/TierBadge.vue';
 import PointTransferPanel from '../components/PointTransferPanel.vue';
 import api from '../lib/axios';
-import { thaiShort } from '../lib/thaiDate';
+import { thaiShort, thaiShort as formatDate } from '../lib/thaiDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 const loading = ref(true);
 const account = ref(null);
@@ -356,7 +356,7 @@ async function redeemReward(reward) {
     redeemResult.value = res.data.data;
     await loadData();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('แลกรับไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('แลกรับไม่สำเร็จ')));
   } finally {
     redeeming.value = null;
   }
@@ -378,11 +378,6 @@ function rewardValue(r) {
 
 function isExpired(date) {
   return date && new Date(date) < new Date();
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 onMounted(loadData);

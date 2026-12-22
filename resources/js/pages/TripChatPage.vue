@@ -252,7 +252,7 @@
     />
 
     <!-- Lightbox -->
-    <div v-if="lightboxUrl" class="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center gap-3 p-4" @click="lightboxUrl = null">
+    <div v-if="lightboxUrl" v-dialog="() => (lightboxUrl = null)" class="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center gap-3 p-4" @click="lightboxUrl = null">
       <img :src="lightboxUrl" class="max-w-full min-h-0 flex-1 rounded-xl object-contain" />
       <p v-if="lightboxCaption" class="shrink-0 text-white text-[15px] font-bold text-center" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ lightboxCaption }}</p>
     </div>
@@ -268,6 +268,12 @@ import api from '../lib/axios';
 import TierBadge from '../components/TierBadge.vue';
 import TripInfoSheet from '../components/TripInfoSheet.vue';
 import { useAuthStore } from '../stores/auth';
+import { useEchoReady } from '../lib/echo';
+import { apiErrorMessage } from '../lib/apiError';
+import { thaiLong as formatDate } from '../lib/thaiDate';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
+let echoChecked = false;
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -374,7 +380,7 @@ async function send() {
     resetTextarea();
     scrollToBottom();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('ส่งข้อความไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('ส่งข้อความไม่สำเร็จ')));
   } finally {
     sending.value = false;
   }
@@ -421,7 +427,7 @@ async function votePoll(message, option) {
     });
     message.poll = res.data.data.poll;
   } catch (e) {
-    alert(e?.response?.data?.message || $t('บันทึกคะแนนไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('บันทึกคะแนนไม่สำเร็จ')));
   } finally {
     votingPollId.value = null;
   }
@@ -443,7 +449,7 @@ async function ackMessage(message) {
     const res = await api.post(`/schedules/${scheduleId}/chat/messages/${message.id}/ack`);
     applyAck(message.id, res.data.data.ack);
   } catch (e) {
-    alert(e?.response?.data?.message || $t('กดรับทราบไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('กดรับทราบไม่สำเร็จ')));
   } finally {
     ackingId.value = null;
   }
@@ -456,12 +462,17 @@ async function closePoll(message) {
     const res = await api.post(`/schedules/${scheduleId}/chat/polls/${poll.id}/close`);
     message.poll = res.data.data.poll;
   } catch (e) {
-    alert(e?.response?.data?.message || $t('ปิดโพลไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('ปิดโพลไม่สำเร็จ')));
   }
 }
 
 function subscribe() {
   if (!window.Echo) {
+    if (!echoChecked) {
+      echoChecked = true;
+      whenEcho(subscribe, startPolling); // Echo โหลดแบบ lazy (lib/echo.js) — ยังไม่มา ≠ ใช้ไม่ได้
+      return;
+    }
     startPolling();
     return;
   }
@@ -597,11 +608,6 @@ function roleTagClass(role) {
     admin: 'bg-amber-50 text-amber-700',
     customer: 'bg-[#E3F2F2] text-[var(--color-accent)]',
   }[role] || 'bg-gray-100 text-gray-500';
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /**

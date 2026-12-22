@@ -394,6 +394,7 @@ import { ref, reactive, onMounted, watch } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import { vehicleTypeLabel } from '../../lib/vehicleDisplay';
 import { bangkokToday } from '../../lib/bangkokDate';
+import { baht as formatMoney } from '../../lib/money';
 
 const admin = useAdminStore();
 const activeTab = ref('bookings');
@@ -445,10 +446,6 @@ onMounted(async () => {
 
 const statusLabels = { pending: 'รอดำเนินการ', confirmed: 'ยืนยันแล้ว', cancelled: 'ยกเลิก', refunded: 'คืนเงินแล้ว' };
 const paymentTypeLabels = { full: 'ชำระเต็ม', deposit: 'มัดจำ', installment: 'ผ่อนชำระ' };
-
-function formatMoney(amount) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', minimumFractionDigits: 0 }).format(amount || 0);
-}
 
 function formatShort(amount) {
   if (amount >= 1000000) return (amount / 1000000).toFixed(1) + 'M';

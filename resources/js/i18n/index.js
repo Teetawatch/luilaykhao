@@ -84,10 +84,9 @@ export async function loadMessages() {
 
   try {
     if (isChinese) {
-      // ข้อความที่ยังไม่มีคำแปลจีนใช้อังกฤษก่อน ไม่ตกไปเป็นไทย (คีย์ใหม่ที่เพิ่ม
-      // ใน en.json แล้วยังไม่ได้ส่งแปลจีน) — โหลดพร้อมกันสองไฟล์
-      const [en, zh] = await Promise.all([import('./en.json'), import('./zh.json')]);
-      translate = createTranslator({ ...en.default, ...withoutEmpty(zh.default) });
+      // zh.json ครบทุกคีย์ของ en.json (tests/Web/i18n.test.mjs บังคับ) จึงโหลดไฟล์เดียว —
+      // เดิมโหลด en.json คู่ไว้เป็นตัวสำรองอีก ~135 kB gzip ทุกครั้งที่เปิดหน้าจีน
+      translate = createTranslator(withoutEmpty((await import('./zh.json')).default));
     } else {
       translate = createTranslator((await import('./en.json')).default);
     }

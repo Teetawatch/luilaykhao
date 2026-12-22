@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
+    <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-lg rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
         <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
@@ -149,6 +149,7 @@ import { onMounted, reactive, ref } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useSwal } from '../lib/swal';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ส่งต่อที่นั่ง — คนที่ไปไม่ได้ออกลิงก์ให้คนอื่นมารับที่นั่งแทน ทุกกติกา (เส้นตาย
@@ -181,7 +182,7 @@ async function load() {
     const res = await api.get(`/bookings/${props.booking.booking_ref}/handovers`);
     data.value = res.data.data;
   } catch (e) {
-    loadError.value = e?.response?.data?.message || $t('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่');
+    loadError.value = apiErrorMessage(e, $t('โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่'));
   } finally {
     loading.value = false;
   }
@@ -212,7 +213,7 @@ async function create(seat) {
     const fresh = data.value?.seats?.find((s) => s.passenger_id === seat.passenger_id);
     if (fresh?.open_handover) share(fresh);
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('สร้างลิงก์ไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('สร้างลิงก์ไม่สำเร็จ')));
   } finally {
     busy.value = null;
   }
@@ -235,7 +236,7 @@ async function cancel(seat) {
     await load();
     toast.success($t('ยกเลิกลิงก์แล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('ยกเลิกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ยกเลิกไม่สำเร็จ')));
   } finally {
     busy.value = null;
   }

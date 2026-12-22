@@ -149,6 +149,7 @@ import api from '../lib/axios';
 import { uploadMedia } from '../lib/mediaUpload';
 import { useToast } from '../lib/toast';
 import { useSwal } from '../lib/swal';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ตัวแก้ผังห้องจากมุมสูง (หลังบ้าน) — บันทึกทั้งผังทีเดียวที่ PUT /admin/stays/{id}/room-map
@@ -321,7 +322,7 @@ async function uploadBg(event) {
     img.src = image.value;
     dirty.value = true;
   } catch (err) {
-    toast.error(err.response?.data?.message || 'อัปโหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'อัปโหลดไม่สำเร็จ'));
   } finally {
     uploading.value = false;
     event.target.value = '';
@@ -407,7 +408,7 @@ async function save() {
     load(res.data.data.room_map);
     emit('saved', res.data.data);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }

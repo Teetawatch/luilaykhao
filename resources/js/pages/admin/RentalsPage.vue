@@ -273,6 +273,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { daysUntil } from '../../lib/bangkokDate';
 import './admin-shared.css';
+import { money as formatMoney } from '../../lib/money';
 
 const toast = useToast();
 
@@ -286,10 +287,6 @@ const printArea = ref(null);
 const scheduleQuery = ref('');
 const bookingQuery = ref('');
 const downloadingPdf = ref(false);
-
-function formatMoney(v) {
-  return Number(v || 0).toLocaleString('th-TH');
-}
 
 /** "อีก 3 วัน" / "พรุ่งนี้" / "วันนี้" — ถ้อยคำเดียวกับที่ใช้ทั่วระบบ */
 function countdownLabel(schedule) {

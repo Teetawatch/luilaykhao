@@ -32,9 +32,9 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { computed, ref, watch } from 'vue';
 import PayMethodRow from './PayMethodRow.vue';
+import { money } from '../lib/money';
 
 const props = defineProps({
   amount: { type: Number, required: true },
@@ -60,8 +60,6 @@ const BRAND_NAMES = {
   shopeepay: 'ShopeePay',
   alipay: 'Alipay',
 };
-
-const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
 
 const canInstall = computed(() => props.installmentMin > 0 && props.amount >= props.installmentMin);
 

@@ -247,6 +247,7 @@ import { useHead } from '@unhead/vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import EmergencyRelationPicker from '../components/EmergencyRelationPicker.vue';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ปลายทางของลิงก์ "ส่งต่อที่นั่ง" (url('/handover/{token}')) — คนรับกรอกข้อมูลของ
@@ -356,7 +357,7 @@ async function load(prefill = true) {
     preview.value = res.data.data;
     if (prefill) fillFrom(preview.value.prefill);
   } catch (e) {
-    notFound.value = e?.response?.data?.message || $t('ลิงก์นี้ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากคนที่ส่งให้คุณได้เลย');
+    notFound.value = apiErrorMessage(e, $t('ลิงก์นี้ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากคนที่ส่งให้คุณได้เลย'));
   } finally {
     loading.value = false;
   }

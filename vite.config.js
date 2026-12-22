@@ -32,12 +32,19 @@ export default defineConfig({
                 // cacheable chunks. The admin-only editors (tiptap, cropperjs)
                 // are only pulled in by lazy admin routes, so customers never
                 // download them.
-                manualChunks(id) {
-                    if (!id.includes('node_modules')) return;
-                    if (id.includes('@tiptap') || id.includes('cropperjs')) return 'editor';
-                    if (id.includes('laravel-echo') || id.includes('pusher-js')) return 'realtime';
-                    if (id.includes('sweetalert2')) return 'swal';
-                    if (id.includes('/vue/') || id.includes('vue-router') || id.includes('pinia') || id.includes('@unhead')) return 'vue';
+                //
+                // ใช้ codeSplitting.groups + priority (rolldown) แทน manualChunks เดิม:
+                // manualChunks ของ rolldown ดึง dependency ของกลุ่มตามไปด้วย (includeDependenciesRecursively)
+                // กลุ่ม editor จึงกลืน @vue/runtime-core ที่ @tiptap/vue-3 ใช้ไปด้วย แล้ว app ต้อง import
+                // chunk editor 490 kB ทุกหน้า ส่วน includes('/vue/') ก็ไปจับ @sentry/vue เข้า chunk vue
+                // กลุ่ม vue จึงต้องจับชื่อแพ็กเกจตรง ๆ และ priority สูงสุด
+                codeSplitting: {
+                    groups: [
+                        { name: 'vue', priority: 40, test: /node_modules[\\/](?:@vue[\\/][^\\/]+|vue|vue-router|pinia|vue-demi|@unhead[\\/][^\\/]+|unhead|hookable)[\\/]/ },
+                        { name: 'realtime', priority: 30, test: /node_modules[\\/](?:laravel-echo|pusher-js)[\\/]/ },
+                        { name: 'swal', priority: 30, test: /node_modules[\\/]sweetalert2[\\/]/ },
+                        { name: 'editor', priority: 20, test: /node_modules[\\/](?:@tiptap[\\/]|prosemirror-|cropperjs[\\/]|linkifyjs[\\/]|orderedmap[\\/]|rope-sequence[\\/]|w3c-keyname[\\/])/ },
+                    ],
                 },
             },
         },

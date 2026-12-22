@@ -346,6 +346,8 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import { baht as formatCurrency } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -425,7 +427,7 @@ async function fetchData() {
     candidates.value = res.data.data.candidates || [];
     lastUpdated.value = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
-    error.value = e.response?.data?.message || 'โหลดข้อมูล Flexi-Price ไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'โหลดข้อมูล Flexi-Price ไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -462,7 +464,7 @@ async function submitOffer() {
     toast.success(res.data.message || 'ส่งข้อเสนอ Flexi-Price แล้ว');
     closeCreate();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งข้อเสนอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งข้อเสนอไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -484,7 +486,7 @@ async function confirmCancel() {
     toast.success(res.data.message || 'ยกเลิกข้อเสนอแล้ว');
     cancelModal.open = false;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ยกเลิกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ยกเลิกไม่สำเร็จ'));
   } finally {
     cancellingId.value = null;
   }
@@ -504,11 +506,6 @@ function seatPercent(c) {
 function pct(part, total) {
   if (!total) return 0;
   return (part / total) * 100;
-}
-
-function formatCurrency(value) {
-  const n = Number(value) || 0;
-  return `฿${n.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
 function formatDateTime(value) {

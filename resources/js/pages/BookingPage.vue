@@ -86,13 +86,13 @@
                   ? 'bg-accent text-white'
                   : step === i
                     ? 'bg-accent-mid text-white ring-4 ring-accent/20 scale-110'
-                    : 'bg-white border-2 border-gray-200 text-gray-400'">
+                    : 'bg-white border-2 border-gray-200 text-gray-500'">
                 <span v-if="step > i" class="material-symbols-rounded text-xl md:text-[22px]" style="font-variation-settings:'FILL' 1,'wght' 600">check</span>
                 <span v-else class="text-sm md:text-base font-bold">{{ i + 1 }}</span>
               </div>
               <!-- Step Label -->
               <span class="text-[11px] sm:text-xs md:text-sm leading-tight font-bold text-center transition-colors duration-300 sm:whitespace-nowrap"
-                :class="step === i ? 'text-accent' : step > i ? 'text-accent' : 'text-gray-400'">
+                :class="step === i ? 'text-accent' : step > i ? 'text-accent' : 'text-gray-500'">
                 {{ s }}
               </span>
             </div>
@@ -124,17 +124,17 @@
             </p>
           </div>
 
-          <div v-if="!pickupPoints.length" class="flex flex-col items-center justify-center py-12 sm:py-20 text-gray-400 bg-white rounded-3xl border border-gray-100">
+          <div v-if="!pickupPoints.length" class="flex flex-col items-center justify-center py-12 sm:py-20 text-gray-500 bg-white rounded-3xl border border-gray-100">
             <div class="w-20 h-20 rounded-full bg-gray-50 flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-6xl text-gray-300" style="font-variation-settings:'FILL' 0,'wght' 300">map</span>
             </div>
             <template v-if="hotelTrip">
               <p class="text-lg font-bold text-gray-600">{{ $t('รับที่โรงแรมของคุณ') }}</p>
-              <p class="text-sm text-gray-400 mt-1 text-center px-4">{{ $t('ค้นชื่อโรงแรมหรือปักหมุดที่พัก ทีมงานจะไปรับถึงหน้าที่พัก') }}</p>
+              <p class="text-sm text-gray-500 mt-1 text-center px-4">{{ $t('ค้นชื่อโรงแรมหรือปักหมุดที่พัก ทีมงานจะไปรับถึงหน้าที่พัก') }}</p>
             </template>
             <template v-else>
               <p class="text-lg font-bold text-gray-600">{{ $t('ยังไม่ได้กำหนดจุดรับผู้เดินทาง') }}</p>
-              <p class="text-sm text-gray-400 mt-1">{{ $t('ปักหมุดจุดที่สะดวก แล้วจองได้ทันที ไม่มีค่าบริการเพิ่ม') }}</p>
+              <p class="text-sm text-gray-500 mt-1">{{ $t('ปักหมุดจุดที่สะดวก แล้วจองได้ทันที ไม่มีค่าบริการเพิ่ม') }}</p>
             </template>
 
             <div v-if="customPickup" class="mt-5 w-full max-w-sm p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/40 text-left">
@@ -146,7 +146,7 @@
               </p>
               <div class="flex gap-3 mt-2">
                 <button @click="openCustomPickup" class="text-xs font-bold text-accent hover:text-accent-mid">{{ $t('แก้ไขจุด') }}</button>
-                <button @click="clearCustomPickup" class="text-xs font-bold text-gray-400 hover:text-red-500">{{ $t('เอาออก') }}</button>
+                <button @click="clearCustomPickup" class="text-xs font-bold text-gray-500 hover:text-red-500">{{ $t('เอาออก') }}</button>
               </div>
             </div>
 
@@ -209,11 +209,11 @@
               <div class="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50 relative z-10">
                 <a v-if="pt.map_url" :href="pt.map_url" target="_blank"
                   @click.stop
-                  class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-accent transition-colors">
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-accent transition-colors">
                   <span class="material-symbols-rounded text-[18px]">map</span>
                   {{ $t('ดูแผนที่') }}
                 </a>
-                <span class="text-xs font-bold text-gray-400 group-hover:text-gray-500 transition-colors">
+                <span class="text-xs font-bold text-gray-500 group-hover:text-gray-500 transition-colors">
                   {{ selectedPickup?.id === pt.id ? $t('เลือกไว้แล้ว') : $t('คลิกเพื่อเลือก') }}
                 </span>
               </div>
@@ -241,7 +241,7 @@
                 </p>
                 <div class="flex gap-3 mt-3">
                   <button @click="openCustomPickup" class="text-xs font-bold text-accent hover:text-accent-mid">{{ $t('แก้ไขจุด') }}</button>
-                  <button @click="clearCustomPickup" class="text-xs font-bold text-gray-400 hover:text-red-500">{{ $t('เอาออก') }}</button>
+                  <button @click="clearCustomPickup" class="text-xs font-bold text-gray-500 hover:text-red-500">{{ $t('เอาออก') }}</button>
                 </div>
               </div>
             </div>
@@ -334,11 +334,11 @@
                     </span>
                   </div>
                 </div>
-                <p class="text-[11px] text-gray-400 text-right font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
+                <p class="text-[11px] text-gray-500 text-right font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
               </div>
             </div>
 
-            <p class="text-center text-[11px] text-gray-400 font-medium mt-6">
+            <p class="text-center text-[11px] text-gray-500 font-medium mt-6">
               {{ $t('เลือกภูมิภาคที่ต้องการเพื่อดำเนินการในขั้นตอนถัดไป') }}
             </p>
           </div>
@@ -365,7 +365,7 @@
                     <span class="material-symbols-rounded text-accent text-[22px]" style="font-variation-settings:'FILL' 1">airline_seat_recline_extra</span>
                     {{ $t('เลือกที่นั่งของคุณ') }}
                   </h2>
-                  <p class="text-sm text-gray-400 font-medium">{{ $t('แตะที่นั่งสีขาวเพื่อเลือก · แตะซ้ำเพื่อยกเลิก') }}</p>
+                  <p class="text-sm text-gray-500 font-medium">{{ $t('แตะที่นั่งสีขาวเพื่อเลือก · แตะซ้ำเพื่อยกเลิก') }}</p>
                 </div>
                 <!-- Live seat counter -->
                 <div v-if="seatsStore.seatMap" class="shrink-0 text-right">
@@ -373,7 +373,7 @@
                     :class="seatsStore.seatMap.available_seats === 0 ? 'text-red-500' : seatsStore.seatMap.available_seats <= 3 ? 'text-amber-500' : 'text-accent'">
                     {{ seatsStore.seatMap.available_seats }}
                   </p>
-                  <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">{{ $t('ที่ว่าง') }}</p>
+                  <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-0.5">{{ $t('ที่ว่าง') }}</p>
                 </div>
               </div>
               <!-- Seat progress bar -->
@@ -386,7 +386,7 @@
                       :style="{ width: `${Math.round((seatsStore.seatMap.booked_seats / seatsStore.seatMap.total_seats) * 100)}%` }"
                     ></div>
                   </div>
-                  <span class="text-[11px] font-bold text-gray-400 shrink-0">{{ $t('จองแล้ว {booked_seats}/{total_seats}', { booked_seats: seatsStore.seatMap.booked_seats, total_seats: seatsStore.seatMap.total_seats }) }}</span>
+                  <span class="text-[11px] font-bold text-gray-500 shrink-0">{{ $t('จองแล้ว {booked_seats}/{total_seats}', { booked_seats: seatsStore.seatMap.booked_seats, total_seats: seatsStore.seatMap.total_seats }) }}</span>
                 </div>
               </div>
             </div>
@@ -395,7 +395,7 @@
             <SeatMap :seat-map="seatsStore.seatMap" :is-women-only="schedule.trip?.is_women_only" />
 
             <!-- Error -->
-            <p v-if="seatError" class="flex items-center gap-2 text-red-600 text-sm p-4 bg-red-50 border border-red-100 rounded-2xl">
+            <p v-if="seatError" role="alert" class="flex items-center gap-2 text-red-600 text-sm p-4 bg-red-50 border border-red-100 rounded-2xl">
               <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1,'wght' 400">error</span>
               {{ seatError }}
             </p>
@@ -458,7 +458,7 @@
 
               <!-- Interior video -->
               <div v-if="schedule.vehicle.interior_video" class="px-5 pt-4">
-                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                   <span class="material-symbols-rounded text-[15px]">videocam</span>{{ $t('วิดีโอภายในรถ') }}
                 </p>
                 <video :src="schedule.vehicle.interior_video" controls class="w-full rounded-2xl border border-gray-100"></video>
@@ -496,7 +496,7 @@
                     </div>
                   </div>
                   <div class="min-w-0">
-                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{{ $t('พนักงานขับรถ') }}</p>
+                    <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{ $t('พนักงานขับรถ') }}</p>
                     <p class="text-sm font-black text-gray-900 truncate mt-0.5">{{ schedule.vehicle.driver_name }}</p>
                     <p v-if="schedule.vehicle.driver_phone" class="text-xs font-bold text-accent mt-0.5 flex items-center gap-1">
                       <span class="material-symbols-rounded text-[13px]">call</span>
@@ -546,7 +546,7 @@
                   </p>
                 </div>
                 <div v-if="!isGift" class="shrink-0 text-right">
-                  <p class="text-[11px] font-bold text-gray-400">{{ $t('กรอกครบแล้ว') }}</p>
+                  <p class="text-[11px] font-bold text-gray-500">{{ $t('กรอกครบแล้ว') }}</p>
                   <p class="text-base font-extrabold tabular-nums" :class="completedTravellers === passengers.length ? 'text-accent' : 'text-gray-900'">
                     {{ completedTravellers }}<span class="text-gray-300 font-bold">/{{ passengers.length }}</span>
                   </p>
@@ -581,13 +581,13 @@
                   <div v-if="hasSeatMap" class="bk-static">
                     <span class="material-symbols-rounded text-[18px] text-accent" style="font-variation-settings:'FILL' 1">event_seat</span>
                     <span class="font-bold text-gray-900">{{ $t('{length} คน', { length: seatsStore.selectedSeats.length }) }}</span>
-                    <span class="text-gray-400 truncate">· {{ $t('ที่นั่ง {v}', { v: seatsStore.selectedSeatIds.join(', ') }) }}</span>
+                    <span class="text-gray-500 truncate">· {{ $t('ที่นั่ง {v}', { v: seatsStore.selectedSeatIds.join(', ') }) }}</span>
                   </div>
                   <!-- ทัวร์ส่วนตัว: จำนวนคนตามที่กันคิวไว้ (ราคาต่อคนผูกกับขนาดกลุ่ม) -->
                   <div v-else-if="isPrivateTour" class="bk-static">
                     <span class="material-symbols-rounded text-[18px] text-violet-600">groups</span>
                     <span class="font-bold text-gray-900">{{ $t('{n} คน', { n: passengerCount }) }}</span>
-                    <span class="text-gray-400 truncate">· {{ $t('ทัวร์ส่วนตัว — เปลี่ยนจำนวนคนได้ที่หน้าทริป') }}</span>
+                    <span class="text-gray-500 truncate">· {{ $t('ทัวร์ส่วนตัว — เปลี่ยนจำนวนคนได้ที่หน้าทริป') }}</span>
                   </div>
                   <!-- เลือกเอง: ปุ่ม − / + -->
                   <div v-else class="bk-stepper">
@@ -664,23 +664,23 @@
                   <div>
                     <label class="bk-label" for="gift-recipient">{{ $t('ชื่อผู้รับของขวัญ') }} <span class="bk-req">*</span></label>
                     <input id="gift-recipient" v-model="giftRecipient" type="text" maxlength="100" class="bk-input"
-                      :class="{ 'is-invalid': showGiftErr('recipient') }" :placeholder="$t('เช่น น้องมายด์')" />
-                    <p v-if="showGiftErr('recipient')" class="bk-error field-error">
+                      :class="{ 'is-invalid': showGiftErr('recipient') }" :aria-invalid="!!showGiftErr('recipient')" :aria-describedby="showGiftErr('recipient') ? 'err-gift-recipient' : undefined" :placeholder="$t('เช่น น้องมายด์')" />
+                    <p v-if="showGiftErr('recipient')" :id="'err-gift-recipient'" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showGiftErr('recipient') }}
                     </p>
                   </div>
                   <div>
                     <label class="bk-label" for="gift-from">{{ $t('จากผู้ให้') }} <span class="bk-req">*</span></label>
                     <input id="gift-from" v-model="giftFrom" type="text" maxlength="100" class="bk-input"
-                      :class="{ 'is-invalid': showGiftErr('from') }" :placeholder="$t('ชื่อที่จะแสดงบนการ์ดของขวัญ')" />
-                    <p v-if="showGiftErr('from')" class="bk-error field-error">
+                      :class="{ 'is-invalid': showGiftErr('from') }" :aria-invalid="!!showGiftErr('from')" :aria-describedby="showGiftErr('from') ? 'err-gift-from' : undefined" :placeholder="$t('ชื่อที่จะแสดงบนการ์ดของขวัญ')" />
+                    <p v-if="showGiftErr('from')" :id="'err-gift-from'" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showGiftErr('from') }}
                     </p>
                   </div>
                   <div>
                     <div class="flex items-center justify-between gap-2">
                       <label class="bk-label" for="gift-message">{{ $t('ข้อความถึงผู้รับ (ไม่บังคับ)') }}</label>
-                      <span class="text-[11px] font-semibold text-gray-400 tabular-nums mb-1.5">{{ giftMessage.length }}/500</span>
+                      <span class="text-[11px] font-semibold text-gray-500 tabular-nums mb-1.5">{{ giftMessage.length }}/500</span>
                     </div>
                     <textarea id="gift-message" v-model="giftMessage" rows="3" maxlength="500" class="bk-input bk-textarea"
                       :placeholder="$t('เช่น สุขสันต์วันเกิดนะ ขอให้เที่ยวให้สนุก!')"></textarea>
@@ -701,7 +701,7 @@
                         <span class="text-[11px] font-semibold opacity-70">{{ $t('฿{Number}', { Number: Number(pt.price).toLocaleString() }) }}</span>
                       </button>
                     </div>
-                    <p v-if="showGiftErr('pickup')" class="bk-error field-error">
+                    <p v-if="showGiftErr('pickup')" :id="'err-gift-pickup'" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showGiftErr('pickup') }}
                     </p>
                   </div>
@@ -774,10 +774,10 @@
                     <div class="mt-auto pt-2.5 flex items-center justify-between gap-2">
                       <button type="button" @click="decAddon(addon)" :disabled="addonQty(addon.index) <= 0"
                         class="w-8 h-8 rounded-full border flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                        :class="addonQty(addon.index) > 0 ? 'border-amber-300 text-amber-600 hover:bg-amber-50' : 'border-gray-200 text-gray-400'">
+                        :class="addonQty(addon.index) > 0 ? 'border-amber-300 text-amber-600 hover:bg-amber-50' : 'border-gray-200 text-gray-500'">
                         <span class="material-symbols-rounded" style="font-size:18px;">remove</span>
                       </button>
-                      <span class="text-sm font-black tabular-nums" :class="addonQty(addon.index) > 0 ? 'text-amber-700' : 'text-gray-400'">{{ addonQty(addon.index) }}</span>
+                      <span class="text-sm font-black tabular-nums" :class="addonQty(addon.index) > 0 ? 'text-amber-700' : 'text-gray-500'">{{ addonQty(addon.index) }}</span>
                       <button type="button" @click="incAddon(addon)" :disabled="addonQty(addon.index) >= addonMaxQty(addon)"
                         class="w-8 h-8 rounded-full border border-amber-300 text-amber-600 flex items-center justify-center transition-colors hover:bg-amber-50 disabled:opacity-30 disabled:cursor-not-allowed">
                         <span class="material-symbols-rounded" style="font-size:18px;">add</span>
@@ -824,10 +824,10 @@
                     <div class="mt-auto pt-2.5 flex items-center justify-between gap-2">
                       <button type="button" @click="decRental(item)" :disabled="rentalQty(item.index) <= 0"
                         class="w-8 h-8 rounded-full border flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                        :class="rentalQty(item.index) > 0 ? 'border-sky-300 text-sky-600 hover:bg-sky-50' : 'border-gray-200 text-gray-400'">
+                        :class="rentalQty(item.index) > 0 ? 'border-sky-300 text-sky-600 hover:bg-sky-50' : 'border-gray-200 text-gray-500'">
                         <span class="material-symbols-rounded" style="font-size:18px;">remove</span>
                       </button>
-                      <span class="text-sm font-black tabular-nums" :class="rentalQty(item.index) > 0 ? 'text-sky-700' : 'text-gray-400'">{{ rentalQty(item.index) }}</span>
+                      <span class="text-sm font-black tabular-nums" :class="rentalQty(item.index) > 0 ? 'text-sky-700' : 'text-gray-500'">{{ rentalQty(item.index) }}</span>
                       <button type="button" @click="incRental(item)" :disabled="rentalQty(item.index) >= RENTAL_MAX_QTY"
                         class="w-8 h-8 rounded-full border border-sky-300 text-sky-600 flex items-center justify-center transition-colors hover:bg-sky-50 disabled:opacity-30 disabled:cursor-not-allowed">
                         <span class="material-symbols-rounded" style="font-size:18px;">add</span>
@@ -839,7 +839,7 @@
             </section>
 
             <!-- Add-on / rental image lightbox -->
-            <div v-if="zoomImage" class="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" @click="zoomImage = null">
+            <div v-if="zoomImage" v-dialog="() => (zoomImage = null)" class="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" @click="zoomImage = null">
               <img :src="zoomImage" alt="" class="max-w-full max-h-full object-contain rounded-xl" />
               <button type="button" class="absolute top-4 right-4 w-11 h-11 rounded-full bg-black/50 text-white flex items-center justify-center" @click="zoomImage = null">
                 <span class="material-symbols-rounded">close</span>
@@ -873,7 +873,7 @@
               <div v-show="!isCollapsed(i)" class="bk-traveller__body">
                 <!-- กรอกจาก: โปรไฟล์ตัวเอง / สมุดผู้ร่วมเดินทาง / คนที่ 1 — เปิดให้ทุกคน ไม่ใช่แค่คนที่ 1 -->
                 <div v-if="authStore.isLoggedIn || i > 0" class="flex flex-wrap items-center gap-2 mb-5">
-                  <span class="text-xs font-semibold text-gray-400 mr-0.5">{{ $t('กรอกเร็ว:') }}</span>
+                  <span class="text-xs font-semibold text-gray-500 mr-0.5">{{ $t('กรอกเร็ว:') }}</span>
                   <button v-if="authStore.isLoggedIn" type="button" class="bk-chip bk-chip--sm" @click="autoFillFromProfile(i)">
                     <span class="material-symbols-rounded text-[16px]">account_circle</span>{{ $t('ข้อมูลของฉัน') }}
                   </button>
@@ -912,7 +912,7 @@
                       <span class="text-[11px] font-semibold opacity-70">{{ $t('฿{Number}', { Number: Number(pt.price).toLocaleString() }) }}</span>
                     </button>
                   </div>
-                  <p v-if="showErr(i, 'pickup_point_id')" class="bk-error field-error">
+                  <p v-if="showErr(i, 'pickup_point_id')" :id="`err-pickup_point_id-${i}`" class="bk-error field-error">
                     <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'pickup_point_id') }}
                   </p>
                 </div>
@@ -928,15 +928,15 @@
                       <button v-for="t in titleOptions" :key="t" type="button" class="bk-seg-btn bk-seg-btn--sm"
                         :class="{ 'is-active': p.title === t, 'is-invalid': showErr(i, 'title') }" @click="p.title = t">{{ $t(t) }}</button>
                     </div>
-                    <p v-if="showErr(i, 'title')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'title')" :id="`err-title-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'title') }}
                     </p>
                   </div>
                   <div>
                     <label class="bk-label" :for="`nickname-${i}`">{{ $t('ชื่อเล่น') }} <span class="bk-req">*</span></label>
                     <input :id="`nickname-${i}`" v-model="p.nickname" type="text" required :placeholder="$t('กรอกชื่อเล่น')"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'nickname') }" />
-                    <p v-if="showErr(i, 'nickname')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'nickname') }" :aria-invalid="!!showErr(i, 'nickname')" :aria-describedby="showErr(i, 'nickname') ? `err-nickname-${i}` : undefined" />
+                    <p v-if="showErr(i, 'nickname')" :id="`err-nickname-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'nickname') }}
                     </p>
                   </div>
@@ -946,8 +946,8 @@
                     <label class="bk-label" :for="`first-name-${i}`">{{ $t('ชื่อ') }} <span class="bk-req">*</span></label>
                     <input :id="`first-name-${i}`" v-model="p.first_name" @input="syncName(p)" type="text" required
                       :placeholder="isThaiTraveller(p) ? $t('ชื่อจริง ภาษาไทย') : $t('ชื่อตามพาสปอร์ต')" :autocomplete="`section-traveller${i} given-name`"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'first_name') }" />
-                    <p v-if="showErr(i, 'first_name')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'first_name') }" :aria-invalid="!!showErr(i, 'first_name')" :aria-describedby="showErr(i, 'first_name') ? `err-first_name-${i}` : undefined" />
+                    <p v-if="showErr(i, 'first_name')" :id="`err-first_name-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'first_name') }}
                     </p>
                   </div>
@@ -955,8 +955,8 @@
                     <label class="bk-label" :for="`last-name-${i}`">{{ $t('นามสกุล') }} <span class="bk-req">*</span></label>
                     <input :id="`last-name-${i}`" v-model="p.last_name" @input="syncName(p)" type="text" required
                       :placeholder="isThaiTraveller(p) ? $t('นามสกุล ภาษาไทย') : $t('นามสกุลตามพาสปอร์ต')" :autocomplete="`section-traveller${i} family-name`"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'last_name') }" />
-                    <p v-if="showErr(i, 'last_name')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'last_name') }" :aria-invalid="!!showErr(i, 'last_name')" :aria-describedby="showErr(i, 'last_name') ? `err-last_name-${i}` : undefined" />
+                    <p v-if="showErr(i, 'last_name')" :id="`err-last_name-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'last_name') }}
                     </p>
                   </div>
@@ -969,11 +969,11 @@
                        CreateBookingRequest::validateForeignerInsuranceDocuments -->
                   <div>
                     <label class="bk-label" :for="`nationality-${i}`">{{ $t('สัญชาติ') }} <span class="bk-req">*</span></label>
-                    <select :id="`nationality-${i}`" v-model="p.nationality" class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'nationality') }">
+                    <select :id="`nationality-${i}`" v-model="p.nationality" class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'nationality') }" :aria-invalid="!!showErr(i, 'nationality')" :aria-describedby="showErr(i, 'nationality') ? `err-nationality-${i}` : undefined">
                       <option value="" disabled>{{ $t('เลือกสัญชาติ') }}</option>
                       <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
                     </select>
-                    <p v-if="showErr(i, 'nationality')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'nationality')" :id="`err-nationality-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'nationality') }}
                     </p>
                   </div>
@@ -987,8 +987,8 @@
                     </div>
                     <input :id="`id-card-${i}`" v-model="p.id_card" type="text" required :placeholder="$t('เลขบัตรประชาชน 13 หลัก')"
                       inputmode="numeric" pattern="[0-9]{13}" maxlength="13" @input="limitDigits(p, 'id_card', 13)"
-                      class="bk-input tracking-wider tabular-nums" :class="{ 'is-invalid': showErr(i, 'id_card') }" />
-                    <p v-if="showErr(i, 'id_card')" class="bk-error field-error">
+                      class="bk-input tracking-wider tabular-nums" :class="{ 'is-invalid': showErr(i, 'id_card') }" :aria-invalid="!!showErr(i, 'id_card')" :aria-describedby="showErr(i, 'id_card') ? `err-id_card-${i}` : undefined" />
+                    <p v-if="showErr(i, 'id_card')" :id="`err-id_card-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'id_card') }}
                     </p>
                   </div>
@@ -997,22 +997,22 @@
                     <p class="bk-label">{{ $t('วัน/เดือน/ปีเกิด (พ.ศ.)') }} <span class="bk-req">*</span></p>
                     <div class="grid grid-cols-[1fr_1.6fr_1.2fr] gap-2">
                       <select :value="p.birth_day" @change="updateBirth(p, 'birth_day', $event.target.value)" required :aria-label="$t('วัน')"
-                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }">
+                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }" :aria-invalid="!!showErr(i, 'birth_date')" :aria-describedby="showErr(i, 'birth_date') ? `err-birth_date-${i}` : undefined">
                         <option value="" disabled>{{ $t('วัน') }}</option>
                         <option v-for="d in daysFor(p)" :key="d" :value="String(d)">{{ d }}</option>
                       </select>
                       <select :value="p.birth_month" @change="updateBirth(p, 'birth_month', $event.target.value)" required :aria-label="$t('เดือน')"
-                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }">
+                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }" :aria-invalid="!!showErr(i, 'birth_date')" :aria-describedby="showErr(i, 'birth_date') ? `err-birth_date-${i}` : undefined">
                         <option value="" disabled>{{ $t('เดือน') }}</option>
                         <option v-for="(m, mi) in thaiMonths" :key="mi" :value="String(mi + 1)">{{ m }}</option>
                       </select>
                       <select :value="p.birth_year" @change="updateBirth(p, 'birth_year', $event.target.value)" required :aria-label="$t('พ.ศ.')"
-                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }">
+                        class="bk-input bk-select" :class="{ 'is-invalid': showErr(i, 'birth_date') }" :aria-invalid="!!showErr(i, 'birth_date')" :aria-describedby="showErr(i, 'birth_date') ? `err-birth_date-${i}` : undefined">
                         <option value="" disabled>{{ $t('พ.ศ.') }}</option>
                         <option v-for="y in birthYears" :key="y" :value="String(y)">{{ $isForeign ? y : y + 543 }}</option>
                       </select>
                     </div>
-                    <p v-if="showErr(i, 'birth_date')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'birth_date')" :id="`err-birth_date-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'birth_date') }}
                     </p>
                   </div>
@@ -1050,7 +1050,7 @@
                           <span class="block text-xs text-gray-500 mt-0.5">{{ opt.hint }}</span>
                         </button>
                       </div>
-                      <p v-if="showErr(i, 'travel_document')" class="bk-error field-error">
+                      <p v-if="showErr(i, 'travel_document')" :id="`err-travel_document-${i}`" class="bk-error field-error">
                         <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'travel_document') }}
                       </p>
                       <p v-else-if="p.travel_document === 'border_pass'" class="text-xs text-gray-600 mt-2">
@@ -1067,8 +1067,8 @@
                           <label class="bk-label" :for="`first-name-en-${i}`">{{ $t('ชื่อภาษาอังกฤษ (ตามพาสปอร์ต)') }} <span class="bk-req">*</span></label>
                           <input :id="`first-name-en-${i}`" v-model="p.first_name_en" type="text" required placeholder="SOMCHAI"
                             @input="p.first_name_en = p.first_name_en.toUpperCase(); syncNameEn(p)"
-                            class="bk-input uppercase" :class="{ 'is-invalid': showErr(i, 'first_name_en') }" />
-                          <p v-if="showErr(i, 'first_name_en')" class="bk-error field-error">
+                            class="bk-input uppercase" :class="{ 'is-invalid': showErr(i, 'first_name_en') }" :aria-invalid="!!showErr(i, 'first_name_en')" :aria-describedby="showErr(i, 'first_name_en') ? `err-first_name_en-${i}` : undefined" />
+                          <p v-if="showErr(i, 'first_name_en')" :id="`err-first_name_en-${i}`" class="bk-error field-error">
                             <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'first_name_en') }}
                           </p>
                         </div>
@@ -1076,8 +1076,8 @@
                           <label class="bk-label" :for="`last-name-en-${i}`">{{ $t('นามสกุลภาษาอังกฤษ (ตามพาสปอร์ต)') }} <span class="bk-req">*</span></label>
                           <input :id="`last-name-en-${i}`" v-model="p.last_name_en" type="text" required placeholder="JAIDEE"
                             @input="p.last_name_en = p.last_name_en.toUpperCase(); syncNameEn(p)"
-                            class="bk-input uppercase" :class="{ 'is-invalid': showErr(i, 'last_name_en') }" />
-                          <p v-if="showErr(i, 'last_name_en')" class="bk-error field-error">
+                            class="bk-input uppercase" :class="{ 'is-invalid': showErr(i, 'last_name_en') }" :aria-invalid="!!showErr(i, 'last_name_en')" :aria-describedby="showErr(i, 'last_name_en') ? `err-last_name_en-${i}` : undefined" />
+                          <p v-if="showErr(i, 'last_name_en')" :id="`err-last_name_en-${i}`" class="bk-error field-error">
                             <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'last_name_en') }}
                           </p>
                         </div>
@@ -1099,16 +1099,16 @@
                           <label class="bk-label" :for="`passport-no-${i}`">{{ $t('เลขที่พาสปอร์ต') }} <span class="bk-req">*</span></label>
                           <input :id="`passport-no-${i}`" v-model="p.passport_no" type="text" required placeholder="AA1234567" maxlength="20"
                             @input="p.passport_no = p.passport_no.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-                            class="bk-input uppercase tracking-wider" :class="{ 'is-invalid': showErr(i, 'passport_no') }" />
-                          <p v-if="showErr(i, 'passport_no')" class="bk-error field-error">
+                            class="bk-input uppercase tracking-wider" :class="{ 'is-invalid': showErr(i, 'passport_no') }" :aria-invalid="!!showErr(i, 'passport_no')" :aria-describedby="showErr(i, 'passport_no') ? `err-passport_no-${i}` : undefined" />
+                          <p v-if="showErr(i, 'passport_no')" :id="`err-passport_no-${i}`" class="bk-error field-error">
                             <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'passport_no') }}
                           </p>
                         </div>
                         <div v-if="collectsPassport">
                           <label class="bk-label" :for="`passport-exp-${i}`">{{ $t('วันหมดอายุพาสปอร์ต') }} <span class="bk-req">*</span></label>
                           <input :id="`passport-exp-${i}`" v-model="p.passport_expires_at" type="date" required :min="minPassportExpiry"
-                            class="bk-input" :class="{ 'is-invalid': showErr(i, 'passport_expires_at') }" />
-                          <p v-if="showErr(i, 'passport_expires_at')" class="bk-error field-error">
+                            class="bk-input" :class="{ 'is-invalid': showErr(i, 'passport_expires_at') }" :aria-invalid="!!showErr(i, 'passport_expires_at')" :aria-describedby="showErr(i, 'passport_expires_at') ? `err-passport_expires_at-${i}` : undefined" />
+                          <p v-if="showErr(i, 'passport_expires_at')" :id="`err-passport_expires_at-${i}`" class="bk-error field-error">
                             <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'passport_expires_at') }}
                           </p>
                           <p v-else class="bk-hint mt-1.5">{{ $t('ต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง') }}</p>
@@ -1133,24 +1133,24 @@
                       :inputmode="isThaiTraveller(p) ? 'numeric' : 'tel'" :maxlength="isThaiTraveller(p) ? 10 : 20"
                       :autocomplete="`section-traveller${i} tel-national`"
                       @input="isThaiTraveller(p) && limitDigits(p, 'phone', 10)"
-                      class="bk-input tabular-nums" :class="{ 'is-invalid': showErr(i, 'phone') }" />
-                    <p v-if="showErr(i, 'phone')" class="bk-error field-error">
+                      class="bk-input tabular-nums" :class="{ 'is-invalid': showErr(i, 'phone') }" :aria-invalid="!!showErr(i, 'phone')" :aria-describedby="showErr(i, 'phone') ? `err-phone-${i}` : undefined" />
+                    <p v-if="showErr(i, 'phone')" :id="`err-phone-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'phone') }}
                     </p>
                   </div>
                   <div v-if="bookingFor === 'friend' && i === 0">
                     <label class="bk-label" :for="`email-${i}`">{{ $t('อีเมลสำหรับแจ้งสถานะการจอง') }} <span class="bk-req">*</span></label>
                     <input :id="`email-${i}`" v-model.trim="p.email" type="email" required placeholder="friend@example.com" autocomplete="email"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'email') }" />
-                    <p v-if="showErr(i, 'email')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'email') }" :aria-invalid="!!showErr(i, 'email')" :aria-describedby="showErr(i, 'email') ? `err-email-${i}` : undefined" />
+                    <p v-if="showErr(i, 'email')" :id="`err-email-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'email') }}
                     </p>
                   </div>
                   <div :class="{ 'sm:col-start-1': bookingFor === 'friend' && i === 0 }">
                     <label class="bk-label" :for="`emergency-contact-${i}`">{{ $t('ผู้ติดต่อฉุกเฉิน') }} <span class="bk-req">*</span></label>
                     <input :id="`emergency-contact-${i}`" v-model="p.emergency_contact" type="text" required :placeholder="$t('ชื่อผู้ติดต่อ')"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'emergency_contact') }" />
-                    <p v-if="showErr(i, 'emergency_contact')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'emergency_contact') }" :aria-invalid="!!showErr(i, 'emergency_contact')" :aria-describedby="showErr(i, 'emergency_contact') ? `err-emergency_contact-${i}` : undefined" />
+                    <p v-if="showErr(i, 'emergency_contact')" :id="`err-emergency_contact-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'emergency_contact') }}
                     </p>
                   </div>
@@ -1159,15 +1159,15 @@
                     <input :id="`emergency-phone-${i}`" v-model="p.emergency_phone" type="tel" required :placeholder="isThaiTraveller(p) ? '08X-XXX-XXXX' : '+44 7700 900123'"
                       :inputmode="isThaiTraveller(p) ? 'numeric' : 'tel'" :maxlength="isThaiTraveller(p) ? 10 : 20"
                       @input="isThaiTraveller(p) && limitDigits(p, 'emergency_phone', 10)"
-                      class="bk-input tabular-nums" :class="{ 'is-invalid': showErr(i, 'emergency_phone') }" />
-                    <p v-if="showErr(i, 'emergency_phone')" class="bk-error field-error">
+                      class="bk-input tabular-nums" :class="{ 'is-invalid': showErr(i, 'emergency_phone') }" :aria-invalid="!!showErr(i, 'emergency_phone')" :aria-describedby="showErr(i, 'emergency_phone') ? `err-emergency_phone-${i}` : undefined" />
+                    <p v-if="showErr(i, 'emergency_phone')" :id="`err-emergency_phone-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'emergency_phone') }}
                     </p>
                   </div>
                   <div class="sm:col-span-2">
                     <p class="bk-label">{{ $t('ผู้ติดต่อเป็นอะไรกับผู้เดินทาง') }} <span class="bk-req">*</span></p>
                     <EmergencyRelationPicker v-model="p.emergency_relation" :error="!!showErr(i, 'emergency_relation')" />
-                    <p v-if="showErr(i, 'emergency_relation')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'emergency_relation')" :id="`err-emergency_relation-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'emergency_relation') }}
                     </p>
                   </div>
@@ -1184,7 +1184,7 @@
                       <button v-for="bg in BLOOD_GROUPS" :key="bg" type="button" class="bk-seg-btn bk-seg-btn--sm"
                         :class="{ 'is-active': p.blood_group === bg, 'is-invalid': showErr(i, 'blood_group') }" @click="p.blood_group = bg">{{ bg }}</button>
                     </div>
-                    <p v-if="showErr(i, 'blood_group')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'blood_group')" :id="`err-blood_group-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'blood_group') }}
                     </p>
                   </div>
@@ -1196,7 +1196,7 @@
                       <button type="button" class="bk-seg-btn bk-seg-btn--sm" :class="{ 'is-active': p.halal_food === false, 'is-invalid': showErr(i, 'halal_food') }"
                         @click="p.halal_food = false">{{ $t('ไม่จำเป็น') }}</button>
                     </div>
-                    <p v-if="showErr(i, 'halal_food')" class="bk-error field-error">
+                    <p v-if="showErr(i, 'halal_food')" :id="`err-halal_food-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'halal_food') }}
                     </p>
                   </div>
@@ -1207,8 +1207,8 @@
                       <button type="button" @click="p.allergies = 'ไม่มี'" class="bk-chip bk-chip--xs mb-1.5" :class="{ 'is-active': p.allergies === 'ไม่มี' }">{{ $t('ไม่มี') }}</button>
                     </div>
                     <input :id="`allergies-${i}`" v-model="p.allergies" type="text" required :placeholder="$t('เช่น แพ้อาหารทะเล, ไม่ทานเนื้อ หรือ ไม่มี')"
-                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'allergies') }" />
-                    <p v-if="showErr(i, 'allergies')" class="bk-error field-error">
+                      class="bk-input" :class="{ 'is-invalid': showErr(i, 'allergies') }" :aria-invalid="!!showErr(i, 'allergies')" :aria-describedby="showErr(i, 'allergies') ? `err-allergies-${i}` : undefined" />
+                    <p v-if="showErr(i, 'allergies')" :id="`err-allergies-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'allergies') }}
                     </p>
                   </div>
@@ -1219,8 +1219,8 @@
                       <button type="button" @click="p.health_notes = 'ไม่มี'" class="bk-chip bk-chip--xs mb-1.5" :class="{ 'is-active': p.health_notes === 'ไม่มี' }">{{ $t('ไม่มี') }}</button>
                     </div>
                     <textarea :id="`health-notes-${i}`" v-model="p.health_notes" rows="2" required :placeholder="$t('แพ้ยา, โรคประจำตัว หรือ ไม่มี')"
-                      class="bk-input bk-textarea" :class="{ 'is-invalid': showErr(i, 'health_notes') }"></textarea>
-                    <p v-if="showErr(i, 'health_notes')" class="bk-error field-error">
+                      class="bk-input bk-textarea" :class="{ 'is-invalid': showErr(i, 'health_notes') }" :aria-invalid="!!showErr(i, 'health_notes')" :aria-describedby="showErr(i, 'health_notes') ? `err-health_notes-${i}` : undefined"></textarea>
+                    <p v-if="showErr(i, 'health_notes')" :id="`err-health_notes-${i}`" class="bk-error field-error">
                       <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'health_notes') }}
                     </p>
                   </div>
@@ -1242,7 +1242,7 @@
                     <p class="text-sm font-bold text-gray-700">
                       {{ doc.label }}
                       <span v-if="doc.required" class="text-xs font-bold text-red-500">{{ $t('(ต้องแนบก่อนเดินทาง)') }}</span>
-                      <span v-else class="text-xs font-bold text-gray-400">{{ $t('(ไม่บังคับ)') }}</span>
+                      <span v-else class="text-xs font-bold text-gray-500">{{ $t('(ไม่บังคับ)') }}</span>
                     </p>
                     <p v-if="doc.note" class="text-xs text-gray-600 mt-1">{{ doc.note }}</p>
                     <DocumentGuideButton :doc="doc" :max-size-mb="MAX_DOC_MB" :max-files="maxDocFiles(doc)" class="mt-1" />
@@ -1252,8 +1252,8 @@
                         class="flex items-center gap-2 bg-white border border-violet-100 rounded-xl px-3 py-2.5">
                         <span class="material-symbols-rounded text-[18px] text-violet-500 shrink-0">{{ file.type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</span>
                         <span class="text-xs font-bold text-gray-700 truncate flex-1">{{ file.name }}</span>
-                        <span class="text-[11px] text-gray-400 font-bold shrink-0">{{ fileSizeLabel(file.size) }}</span>
-                        <button type="button" @click="removeDocFile(i, doc.key, fi)" :title="$t('เอาไฟล์นี้ออก')" class="text-gray-400 hover:text-red-500 shrink-0">
+                        <span class="text-[11px] text-gray-500 font-bold shrink-0">{{ fileSizeLabel(file.size) }}</span>
+                        <button type="button" @click="removeDocFile(i, doc.key, fi)" :title="$t('เอาไฟล์นี้ออก')" class="text-gray-500 hover:text-red-500 shrink-0">
                           <span class="material-symbols-rounded text-[18px]">close</span>
                         </button>
                       </div>
@@ -1277,7 +1277,7 @@
             </template>
 
             <!-- Incomplete-fields summary -->
-            <div v-if="attempted && !isGift && incompletePassengers.length" class="bk-notice bk-notice--red">
+            <div v-if="attempted && !isGift && incompletePassengers.length" class="bk-notice bk-notice--red" role="alert">
               <span class="material-symbols-rounded text-[20px] text-red-600 shrink-0" style="font-variation-settings:'FILL' 1">error</span>
               <div class="min-w-0 flex-1">
                 <p class="font-bold text-red-700">{{ $t('ยังกรอกข้อมูลไม่ครบ กรุณาตรวจสอบช่องที่ทำเครื่องหมายสีแดง') }}</p>
@@ -1396,7 +1396,7 @@
                       <p class="text-xs text-accent font-medium">{{ $t('ได้รับส่วนลด ฿{toLocaleString}', { toLocaleString: discountAmount.toLocaleString() }) }}</p>
                       <p v-if="promotionData?.coupon_type === 'free_rental' && discountAmount <= 0" class="text-xs text-gray-500 mt-1">{{ $t('คูปองนี้ลดค่าเช่าอุปกรณ์ เลือกอุปกรณ์ที่จะเช่าก่อนจึงจะเห็นส่วนลด') }}</p>
                     </div>
-                    <button @click="removePromotion" class="text-gray-400 hover:text-red-500 transition-colors p-2">
+                    <button @click="removePromotion" class="text-gray-500 hover:text-red-500 transition-colors p-2">
                       <span class="material-symbols-rounded text-xl">close</span>
                     </button>
                   </div>
@@ -1487,7 +1487,7 @@
                     <span class="text-lg font-bold">{{ $t('฿') }}</span>
                     <span class="text-3xl font-extrabold font-anuphan tracking-tight">{{ totalAmount.toLocaleString() }}</span>
                   </div>
-                  <p class="mt-2 text-[11px] text-gray-400 font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
+                  <p class="mt-2 text-[11px] text-gray-500 font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
                 </div>
               </div>
             </div>
@@ -1559,7 +1559,7 @@
               </button>
             </div>
             
-            <p v-if="bookingError" class="flex items-center gap-2 text-red-600 text-sm mt-6 p-4 bg-red-50 border border-red-100 rounded-2xl animate-in shake duration-500">
+            <p v-if="bookingError" role="alert" class="flex items-center gap-2 text-red-600 text-sm mt-6 p-4 bg-red-50 border border-red-100 rounded-2xl animate-in shake duration-500">
               <span class="material-symbols-rounded text-[20px]" style="font-variation-settings:'FILL' 1,'wght' 400">error</span>
               {{ bookingError }}
             </p>
@@ -1706,7 +1706,7 @@
                     </span>
                   </div>
                 </div>
-                <p class="text-[11px] text-gray-400 text-right font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
+                <p class="text-[11px] text-gray-500 text-right font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
               </div>
             </div>
 
@@ -1739,7 +1739,7 @@
                   </div>
                   <p class="text-xs font-bold text-accent">{{ $t('ส่วนลด ฿{toLocaleString}', { toLocaleString: discountAmount.toLocaleString() }) }}</p>
                 </div>
-                <button @click="removePromotion" class="shrink-0 rounded-full p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500">
+                <button @click="removePromotion" class="shrink-0 rounded-full p-2 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-500">
                   <span class="material-symbols-rounded text-xl">close</span>
                 </button>
               </div>
@@ -1784,7 +1784,7 @@
               {{ $t('กรุณาเลือกที่นั่งในแผนผังเพื่อดำเนินการต่อ') }}
             </div>
 
-            <div class="mt-6 flex items-start justify-center gap-2 text-gray-400">
+            <div class="mt-6 flex items-start justify-center gap-2 text-gray-500">
               <span class="material-symbols-rounded text-[16px] mt-px">info</span>
               <span class="text-[11px] font-medium leading-relaxed">
                 {{ $t('ยังไม่มีการตัดเงินในขั้นตอนนี้ · ขั้นถัดไปคือโอนผ่าน PromptPay แล้วแนบสลิป') }}
@@ -1794,6 +1794,9 @@
         </aside>
       </div>
     </div>
+
+    <!-- เน็ต/เซิร์ฟเวอร์มีปัญหา — ไม่ใช่รอบไม่มีจริง (เดิมขึ้น "ไม่พบข้อมูลรอบ" ทั้งสองกรณี) -->
+    <LoadErrorState v-else-if="loadError === 'network'" back-to="/trips" :back-label="$t('กลับไปหน้ากิจกรรม')" />
 
     <!-- Not found -->
     <div v-else class="flex flex-col items-center justify-center min-h-[50vh] text-gray-500">
@@ -1807,7 +1810,7 @@
     
     <!-- สมุดผู้ร่วมเดินทาง — เลือกคนที่เคยจองไว้แล้วมากรอกให้อัตโนมัติ -->
     <Teleport to="body">
-      <div v-if="showTravellerPicker" class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-6"
+      <div v-if="showTravellerPicker" v-dialog="() => (showTravellerPicker = false)" class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-6"
         role="dialog" aria-modal="true" aria-labelledby="traveller-picker-title">
         <div class="absolute inset-0 bg-black/45" @click="showTravellerPicker = false"></div>
 
@@ -1847,7 +1850,7 @@
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="font-bold text-gray-900 text-sm truncate">
-                      {{ t.name }}<span v-if="t.nickname" class="text-gray-400 font-medium"> ({{ t.nickname }})</span>
+                      {{ t.name }}<span v-if="t.nickname" class="text-gray-500 font-medium"> ({{ t.nickname }})</span>
                     </p>
                     <p class="text-xs text-gray-500 font-medium truncate">
                       {{ t.phone || $t('ไม่มีเบอร์โทร') }}<span v-if="t.times_used"> {{ $t('· เคยใช้ {times_used} ครั้ง', { times_used: t.times_used }) }}</span>
@@ -1864,7 +1867,7 @@
 
     <!-- Insurance Detail Modal -->
     <Teleport to="body">
-      <div v-if="showInsuranceModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div v-if="showInsuranceModal" v-dialog="() => (showInsuranceModal = false)" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" @click="showInsuranceModal = false"></div>
         <div class="bg-white rounded-[32px] w-full max-w-lg relative z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
           <div class="bg-accent p-6 sm:p-8 text-white relative">
@@ -1951,7 +1954,7 @@
         <!-- ในขั้นกรอกข้อมูล สิ่งที่คนอยากรู้คือเหลืออีกกี่ช่อง ไม่ใช่ยอดเงิน -->
         <button v-if="isPassengerStep && missingFieldCount > 0" type="button"
           @click="jumpToMissing" class="text-left shrink-0">
-          <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{{ $t('ยังกรอกไม่ครบ') }}</p>
+          <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{ $t('ยังกรอกไม่ครบ') }}</p>
           <p class="text-sm font-extrabold text-gray-900 flex items-center gap-1">
             {{ $t('เหลือ {missingFieldCount} ช่อง', { missingFieldCount }) }}
             <span class="material-symbols-rounded text-[16px] text-gray-400">arrow_downward</span>
@@ -1959,7 +1962,7 @@
         </button>
         <!-- `window` ใช้ใน template ไม่ได้ (Vue ไม่เปิดให้) — เดิมกดตรงนี้แล้ว error -->
         <div v-else @click="scrollToTop" class="shrink-0 cursor-pointer">
-          <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{{ $t('ยอดรวมสุทธิ') }}</p>
+          <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{ $t('ยอดรวมสุทธิ') }}</p>
           <p class="text-xl font-extrabold text-accent font-anuphan tracking-tight">
             <span class="text-sm mr-0.5">{{ $t('฿') }}</span>{{ totalAmount.toLocaleString() }}
           </p>
@@ -2014,10 +2017,9 @@
 
 <script setup>
 import { $t, isForeign, localePath, LOCALE } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import TransitStops from '@/components/pickup/TransitStops.vue';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import api from '../lib/axios';
 import { useSeatsStore } from '../stores/seats';
@@ -2042,6 +2044,11 @@ import { beginCheckout } from '../lib/analytics';
 import { storedPartnerRef } from '../lib/partnerRef';
 import { bookingTerms, termsVersion, POLICY } from '../lib/policy';
 import { nationalityOptions } from '../lib/nationalities';
+import { loadErrorKind, apiErrorMessage } from '../lib/apiError';
+import LoadErrorState from '../components/LoadErrorState.vue';
+import { escapeHtml } from '../lib/html';
+import { bookingDraftKeys, createBookingDraftStore } from '../lib/bookingDraft';
+import { thaiShort as formatDate } from '../lib/thaiDate';
 
 const route = useRoute();
 const router = useRouter();
@@ -2053,6 +2060,8 @@ const toast = useToast();
 
 const schedule = ref(null);
 const loading = ref(true);
+/** 'not_found' | 'forbidden' | 'network' — ตั้งเมื่อโหลดรอบไม่ได้เท่านั้น */
+const loadError = ref(null);
 const step = ref(0);
 const lockingSeats = ref(false);
 const seatError = ref('');
@@ -2403,10 +2412,9 @@ const passengers = ref([{
   dive_cert_level: '', cert_number: '', weight: null, halal_food: null, pickup_point_id: null
 }]);
 
-const FORM_SESSION_KEY = computed(() => {
-  const base = `booking_form_${route.params.scheduleId}`;
-  return preselectedRegion ? `${base}_${preselectedRegion}` : base;
-});
+// ฟอร์มที่กรอกค้าง: sessionStorage ของแท็บนี้ + ร่าง 7 วันใน localStorage (ไม่มีเลขบัตร/พาสปอร์ต)
+// — ที่เก็บอยู่ใน lib/bookingDraft.js
+const formStore = computed(() => createBookingDraftStore(bookingDraftKeys(route.params.scheduleId, preselectedRegion)));
 
 function saveFormData() {
   const scheduleId = route.params.scheduleId;
@@ -2428,50 +2436,12 @@ function saveFormData() {
     addonQuantities: addonQuantities.value,
     rentalQuantities: rentalQuantities.value,
   };
-  sessionStorage.setItem(FORM_SESSION_KEY.value, JSON.stringify(data));
-  saveDraft(data);
-}
-
-// ── ร่างการจองข้ามการปิดแท็บ ────────────────────────────────────────────
-// sessionStorage ด้านบนตายเมื่อปิดแท็บ ร่างนี้อยู่ได้ 7 วัน เพื่อให้คนที่ปิดไป
-// หาข้อมูลเพื่อนกลับมากรอกต่อได้ — แต่ "ไม่เก็บเลขบัตรประชาชนและเลขพาสปอร์ต"
-// ลง localStorage เพราะมันอยู่ยาวข้ามเซสชันบนเครื่องที่อาจใช้ร่วมกัน
-const DRAFT_KEY = computed(() => `booking_draft_${route.params.scheduleId}${preselectedRegion ? `_${preselectedRegion}` : ''}`);
-const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-function saveDraft(data) {
-  try {
-    localStorage.setItem(DRAFT_KEY.value, JSON.stringify({
-      savedAt: Date.now(),
-      data: {
-        ...data,
-        passengers: data.passengers.map(({ id_card, passport_no, ...rest }) => rest),
-      },
-    }));
-  } catch {}
-}
-
-function readDraft() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY.value);
-    if (!raw) return null;
-    const draft = JSON.parse(raw);
-    if (!draft?.savedAt || Date.now() - draft.savedAt > DRAFT_TTL_MS) {
-      localStorage.removeItem(DRAFT_KEY.value);
-      return null;
-    }
-    // ร่างที่ยังไม่ได้พิมพ์อะไรเลยไม่ต้องเสนอ
-    const hasContent = hasText(draft.data?.giftRecipient)
-      || (draft.data?.passengers || []).some(p => hasText(p.name) || hasText(p.nickname) || hasText(p.phone));
-    return hasContent ? draft : null;
-  } catch {
-    return null;
-  }
+  formStore.value.save(data);
 }
 
 // เสนอครั้งเดียวด้วยคำถาม ไม่คืนค่าเงียบ ๆ — คนอาจตั้งใจเริ่มใหม่
 async function offerDraftRestore() {
-  const draft = readDraft();
+  const draft = formStore.value.readDraft();
   if (!draft) return;
 
   const { isConfirmed } = await Swal.fire({
@@ -2493,7 +2463,7 @@ async function offerDraftRestore() {
   });
 
   if (!isConfirmed) {
-    localStorage.removeItem(DRAFT_KEY.value);
+    formStore.value.discardDraft();
     return;
   }
   applyFormData(draft.data);
@@ -2501,11 +2471,8 @@ async function offerDraftRestore() {
 }
 
 function restoreFormData() {
-  const raw = sessionStorage.getItem(FORM_SESSION_KEY.value);
-  if (!raw) return;
-  try {
-    applyFormData(JSON.parse(raw));
-  } catch {}
+  const data = formStore.value.readSession();
+  if (data) applyFormData(data);
 }
 
 function applyFormData(data) {
@@ -2549,9 +2516,7 @@ function applyFormData(data) {
 }
 
 function clearFormData({ keepDraft = false } = {}) {
-  sessionStorage.removeItem(FORM_SESSION_KEY.value);
-  if (keepDraft) return;
-  try { localStorage.removeItem(DRAFT_KEY.value); } catch {}
+  formStore.value.clear({ keepDraft });
 }
 
 watch(step, (newStep, oldStep) => {
@@ -3293,7 +3258,7 @@ async function applyPromotion() {
   } catch (e) {
     promotionData.value = null;
     promotionCode.value = '';
-    promotionError.value = e.response?.data?.message || $t('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+    promotionError.value = apiErrorMessage(e, $t('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว'));
   } finally {
     promotionLoading.value = false;
   }
@@ -3304,10 +3269,6 @@ function removePromotion() {
   promotionCode.value = '';
   promotionData.value = null;
   promotionError.value = '';
-}
-
-function formatDate(d) {
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function selectRegion(pt) {
@@ -3472,10 +3433,6 @@ function giftPassengersPayload(usingCustomPickup) {
   }));
 }
 
-function escapeHtml(text) {
-  return String(text || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 async function createBooking() {
   const { isConfirmed } = await Swal.fire({
     title: $t('เงื่อนไขก่อนยืนยันการจอง'),
@@ -3632,7 +3589,7 @@ async function createBooking() {
     await offerToSaveTravellers(res.data.booking_ref);
     router.push(`/payment/${res.data.booking_ref}`);
   } catch (e) {
-    bookingError.value = e?.response?.data?.message || $t('ไม่สามารถสร้างการจองได้');
+    bookingError.value = apiErrorMessage(e, $t('ไม่สามารถสร้างการจองได้'));
     toast.error(bookingError.value);
   } finally {
     bookingLoading.value = false;
@@ -3753,12 +3710,27 @@ onMounted(async () => {
     }
   } catch (e) {
     console.error(e);
+    if (!schedule.value) loadError.value = loadErrorKind(e);
   } finally {
     loading.value = false;
   }
 });
 
+// ออกจากหน้าระหว่างกำลังส่งการจอง = เซิร์ฟเวอร์อาจสร้างการจองไปแล้วแต่ลูกค้าไม่ได้ไปหน้าจ่ายเงิน
+// (ออกจากหน้าตอนอื่นไม่ต้องถาม: ฟอร์มบันทึกร่างทุกครั้งที่พิมพ์ และที่นั่งที่ล็อกไว้มีแถบนับถอยหลังพากลับมา)
+function warnWhileSubmitting(event) {
+  if (!bookingLoading.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+window.addEventListener('beforeunload', warnWhileSubmitting);
+onBeforeRouteLeave((to) => {
+  if (!bookingLoading.value || to.path.startsWith('/payment/')) return true;
+  return window.confirm($t('กำลังส่งการจองอยู่ ถ้าออกตอนนี้อาจไม่ได้ไปหน้าชำระเงิน ออกจากหน้านี้ไหม'));
+});
+
 onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnWhileSubmitting);
   seatsStore.offExpire(handleExpiry);
   // Do NOT clearSelection here — keep the countdown alive so the global banner
   // continues to show on other pages. It will be cleared on expiry or booking success.

@@ -133,6 +133,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   scheduleId: { type: [Number, String], default: null },
@@ -166,7 +167,7 @@ async function run(request) {
     card.value = res.data.data;
     return true;
   } catch (e) {
-    alert(e?.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
     return false;
   } finally {
     busy.value = false;

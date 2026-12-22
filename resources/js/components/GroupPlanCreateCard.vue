@@ -71,6 +71,7 @@ import { useRouter } from 'vue-router';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   scheduleId: { type: [Number, String], required: true },
@@ -108,7 +109,7 @@ async function submit() {
     toast.success(res.data?.message || $t('สร้างกลุ่มแล้ว'));
     if (code) router.push(`/group/${code}`);
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('สร้างกลุ่มไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('สร้างกลุ่มไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }

@@ -450,6 +450,8 @@ import { useAuthStore } from '../../stores/auth';
 import { useToast } from '../../lib/toast';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import './admin-shared.css';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 /**
  * เหมารถตู้พร้อมคนขับรายวัน (VanHireService)
@@ -499,10 +501,6 @@ const selectedVehicleProblem = computed(() => {
   return v?.problem || '';
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
-
 function fmtDate(d) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
 }
@@ -550,7 +548,7 @@ async function loadHires() {
     hires.value = res.data.data.items;
     summary.value = res.data.data.summary;
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดคำขอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดคำขอไม่สำเร็จ'));
   } finally {
     loadingHires.value = false;
   }
@@ -562,7 +560,7 @@ async function loadPackages() {
     const res = await api.get('/admin/van-hire-packages');
     packages.value = res.data.data;
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดแพ็กเกจไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดแพ็กเกจไม่สำเร็จ'));
   } finally {
     loadingPackages.value = false;
   }
@@ -615,7 +613,7 @@ async function uploadCover(e) {
   try {
     pkgForm.value.cover_image = await uploadImage(file);
   } catch (err) {
-    toast.error(err?.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     uploading.cover = false;
     e.target.value = '';
@@ -657,7 +655,7 @@ async function uploadAssignPhoto(e, field, flag) {
   try {
     assignForm.value[field] = await uploadImage(file);
   } catch (err) {
-    toast.error(err?.response?.data?.message || 'อัปโหลดรูปไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     uploading[flag] = false;
     e.target.value = '';
@@ -691,7 +689,7 @@ async function savePackage() {
     toast.success('บันทึกแพ็กเกจแล้ว');
     loadPackages();
   } catch (e) {
-    formError.value = e?.response?.data?.message || 'บันทึกไม่สำเร็จ';
+    formError.value = apiErrorMessage(e, 'บันทึกไม่สำเร็จ');
   } finally {
     saving.value = false;
   }
@@ -704,7 +702,7 @@ async function removePackage(p) {
     toast.success(res.data.message);
     loadPackages();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 
@@ -716,7 +714,7 @@ async function removeHire(h) {
     toast.success(res.data.message);
     loadHires();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -731,7 +729,7 @@ async function post(h, action, body = {}, done = '') {
     loadHires();
     return true;
   } catch (e) {
-    formError.value = e?.response?.data?.message || 'ทำรายการไม่สำเร็จ';
+    formError.value = apiErrorMessage(e, 'ทำรายการไม่สำเร็จ');
     toast.error(formError.value);
     return false;
   } finally {
@@ -830,7 +828,7 @@ async function saveNote() {
     noteForm.value = null;
     loadHires();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }

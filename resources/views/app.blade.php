@@ -237,7 +237,14 @@
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+    {{-- DB Heavent ตัวหลัก (Regular/Bold = ข้อความส่วนใหญ่) — preload ให้เริ่มโหลดพร้อม HTML
+         ไม่ต้องรอ db-heavent.css มาก่อนถึงรู้ว่าต้องใช้ไฟล์ไหน --}}
+    <link rel="preload" href="{{ asset('fonts/db-heavent/DBHeavent-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/db-heavent/DBHeavent-Bold.woff2') }}" as="font" type="font/woff2" crossorigin>
+    {{-- Anuphan = ฟอนต์สำรองเมื่อ DB Heavent ไม่มี glyph เท่านั้น จึงโหลดแบบไม่บล็อกการแสดงผล
+         (media=print แล้วสลับเป็น all เมื่อโหลดเสร็จ) Playfair ย้ายไปโหลดเฉพาะหลังบ้าน (lib/fonts.js) --}}
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;700;800;900&display=swap" rel="stylesheet"></noscript>
     {{-- Only the axes the site actually uses: FILL 0/1, wght 200–700 (inline
          styles stay in 200–600, plus a couple of font-bold icons), opsz and
          GRAD at their defaults. Asking for every axis made Google serve a
@@ -259,7 +266,10 @@
     </script>
     {{-- Primary site font: DB Heavent (licensed, self-hosted, same-origin only) --}}
     <link rel="stylesheet" href="{{ asset('fonts/db-heavent/db-heavent.css') }}?v={{ filemtime(public_path('fonts/db-heavent/db-heavent.css')) }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    {{-- Font Awesome ใช้แค่ไอคอนแบรนด์/ไอคอนเสริมในฟอร์มล็อกอิน เมนู ท้ายเว็บ — ไม่บล็อกการแสดงผลหน้าแรก
+         (เดิมทุกหน้าต้องรอไฟล์ ~100 kB จาก CDN ก่อนขึ้นอะไรเลย) --}}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" /></noscript>
 
     <!-- Favicons & PWA -->
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/logo.png').'?v=2' }}">
@@ -311,6 +321,13 @@
         .llk-trip__round-date { font-size: 17px; font-weight: 700; color: #0D2B1E; }
         .llk-trip__round-meta { font-size: 16px; color: #5b6660; }
     </style>
+
+    @if (config('services.sentry_browser.dsn'))
+    {{-- error ฝั่งหน้าเว็บ — lib/errorReporting.js โหลด @sentry/vue เมื่อมี meta นี้เท่านั้น --}}
+    <meta name="sentry-dsn" content="{{ config('services.sentry_browser.dsn') }}">
+    <meta name="sentry-environment" content="{{ config('sentry.environment') ?: app()->environment() }}">
+    @if (config('sentry.release'))<meta name="sentry-release" content="{{ config('sentry.release') }}">@endif
+    @endif
 
     @include('partials.analytics')
 

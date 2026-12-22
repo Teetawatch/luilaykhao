@@ -180,6 +180,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import VehicleSelect from './VehicleSelect.vue';
 import { vehicleTypeLabel } from '../lib/vehicleDisplay';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   schedule: { type: Object, default: null },
@@ -339,7 +340,7 @@ const load = async (id) => {
     form.staff_ids = crew.value.staff.map((s) => s.id);
     initialStaffIds.value = [...form.staff_ids];
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
     emit('close');
   } finally {
     loading.value = false;
@@ -395,7 +396,7 @@ const save = async () => {
   } catch (e) {
     const errors = e?.response?.data?.errors;
     const first = errors ? Object.values(errors)[0]?.[0] : null;
-    toast.error(first || e?.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(first || apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }

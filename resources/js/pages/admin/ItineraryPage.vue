@@ -185,6 +185,7 @@ import { computed, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 const swal = useSwal();
@@ -400,7 +401,7 @@ async function save() {
     await loadItems();
     resetForm();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -420,7 +421,7 @@ async function remove(it) {
     if (editingId.value === it.id) resetForm();
     toast.success('ลบกำหนดการแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 

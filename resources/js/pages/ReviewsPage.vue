@@ -316,6 +316,7 @@ import TierBadge from '../components/TierBadge.vue';
 import ReviewMediaLightbox from '../components/ReviewMediaLightbox.vue';
 import { reviewMedia, reviewMediaUrl } from '../lib/reviewMedia';
 import { useReviewTranslation } from '../composables/useReviewTranslation';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 // ปุ่ม Translate ใต้รีวิว (หน้าอังกฤษเท่านั้น)
@@ -475,7 +476,7 @@ async function fetchReviews() {
     }
   } catch (err) {
     if (seq !== requestSeq) return;
-    error.value = err.response?.data?.message || $t('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
+    error.value = apiErrorMessage(err, $t('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง'));
   } finally {
     if (seq === requestSeq) loading.value = false;
   }

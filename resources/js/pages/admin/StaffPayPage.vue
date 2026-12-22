@@ -230,6 +230,8 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { useAuthStore } from '../../stores/auth';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 const swal = useSwal();
@@ -247,7 +249,6 @@ const canFinance = computed(() => {
 const awaitingCount = computed(() => data.value.awaiting.reduce((n, g) => n + g.rows.length, 0));
 const dueCount = computed(() => data.value.approved.filter((p) => p.due_count).length);
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 const isDue = (d) => d && d <= todayStr();
 
@@ -270,7 +271,7 @@ async function load() {
     const res = await api.get('/admin/staff-pay');
     data.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -286,7 +287,7 @@ async function run(request, after) {
     await load();
     return true;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
     return false;
   } finally {
     busy.value = false;
@@ -361,7 +362,7 @@ async function openPayee(id) {
     pay.note = '';
     pay.slip = null;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
   }
 }
 

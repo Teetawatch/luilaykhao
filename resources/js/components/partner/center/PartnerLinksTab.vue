@@ -176,6 +176,7 @@ import { useToast } from '../../../lib/toast';
 import { baht, logShare, shareTo, thaiDate, thaiDateTime, useCopy } from '../../../lib/partnerFormat';
 import PartnerShareCard from './PartnerShareCard.vue';
 import PartnerLinkBuilder from '../PartnerLinkBuilder.vue';
+import { apiErrorMessage } from '../../../lib/apiError';
 
 defineProps({ partner: { type: Object, required: true } });
 
@@ -216,7 +217,7 @@ async function loadStats() {
     const res = await api.get('/partner/stats', { params: { days: days.value } });
     stats.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดผลของลิงก์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดผลของลิงก์ไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -240,7 +241,7 @@ async function archiveLink(link) {
     await api.delete(`/partner/links/${link.id}`);
     await loadStats();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 

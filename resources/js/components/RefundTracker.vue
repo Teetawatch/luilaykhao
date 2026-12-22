@@ -75,6 +75,8 @@
 import { $t } from '@/i18n';
 import { computed, reactive, ref } from 'vue';
 import api from '../lib/axios';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   booking: { type: Object, required: true },
@@ -104,10 +106,6 @@ const saving = ref(false);
 const error = ref('');
 const form = reactive({ bank: '', account_number: '', account_name: '' });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
-
 function startEdit() {
   // เลขบัญชีเดิมส่งมาแบบปิดบัง — ต้องกรอกเลขใหม่ทั้งเลข ส่วนธนาคาร/ชื่อเติมให้
   form.bank = refund.value.account?.bank || '';
@@ -133,7 +131,7 @@ async function submit() {
     editing.value = false;
     emit('updated', res.data.data);
   } catch (e) {
-    error.value = e?.response?.data?.message || $t('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+    error.value = apiErrorMessage(e, $t('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     saving.value = false;
   }

@@ -102,6 +102,8 @@ import { onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime } from '../../lib/thaiDate';
 
 // ของหาย / ลืมของ (หลังบ้าน) — ดู LostItemService
 // รายการรวมทุกทริปมาจาก GET /admin/lost-items ส่วนการกระทำใช้ endpoint
@@ -139,12 +141,6 @@ function formatShort(d) {
   if (Number.isNaN(date.getTime())) return d;
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 }
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
 const isoDate = (date) => date.toISOString().slice(0, 10);
 
 async function load() {
@@ -154,7 +150,7 @@ async function load() {
     items.value = res.data.data?.items || [];
     counts.value = res.data.data?.counts || {};
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -200,7 +196,7 @@ async function post() {
     status.value = 'open';
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โพสต์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โพสต์ไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -220,7 +216,7 @@ async function act(request, done) {
     returningId.value = null;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

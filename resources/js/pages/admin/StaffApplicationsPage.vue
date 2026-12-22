@@ -155,6 +155,8 @@ import { onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime } from '../../lib/thaiDate';
 
 const toast = useToast();
 const swal = useSwal();
@@ -211,13 +213,6 @@ function formatDate(d) {
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 }
 
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
 async function load() {
   loading.value = true;
   try {
@@ -230,7 +225,7 @@ async function load() {
     counts.value = res.data.meta?.counts || {};
     lastPage.value = res.data.meta?.last_page || 1;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -263,7 +258,7 @@ async function open(a) {
     dayRate.value = detail.value.customer?.staff_day_rate ?? '';
     approveMessage.value = '';
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -277,7 +272,7 @@ async function act(request) {
     noteDraft.value = detail.value?.admin_note || '';
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

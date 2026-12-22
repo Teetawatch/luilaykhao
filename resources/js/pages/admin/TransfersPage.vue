@@ -354,6 +354,8 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import './admin-shared.css';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 /**
  * รถรับส่งโรงแรม ↔ สถานที่ท่องเที่ยว และ ↔ สนามบิน (TransferBookingService)
@@ -404,10 +406,6 @@ const selectedVehicleProblem = computed(() => {
   return v?.problem || '';
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
-
 function formatDate(d) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
 }
@@ -442,7 +440,7 @@ async function loadJobs() {
     jobs.value = res.data.data.items.filter((j) => filters.status !== 'upcoming' || j.status !== 'cancelled');
     summary.value = res.data.data.summary;
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดงานไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดงานไม่สำเร็จ'));
   } finally {
     loadingJobs.value = false;
   }
@@ -454,7 +452,7 @@ async function loadServices() {
     const res = await api.get('/admin/transfer-services');
     services.value = res.data.data;
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดบริการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดบริการไม่สำเร็จ'));
   } finally {
     loadingServices.value = false;
   }
@@ -512,7 +510,7 @@ async function saveService() {
     toast.success('บันทึกบริการแล้ว');
     loadServices();
   } catch (e) {
-    formError.value = e?.response?.data?.message || 'บันทึกไม่สำเร็จ';
+    formError.value = apiErrorMessage(e, 'บันทึกไม่สำเร็จ');
   } finally {
     saving.value = false;
   }
@@ -525,7 +523,7 @@ async function removeService(s) {
     toast.success(res.data.message);
     loadServices();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 
@@ -567,7 +565,7 @@ async function saveAssign() {
     toast.success('จัดรถและแจ้งลูกค้าแล้ว');
     loadJobs();
   } catch (e) {
-    formError.value = e?.response?.data?.message || 'บันทึกไม่สำเร็จ';
+    formError.value = apiErrorMessage(e, 'บันทึกไม่สำเร็จ');
   } finally {
     saving.value = false;
   }
@@ -590,7 +588,7 @@ async function saveCancel() {
     toast.success('ยกเลิกแล้ว');
     loadJobs();
   } catch (e) {
-    formError.value = e?.response?.data?.message || 'ยกเลิกไม่สำเร็จ';
+    formError.value = apiErrorMessage(e, 'ยกเลิกไม่สำเร็จ');
   } finally {
     saving.value = false;
   }
@@ -607,7 +605,7 @@ async function saveNote() {
     noteForm.value = null;
     loadJobs();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -618,7 +616,7 @@ async function complete(j) {
     await api.post(`/admin/transfers/${j.id}/complete`);
     loadJobs();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ปิดงานไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ปิดงานไม่สำเร็จ'));
   }
 }
 

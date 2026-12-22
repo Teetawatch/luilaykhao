@@ -182,6 +182,9 @@ import { onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTimeYY as formatDateTime } from '../../lib/thaiDate';
 
 // บัตรของขวัญ (หลังบ้าน) — ดู App\Services\GiftVoucherService
 // ยอดคงเหลือเปลี่ยนผ่าน endpoint ของหน้านี้เท่านั้น ทุกครั้งมีแถวในสมุดบัญชี
@@ -228,15 +231,7 @@ const txLabel = (t) => ({
   adjust: 'ทีมงานปรับยอด',
 })[t] || t;
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const person = (p) => (p ? [p.name, p.phone || p.email].filter(Boolean).join(' · ') : '');
-
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-}
 
 async function load() {
   loading.value = true;
@@ -249,7 +244,7 @@ async function load() {
     summary.value = res.data.meta?.summary || {};
     lastPage.value = res.data.meta?.last_page || 1;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -279,7 +274,7 @@ async function open(v) {
     const res = await api.get(`/admin/gift-vouchers/${v.id}`);
     detail.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -293,7 +288,7 @@ async function act(request, done) {
     await load();
     if (id) await open({ id });
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -375,7 +370,7 @@ async function issue() {
     detail.value = res.data.data;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ออกบัตรไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ออกบัตรไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

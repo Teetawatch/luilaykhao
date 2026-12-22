@@ -198,7 +198,7 @@
 </template>
 
 <script setup>
-import { $t, DATE_LOCALE } from '@/i18n';
+import { $t } from '@/i18n';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useHead } from '@unhead/vue';
@@ -207,6 +207,8 @@ import TierBadge from '../components/TierBadge.vue';
 import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
 import { rememberFromPost } from '../lib/partnerRef';
+import { apiErrorMessage } from '../lib/apiError';
+import { thaiShort as dateLabel } from '../lib/thaiDate';
 
 /**
  * โพสต์เดี่ยวในฟีดนักเดินทาง (/feed/:id) — ทั้งเรื่องเล่าและโพสต์รูป
@@ -242,11 +244,6 @@ useHead({
     return $t('{name} เล่าทริป {trip}', { name: post.value.user?.name || $t('นักเดินทาง'), trip: post.value.trip?.title || '' });
   }),
 });
-
-function dateLabel(iso) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 async function load(id) {
   loading.value = true;
@@ -324,7 +321,7 @@ async function submitComment() {
     }
     commentBody.value = '';
   } catch (err) {
-    toast.error(err.response?.data?.message || $t('ส่งความเห็นไม่สำเร็จ'));
+    toast.error(apiErrorMessage(err, $t('ส่งความเห็นไม่สำเร็จ')));
   } finally {
     posting.value = false;
   }

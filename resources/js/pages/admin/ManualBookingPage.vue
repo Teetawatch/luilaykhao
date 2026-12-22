@@ -930,6 +930,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { nationalityOptions } from '../../lib/nationalities';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -1468,7 +1469,7 @@ async function prefillFromCharter(charterParam) {
       await onScheduleChange();
     }
   } catch (error) {
-    toast.error(error.response?.data?.message || 'โหลดคำขอเหมาทริปไม่สำเร็จ');
+    toast.error(apiErrorMessage(error, 'โหลดคำขอเหมาทริปไม่สำเร็จ'));
   }
 }
 
@@ -1637,7 +1638,7 @@ async function prefillFromIntake(intakeParam) {
     await applyIntakeSeats(mergedSeats, sources);
     applyIntakeRentals(sources);
   } catch (error) {
-    toast.error(error.response?.data?.message || 'ดึงข้อมูลลูกค้าไม่สำเร็จ');
+    toast.error(apiErrorMessage(error, 'ดึงข้อมูลลูกค้าไม่สำเร็จ'));
   }
 }
 
@@ -1781,7 +1782,7 @@ async function fetchSeatMap() {
     });
     seatMap.value = res.data?.data || null;
   } catch (error) {
-    seatError.value = error.response?.data?.message || 'โหลดผังที่นั่งไม่สำเร็จ';
+    seatError.value = apiErrorMessage(error, 'โหลดผังที่นั่งไม่สำเร็จ');
     seatMap.value = null;
   } finally {
     seatsLoading.value = false;
@@ -2041,7 +2042,7 @@ async function submitBooking() {
       await createQr();
     }
   } catch (error) {
-    toast.error(error.response?.data?.message || 'สร้างการจองไม่สำเร็จ');
+    toast.error(apiErrorMessage(error, 'สร้างการจองไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -2065,7 +2066,7 @@ async function createQr() {
     watchQr();
   } catch (error) {
     qrData.value = null;
-    qrError.value = error.response?.data?.message || 'ออก QR ไม่สำเร็จ';
+    qrError.value = apiErrorMessage(error, 'ออก QR ไม่สำเร็จ');
   } finally {
     qrLoading.value = false;
   }

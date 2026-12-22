@@ -167,6 +167,8 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShort } from '../../lib/thaiDate';
 
 const posts = ref([]);
 const meta = ref(null);
@@ -206,7 +208,7 @@ async function feature(post) {
     if (res.data.data?.bonus) post.bonus = res.data.data.bonus;
     if (counts.value) counts.value.featured = (counts.value.featured ?? 0) + 1;
   } catch (e) {
-    alert(e.response?.data?.message || 'คัดเลือกโพสต์ไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'คัดเลือกโพสต์ไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -288,8 +290,7 @@ async function remove(post) {
 }
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 onMounted(() => loadPosts());

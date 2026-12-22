@@ -202,6 +202,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { baht as formatMoney } from '../../lib/money';
 
 const loading = ref(false);
 const data = ref(null);
@@ -268,10 +269,6 @@ function shortLabel(period) {
     return months[parseInt(parts[1])] || period;
   }
   return period;
-}
-
-function formatMoney(amount) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', minimumFractionDigits: 0 }).format(amount || 0);
 }
 
 function formatShort(amount) {

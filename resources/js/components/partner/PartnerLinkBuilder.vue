@@ -106,6 +106,7 @@ import { computed, onMounted, ref } from 'vue';
 import QRCode from 'qrcode';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const emit = defineEmits(['created']);
 const toast = useToast();
@@ -163,7 +164,7 @@ async function create() {
     label.value = '';
     emit('created', result.value);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'สร้างลิงก์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'สร้างลิงก์ไม่สำเร็จ'));
   } finally {
     creating.value = false;
   }

@@ -205,6 +205,8 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import './admin-shared.css';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime, thaiShort } from '../../lib/thaiDate';
 
 const toast = useToast();
 const swal = useSwal();
@@ -228,13 +230,7 @@ let lastSeenId = 0;
 let pollTimer = null;
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function formatDateTime(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return thaiShort(d) || '-';
 }
 
 /** ช่องว่างระหว่างเวลาที่ลูกค้ากด กับเวลาที่ระบบได้รับ */
@@ -351,7 +347,7 @@ async function acknowledge(alert) {
     toast.success('รับเรื่องแล้ว — แจ้งลูกค้าแล้ว');
     await load(true);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'รับเรื่องไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'รับเรื่องไม่สำเร็จ'));
   } finally {
     ackingId.value = null;
   }
@@ -375,7 +371,7 @@ async function resolve(alert) {
     toast.success('ปิดเคสแล้ว');
     await load(true);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ปิดเคสไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ปิดเคสไม่สำเร็จ'));
   } finally {
     resolvingId.value = null;
   }

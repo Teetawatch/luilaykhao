@@ -116,6 +116,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   // ชนิดเนื้อหาตาม ContentTranslationService::TYPES เช่น trip, category
@@ -254,7 +255,7 @@ async function load(silent = false) {
       notice.value = '';
     }
   } catch (e) {
-    error.value = e.response?.data?.message || 'โหลดคำแปลไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'โหลดคำแปลไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -284,7 +285,7 @@ async function refresh() {
     notice.value = res.data.message || 'ส่งเข้าคิวแปลแล้ว';
     poll();
   } catch (e) {
-    error.value = e.response?.data?.message || 'สั่งแปลไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'สั่งแปลไม่สำเร็จ');
   } finally {
     queueing.value = false;
   }
@@ -298,7 +299,7 @@ async function save(item, keepCurrent = false) {
     const res = await api.put(`/admin/translations/${props.type}/${props.id}`, { path: item.path, text });
     apply(res.data.data);
   } catch (e) {
-    error.value = e.response?.data?.message || 'บันทึกคำแปลไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'บันทึกคำแปลไม่สำเร็จ');
   } finally {
     saving[item.path] = false;
   }
@@ -314,7 +315,7 @@ async function unlock(item) {
     notice.value = 'ส่งเข้าคิวแปลใหม่แล้ว';
     poll();
   } catch (e) {
-    error.value = e.response?.data?.message || 'ปลดล็อกไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'ปลดล็อกไม่สำเร็จ');
   } finally {
     saving[item.path] = false;
   }

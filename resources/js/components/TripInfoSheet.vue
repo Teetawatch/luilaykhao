@@ -6,7 +6,7 @@
   ทางตัน หน้านี้จึงยกทางลัดชุดเดียวกันมาไว้บนเว็บ โดยใช้ API ตัวเดียวกับแอป
 -->
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center" @click.self="$emit('close')">
+  <div v-dialog="() => $emit('close')" class="fixed inset-0 z-50 flex items-end justify-center" @click.self="$emit('close')">
     <div class="absolute inset-0 bg-black/40"></div>
 
     <div class="relative w-full max-w-lg bg-white rounded-t-[24px] max-h-[85dvh] flex flex-col shadow-xl">
@@ -181,6 +181,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
 import PersonRow from './TripInfoPersonRow.vue';
 import TransitStops from './pickup/TransitStops.vue';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   scheduleId: { type: [String, Number], required: true },
@@ -268,7 +269,7 @@ async function load() {
       itinerarySource.value = info.value.itinerary?.source || 'schedule';
     }
   } catch (e) {
-    errorMsg.value = e?.response?.data?.message || $t('โหลดข้อมูลทริปไม่สำเร็จ กรุณาลองใหม่');
+    errorMsg.value = apiErrorMessage(e, $t('โหลดข้อมูลทริปไม่สำเร็จ กรุณาลองใหม่'));
   } finally {
     loading.value = false;
   }

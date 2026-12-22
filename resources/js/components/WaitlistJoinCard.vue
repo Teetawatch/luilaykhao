@@ -75,6 +75,7 @@ import { ref, onMounted, onUnmounted, watch } from 'vue';
 import api from '../lib/axios';
 import { useAuthStore } from '../stores/auth';
 import { useRouter } from 'vue-router';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   scheduleId: { type: [Number, String], required: true },
@@ -115,7 +116,7 @@ async function join() {
     entry.value = res.data.data;
     startCountdown();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('เข้าคิวไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('เข้าคิวไม่สำเร็จ')));
   } finally {
     submitting.value = false;
   }
@@ -128,7 +129,7 @@ async function leave() {
     entry.value = null;
     stopCountdown();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('ออกจากคิวไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('ออกจากคิวไม่สำเร็จ')));
   } finally {
     submitting.value = false;
   }

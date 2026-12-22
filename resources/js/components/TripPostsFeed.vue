@@ -132,6 +132,7 @@
     <Teleport to="body">
       <div
         v-if="lightboxPost"
+        v-dialog="() => (lightboxPost = null)"
         class="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4"
         @click.self="lightboxPost = null"
       >

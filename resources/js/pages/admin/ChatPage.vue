@@ -464,6 +464,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import api from '../../lib/axios';
 import { useSwal } from '../../lib/swal';
+import { useEchoReady } from '../../lib/echo';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShort } from '../../lib/thaiDate';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
 const swal = useSwal();
 
@@ -637,9 +642,7 @@ function showDateDivider(i) {
 }
 
 function formatDate(d) {
-  if (!d) return '-';
-
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 function formatTime(d) {
@@ -875,7 +878,7 @@ async function send() {
     scrollToBottom();
     bumpConversation(res.data.data);
   } catch (e) {
-    swal.error('ส่งข้อความไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('ส่งข้อความไม่สำเร็จ', apiErrorMessage(e, ''));
   } finally {
     sending.value = false;
   }
@@ -898,7 +901,7 @@ async function postSystemMessage(path) {
     scrollToBottom();
     bumpConversation(res.data.data);
   } catch (e) {
-    swal.error('ส่งไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('ส่งไม่สำเร็จ', apiErrorMessage(e, ''));
   } finally {
     posting.value = false;
   }
@@ -910,7 +913,7 @@ async function togglePin(m) {
     const res = m.is_pinned ? await api.delete(url) : await api.post(url);
     applyPinned(res.data.data?.pinned_message ?? null);
   } catch (e) {
-    swal.error('ปักหมุดไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('ปักหมุดไม่สำเร็จ', apiErrorMessage(e, ''));
   }
 }
 
@@ -935,7 +938,7 @@ async function removeMessage(m) {
     const res = await api.delete(`/schedules/${activeId.value}/chat/messages/${m.id}`);
     replaceMessage(res.data.data);
   } catch (e) {
-    swal.error('ลบไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('ลบไม่สำเร็จ', apiErrorMessage(e, ''));
   }
 }
 
@@ -944,7 +947,7 @@ async function react(m, emoji) {
     const res = await api.post(`/schedules/${activeId.value}/chat/messages/${m.id}/react`, { emoji });
     m.reactions = res.data.data?.reactions || [];
   } catch (e) {
-    swal.error('รีแอกชันไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('รีแอกชันไม่สำเร็จ', apiErrorMessage(e, ''));
   }
 }
 
@@ -953,7 +956,7 @@ async function closePoll(m) {
     const res = await api.post(`/schedules/${activeId.value}/chat/polls/${m.poll.id}/close`);
     m.poll = res.data.data?.poll || m.poll;
   } catch (e) {
-    swal.error('ปิดโพลไม่สำเร็จ', e.response?.data?.message || '');
+    swal.error('ปิดโพลไม่สำเร็จ', apiErrorMessage(e, ''));
   }
 }
 
@@ -1001,7 +1004,7 @@ function markRead() {
 }
 
 function subscribe(scheduleId) {
-  if (!window.Echo) return;
+  if (!window.Echo) return whenEcho(() => activeId.value === scheduleId && subscribe(scheduleId));
   currentChannel = window.Echo.private(`chat.schedule.${scheduleId}`)
     .listen('.chat.message', (data) => {
       messages.value.push({ ...data, is_mine: false });

@@ -271,6 +271,7 @@ import 'cropperjs/dist/cropper.css';
 import { useCategoriesStore } from '../../stores/categories';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
 import api from '../../../js/lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const categoriesStore = useCategoriesStore();
 const showForm = ref(false);
@@ -453,7 +454,7 @@ const submitForm = async () => {
     }
     showForm.value = false;
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการบันทึก'));
   } finally {
     submitting.value = false;
   }
@@ -470,7 +471,7 @@ const doDelete = async () => {
     await categoriesStore.deleteCategory(deleting.value.id);
     showDeleteConfirm.value = false;
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถลบหมวดหมู่ได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถลบหมวดหมู่ได้'));
   } finally {
     submitting.value = false;
   }
@@ -485,7 +486,7 @@ const moveCategory = async (index, direction) => {
   try {
     await categoriesStore.reorderCategories(list.map((c) => c.id));
   } catch (e) {
-    alert(e.response?.data?.message || 'จัดเรียงไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'จัดเรียงไม่สำเร็จ'));
     await categoriesStore.fetchAdminCategories();
   }
 };

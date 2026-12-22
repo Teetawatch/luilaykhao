@@ -109,6 +109,9 @@ return [
     'bank_name' => env('PAYMENT_BANK_NAME', 'ธนาคารกสิกรไทย'),
     'bank_account' => env('PAYMENT_BANK_ACCOUNT', '230-139095-8'),
     'bank_holder' => env('PAYMENT_BANK_HOLDER', 'นายธีร์ธวัช พิพัฒน์เดชธน'),
+    // ที่หน้าจ่ายเงินบนเว็บโชว์ (GET payments/receiving-account) — ตัวย่อธนาคาร + ชื่อบัญชีแบบแบรนด์
+    'bank_short' => env('PAYMENT_BANK_SHORT', 'KBANK'),
+    'account_label' => env('PAYMENT_ACCOUNT_LABEL', 'ลุยเลเขา'),
 
     'support_phone' => env('PAYMENT_SUPPORT_PHONE', '062-612-6006'),
 

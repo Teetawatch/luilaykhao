@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
+    <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-md rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
         <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
@@ -75,6 +75,7 @@
 import { $t } from '@/i18n';
 import { reactive, ref, computed } from 'vue';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * รอบไม่ได้ออกเพราะผู้ร่วมทริปไม่ครบ — ลูกค้าเลือกรับเงินคืนเต็มจำนวนแทนรอบใหม่
@@ -108,7 +109,7 @@ async function submit() {
     const res = await api.post(`/bookings/${encodeURIComponent(props.booking.booking_ref)}/postponement/refund`, body);
     emit('done', res.data?.data);
   } catch (e) {
-    error.value = e?.response?.data?.message || $t('ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่');
+    error.value = apiErrorMessage(e, $t('ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่'));
   } finally {
     submitting.value = false;
   }

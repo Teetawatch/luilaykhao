@@ -258,6 +258,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAdminStore } from '../../stores/admin';
 import { useCategoriesStore } from '../../stores/categories';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const router = useRouter();
 const admin = useAdminStore();
@@ -376,7 +377,7 @@ const toggleFeatured = async (trip) => {
     await admin.updateTrip(trip.id, { ...trip, is_featured: !trip.is_featured });
     trip.is_featured = !trip.is_featured;
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   }
 };
 
@@ -392,7 +393,7 @@ const doDelete = async () => {
     showDeleteConfirm.value = false;
     fetchData(meta.value.current_page || 1);
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   } finally {
     submitting.value = false;
   }

@@ -788,6 +788,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { uploadMedia } from '../../lib/mediaUpload';
 import './admin-shared.css';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -875,7 +876,7 @@ async function onPickLicence(event) {
     licenceImageUrl.value = url;
     toast.success('อัปโหลดรูปแล้ว — กด "บันทึกการตั้งค่า" เพื่อให้มีผล');
   } catch (e) {
-    toast.error(e.response?.data?.message || e.message || 'อัปโหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, e.message || 'อัปโหลดไม่สำเร็จ'));
   } finally {
     uploading.value = false;
   }
@@ -914,7 +915,7 @@ async function onPickVanImage(event) {
     });
     toast.success('อัปโหลดรูปแล้ว — กด "บันทึกการตั้งค่า" เพื่อให้มีผล');
   } catch (e) {
-    toast.error(e.response?.data?.message || e.message || 'อัปโหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, e.message || 'อัปโหลดไม่สำเร็จ'));
   } finally {
     vanUploading.value = false;
   }
@@ -994,7 +995,7 @@ async function save() {
   } catch (e) {
     const errors = e.response?.data?.errors;
     toast.error(
-      errors ? Object.values(errors).flat()[0] : (e.response?.data?.message || 'บันทึกไม่สำเร็จ'),
+      errors ? Object.values(errors).flat()[0] : (apiErrorMessage(e, 'บันทึกไม่สำเร็จ')),
     );
   } finally {
     saving.value = false;

@@ -322,6 +322,7 @@ import { useAdminStore } from '../../stores/admin';
 import api from '../../lib/axios';
 import { uploadMedia } from '../../lib/mediaUpload';
 import { colorHex, vehicleTypeLabel } from '../../lib/vehicleDisplay';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 const drivers = ref({ data: [], meta: null });
@@ -397,7 +398,7 @@ async function uploadPhoto(file) {
     form.photo = url;
   } catch (e) {
     releasePhotoPreview();
-    alert(e.response?.data?.message || e.message || 'อัปโหลดรูปไม่สำเร็จ');
+    alert(apiErrorMessage(e, e.message || 'อัปโหลดรูปไม่สำเร็จ'));
   } finally {
     photoUploading.value = false;
   }
@@ -516,7 +517,7 @@ async function uploadLicensePhoto(event) {
     licencePreviewFailed.value = false;
     fetchData(drivers.value.meta?.current_page || 1);
   } catch (e) {
-    alert(e.response?.data?.message || 'อัปโหลดไฟล์ใบขับขี่ไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อัปโหลดไฟล์ใบขับขี่ไม่สำเร็จ'));
   }
 }
 
@@ -527,7 +528,7 @@ async function removeLicensePhoto() {
     editing.value = res.data.data;
     fetchData(drivers.value.meta?.current_page || 1);
   } catch (e) {
-    alert(e.response?.data?.message || 'ลบไฟล์ใบขับขี่ไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ลบไฟล์ใบขับขี่ไม่สำเร็จ'));
   }
 }
 
@@ -542,7 +543,7 @@ async function submitForm() {
     showForm.value = false;
     fetchData(drivers.value.meta?.current_page || 1);
   } catch (e) {
-    alert(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -560,7 +561,7 @@ async function doDelete() {
     showDeleteConfirm.value = false;
     fetchData(drivers.value.meta?.current_page || 1);
   } catch (e) {
-    alert(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }

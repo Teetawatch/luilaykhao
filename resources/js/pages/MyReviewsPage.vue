@@ -9,7 +9,7 @@
     <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
 
       <!-- Write Review Modal -->
-      <div v-if="showModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
+      <div v-if="showModal" v-dialog="closeModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all pr-4 sm:pr-6 md:pr-0">
         <div class="bg-white rounded-[24px] w-full max-w-lg p-6 sm:p-8 relative">
           <h2 class="text-xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
             {{ editingReview ? $t('แก้ไขรีวิว') : $t('เขียนรีวิว') }}
@@ -219,11 +219,12 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
 import { ref, onMounted } from 'vue';
 import api from '../lib/axios';
 import { useBookingStore } from '../stores/booking';
+import { apiErrorMessage } from '../lib/apiError';
+import { thaiLong as formatDate } from '../lib/thaiDate';
 
 const bookingStore = useBookingStore();
 
@@ -341,7 +342,7 @@ async function submitReview() {
     closeModal();
     await loadData();
   } catch (e) {
-    alert(e?.response?.data?.message || $t('บันทึกไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('บันทึกไม่สำเร็จ')));
   } finally {
     submitting.value = false;
   }
@@ -355,11 +356,6 @@ async function deleteReview(id) {
   } catch {
     alert($t('ลบไม่สำเร็จ'));
   }
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 onMounted(loadData);

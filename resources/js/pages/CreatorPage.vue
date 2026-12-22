@@ -234,6 +234,8 @@ import PageHeader from '../components/PageHeader.vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useAuthStore } from '../stores/auth';
+import { bahtExact as money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ครีเอเตอร์ "เล่าทริป" บนเว็บ — แบบเดียวกับหน้าในแอป (CreatorScreen)
@@ -268,11 +270,6 @@ const summary = computed(() => data.value.summary || { approved: 0, pending: 0, 
 const minPayout = computed(() => Number(summary.value.min_payout ?? terms.value.min_payout ?? 0));
 const reached = computed(() => minPayout.value <= 0 || Number(summary.value.approved) >= minPayout.value);
 const progress = computed(() => (minPayout.value > 0 ? Math.min(100, (Number(summary.value.approved) / minPayout.value) * 100) : 100));
-
-function money(n) {
-  const value = Number(n || 0);
-  return `฿${value.toLocaleString(DATE_LOCALE, { maximumFractionDigits: Number.isInteger(value) ? 0 : 2, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 })}`;
-}
 
 function percent(n) {
   const value = Number(n || 0);
@@ -377,7 +374,7 @@ async function join() {
     toast.success($t('สมัครแล้ว เริ่มเล่าทริปได้เลย'));
     await Promise.all([loadEarnings(1), loadPayouts()]);
   } catch (e) {
-    toast.error(e.response?.data?.message || $t('สมัครไม่สำเร็จ ลองอีกครั้ง'));
+    toast.error(apiErrorMessage(e, $t('สมัครไม่สำเร็จ ลองอีกครั้ง')));
   } finally {
     joining.value = false;
   }
@@ -395,7 +392,7 @@ async function saveAccount() {
     account.value = { bank: '', number: '', name: '' };
     toast.success($t('บันทึกบัญชีรับเงินแล้ว'));
   } catch (e) {
-    toast.error(e.response?.data?.message || $t('บันทึกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('บันทึกไม่สำเร็จ')));
   } finally {
     savingAccount.value = false;
   }

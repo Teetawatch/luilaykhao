@@ -105,6 +105,7 @@ import { $t } from '@/i18n';
 import { ref, computed, onMounted } from 'vue';
 import api from '../lib/axios';
 import { thaiShort } from '../lib/thaiDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 const emit = defineEmits(['transferred']);
 
@@ -150,7 +151,7 @@ async function lookup() {
     const res = await api.post('/loyalty/transfers/lookup', { recipient: recipientInput.value });
     recipient.value = res.data.data;
   } catch (e) {
-    lookupError.value = e?.response?.data?.message || $t('ค้นหาไม่สำเร็จ ลองอีกครั้ง');
+    lookupError.value = apiErrorMessage(e, $t('ค้นหาไม่สำเร็จ ลองอีกครั้ง'));
   } finally {
     looking.value = false;
   }
@@ -174,7 +175,7 @@ async function send() {
     await load();
     emit('transferred');
   } catch (e) {
-    alert(e?.response?.data?.message || $t('โอนแต้มไม่สำเร็จ'));
+    alert(apiErrorMessage(e, $t('โอนแต้มไม่สำเร็จ')));
   } finally {
     sending.value = false;
   }

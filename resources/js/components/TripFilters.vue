@@ -37,6 +37,37 @@
       </div>
     </section>
 
+    <!-- เดือนที่ออกเดินทาง — นับเฉพาะรอบที่เปิดรับและยังไม่ออก -->
+    <section v-if="months.length" class="mb-7">
+      <h3 class="text-sm font-extrabold text-[var(--color-text-dark)] mb-3.5 flex items-center gap-2">
+        <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">calendar_month</span>
+        {{ $t('เดือนที่เดินทาง') }}
+      </h3>
+      <div class="flex flex-wrap gap-2">
+        <button v-for="m in months" :key="m.key" type="button"
+          @click="$emit('pick-month', m.key)"
+          :aria-pressed="month === m.key"
+          :class="chipClass(month === m.key)">
+          {{ m.label }}
+        </button>
+      </div>
+    </section>
+
+    <section v-if="prices.length" class="mb-7">
+      <h3 class="text-sm font-extrabold text-[var(--color-text-dark)] mb-3.5 flex items-center gap-2">
+        <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">payments</span>
+        {{ $t('งบต่อคน') }}
+      </h3>
+      <div class="flex flex-wrap gap-2">
+        <button v-for="p in prices" :key="p.key" type="button"
+          @click="$emit('pick-price', p.key)"
+          :aria-pressed="price === p.key"
+          :class="chipClass(price === p.key)">
+          {{ p.label }}
+        </button>
+      </div>
+    </section>
+
     <!-- ระดับความยากใช้กับเดินป่าเท่านั้น ทริปดำน้ำหรือรถตู้ไม่มีค่านี้ -->
     <section v-if="type === 'trekking'">
       <h3 class="text-sm font-extrabold text-[var(--color-text-dark)] mb-3.5 flex items-center gap-2">
@@ -68,10 +99,14 @@ defineProps({
   type: { type: String, default: '' },
   difficulty: { type: String, default: '' },
   duration: { type: String, default: '' },
+  months: { type: Array, default: () => [] },
+  month: { type: String, default: '' },
+  prices: { type: Array, default: () => [] },
+  price: { type: String, default: '' },
   activeCount: { type: Number, default: 0 },
 });
 
-defineEmits(['pick-type', 'pick-difficulty', 'pick-duration', 'clear']);
+defineEmits(['pick-type', 'pick-difficulty', 'pick-duration', 'pick-month', 'pick-price', 'clear']);
 
 function chipClass(active) {
   return [

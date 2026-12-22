@@ -179,6 +179,9 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime } from '../../lib/thaiDate';
 
 // คำขอเหมาทริป (หลังบ้าน) — ดู App\Services\CharterRequestService
 
@@ -232,19 +235,11 @@ const quoteValid = computed(() => {
     && Number(f.group_size) > 0 && Number(f.price_per_person) >= 0 && f.price_per_person !== null && f.price_per_person !== '';
 });
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
-
 function formatDate(d) {
   if (!d) return '-';
   const date = new Date(`${String(d).slice(0, 10)}T00:00:00`);
   if (Number.isNaN(date.getTime())) return d;
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 async function load() {
@@ -258,7 +253,7 @@ async function load() {
     counts.value = res.data.meta?.counts || {};
     lastPage.value = res.data.meta?.last_page || 1;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -315,7 +310,7 @@ async function open(c) {
     linkRef.value = '';
     fillQuote(detail.value);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -329,7 +324,7 @@ async function act(request, done) {
     await load();
     if (id) await open({ id });
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

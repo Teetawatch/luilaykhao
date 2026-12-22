@@ -7,6 +7,13 @@
     </div>
   </div>
 
+  <!-- เน็ต/เซิร์ฟเวอร์มีปัญหา — เดิมขึ้น "ไม่พบข้อมูลการจอง" ลูกค้าตกใจว่าการจองหาย -->
+  <LoadErrorState
+    v-else-if="!booking && loadError === 'network'"
+    back-to="/my-bookings"
+    :back-label="$t('การจองของฉัน')"
+  />
+
   <!-- No booking -->
   <div v-else-if="!booking" class="flex flex-col items-center justify-center min-h-[60vh] text-[#6e7979] font-['DB Heavent', 'Anuphan']">
     <span class="material-symbols-rounded text-6xl mb-4 text-[#bdc9c8]">sentiment_dissatisfied</span>
@@ -205,7 +212,7 @@
                     </span>
                     <span class="text-right">
                       <span class="block text-sm font-black tabular-nums" :class="inst.no === 1 ? 'text-accent' : 'text-gray-900'">{{ $t('฿{money}', { money: money(inst.amount) }) }}</span>
-                      <span class="block text-[11px] font-bold" :class="inst.no === 1 ? 'text-accent' : 'text-gray-400'">{{ inst.no === 1 ? $t('ชำระตอนนี้') : $t('รอชำระ') }}</span>
+                      <span class="block text-[11px] font-bold" :class="inst.no === 1 ? 'text-accent' : 'text-gray-500'">{{ inst.no === 1 ? $t('ชำระตอนนี้') : $t('รอชำระ') }}</span>
                     </span>
                   </li>
                 </ol>
@@ -253,7 +260,12 @@
                   <div class="relative p-2 bg-white rounded-3xl border border-gray-100 overflow-hidden w-full max-w-[280px]">
                     <canvas ref="qrCanvas" class="block rounded-2xl w-full h-auto mx-auto" :class="{ 'pay-qr': qrGenerated }"></canvas>
                     <span v-if="qrGenerated" class="pay-scan" aria-hidden="true"></span>
-                    <div v-if="!qrGenerated" class="absolute inset-0 flex items-center justify-center bg-white/80 rounded-3xl">
+                    <div v-if="!qrGenerated && paymentAccount.failed" class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white rounded-3xl px-4 text-center" role="alert">
+                      <span class="material-symbols-rounded text-gray-500 text-[36px]" aria-hidden="true">cloud_off</span>
+                      <p class="text-sm font-bold text-gray-700">{{ $t('โหลดข้อมูลบัญชีรับเงินไม่สำเร็จ') }}</p>
+                      <button type="button" class="min-h-[44px] px-5 rounded-full bg-accent text-white text-sm font-black" @click="generateQR">{{ $t('ลองใหม่') }}</button>
+                    </div>
+                    <div v-else-if="!qrGenerated" class="absolute inset-0 flex items-center justify-center bg-white/80 rounded-3xl">
                       <div class="w-10 h-10 rounded-full border-4 border-accent-tint border-t-accent animate-spin"></div>
                     </div>
                   </div>
@@ -272,7 +284,7 @@
                     <div class="flex items-center justify-between gap-3 px-4 py-3">
                       <div>
                         <p class="text-[11px] font-bold text-gray-500">{{ $t('พร้อมเพย์ / e-Wallet') }}</p>
-                        <p class="text-sm font-bold text-gray-900 tabular-nums">004-99923936-2071</p>
+                        <p class="text-sm font-bold text-gray-900 tabular-nums">{{ paymentAccount.promptpay_id_display || '…' }}</p>
                       </div>
                       <button @click="copyAccount"
                         class="flex items-center gap-1 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-bold rounded-xl active:scale-95 transition-all">
@@ -290,21 +302,21 @@
 
             <!-- โอนเข้าบัญชีแล้วแนบสลิป -->
             <PayMethodRow badge="kbank" :title="$t('โอนผ่านบัญชีธนาคาร')"
-              :subtitle="$t('กสิกรไทย · โอนแล้วแนบสลิปผ่านทางหน้านี้')"
+              :subtitle="$t('{bank} · โอนแล้วแนบสลิปผ่านทางหน้านี้', { bank: $t(paymentAccount.bank_name || 'ธนาคาร') })"
               :selected="paymentMethod === 'mobile_banking'" @select="paymentMethod = 'mobile_banking'">
               <div class="rounded-3xl bg-gray-50 p-4 sm:p-5 space-y-2.5">
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-2xl border border-gray-100">
                   <span class="text-xs font-bold text-gray-500">{{ $t('ธนาคาร') }}</span>
-                  <span class="text-sm font-bold text-gray-900">{{ $t('กสิกรไทย (KBANK)') }}</span>
+                  <span class="text-sm font-bold text-gray-900">{{ paymentAccount.bank_name ? $t(paymentAccount.bank_name) : '…' }}<template v-if="paymentAccount.bank_short"> ({{ paymentAccount.bank_short }})</template></span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-2xl border border-gray-100">
                   <span class="text-xs font-bold text-gray-500">{{ $t('ชื่อบัญชี') }}</span>
-                  <span class="text-sm font-bold text-gray-900">{{ $t('ลุยเลเขา') }}</span>
+                  <span class="text-sm font-bold text-gray-900">{{ paymentAccount.account_label ? $t(paymentAccount.account_label) : '…' }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-2xl border border-gray-100">
                   <span class="text-xs font-bold text-gray-500">{{ $t('เลขที่บัญชี') }}</span>
                   <span class="flex items-center gap-2">
-                    <span class="text-base font-black text-gray-900 tracking-wider tabular-nums">230-1-39095-8</span>
+                    <span class="text-base font-black text-gray-900 tracking-wider tabular-nums">{{ paymentAccount.bank_account || '…' }}</span>
                     <button @click="copyBankAccount" :aria-label="$t('คัดลอกเลขบัญชี')"
                       class="p-1.5 rounded-lg bg-accent-tint text-accent hover:bg-accent/10 transition-colors active:scale-90">
                       <span class="material-symbols-rounded icon-18">content_copy</span>
@@ -323,7 +335,7 @@
           <!-- Divider -->
           <div v-if="!useBeam" class="flex items-center gap-4 mt-6 mb-6 sm:mb-8">
             <div class="flex-1 h-[2px] bg-gray-50"></div>
-            <span class="text-[11px] text-gray-400 font-black uppercase tracking-[0.2em]">{{ $t('หลักฐานการโอนเงิน') }}</span>
+            <span class="text-[11px] text-gray-500 font-black uppercase tracking-[0.2em]">{{ $t('หลักฐานการโอนเงิน') }}</span>
             <div class="flex-1 h-[2px] bg-gray-50"></div>
           </div>
 
@@ -355,7 +367,7 @@
                 <div class="text-center space-y-1">
                   <p class="text-base font-black text-gray-900">{{ $t('ลากไฟล์มาวาง หรือคลิกเพื่ออัปโหลด') }}</p>
                   <!-- เซิร์ฟเวอร์รับเฉพาะรูป (กฎ image, max:5120) — เดิมเขียนว่ารับ PDF ด้วย -->
-                  <p class="text-[11px] text-gray-400 font-bold uppercase tracking-widest">{{ $t('ไฟล์รูป JPG, PNG ขนาดไม่เกิน 5MB') }}</p>
+                  <p class="text-[11px] text-gray-500 font-bold uppercase tracking-widest">{{ $t('ไฟล์รูป JPG, PNG ขนาดไม่เกิน 5MB') }}</p>
                 </div>
               </template>
 
@@ -455,7 +467,7 @@
           </div>
 
           <div class="p-6 sm:p-8">
-            <h2 class="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-6">{{ $t('รายละเอียดการจอง') }}</h2>
+            <h2 class="text-xs font-black text-gray-500 uppercase tracking-[0.2em] mb-6">{{ $t('รายละเอียดการจอง') }}</h2>
 
             <div class="space-y-4 mb-6 sm:mb-8">
                <div v-if="booking.seats?.length" class="flex items-center gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-100 pay-rise">
@@ -463,7 +475,7 @@
                     <span class="material-symbols-rounded text-xl">airline_seat_recline_extra</span>
                  </div>
                  <div>
-                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">{{ $t('หมายเลขที่นั่ง') }}</p>
+                    <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest leading-none">{{ $t('หมายเลขที่นั่ง') }}</p>
                     <p class="text-sm font-bold text-gray-900">{{ booking.seats.map(s => s.seat_id).join(', ') }}</p>
                  </div>
                </div>
@@ -473,7 +485,7 @@
                     <span class="material-symbols-rounded text-xl">location_on</span>
                  </div>
                  <div>
-                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">{{ $t('จุดรับเดินทาง') }}</p>
+                    <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest leading-none">{{ $t('จุดรับเดินทาง') }}</p>
                     <p class="text-sm font-black text-gray-900 leading-tight">
                       {{ booking.pickup_point?.pickup_location || $t('ยังไม่ได้ระบุจุดรับ') }}
                     </p>
@@ -694,9 +706,16 @@ import PayMethodRow from '../components/PayMethodRow.vue';
 import { useSwal } from '../lib/swal';
 import { addPaymentInfo } from '../lib/analytics';
 import { useBeamCharge } from '../composables/useBeamCharge';
-import { thaiShort } from '../lib/thaiDate';
+import { thaiShort, thaiLong as formatDate } from '../lib/thaiDate';
 import { POLICY } from '../lib/policy';
 import { supportHours, supportPhone, supportPhoneHref } from '../lib/contact';
+import { loadErrorKind, apiErrorMessage } from '../lib/apiError';
+import { buildPromptPayPayload } from '../lib/promptpay';
+import { paymentAccount, loadPaymentAccount } from '../lib/paymentAccount';
+import { copyText } from '../lib/clipboard';
+import LoadErrorState from '../components/LoadErrorState.vue';
+// ยอดเงินบาท — เต็มบาทไม่มีทศนิยม มีสตางค์โชว์ไม่เกินสองตำแหน่ง (แบบเดียวกับแอป)
+import { money } from '../lib/money';
 
 const route = useRoute();
 const router = useRouter();
@@ -763,6 +782,8 @@ const paymentWindowMinutes = computed(() => Math.max(1, Math.round(paymentWindow
 
 const booking = ref(null);
 const loading = ref(true);
+/** 'not_found' | 'forbidden' | 'network' — ตั้งเมื่อโหลดการจองไม่ได้เท่านั้น */
+const loadError = ref(null);
 // จริงระหว่างที่ onMounted กำลังกู้รูปแบบการชำระของการจองนี้กลับมา — กัน watcher
 // ที่คอยออก QR ใหม่ทุกครั้งที่ยอดเปลี่ยน ไม่ให้เข้าใจผิดว่าลูกค้าเพิ่งกดเปลี่ยนเอง
 let restoringPlan = false;
@@ -813,23 +834,33 @@ function setFile(file) {
   reader.readAsDataURL(file);
 }
 
+// คัดลอกไม่ได้ (เบราว์เซอร์ในแอป LINE/Facebook บางรุ่น) = บอกตรง ๆ พร้อมเลขให้จดเอง
+// เดิมขึ้น "คัดลอกแล้ว" ทั้งที่ไม่ได้คัดลอก ลูกค้าวางในแอปธนาคารแล้วว่างเปล่า
+async function copyAndTell(text, title, shown) {
+  if (await copyText(text)) {
+    swal.success(title, shown);
+  } else {
+    swal.error($t('คัดลอกอัตโนมัติไม่ได้'), $t('กรุณาจดหรือกดค้างที่ตัวเลขเพื่อคัดลอก: {value}', { value: shown }));
+  }
+}
+
 function copyAmount() {
   const amount = currentPayAmount.value;
-  navigator.clipboard.writeText(amount.toString());
-  swal.success($t('คัดลอกยอดเงินแล้ว'), $t('฿{toLocaleString}', { toLocaleString: amount.toLocaleString() }));
+  copyAndTell(amount.toString(), $t('คัดลอกยอดเงินแล้ว'), $t('฿{toLocaleString}', { toLocaleString: amount.toLocaleString() }));
 }
 
 function copyBankAccount() {
-  navigator.clipboard.writeText('2301390958');
-  swal.success($t('คัดลอกเลขบัญชีแล้ว'), $t('กสิกรไทย 230-1-39095-8'));
+  if (!paymentAccount.bank_account_digits) return;
+  copyAndTell(
+    paymentAccount.bank_account_digits,
+    $t('คัดลอกเลขบัญชีแล้ว'),
+    `${$t(paymentAccount.bank_name)} ${paymentAccount.bank_account}`,
+  );
 }
 
-// ยอดเงินบาท — เต็มบาทไม่มีทศนิยม มีสตางค์โชว์ไม่เกินสองตำแหน่ง (แบบเดียวกับแอป)
-const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
-
 function copyAccount() {
-  navigator.clipboard.writeText('004999239362071');
-  swal.success($t('คัดลอกเลข e-Wallet แล้ว'), '004-99923936-2071');
+  if (!paymentAccount.promptpay_id) return;
+  copyAndTell(paymentAccount.promptpay_id, $t('คัดลอกเลข e-Wallet แล้ว'), paymentAccount.promptpay_id_display);
 }
 
 // Transfer datetime
@@ -1093,51 +1124,7 @@ function restorePaymentPlan() {
   }
 }
 
-// ── PromptPay QR ─────────────────────────────────────────────
-function buildPromptPayPayload(identifier, amount) {
-  const cleanId = identifier.replace(/\D/g, '');
-  let normalized = cleanId;
-  let typeTag = '03'; // Default to e-Wallet (15 digits)
-  
-  if (cleanId.length === 10 && cleanId.startsWith('0')) {
-    normalized = '0066' + cleanId.slice(1);
-    typeTag = '01'; // Mobile
-  } else if (cleanId.length === 13) {
-    typeTag = '02'; // ID Card / Tax ID
-  }
-  
-  const tag = (id, value) => {
-    const len = value.length.toString().padStart(2, '0');
-    return `${id}${len}${value}`;
-  };
-  
-  const merchantAccInfo = tag('00', 'A000000677010111') + tag(typeTag, normalized);
-  const merchantInfo = tag('29', merchantAccInfo);
-  const amtStr = amount.toFixed(2);
-  let payload =
-    tag('00', '01') +
-    tag('01', '12') +
-    merchantInfo +
-    tag('53', '764') +
-    tag('54', amtStr) +
-    tag('58', 'TH') +
-    tag('62', tag('07', 'LUILAYKHAO')) +
-    '6304';
-  const crc = crc16(payload);
-  return payload + crc;
-}
-
-function crc16(str) {
-  let crc = 0xffff;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i) << 8;
-    for (let j = 0; j < 8; j++) {
-      crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
-    }
-  }
-  return ((crc & 0xffff).toString(16).toUpperCase()).padStart(4, '0');
-}
-
+// ── PromptPay QR (payload: lib/promptpay.js, เลขบัญชี: lib/paymentAccount.js) ──
 async function generateQR() {
   await nextTick();
   if (!qrCanvas.value || !booking.value) return;
@@ -1145,7 +1132,13 @@ async function generateQR() {
   const amount = currentPayAmount.value;
 
   qrGenerated.value = false;
-  const payload = buildPromptPayPayload('004999239362071', amount);
+  try {
+    await loadPaymentAccount();
+  } catch {
+    return; // ไม่รู้เลขพร้อมเพย์ = ไม่วาด QR ผิดเลข (แถบเลขบัญชีขึ้น "…" ให้ลองรีเฟรช)
+  }
+  if (!qrCanvas.value) return;
+  const payload = buildPromptPayPayload(paymentAccount.promptpay_id, amount, paymentAccount.merchant_name);
   
   const ctx = qrCanvas.value.getContext('2d');
   const bgImg = new Image();
@@ -1204,11 +1197,6 @@ function removeSlip() {
   transferDate.value = '';
   transferTime.value = '';
   if (slipInputRef.value) slipInputRef.value.value = '';
-}
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 function formatRegion(slug) {
@@ -1319,7 +1307,7 @@ async function processPayment() {
     seatsStore.clearSelection();
     router.push(`/confirmation/${booking.value.booking_ref}`);
   } catch (e) {
-    paymentError.value = e?.response?.data?.message || $t('การชำระเงินล้มเหลว กรุณาลองใหม่');
+    paymentError.value = apiErrorMessage(e, $t('การชำระเงินล้มเหลว กรุณาลองใหม่'));
   } finally {
     paying.value = false;
   }
@@ -1327,6 +1315,7 @@ async function processPayment() {
 
 onMounted(async () => {
   seatsStore.onExpire(handlePaymentExpiry);
+  loadPaymentAccount().catch(() => {});
 
   try {
     restoringPlan = true;
@@ -1344,6 +1333,7 @@ onMounted(async () => {
     initPaymentCountdown();
   } catch (e) {
     console.error(e);
+    if (!booking.value) loadError.value = loadErrorKind(e);
   } finally {
     loading.value = false;
     // รอให้ watcher ที่ค้างอยู่จากการกู้ค่าข้างบน flush ไปก่อน แล้วค่อยปลดธง
@@ -1493,31 +1483,36 @@ onBeforeUnmount(() => {
   left: 8px;
   right: 8px;
   top: 8px;
-  height: 36%;
+  height: 3px;
   pointer-events: none;
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(13, 148, 136, 0) 0%, rgba(13, 148, 136, 0.14) 85%, rgba(13, 148, 136, 0.55) 100%);
+  border-radius: 3px;
+  /* เส้นสแกนสีเดียว — ไม่ใช้ gradient (owner standing order) */
+  background: rgba(13, 148, 136, 0.55);
   opacity: 0;
   animation: pay-scan 1.5s cubic-bezier(0.45, 0, 0.55, 1) 0.35s both;
 }
 @keyframes pay-scan {
-  0% { opacity: 0; transform: translateY(-40%); }
+  0% { opacity: 0; top: 8px; }
   15% { opacity: 1; }
   85% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(190%); }
+  100% { opacity: 0; top: calc(100% - 11px); }
 }
 
 /* ปุ่มยืนยัน — แสงวาบผ่านตอนชี้ เฉพาะตอนกดได้ */
 .pay-shine {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 18%;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
-  transform: translateX(-120%);
+  /* แถบแสงสีเดียวเอียง ๆ — ไม่ใช้ gradient (owner standing order) */
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateX(-160%) skewX(-20deg);
 }
 button:not(:disabled):hover > .pay-shine {
   transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transform: translateX(120%);
+  transform: translateX(640%) skewX(-20deg);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -103,7 +103,7 @@
     </div>
 
     <!-- Lightbox -->
-    <div v-if="lightbox" class="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4" @click="lightbox = null">
+    <div v-if="lightbox" v-dialog="() => (lightbox = null)" class="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4" @click="lightbox = null">
       <img :src="lightbox" :alt="$t('รูปที่แนบมา')" class="max-w-full max-h-full object-contain rounded-xl" />
       <button type="button" class="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/10 text-white flex items-center justify-center">
         <span class="material-symbols-rounded">close</span>
@@ -121,6 +121,10 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { supportHours, supportPhone, supportPhoneHref } from '../lib/contact';
 import { useChatAutoTranslate } from '../lib/chatAutoTranslate';
+import { useEchoReady } from '../lib/echo';
+import { apiErrorMessage } from '../lib/apiError';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
 const toast = useToast();
 
@@ -269,14 +273,15 @@ async function send() {
     clearPendingImage();
     scrollToBottom();
   } catch (e) {
-    toast.error(e.response?.data?.message || $t('ส่งข้อความไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'));
+    toast.error(apiErrorMessage(e, $t('ส่งข้อความไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')));
   } finally {
     sending.value = false;
   }
 }
 
 function subscribe() {
-  if (!window.Echo || !conversationId.value || channel) return;
+  if (!window.Echo) return conversationId.value && whenEcho(subscribe);
+  if (!conversationId.value || channel) return;
   channel = window.Echo.private(`support.conversation.${conversationId.value}`)
     .listen('.support.message', (data) => {
       if (data.sender_role === 'customer') return; // ข้อความของเราเอง ต่อท้ายไปแล้ว

@@ -85,6 +85,7 @@ class Trip extends Model
             'duration_hours_min' => 'integer',
             'duration_hours_max' => 'integer',
             'guide_languages' => 'array',
+            'hero_images' => 'array',
             'pickup_zone' => 'array',
             'pickup_outside_fee' => 'decimal:2',
             'private_enabled' => 'boolean',
@@ -756,6 +757,35 @@ class Trip extends Model
         return $source && $this->card_image && $this->card_image_source === $source
             ? $this->card_image
             : null;
+    }
+
+    /**
+     * รูปปกหลายขนาด (GenerateTripHeroImagesJob) เรียงจากเล็กไปใหญ่ [{w, url}] — ว่าง
+     * ระหว่างที่รูปปกใหม่ยังย่อไม่เสร็จ หรือรูปอยู่นอก storage ของเรา ผู้เรียกใช้ cover_image แทน
+     *
+     * @return array<int, array{w: int, url: string}>
+     */
+    public function heroImageSet(): array
+    {
+        $images = $this->hero_images;
+        if (! $this->cover_image || $this->hero_image_source !== $this->cover_image || ! is_array($images)) {
+            return [];
+        }
+
+        return collect($images)
+            ->map(fn ($url, $width) => ['w' => (int) $width, 'url' => (string) $url])
+            ->filter(fn (array $image) => $image['w'] > 0 && $image['url'] !== '')
+            ->sortBy('w')
+            ->values()
+            ->all();
+    }
+
+    /** ค่า srcset ของ <img> — null = ไม่มีรูปย่อ ใช้ src รูปเต็มอย่างเดียว */
+    public function heroSrcset(): ?string
+    {
+        $set = $this->heroImageSet();
+
+        return $set ? collect($set)->map(fn (array $image) => $image['url'].' '.$image['w'].'w')->implode(', ') : null;
     }
 
     /**

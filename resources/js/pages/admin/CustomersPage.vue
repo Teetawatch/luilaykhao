@@ -165,6 +165,8 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import { baht as formatMoney } from '../../lib/money';
+import { thaiShort } from '../../lib/thaiDate';
 
 const admin = useAdminStore();
 const searchQuery = ref('');
@@ -174,13 +176,8 @@ const detail = ref(null);
 
 const statusLabels = { pending: 'รอดำเนินการ', confirmed: 'ยืนยันแล้ว', cancelled: 'ยกเลิก', refunded: 'คืนเงินแล้ว' };
 
-function formatMoney(amount) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', minimumFractionDigits: 0 }).format(amount || 0);
-}
-
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 function fetchData(page = 1) {

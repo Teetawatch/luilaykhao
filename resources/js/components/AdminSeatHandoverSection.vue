@@ -78,6 +78,7 @@ import { DATE_LOCALE } from '@/i18n';
 import { onMounted, reactive, ref, watch } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ส่งต่อที่นั่งในโมดัลรายละเอียดการจองของแอดมิน — ใช้ /admin/bookings/{ref}/handovers
@@ -102,7 +103,7 @@ async function load() {
     const res = await api.get(`/admin/bookings/${props.bookingRef}/handovers`);
     data.value = res.data.data;
   } catch (e) {
-    error.value = e?.response?.data?.message || 'โหลดข้อมูลส่งต่อที่นั่งไม่สำเร็จ';
+    error.value = apiErrorMessage(e, 'โหลดข้อมูลส่งต่อที่นั่งไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -119,7 +120,7 @@ async function create(seat) {
     await copy(res.data?.data?.url);
     emit('changed');
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'สร้างลิงก์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'สร้างลิงก์ไม่สำเร็จ'));
   } finally {
     busy.value = null;
   }
@@ -132,7 +133,7 @@ async function cancel(seat) {
     await load();
     toast.success('ยกเลิกลิงก์แล้ว');
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ยกเลิกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ยกเลิกไม่สำเร็จ'));
   } finally {
     busy.value = null;
   }

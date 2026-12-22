@@ -178,6 +178,7 @@ import { onMounted, reactive, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 // สติกเกอร์ในห้องแชท — ดู StickerService (ย่อภาพนิ่งเหลือ 512px คงพื้นใส
 // ภาพเคลื่อนไหวเก็บตามต้นฉบับ) ลูกค้าเห็นผ่าน GET chat/stickers
@@ -205,7 +206,7 @@ function errorText(e, fallback) {
     const first = Object.values(errors)[0];
     if (Array.isArray(first) && first.length) return first[0];
   }
-  return e.response?.data?.message || fallback;
+  return apiErrorMessage(e, fallback);
 }
 
 async function load() {

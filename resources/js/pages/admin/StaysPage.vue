@@ -580,6 +580,8 @@ import { uploadMedia } from '../../lib/mediaUpload';
 import StayCalendarEditor from '../../components/StayCalendarEditor.vue';
 import AdminStayRoomMapEditor from '../../components/AdminStayRoomMapEditor.vue';
 import { useAuthStore } from '../../stores/auth';
+import { baht } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const STATUS_LABEL = { draft: 'ฉบับร่าง', active: 'เปิดขาย', paused: 'พักการขาย' };
 const TABS = [
@@ -662,10 +664,6 @@ function emptyForm() {
   };
 }
 
-function baht(n) {
-  return '฿' + Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
-}
-
 function shortDate(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
@@ -706,7 +704,7 @@ async function uploadInto(event, apply) {
   try {
     for (const file of files) apply(await uploadMedia(file));
   } catch (err) {
-    toast.error(err.response?.data?.message || 'อัปโหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'อัปโหลดไม่สำเร็จ'));
   } finally {
     uploading.value = false;
     event.target.value = '';
@@ -791,7 +789,7 @@ async function openEdit(id) {
     tab.value = 'info';
     showForm.value = true;
   } catch (err) {
-    toast.error(err.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'โหลดข้อมูลไม่สำเร็จ'));
   }
 }
 
@@ -877,7 +875,7 @@ async function saveStay() {
     // สร้างใหม่ — พาไปเพิ่มห้องต่อเลย เพราะเปิดขายไม่ได้จนกว่าจะมีห้อง
     if (created) tab.value = 'rooms';
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -891,7 +889,7 @@ async function regenerateToken() {
     form.value.host_url = res.data.data.host_url;
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   }
 }
 
@@ -914,7 +912,7 @@ async function saveRoom(room) {
     markSaved('rooms', room);
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกห้องไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกห้องไม่สำเร็จ'));
   }
 }
 
@@ -927,7 +925,7 @@ async function deleteRoom(room) {
     toast.success(res.data.message);
     await openEditKeepTab('rooms');
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   }
 }
 
@@ -948,7 +946,7 @@ async function saveExperience(x) {
     markSaved('experiences', x);
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   }
 }
 
@@ -960,7 +958,7 @@ async function deleteExperience(x) {
     await api.delete(`/admin/stay-experiences/${x.id}`);
     form.value.experiences.splice(form.value.experiences.indexOf(x), 1);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   }
 }
 
@@ -985,7 +983,7 @@ async function loadPayouts() {
     const res = await api.get(`/admin/stays/${form.value.id}/payouts`);
     payouts.value = res.data.data;
   } catch (err) {
-    toast.error(err.response?.data?.message || 'โหลดยอดไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'โหลดยอดไม่สำเร็จ'));
   }
 }
 
@@ -1003,7 +1001,7 @@ async function doPayout() {
     payoutRef.value = '';
     await loadPayouts();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     paying.value = false;
   }
@@ -1014,7 +1012,7 @@ async function toggleReview(review) {
     const res = await api.post(`/admin/stay-reviews/${review.id}/toggle`);
     review.is_hidden = res.data.data.is_hidden;
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   }
 }
 
@@ -1044,7 +1042,7 @@ async function confirmDelete(stay) {
     toast.success(res.data.message);
     await fetchStays();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   }
 }
 

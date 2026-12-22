@@ -118,6 +118,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { thaiShort } from '../../lib/thaiDate';
 
 const reports = ref([]);
 const meta = ref(null);
@@ -190,8 +191,7 @@ async function loadHistory(userId) {
 }
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 onMounted(() => loadReports());

@@ -118,6 +118,7 @@ import { $t } from '@/i18n';
 import { ref, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   slug: { type: String, required: true },
@@ -184,7 +185,7 @@ async function saveBaseline() {
     });
     await load();
   } catch (err) {
-    error.value = err.response?.data?.message || $t('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+    error.value = apiErrorMessage(err, $t('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     saving.value = false;
   }

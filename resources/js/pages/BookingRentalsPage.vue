@@ -102,6 +102,8 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../lib/axios';
 import { useSwal } from '../lib/swal';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * เช่าอุปกรณ์เพิ่มหลังจอง (RentalOrderService) — เปิดถึงสิ้นวัน D-N
@@ -127,10 +129,6 @@ const catalog = computed(() => (overview.value.catalog || []).filter((i) => Numb
 const orders = computed(() => overview.value.orders || []);
 const unpaid = computed(() => orders.value.find((o) => o.status === 'awaiting_payment'));
 const pickedTotal = computed(() => catalog.value.reduce((sum, i) => sum + Number(i.price || 0) * (picks.value[i.key] || 0), 0));
-
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
 
 function partsOf(item) {
   if (!Array.isArray(item.parts) || !item.parts.length) return '';
@@ -160,7 +158,7 @@ async function load() {
     const res = await api.get(`/bookings/${ref_}/rentals`);
     overview.value = res.data.data;
   } catch (e) {
-    loadError.value = e?.response?.data?.message || $t('ไม่พบข้อมูลการจอง');
+    loadError.value = apiErrorMessage(e, $t('ไม่พบข้อมูลการจอง'));
   } finally {
     loading.value = false;
   }
@@ -177,7 +175,7 @@ async function submit() {
     await api.post(`/bookings/${ref_}/rentals`, { items });
     router.push({ path: `/extra-payment/${ref_}`, query: { for: 'rental' } });
   } catch (e) {
-    submitError.value = e?.response?.data?.message || $t('สั่งเช่าไม่สำเร็จ ลองใหม่อีกครั้ง');
+    submitError.value = apiErrorMessage(e, $t('สั่งเช่าไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     submitting.value = false;
   }
@@ -197,7 +195,7 @@ async function cancel(order) {
     const res = await api.delete(`/bookings/${ref_}/rentals/orders/${order.id}`);
     overview.value = res.data.data.overview;
   } catch (e) {
-    swal.error($t('ยกเลิกไม่สำเร็จ'), e?.response?.data?.message || '');
+    swal.error($t('ยกเลิกไม่สำเร็จ'), apiErrorMessage(e, ''));
   } finally {
     cancelling.value = false;
   }

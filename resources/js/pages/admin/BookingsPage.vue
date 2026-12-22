@@ -2472,6 +2472,7 @@ import CustomPickupModal from '../../components/CustomPickupModal.vue';
 import AdminSeatHandoverSection from '../../components/AdminSeatHandoverSection.vue';
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { guideLanguageLabel } from '../../lib/tripDuration';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 const toast = useToast();
@@ -2965,7 +2966,7 @@ async function openDetail(booking) {
     const res = await api.get(`/admin/bookings/${booking.booking_ref}`);
     detailBooking.value = res.data?.data || booking;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ไม่สามารถโหลดรายละเอียดการจองได้');
+    toast.error(apiErrorMessage(e, 'ไม่สามารถโหลดรายละเอียดการจองได้'));
   } finally {
     loadingDetail.value = false;
   }
@@ -2998,7 +2999,7 @@ async function loadReceipts(booking) {
     if (detailBooking.value?.booking_ref === bookingRef) receipts.value = res.data?.data || [];
   } catch (e) {
     if (detailBooking.value?.booking_ref === bookingRef) {
-      receiptsError.value = e.response?.data?.message || 'โหลดใบเสร็จไม่สำเร็จ';
+      receiptsError.value = apiErrorMessage(e, 'โหลดใบเสร็จไม่สำเร็จ');
     }
   } finally {
     if (detailBooking.value?.booking_ref === bookingRef) loadingReceipts.value = false;
@@ -3048,7 +3049,7 @@ async function remindPermit() {
     permitSummary.value = res.data?.data || permitSummary.value;
     toast.success(res.data?.message || 'ส่งแจ้งเตือนแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งแจ้งเตือนไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งแจ้งเตือนไม่สำเร็จ'));
   } finally {
     remindingPermit.value = false;
   }
@@ -3088,7 +3089,7 @@ async function changeBookingPartner() {
     toast.success(saved.data?.message || 'บันทึกแล้ว');
     await openDetail(booking);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     savingPartner.value = false;
   }
@@ -3109,7 +3110,7 @@ async function openEditModal(booking) {
   } catch (e) {
     fillEditForm(booking);
     loadEditSchedules(booking);
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลล่าสุดไม่ได้ จะแสดงข้อมูลเท่าที่มีอยู่');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลล่าสุดไม่ได้ จะแสดงข้อมูลเท่าที่มีอยู่'));
   }
 }
 
@@ -3549,7 +3550,7 @@ async function doUpdateBooking() {
     }
     toast.success('บันทึกข้อมูลการจองเรียบร้อยแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูลการจอง');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการบันทึกข้อมูลการจอง'));
   } finally {
     submitting.value = false;
   }
@@ -3713,7 +3714,7 @@ async function doUpdateHold() {
     await fetchData(currentPage.value);
     toast.success(res?.message || 'อัปเดตเวลาล็อกที่นั่งแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'อัปเดตเวลาล็อกที่นั่งไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'อัปเดตเวลาล็อกที่นั่งไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -3800,7 +3801,7 @@ async function markRefundProcessing() {
     const res = await api.post(`/admin/bookings/${statusBooking.value.booking_ref}/refund/processing`);
     await afterRefundAction(res.data?.message || 'แจ้งลูกค้าว่ากำลังโอนแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ดำเนินการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ดำเนินการไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -3815,7 +3816,7 @@ async function rejectRefundAccount() {
     const res = await api.post(`/admin/bookings/${statusBooking.value.booking_ref}/refund/reject-account`, { note: note.trim() });
     await afterRefundAction(res.data?.message || 'แจ้งลูกค้าให้กรอกบัญชีใหม่แล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ดำเนินการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ดำเนินการไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -3852,7 +3853,7 @@ async function doUpdateStatus() {
       });
       await afterRefundAction(res.data?.message || 'เปิดเรื่องคืนเงินแล้ว');
     } catch (e) {
-      toast.error(e.response?.data?.message || 'เปิดเรื่องคืนเงินไม่สำเร็จ');
+      toast.error(apiErrorMessage(e, 'เปิดเรื่องคืนเงินไม่สำเร็จ'));
     } finally {
       submitting.value = false;
     }
@@ -3877,7 +3878,7 @@ async function doUpdateStatus() {
       await fetchData(currentPage.value);
       toast.success('บันทึกการคืนเงินแล้ว');
     } catch (e) {
-      toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการคืนเงิน');
+      toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการคืนเงิน'));
     } finally {
       submitting.value = false;
     }
@@ -3894,7 +3895,7 @@ async function doUpdateStatus() {
     await fetchData(currentPage.value);
     toast.success(`เปลี่ยนสถานะเป็น "${statusLabels[statusForm.status] || statusForm.status}" แล้ว`);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการเปลี่ยนสถานะ');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการเปลี่ยนสถานะ'));
   } finally {
     submitting.value = false;
   }
@@ -3911,7 +3912,7 @@ async function confirmDelete(booking) {
     await fetchData(currentPage.value);
     toast.success(`ลบการจอง ${booking.booking_ref} แล้ว`);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการลบการจอง');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการลบการจอง'));
   } finally {
     submitting.value = false;
   }
@@ -3958,7 +3959,7 @@ async function doCreateManualBooking() {
       await openDetail(newBooking);
     }
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการสร้างการจอง');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการสร้างการจอง'));
   } finally {
     submitting.value = false;
   }
@@ -4118,7 +4119,7 @@ async function deleteDocument(file) {
     detailBooking.value = { ...detailBooking.value, documents: res.data.data };
     toast.success('ลบเอกสารแล้ว');
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ลบเอกสารไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบเอกสารไม่สำเร็จ'));
   } finally {
     deletingDocumentId.value = null;
   }
@@ -4262,7 +4263,7 @@ async function searchTransferUsers(query) {
   } catch (e) {
     if (seq !== transferSearchSeq) return;
     transferResults.value = [];
-    transferError.value = e.response?.data?.message || 'ค้นหาบัญชีไม่สำเร็จ';
+    transferError.value = apiErrorMessage(e, 'ค้นหาบัญชีไม่สำเร็จ');
   } finally {
     if (seq === transferSearchSeq) transferSearching.value = false;
   }
@@ -4285,7 +4286,7 @@ async function doTransferBooking() {
     await fetchData(currentPage.value);
     toast.success(`ย้ายการจองไปยัง ${targetName} แล้ว`);
   } catch (e) {
-    transferError.value = e.response?.data?.message || 'เกิดข้อผิดพลาดในการย้ายการจอง';
+    transferError.value = apiErrorMessage(e, 'เกิดข้อผิดพลาดในการย้ายการจอง');
   } finally {
     submitting.value = false;
   }
@@ -4304,7 +4305,7 @@ async function sendClaimLink(booking) {
     const { data } = await api.post(`/admin/bookings/${booking.booking_ref}/claim-link`);
     toast.success(data?.message || 'ส่งลิงก์เปิดใช้บัญชีให้ลูกค้าแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งลิงก์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งลิงก์ไม่สำเร็จ'));
   } finally {
     sendingClaimLink.value = false;
   }
@@ -4328,7 +4329,7 @@ async function sendTripBrief(booking) {
       detailBooking.value.brief_url = data?.data?.brief_url || detailBooking.value.brief_url;
     }
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งใบเดินทางไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งใบเดินทางไม่สำเร็จ'));
   } finally {
     sendingTripBrief.value = false;
   }
@@ -4504,7 +4505,7 @@ async function fetchSplitSeatMap() {
     splitSeatMap.value = res.data?.data || null;
   } catch (e) {
     splitSeatMap.value = null;
-    splitSeatMapError.value = e.response?.data?.message || 'โหลดผังที่นั่งของรอบปลายทางไม่ได้';
+    splitSeatMapError.value = apiErrorMessage(e, 'โหลดผังที่นั่งของรอบปลายทางไม่ได้');
   } finally {
     splitSeatMapLoading.value = false;
   }
@@ -4634,7 +4635,7 @@ async function doSplitMove() {
     await fetchData(currentPage.value);
     toast.success(res.data?.message || 'ย้ายผู้โดยสารสำเร็จ');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการย้ายผู้โดยสาร');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการย้ายผู้โดยสาร'));
   } finally {
     splitSubmitting.value = false;
   }
@@ -4683,7 +4684,7 @@ async function approveSlip(bookingRef, slipType, installmentNo = null) {
     await fetchData(currentPage.value);
     toast.success('อนุมัติสลิปแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการอนุมัติสลิป');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการอนุมัติสลิป'));
   }
 }
 
@@ -4697,7 +4698,7 @@ async function rejectSlip(bookingRef, slipType, installmentNo = null) {
     await openDetail({ booking_ref: bookingRef });
     toast.success('ปฏิเสธสลิปแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เกิดข้อผิดพลาดในการปฏิเสธสลิป');
+    toast.error(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการปฏิเสธสลิป'));
   }
 }
 </script>

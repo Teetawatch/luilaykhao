@@ -5,6 +5,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useAuthStore } from './auth';
 import { useAuthModal } from './authModal';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ที่พักที่กดหัวใจไว้ (`saved-stays`) — เก็บกับบัญชีเท่านั้น ใช้ร่วมกับแอป
@@ -82,7 +83,7 @@ export const useSavedStaysStore = defineStore('savedStays', () => {
       return next;
     } catch (err) {
       slugs.value = before;
-      useToast().error(err.response?.data?.message || $t('บันทึกไม่สำเร็จ'));
+      useToast().error(apiErrorMessage(err, $t('บันทึกไม่สำเร็จ')));
       return null;
     } finally {
       busy.delete(slug);

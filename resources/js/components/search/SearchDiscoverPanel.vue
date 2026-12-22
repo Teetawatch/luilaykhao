@@ -138,11 +138,13 @@
 </template>
 
 <script setup>
-import { $t, DATE_LOCALE, LOCALE } from '@/i18n';
+import { $t, LOCALE } from '@/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import api from '../../lib/axios';
 import { tripCardImage } from '../../lib/tripImage';
 import { clearSearchHistory, readSearchHistory } from '../../lib/searchHistory';
+import { moneyWhole as money } from '../../lib/money';
+import { escapeHtml } from '../../lib/html';
 
 const props = defineProps({
   query: { type: String, default: '' },
@@ -254,13 +256,6 @@ watch(
 );
 
 // ── ข้อความ ──
-function money(value) {
-  return Number(value || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 0 });
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
 
 /** ตัวหนาส่วนที่ตรงคำค้น — escape ก่อนเสมอ (ชื่อทริปมาจากแอดมิน แต่อย่าไว้ใจ v-html) */
 function highlight(text) {

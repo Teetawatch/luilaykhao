@@ -348,6 +348,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime } from '../../lib/thaiDate';
 
 const toast = useToast();
 const swal = useSwal();
@@ -418,13 +420,6 @@ function payLabel(o) {
   return o.pay_type === 'per_day' ? `${Number(o.pay_amount).toLocaleString('th-TH')} × ${o.days} วัน` : 'เหมาทั้งรอบ';
 }
 
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
 async function load() {
   loading.value = true;
   try {
@@ -432,7 +427,7 @@ async function load() {
     items.value = res.data.data || [];
     options.value = res.data.meta?.options || options.value;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -448,7 +443,7 @@ async function loadSchedules() {
     const res = await api.get('/admin/staff-jobs/schedules', { params: { q: scheduleQuery.value.trim() || undefined } });
     schedules.value = res.data.data || [];
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรอบเดินทางไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรอบเดินทางไม่สำเร็จ'));
   }
 }
 
@@ -477,7 +472,7 @@ async function create() {
     await load();
     showDetail(res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เปิดรับไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'เปิดรับไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -495,7 +490,7 @@ async function open(id) {
     const res = await api.get(`/admin/staff-jobs/${id}`);
     showDetail(res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -508,7 +503,7 @@ async function act(request) {
     showDetail(res.data?.data || detail.value);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -564,7 +559,7 @@ async function loadDrops() {
     const res = await api.get('/admin/staff-drop-requests');
     dropRequests.value = res.data.data || [];
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดคำขอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดคำขอไม่สำเร็จ'));
   }
 }
 
@@ -601,7 +596,7 @@ async function runDrop(request) {
     toast.success(res.data?.message || 'บันทึกแล้ว');
     await loadDrops();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -613,7 +608,7 @@ async function loadTeam() {
     const res = await api.get('/admin/staff-team', { params: { q: teamQuery.value.trim() || undefined } });
     team.value = res.data.data || [];
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายชื่อไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายชื่อไม่สำเร็จ'));
   } finally {
     teamLoading.value = false;
   }
@@ -631,7 +626,7 @@ async function openMember(id) {
     noShow.schedule_id = null;
     noShow.note = '';
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
   }
 }
 
@@ -646,7 +641,7 @@ async function memberAct(request) {
     noShow.note = '';
     loadTeam();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -670,7 +665,7 @@ async function setPaidOutside(value) {
     toast.success(res.data?.message || 'บันทึกแล้ว');
     loadTeam();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

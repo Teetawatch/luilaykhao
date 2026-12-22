@@ -48,6 +48,7 @@
 <script setup>
 import { $t, DATE_LOCALE } from '@/i18n';
 import { computed } from 'vue';
+import { money } from '../lib/money';
 
 const props = defineProps({
   booking: { type: Object, required: true },
@@ -66,7 +67,4 @@ const lastDay = computed(() => {
   return new Date(`${d}T12:00:00`).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 });
 
-function money(n) {
-  return Number(n || 0).toLocaleString();
-}
 </script>

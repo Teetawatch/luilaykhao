@@ -236,6 +236,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import api from '../../../js/lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const promotions = ref([]);
 const trips = ref([]);
@@ -392,7 +393,7 @@ const submitForm = async () => {
     showForm.value = false;
     fetchPromotions();
   } catch (e) {
-    alert(e.response?.data?.message || 'เกิดข้อผิดพลาดในการบันทึก');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาดในการบันทึก'));
   } finally {
     submitting.value = false;
   }
@@ -411,7 +412,7 @@ const doDelete = async () => {
     if (res.data?.deactivated) alert(res.data.message);
     fetchPromotions();
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถลบได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถลบได้'));
   } finally {
     submitting.value = false;
   }

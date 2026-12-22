@@ -72,6 +72,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * ปฏิทินห้องว่างรายเดือน — ใช้ทั้งหลังบ้านและหน้าของเจ้าของที่พัก
@@ -210,7 +211,7 @@ async function apply(extra) {
     message.value = 'บันทึกแล้ว';
   } catch (err) {
     error.value = true;
-    message.value = err.response?.data?.message || 'บันทึกไม่สำเร็จ';
+    message.value = apiErrorMessage(err, 'บันทึกไม่สำเร็จ');
   } finally {
     saving.value = false;
   }

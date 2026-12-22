@@ -278,6 +278,8 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import './admin-shared.css';
+import { money as formatMoney } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 const swal = useSwal();
@@ -308,10 +310,6 @@ function statusLabel(s) {
   return STATUS[s] || s;
 }
 
-function formatMoney(v) {
-  return Number(v || 0).toLocaleString('th-TH');
-}
-
 function countdownLabel(days) {
   if (days === null || days === undefined) return '—';
   if (days === 0) return 'วันนี้';
@@ -326,7 +324,7 @@ const filteredRounds = computed(() => {
 });
 
 function errorMessage(e, fallback) {
-  return e?.response?.data?.message || fallback;
+  return apiErrorMessage(e, fallback);
 }
 
 async function loadRounds() {

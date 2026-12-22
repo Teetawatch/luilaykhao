@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center">
+  <div v-dialog="() => $emit('close')" class="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$emit('close')"></div>
 
     <div class="relative w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden animate-in slide-in-from-bottom sm:zoom-in duration-300 max-h-[92vh] flex flex-col">

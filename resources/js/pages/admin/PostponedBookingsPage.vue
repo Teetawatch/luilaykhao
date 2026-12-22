@@ -165,6 +165,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { baht as money } from '../../lib/money';
 
 const loading = ref(true);
 const rows = ref([]);
@@ -260,8 +261,6 @@ const HOLD = {
 };
 const holdLabel = (s) => HOLD[s]?.[0] ?? s;
 const holdClass = (s) => HOLD[s]?.[1] ?? '';
-
-const money = (n) => `฿${Number(n || 0).toLocaleString('th-TH')}`;
 
 const formatDateTime = (d) => {
   if (!d) return '—';

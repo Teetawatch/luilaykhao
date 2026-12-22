@@ -7,6 +7,7 @@ use App\Models\Stay;
 use App\Models\Trip;
 use App\Models\TripPost;
 use App\Models\TripSchedule;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -25,6 +26,9 @@ use Illuminate\Support\Str;
  */
 class SeoMeta
 {
+    /** จำนวนรายการสูงสุดใน ItemList ของหน้ารวม — พอให้ Google เห็นว่าเป็นหน้ารวมอะไร ไม่ต้องครบทุกแถว */
+    private const LISTING_LIMIT = 30;
+
     /** How trip types read in a title. */
     private const TRIP_TYPE_LABELS = [
         'trekking' => 'เดินป่า',
@@ -376,8 +380,57 @@ class SeoMeta
             'type' => $page['type'] ?? $default['type'],
             'robots' => $robots,
             'brand_first' => $page['brand_first'] ?? false,
-            'json_ld' => self::staticBreadcrumb($path, $page['title'] ?? null, $robots),
+            'json_ld' => [
+                ...self::staticBreadcrumb($path, $page['title'] ?? null, $robots),
+                ...self::listingJsonLd($path),
+            ],
         ]);
+    }
+
+    /**
+     * หน้ารวม /trips และ /places — บอก Google ว่าหน้านี้คือรายการของอะไรบ้าง (ItemList)
+     * shell ของ SPA ไม่มีการ์ดให้บอตอ่าน ถ้าไม่ประกาศไว้ หน้ารวมจะดูเหมือนหน้าว่าง
+     * เก็บไว้ 10 นาทีต่อภาษา: ชื่อผ่านตัวแปลทีละแถว และสองหน้านี้ถูกเปิดบ่อย
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function listingJsonLd(string $path): array
+    {
+        if (! in_array($path, ['/trips', '/places'], true)) {
+            return [];
+        }
+
+        $key = 'seo:itemlist:'.$path.':'.SiteLocale::current().':'.ContentLocale::cacheKey();
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($path) {
+            $items = $path === '/trips'
+                ? Trip::whereIn('status', ['published', 'active'])
+                    ->orderByDesc('views_count')
+                    ->limit(self::LISTING_LIMIT)
+                    ->get()
+                    ->map(fn (Trip $trip) => ['name' => $trip->tr('title'), 'url' => url('/trips/'.$trip->slug)])
+                : Place::published()
+                    ->orderBy('name')
+                    ->limit(self::LISTING_LIMIT)
+                    ->get()
+                    ->map(fn (Place $place) => ['name' => $place->tr('name'), 'url' => url('/places/'.$place->slug)]);
+
+            if ($items->isEmpty()) {
+                return [];
+            }
+
+            return [[
+                '@context' => 'https://schema.org',
+                '@type' => 'ItemList',
+                'numberOfItems' => $items->count(),
+                'itemListElement' => $items->values()->map(fn (array $item, int $i) => [
+                    '@type' => 'ListItem',
+                    'position' => $i + 1,
+                    'name' => $item['name'],
+                    'url' => $item['url'],
+                ])->all(),
+            ]];
+        });
     }
 
     /**

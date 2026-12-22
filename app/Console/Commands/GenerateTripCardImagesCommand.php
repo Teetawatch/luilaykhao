@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Jobs\GenerateTripCardImageJob;
+use App\Jobs\GenerateTripHeroImagesJob;
 use App\Models\Trip;
 use Illuminate\Console\Command;
 
@@ -19,17 +20,25 @@ class GenerateTripCardImagesCommand extends Command
     public function handle(): int
     {
         $queued = 0;
-        Trip::query()->orderBy('id')->each(function (Trip $trip) use (&$queued) {
-            if (! $trip->cardImageSource() || $trip->cardImageUrl() !== null) {
-                return;
+        $heroes = 0;
+        Trip::query()->orderBy('id')->each(function (Trip $trip) use (&$queued, &$heroes) {
+            if ($trip->cardImageSource() && $trip->cardImageUrl() === null) {
+                $this->option('sync')
+                    ? GenerateTripCardImageJob::dispatchSync($trip->id)
+                    : GenerateTripCardImageJob::dispatch($trip->id);
+                $queued++;
             }
-            $this->option('sync')
-                ? GenerateTripCardImageJob::dispatchSync($trip->id)
-                : GenerateTripCardImageJob::dispatch($trip->id);
-            $queued++;
+            // รูปปกหลายขนาดของ hero/สไลด์หน้าแรก (เพิ่มทีหลัง — คำสั่งเดียวกันทำให้ครบ)
+            if ($trip->cover_image && $trip->heroImageSet() === []) {
+                $this->option('sync')
+                    ? GenerateTripHeroImagesJob::dispatchSync($trip->id)
+                    : GenerateTripHeroImagesJob::dispatch($trip->id);
+                $heroes++;
+            }
         });
 
-        $this->info(($this->option('sync') ? 'ย่อแล้ว ' : 'ส่งเข้าคิว ')."{$queued} ทริป");
+        $verb = $this->option('sync') ? 'ย่อแล้ว ' : 'ส่งเข้าคิว ';
+        $this->info($verb."รูปการ์ด {$queued} ทริป · รูปปกหลายขนาด {$heroes} ทริป");
 
         return self::SUCCESS;
     }

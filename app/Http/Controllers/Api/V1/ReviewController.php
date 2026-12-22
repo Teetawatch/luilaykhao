@@ -138,7 +138,14 @@ class ReviewController extends Controller
         // เพดาน 50 ต่อหน้า — ไม่งั้น per_page=100000 ดึงรีวิวทั้งระบบพร้อม relation ในคำขอเดียว
         $perPage = min(max((int) $request->get('per_page', 10), 1), 50);
 
-        $reviews = $query->orderByDesc('created_at')->paginate($perPage);
+        // เรียงบนหน้าทริป: ใหม่สุด (ค่าเริ่มต้น) / คะแนนสูง / คะแนนต่ำ — คะแนนเท่ากันใหม่กว่าขึ้นก่อน
+        match ($request->input('sort')) {
+            'rating_desc' => $query->orderByDesc('rating'),
+            'rating_asc' => $query->orderBy('rating'),
+            default => null,
+        };
+
+        $reviews = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
 
         return $this->paginated($reviews->through(fn ($r) => $this->formatReview($r)));
     }

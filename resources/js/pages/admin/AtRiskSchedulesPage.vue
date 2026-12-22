@@ -380,6 +380,7 @@ import { computed, reactive, ref, onMounted } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import './admin-shared.css';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -513,7 +514,7 @@ async function sendNudge(row) {
     toast.success(res.data.message || 'ส่งคำชวนแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งคำชวนไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งคำชวนไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -540,7 +541,7 @@ async function openSms(row) {
     smsModal.data = res.data.data;
     smsForm.message = smsModal.data.message || '';
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายชื่อผู้รับไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายชื่อผู้รับไม่สำเร็จ'));
     smsModal.open = false;
   } finally {
     smsModal.loading = false;
@@ -560,7 +561,7 @@ async function submitSms() {
     smsModal.open = false;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่ง SMS ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่ง SMS ไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -590,7 +591,7 @@ async function submitFlash() {
     flashModal.open = false;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ตั้งราคาลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ตั้งราคาลดไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -604,7 +605,7 @@ async function stopFlash() {
     flashModal.open = false;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'หยุดลดราคาไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'หยุดลดราคาไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -634,7 +635,7 @@ async function submitFlexi() {
     flexiModal.open = false;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งข้อเสนอไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งข้อเสนอไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }
@@ -658,7 +659,7 @@ async function confirmDeparture(row) {
     toast.success(res.data.message || 'ยืนยันออกเดินทางแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ยืนยันไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ยืนยันไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -673,7 +674,7 @@ async function revokeDeparture(row) {
     toast.success(res.data.message || 'ยกเลิกการยืนยันแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ยกเลิกการยืนยันไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ยกเลิกการยืนยันไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -698,7 +699,7 @@ async function cancelUnderfilled(row) {
     toast.success(res.data.message || 'ยกเลิกรอบและแจ้งลูกค้าแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ยกเลิกรอบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ยกเลิกรอบไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -721,7 +722,7 @@ async function confirmMerge(row, candidate) {
     toast.success('ย้ายผู้เดินทางไปรอบใหม่แล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ย้ายรอบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ย้ายรอบไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }

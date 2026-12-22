@@ -119,6 +119,7 @@ import api from '../lib/axios';
 import StaffJobBoard from '../components/staff/StaffJobBoard.vue';
 import { useSwal } from '../lib/swal';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 const auth = useAuthStore();
 
@@ -138,7 +139,7 @@ const dropCall = async (sch, request) => {
     await loadData();
     jobBoard.value?.load();
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ทำรายการไม่สำเร็จ'));
   } finally {
     busyId.value = null;
   }
@@ -223,7 +224,7 @@ const loadData = async () => {
       return;
     }
 
-    alert(e?.response?.data?.message || 'โหลดตารางงานสตาฟไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดตารางงานสตาฟไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }

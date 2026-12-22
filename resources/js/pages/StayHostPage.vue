@@ -113,6 +113,8 @@ import { useToast } from '../lib/toast';
 import StayCalendarEditor from '../components/StayCalendarEditor.vue';
 import StayThreadPanel from '../components/stays/StayThreadPanel.vue';
 import StayMoveRoomsPanel from '../components/stays/StayMoveRoomsPanel.vue';
+import { moneyWhole as money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${String(y + 543).slice(2)}`; };
@@ -166,10 +168,6 @@ async function onMoved(result) {
   await load();
 }
 
-function money(n) {
-  return Math.round(Number(n || 0)).toLocaleString(DATE_LOCALE);
-}
-
 async function load() {
   try {
     const res = await api.get(base);
@@ -190,7 +188,7 @@ async function approve(b) {
     toast.success(res.data.message);
     await load();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -212,7 +210,7 @@ async function decline(b) {
     toast.success(res.data.message);
     await load();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -223,7 +221,7 @@ async function reply(r) {
     const res = await api.post(`${base}/reviews/${r.id}/reply`, { reply: replies[r.id] || null });
     toast.success(res.data.message);
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ไม่สำเร็จ'));
   }
 }
 

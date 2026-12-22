@@ -96,6 +96,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import api from '../../../js/lib/axios';
 import { useToast } from '../../lib/toast';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 
@@ -161,7 +162,7 @@ async function save() {
     toast.success('บันทึกการตั้งค่าป๊อปอัพแล้ว');
     fetchPreview();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }

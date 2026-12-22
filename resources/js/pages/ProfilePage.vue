@@ -561,6 +561,7 @@ import { useAuthStore } from '../stores/auth';
 import { useToast } from '../lib/toast';
 import api from '../lib/axios';
 import { EMERGENCY_RELATIONS, EMERGENCY_RELATION_MAX } from '../lib/emergencyRelation';
+import { apiErrorMessage } from '../lib/apiError';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -901,7 +902,7 @@ async function resendVerification() {
       tone: 'warn',
       message: e?.response?.status === 429
         ? $t('ขอลิงก์ถี่เกินไปครับ รอสักครู่แล้วลองใหม่อีกครั้ง')
-        : (e?.response?.data?.message || $t('ส่งลิงก์ไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ')),
+        : (apiErrorMessage(e, $t('ส่งลิงก์ไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ'))),
     };
   } finally {
     resendingVerification.value = false;
@@ -942,7 +943,7 @@ async function savePublicProfile() {
     applyPublicProfile(res.data?.data);
     toast.success(res.data?.message || $t('บันทึกแล้ว'));
   } catch (e) {
-    toast.error(e?.response?.data?.message || $t('บันทึกไม่สำเร็จ กรุณาลองใหม่'));
+    toast.error(apiErrorMessage(e, $t('บันทึกไม่สำเร็จ กรุณาลองใหม่')));
   } finally {
     savingPublicProfile.value = false;
   }

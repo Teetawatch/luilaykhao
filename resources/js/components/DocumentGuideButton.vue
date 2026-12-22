@@ -7,7 +7,7 @@
     </button>
 
     <Teleport to="body">
-      <div v-if="open" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4"
+      <div v-if="open" v-dialog="() => (open = false)" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4"
         @click.self="open = false">
         <div class="bg-white w-full sm:max-w-lg rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[90vh]"
           role="dialog" aria-modal="true" :aria-label="$t('วิธีแนบ {label}', { label: doc.label })">

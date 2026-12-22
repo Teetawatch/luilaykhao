@@ -25,6 +25,8 @@
         ['/places', 'weekly', '0.8'], ['/seasons', 'monthly', '0.8'], ['/difficulty', 'yearly', '0.6'],
         ['/checklist', 'monthly', '0.7'], ['/feed', 'daily', '0.6'], ['/stays', 'weekly', '0.7'],
         ['/join-team', 'monthly', '0.5'],
+        ['/explore', 'weekly', '0.6'], ['/gallery', 'weekly', '0.6'], ['/van-hire', 'monthly', '0.6'],
+        ['/partner', 'monthly', '0.5'],
     ] as [$path, $changefreq, $priority]) {
         $spa[] = compact('path', 'changefreq', 'priority');
     }

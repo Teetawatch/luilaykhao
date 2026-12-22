@@ -156,6 +156,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import './admin-shared.css';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 const swal = useSwal();
@@ -269,7 +270,7 @@ async function send() {
     form.body = '';
     await loadHistory();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งข้อความไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งข้อความไม่สำเร็จ'));
   } finally {
     sending.value = false;
   }

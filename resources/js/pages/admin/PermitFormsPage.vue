@@ -316,6 +316,7 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { loadPdfjs } from '../../lib/pdfjs';
+import { apiErrorMessage } from '../../lib/apiError';
 
 // แบบฟอร์มอุทยาน — ดู PermitFormService/PermitFormFields ฝั่งเซิร์ฟเวอร์
 // ตำแหน่งช่องเก็บเป็นสัดส่วน 0–1 ของหน้า ขนาดตัวอักษรเป็น pt (เทียบกระดาษจริง)
@@ -789,7 +790,7 @@ async function save() {
     dirty.value = false;
     toast.success('บันทึกแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -947,7 +948,7 @@ async function submitUpload() {
     toast.success('อัปโหลดแล้ว — วางช่องได้เลย');
     openEditor(form);
   } catch (e) {
-    upload.error = e.response?.data?.message || 'อัปโหลดไม่สำเร็จ';
+    upload.error = apiErrorMessage(e, 'อัปโหลดไม่สำเร็จ');
   } finally {
     upload.saving = false;
   }

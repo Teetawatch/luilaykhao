@@ -575,6 +575,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import { baht as formatMoney } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 
@@ -652,9 +654,6 @@ function basisLabel(value) {
   return amountBases.find((b) => b.value === value)?.label || '';
 }
 
-function formatMoney(amount) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', minimumFractionDigits: 0 }).format(amount || 0);
-}
 function profitClass(v) {
   return v < 0 ? 'money-red' : 'money-green';
 }
@@ -686,7 +685,7 @@ async function loadSummary() {
     trips.value = data.trips;
     if (data.rules) rules.value = data.rules;
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดข้อมูลได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดข้อมูลได้'));
   } finally {
     loading.value = false;
   }
@@ -709,7 +708,7 @@ async function toggleTrip(t) {
   try {
     detail.value = await admin.fetchTripScheduleProfit(t.trip_id);
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดรอบเดินทางได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดรอบเดินทางได้'));
     expanded.value = null;
   } finally {
     detailLoading.value = false;
@@ -749,7 +748,7 @@ async function loadExpenses() {
     const ids = expenses.value.map(e => e.id);
     selectedIds.value = selectedIds.value.filter(id => ids.includes(id));
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดค่าใช้จ่ายได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดค่าใช้จ่ายได้'));
   } finally {
     expLoading.value = false;
   }
@@ -784,7 +783,7 @@ async function doCopy() {
     // target rounds changed — refresh trip detail + summary figures
     await refreshAfterExpenseChange();
   } catch (e) {
-    alert(e.response?.data?.message || 'คัดลอกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'คัดลอกไม่สำเร็จ'));
   } finally {
     copyBusy.value = false;
   }
@@ -861,7 +860,7 @@ async function submitExpense() {
     resetExpForm();
     await loadExpenses();
   } catch (e) {
-    alert(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -883,7 +882,7 @@ async function removeExpense(e) {
     expSummary.value = data.summary;
     await loadExpenses();
   } catch (err) {
-    alert(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    alert(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -899,7 +898,7 @@ async function applyTemplates() {
     }
     alert(res.message);
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถใช้รายการประจำได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถใช้รายการประจำได้'));
   } finally {
     expBusy.value = false;
   }
@@ -918,7 +917,7 @@ async function openTemplates(t) {
       categories.value = data.categories || categories.value;
     }
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดรายการประจำได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดรายการประจำได้'));
   } finally {
     tmplLoading.value = false;
   }
@@ -966,7 +965,7 @@ async function submitTemplate() {
     resetTmplForm();
     templates.value = await admin.fetchExpenseTemplates(tripId);
   } catch (e) {
-    alert(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     tmplBusy.value = false;
   }
@@ -979,7 +978,7 @@ async function removeTemplate(tm) {
     await admin.deleteExpenseTemplate(activeTrip.value.trip_id, tm.id);
     templates.value = await admin.fetchExpenseTemplates(activeTrip.value.trip_id);
   } catch (e) {
-    alert(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   } finally {
     tmplBusy.value = false;
   }
@@ -1006,7 +1005,7 @@ async function doClose() {
     await loadExpenses();
     await loadOverdue();
   } catch (e) {
-    alert(e.response?.data?.message || 'ปิดงบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ปิดงบไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -1023,7 +1022,7 @@ async function doReopen() {
     await loadExpenses();
     await loadOverdue();
   } catch (e) {
-    alert(e.response?.data?.message || 'เปิดงบกลับไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'เปิดงบกลับไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -1037,7 +1036,7 @@ async function saveBudget() {
     });
     expSummary.value = data.summary;
   } catch (e) {
-    alert(e.response?.data?.message || 'บันทึกงบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกงบไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -1050,7 +1049,7 @@ async function applyStaffCost() {
     alert(res.message);
     await loadExpenses();
   } catch (e) {
-    alert(e.response?.data?.message || 'ลงค่าทีมงานไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ลงค่าทีมงานไม่สำเร็จ'));
   } finally {
     expBusy.value = false;
   }
@@ -1064,7 +1063,7 @@ async function openAudits(s) {
   try {
     audits.value = await admin.fetchScheduleFinanceAudits(s.schedule_id);
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดปูมได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดปูมได้'));
   } finally {
     auditLoading.value = false;
   }
@@ -1074,7 +1073,7 @@ async function exportCsv(s) {
   try {
     await admin.downloadScheduleFinanceCsv(s.schedule_id);
   } catch (e) {
-    alert(e.response?.data?.message || 'ดาวน์โหลดไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ดาวน์โหลดไม่สำเร็จ'));
   }
 }
 
@@ -1089,7 +1088,7 @@ async function showMonths() {
     });
     months.value = data.months;
   } catch (e) {
-    alert(e.response?.data?.message || 'ไม่สามารถโหลดกำไรรายเดือนได้');
+    alert(apiErrorMessage(e, 'ไม่สามารถโหลดกำไรรายเดือนได้'));
   } finally {
     monthsLoading.value = false;
   }

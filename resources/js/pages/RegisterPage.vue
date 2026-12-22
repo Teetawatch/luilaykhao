@@ -234,6 +234,7 @@ import { ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { bangkokToday } from '../lib/bangkokDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -296,7 +297,7 @@ async function handleRegister() {
     if (errors) {
       error.value = Object.values(errors).flat().join(', ');
     } else {
-      error.value = e?.response?.data?.message || $t('สมัครสมาชิกล้มเหลว');
+      error.value = apiErrorMessage(e, $t('สมัครสมาชิกล้มเหลว'));
     }
   }
 }

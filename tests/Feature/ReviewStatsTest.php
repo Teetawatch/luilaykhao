@@ -185,4 +185,22 @@ class ReviewStatsTest extends TestCase
         $this->assertSame('slug-for-links', $response->json('data.0.trip_slug'));
         $this->assertSame(50, (int) $response->json('meta.per_page'));
     }
+
+    public function test_trip_reviews_can_be_sorted_by_rating_and_filtered_by_star(): void
+    {
+        $trip = $this->makeTrip();
+        $user = User::factory()->create();
+        foreach ([3, 5, 1, 4] as $rating) {
+            $this->makeReview($trip, $user, ['rating' => $rating, 'comment' => "r{$rating}"]);
+        }
+
+        $ratings = fn (string $q) => collect($this->getJson("/api/v1/reviews?trip_id={$trip->id}&{$q}")
+            ->assertOk()->json('data'))->pluck('rating')->map(fn ($r) => (int) $r)->all();
+
+        $this->assertSame([5, 4, 3, 1], $ratings('sort=rating_desc'));
+        $this->assertSame([1, 3, 4, 5], $ratings('sort=rating_asc'));
+        // ค่าเริ่มต้น = ใหม่สุดก่อน (สร้างทีหลังขึ้นก่อน)
+        $this->assertSame([4, 1, 5, 3], $ratings('sort=nonsense'));
+        $this->assertSame([4], $ratings('rating=4'));
+    }
 }

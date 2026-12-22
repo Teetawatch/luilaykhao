@@ -6,7 +6,9 @@ import router from './router';
 import App from './App.vue';
 import { initAnalytics } from './lib/analytics';
 import { installMotion } from './lib/motion';
+import { installDialog } from './lib/dialog';
 import { applySavedLocale, installI18n, loadMessages } from './i18n';
+import { installErrorReporting } from './lib/errorReporting';
 
 // Replays a consent decision made on an earlier visit. Consent Mode boots in
 // its denied state on every page load, so without this a returning visitor who
@@ -23,7 +25,9 @@ if (!applySavedLocale()) {
         app.use(head);
         app.use(createPinia());
         app.use(router);
+        installErrorReporting(app, router);
         installMotion(app, router);
+        installDialog(app);
         app.mount('#app');
     });
 }

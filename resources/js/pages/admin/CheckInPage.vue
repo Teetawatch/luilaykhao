@@ -124,6 +124,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 const mode = ref('qr');
@@ -154,7 +155,7 @@ async function doCheckInQr() {
     if (recentCheckins.value.length > 10) recentCheckins.value.pop();
     qrInput.value = '';
   } catch (e) {
-    result.value = { success: false, message: e.response?.data?.message || 'เกิดข้อผิดพลาด' };
+    result.value = { success: false, message: apiErrorMessage(e, 'เกิดข้อผิดพลาด') };
   } finally {
     processing.value = false;
   }
@@ -171,7 +172,7 @@ async function doCheckInRef() {
     if (recentCheckins.value.length > 10) recentCheckins.value.pop();
     refInput.value = '';
   } catch (e) {
-    result.value = { success: false, message: e.response?.data?.message || 'เกิดข้อผิดพลาด' };
+    result.value = { success: false, message: apiErrorMessage(e, 'เกิดข้อผิดพลาด') };
   } finally {
     processing.value = false;
   }

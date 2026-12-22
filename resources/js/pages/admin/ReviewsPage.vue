@@ -201,6 +201,8 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import api from '../../lib/axios';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShort } from '../../lib/thaiDate';
 
 const reviews = ref([]);
 const meta = ref(null);
@@ -295,7 +297,7 @@ async function decide(r, action) {
     if (filters.status === 'pending') reviews.value = reviews.value.filter(x => x.id !== r.id);
     computeStats();
   } catch (e) {
-    alert(e?.response?.data?.message || 'เกิดข้อผิดพลาด');
+    alert(apiErrorMessage(e, 'เกิดข้อผิดพลาด'));
   }
 }
 
@@ -309,7 +311,7 @@ async function approveAllPending() {
     await api.post('/admin/reviews/approve-pending');
     await loadReviews(meta.value?.current_page || 1);
   } catch (e) {
-    alert(e?.response?.data?.message || 'อนุมัติไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'อนุมัติไม่สำเร็จ'));
   } finally {
     bulkApproving.value = false;
   }
@@ -332,8 +334,7 @@ async function deleteReview(id) {
 }
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  return thaiShort(d) || '-';
 }
 
 onMounted(() => loadReviews());

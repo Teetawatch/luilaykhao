@@ -113,6 +113,8 @@ import { computed, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime } from '../../lib/thaiDate';
 
 // เงินหน้างาน (หลังบ้าน การเงิน) — ดู OnsiteMoneyService
 // รายการรอบจาก GET /admin/finance/onsite-money รายละเอียดต่อรอบจาก /{scheduleId}
@@ -158,12 +160,6 @@ function formatShort(d) {
   if (Number.isNaN(date.getTime())) return d;
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 }
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
 
 async function load() {
   loading.value = true;
@@ -173,7 +169,7 @@ async function load() {
     pendingCount.value = res.data.data?.pending_count || 0;
     pendingAmount.value = res.data.data?.pending_amount || 0;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -185,7 +181,7 @@ async function loadDetail(r) {
     const res = await api.get(`/admin/finance/onsite-money/${r.id}`);
     detail.value = res.data.data;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   } finally {
     detailLoading.value = false;
   }
@@ -211,7 +207,7 @@ async function act(request, done) {
     toast.success(done);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

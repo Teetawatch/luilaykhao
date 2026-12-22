@@ -107,6 +107,7 @@ import { useHead } from '@unhead/vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { useAuthStore } from '../stores/auth';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * รับของขวัญทริปบนเว็บ (/gifts/claim/:code?) — ก่อนหน้านี้รับได้แค่ในแอป
@@ -176,7 +177,7 @@ async function lookup(raw, { initial = false } = {}) {
   } catch (e) {
     preview.value = null;
     codeInput.value = code;
-    lookupError.value = e.response?.data?.message || $t('ไม่พบโค้ดของขวัญนี้ กรุณาตรวจสอบอีกครั้ง');
+    lookupError.value = apiErrorMessage(e, $t('ไม่พบโค้ดของขวัญนี้ กรุณาตรวจสอบอีกครั้ง'));
   } finally {
     loading.value = false;
     checking.value = false;
@@ -194,7 +195,7 @@ async function claim() {
     const ref = data.data?.booking_ref;
     router.replace(ref ? `/confirmation/${ref}` : '/my-bookings');
   } catch (e) {
-    claimError.value = e.response?.data?.message || $t('รับของขวัญไม่สำเร็จ ลองใหม่อีกครั้ง');
+    claimError.value = apiErrorMessage(e, $t('รับของขวัญไม่สำเร็จ ลองใหม่อีกครั้ง'));
     // สถานะอาจเปลี่ยนไปแล้ว (มีคนรับไปก่อน / ถูกยกเลิก) — โหลดใหม่ให้เห็นของจริง
     if (e.response?.status === 422) {
       const msg = claimError.value;

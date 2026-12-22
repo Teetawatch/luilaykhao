@@ -345,6 +345,10 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { addBaseTiles } from '../../lib/mapTiles';
 import api from '../../lib/axios';
 import { vehicleTypeIcon, vehicleTypeLabel, VEHICLE_TYPES } from '../../lib/vehicleDisplay';
+import { useEchoReady } from '../../lib/echo';
+import { apiErrorMessage } from '../../lib/apiError';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
 // ─── State ───────────────────────────────────────────────
 const mapContainer = ref(null);
@@ -733,7 +737,7 @@ async function calculateETA(vehicle, lat, lng) {
     etaData.value[vehicle.vehicle_id] = res.data.data;
   } catch (e) {
     console.error('Failed to calculate ETA:', e);
-    etaError.value = e.response?.data?.message || 'คำนวณ ETA ไม่สำเร็จ';
+    etaError.value = apiErrorMessage(e, 'คำนวณ ETA ไม่สำเร็จ');
   } finally {
     etaLoading.value = false;
   }
@@ -796,7 +800,7 @@ function forgetVehicle(vehicleId) {
 
 // ─── Real-time WebSocket ──────────────────────────────────
 function initEcho() {
-  if (!window.Echo) return;
+  if (!window.Echo) return whenEcho(initEcho);
 
   window.Echo.channel('vehicle-tracking')
     .listen('.location.updated', (data) => {
@@ -809,11 +813,16 @@ function initEcho() {
       wsConnected.value = false;
     });
 
-  // Check connection state
-  window.Echo.connector.pusher.connection.bind('connected', () => { wsConnected.value = true; });
-  window.Echo.connector.pusher.connection.bind('disconnected', () => { wsConnected.value = false; });
-  window.Echo.connector.pusher.connection.bind('unavailable', () => { wsConnected.value = false; });
+  // Check connection state — เก็บ handler ไว้ unbind ตอนออกจากหน้า (เดิมค้างผูกไว้ทุกครั้งที่เปิดหน้า)
+  const connection = window.Echo.connector.pusher.connection;
+  connectionHandlers = {
+    connected: () => { wsConnected.value = true; },
+    disconnected: () => { wsConnected.value = false; },
+    unavailable: () => { wsConnected.value = false; },
+  };
+  for (const [event, handler] of Object.entries(connectionHandlers)) connection.bind(event, handler);
 }
+let connectionHandlers = null;
 
 function handleLocationUpdate(data) {
   // ช่อง broadcast ส่งทุกคันที่ยิง GPS เข้ามา รวมรถที่ไม่มีรอบแล้ว (เช่น แอปคนขับ
@@ -908,7 +917,14 @@ onUnmounted(() => {
   if (clockInterval) clearInterval(clockInterval);
   if (sharingInterval) clearInterval(sharingInterval);
   if (mapsUsageInterval) clearInterval(mapsUsageInterval);
-  if (window.Echo) window.Echo.leave('vehicle-tracking');
+  if (window.Echo) {
+    window.Echo.leave('vehicle-tracking');
+    const connection = window.Echo.connector?.pusher?.connection;
+    if (connection && connectionHandlers) {
+      for (const [event, handler] of Object.entries(connectionHandlers)) connection.unbind(event, handler);
+    }
+    connectionHandlers = null;
+  }
   if (map) { map.remove(); map = null; }
 });
 </script>

@@ -17,8 +17,11 @@
             :aria-label="$t('ค้นหาทริป')"
             class="w-full bg-white border border-gray-200 rounded-full pl-12 pr-11 py-3 text-base font-medium text-[var(--color-text-dark)] placeholder:text-gray-400 outline-none hover:border-gray-300 focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent)]/10 transition-all" />
           <button v-if="searchTerm" type="button" @click="clearSearch" :aria-label="$t('ล้างคำค้นหา')"
-            class="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer transition-colors">
-            <span class="material-symbols-rounded text-[16px]">close</span>
+            class="group absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center cursor-pointer">
+            <!-- วงกลมเล็กเท่าเดิม แต่พื้นที่กดเต็ม 44px -->
+            <span class="w-6 h-6 rounded-full bg-gray-100 group-hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors">
+              <span class="material-symbols-rounded text-[16px]">close</span>
+            </span>
           </button>
         </div>
       </template>
@@ -103,10 +106,16 @@
               :type="tripsStore.filters.type"
               :difficulty="tripsStore.filters.difficulty"
               :duration="activeDuration"
+              :months="months"
+              :month="tripsStore.filters.month"
+              :prices="prices"
+              :price="activePrice"
               :active-count="activeFilters.length"
               @pick-type="toggleType"
               @pick-difficulty="toggleDifficulty"
               @pick-duration="selectDuration"
+              @pick-month="selectMonth"
+              @pick-price="selectPrice"
               @clear="clearAndFetch" />
             </div>
           </div>
@@ -222,7 +231,7 @@
               </span>
               <div class="hidden sm:flex items-center gap-1 px-1">
                 <template v-for="(page, i) in paginationPages" :key="`${page}-${i}`">
-                  <span v-if="page === '...'" class="text-gray-400 font-bold px-1.5">···</span>
+                  <span v-if="page === '...'" class="text-gray-500 font-bold px-1.5">···</span>
                   <button v-else
                     @click="goToPage(page)"
                     :aria-current="page === tripsStore.meta.current_page ? 'page' : undefined"
@@ -255,7 +264,7 @@
     <Teleport to="body">
       <!-- ไม่ผูกกับ lg:hidden เพราะถ้าย่อ/ขยายจอตอนแผ่นเปิดอยู่ แผ่นจะหายไป
            แต่ body ยังถูกล็อกไม่ให้เลื่อน ปล่อยให้ปิดเองได้ทุกขนาดจอ -->
-      <div v-if="filtersOpen" class="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" :aria-label="$t('ตัวกรอง')">
+      <div v-if="filtersOpen" v-dialog="() => (filtersOpen = false)" class="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" :aria-label="$t('ตัวกรอง')">
         <div class="absolute inset-0 bg-black/40" @click="filtersOpen = false"></div>
         <div class="relative w-full bg-white rounded-t-[1.75rem] max-h-[85vh] flex flex-col animate-sheet-up">
           <div class="flex items-center justify-between px-6 pt-5 pb-3 border-b border-gray-100 shrink-0">
@@ -273,10 +282,16 @@
               :type="tripsStore.filters.type"
               :difficulty="tripsStore.filters.difficulty"
               :duration="activeDuration"
+              :months="months"
+              :month="tripsStore.filters.month"
+              :prices="prices"
+              :price="activePrice"
               :active-count="activeFilters.length"
               @pick-type="toggleType"
               @pick-difficulty="toggleDifficulty"
               @pick-duration="selectDuration"
+              @pick-month="selectMonth"
+              @pick-price="selectPrice"
               @clear="clearAndFetch" />
           </div>
           <div class="px-6 py-4 border-t border-gray-100 shrink-0">
@@ -299,7 +314,7 @@
 </template>
 
 <script setup>
-import { $t } from '@/i18n';
+import { $t, DATE_LOCALE } from '@/i18n';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PackageCard from '../components/PackageCard.vue';
@@ -341,6 +356,32 @@ const durations = [
   { key: '2-3', label: $t('2–3 วัน'), min: 2, max: 3 },
   { key: '4-6', label: $t('4–6 วัน'), min: 4, max: 6 },
   { key: '7', label: $t('7 วันขึ้นไป'), min: 7, max: '' },
+];
+
+// เดือนที่ออกเดินทาง: เดือนนี้ + 5 เดือนถัดไป (เวลาไทย) — ไกลกว่านั้นแทบไม่มีรอบเปิด
+const months = (() => {
+  const now = new Date(Date.now() + 7 * 3600 * 1000); // เวลาไทยใน UTC fields
+  const list = [];
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString(DATE_LOCALE, {
+      month: 'short',
+      ...(d.getUTCFullYear() !== now.getUTCFullYear() ? { year: '2-digit' } : {}),
+      timeZone: 'UTC',
+    });
+    list.push({ key, label });
+  }
+  return list;
+})();
+
+// งบต่อคน — ช่วงที่ราคาทริปกระจายจริง (ไปเช้าเย็นกลับ → ต่างประเทศ)
+const prices = [
+  { key: '-1500', min: '', max: '1500', label: $t('ไม่เกิน ฿1,500') },
+  { key: '1500-3000', min: '1500', max: '3000', label: '฿1,500–3,000' },
+  { key: '3000-6000', min: '3000', max: '6000', label: '฿3,000–6,000' },
+  { key: '6000-15000', min: '6000', max: '15000', label: '฿6,000–15,000' },
+  { key: '15000-', min: '15000', max: '', label: $t('฿15,000 ขึ้นไป') },
 ];
 
 // หมวดบริการรถตู้ไม่ใช่ทริป — อยู่ในแท็บ "การเดินทาง" ด้านบนแทน
@@ -484,6 +525,19 @@ const activeFilters = computed(() => {
     const dur = durations.find(d => d.key === activeDuration.value);
     chips.push({ key: 'duration', label: dur.label, clear: () => selectDuration(dur.key) });
   }
+  if (f.month) {
+    const m = months.find(x => x.key === f.month);
+    chips.push({ key: 'month', label: m?.label || f.month, clear: () => selectMonth(f.month) });
+  }
+  if (activePrice.value) {
+    const p = prices.find(x => x.key === activePrice.value);
+    chips.push({ key: 'price', label: p.label, clear: () => selectPrice(p.key) });
+  } else if (f.min_price !== '' || f.max_price !== '') {
+    // ลิงก์ที่พิมพ์ช่วงเองมา (ไม่ตรงปุ่มไหน) ยังเอาออกได้
+    const label = f.max_price === '' ? `฿${Number(f.min_price).toLocaleString()}+`
+      : `฿${Number(f.min_price || 0).toLocaleString()}–${Number(f.max_price).toLocaleString()}`;
+    chips.push({ key: 'price', label, clear: () => { f.min_price = ''; f.max_price = ''; applyFilters(); } });
+  }
   if (f.date) {
     chips.push({ key: 'date', label: $t('ออกวันที่ {date}', { date: f.date }), clear: () => { f.date = ''; applyFilters(); } });
   }
@@ -495,6 +549,12 @@ const activeDuration = computed(() => {
   const f = tripsStore.filters;
   if (!f.min_days && !f.max_days) return '';
   return durations.find(d => String(d.min) === String(f.min_days) && String(d.max) === String(f.max_days))?.key || '';
+});
+
+const activePrice = computed(() => {
+  const f = tripsStore.filters;
+  if (f.min_price === '' && f.max_price === '') return '';
+  return prices.find(p => p.min === String(f.min_price) && p.max === String(f.max_price))?.key || '';
 });
 
 const resultCount = computed(() => tripsStore.meta?.total ?? tripsStore.trips.length);
@@ -538,7 +598,7 @@ function applyFilters(page = 1) {
 function syncUrl() {
   const f = tripsStore.filters;
   const query = {};
-  for (const key of ['destination', 'region', 'province', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days']) {
+  for (const key of ['destination', 'region', 'province', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days', 'month', 'min_price', 'max_price']) {
     if (f[key]) query[key] = f[key];
   }
   if (f.private) query.private = '1';
@@ -609,6 +669,27 @@ function selectDuration(key) {
   applyFilters();
 }
 
+function selectMonth(key) {
+  const f = tripsStore.filters;
+  f.month = f.month === key ? '' : key;
+  // วันเดียวกับเดือนอื่นซ้อนกันได้ผลว่าง — เลือกเดือนแล้วเลิกวันที่เจาะจง
+  if (f.month) f.date = '';
+  applyFilters();
+}
+
+function selectPrice(key) {
+  const f = tripsStore.filters;
+  const next = prices.find(p => p.key === key);
+  if (activePrice.value === key) {
+    f.min_price = '';
+    f.max_price = '';
+  } else {
+    f.min_price = next.min;
+    f.max_price = next.max;
+  }
+  applyFilters();
+}
+
 function clearAndFetch() {
   tripsStore.clearFilters();
   searchTerm.value = '';
@@ -674,6 +755,9 @@ onMounted(() => {
   if (q.country) f.country = String(q.country).toUpperCase();
   if (q.min_days) f.min_days = q.min_days;
   if (q.max_days) f.max_days = q.max_days;
+  if (/^\d{4}-\d{2}$/.test(String(q.month || ''))) f.month = String(q.month);
+  if (/^\d+$/.test(String(q.min_price || ''))) f.min_price = String(q.min_price);
+  if (/^\d+$/.test(String(q.max_price || ''))) f.max_price = String(q.max_price);
   if (['price_asc', 'price_desc', 'popular'].includes(q.sort)) f.sort = q.sort;
   if (['domestic', 'international'].includes(q.destination)) f.destination = q.destination;
   // ลิงก์ ?province=… อย่างเดียว (เช่นจากหน้าสถานที่) = ทริปในประเทศ

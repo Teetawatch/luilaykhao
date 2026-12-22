@@ -108,11 +108,11 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
 import { ref, onMounted } from 'vue';
 import api from '../lib/axios';
 import { useHead } from '@unhead/vue';
+import { thaiShort as formatDate } from '../lib/thaiDate';
 
 useHead({ title: $t('ชวนเพื่อน รับแต้ม — ลุยเลเขา') });
 
@@ -120,11 +120,6 @@ const data = ref(null);
 const loading = ref(true);
 const copied = ref(null);
 const toast = ref('');
-
-function formatDate(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 function showToast(msg) {
   toast.value = msg;

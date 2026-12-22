@@ -65,6 +65,8 @@ import { computed, ref } from 'vue';
 import { $t as t, DATE_LOCALE } from '@/i18n';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
+import { bahtExact as money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const props = defineProps({
   // withdrawal จาก GET /partner หรือ GET /me/creator
@@ -78,12 +80,6 @@ const toast = useToast();
 const confirming = ref(false);
 const busy = ref(false);
 const note = ref('');
-
-function money(n) {
-  const value = Number(n || 0);
-  const whole = Number.isInteger(value);
-  return `฿${value.toLocaleString(DATE_LOCALE, { maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 2 })}`;
-}
 
 function dateTime(iso) {
   const d = iso ? new Date(iso) : null;
@@ -127,7 +123,7 @@ async function submit() {
     note.value = '';
     toast.success(t('ส่งคำขอถอนเงินแล้ว ทีมงานจะโอนเข้าบัญชีของคุณและแจ้งให้ทราบ'));
   } catch (e) {
-    toast.error(e.response?.data?.message || t('ส่งคำขอไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, t('ส่งคำขอไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }
@@ -140,7 +136,7 @@ async function cancel() {
     const res = await api.post('/partner/withdrawals/cancel');
     emit('updated', res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || t('ยกเลิกไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, t('ยกเลิกไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }

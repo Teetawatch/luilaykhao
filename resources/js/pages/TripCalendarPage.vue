@@ -169,13 +169,13 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import PageHeader from '../components/PageHeader.vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useHead } from '@unhead/vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { baht } from '../lib/money';
 
 const route = useRoute();
 const toast = useToast();
@@ -189,10 +189,6 @@ useHead({
     ? $t('ทริปเดือน{month_label} | รอบที่เปิดจองทั้งหมด', { month_label: data.value.month_label })
     : $t('ปฏิทินทริป | เดือนนี้เดือนหน้ามีทริปอะไรบ้าง'))),
 });
-
-function baht(amount) {
-  return `฿${Number(amount || 0).toLocaleString(DATE_LOCALE)}`;
-}
 
 const shareUrl = computed(() => `${window.location.origin}/calendar/${data.value.month || ''}`);
 

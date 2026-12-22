@@ -176,6 +176,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { useEchoReady } from '../../lib/echo';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTime as formatDateTime, thaiShort } from '../../lib/thaiDate';
+
+const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
 const toast = useToast();
 const swal = useSwal();
@@ -220,12 +225,7 @@ function catIcon(v) { return catMeta(v).icon; }
 function catColor(v) { return catMeta(v).color; }
 
 function formatDate(d) {
-  if (!d) return '-';
-  return new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-function formatDateTime(d) {
-  if (!d) return '';
-  return new Date(d).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return thaiShort(d) || '-';
 }
 
 async function loadConversations() {
@@ -312,7 +312,7 @@ async function post() {
     }
     resetForm();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     posting.value = false;
   }
@@ -328,7 +328,7 @@ async function togglePin(a) {
     }
     await loadItems();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ปรับการปักหมุดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ปรับการปักหมุดไม่สำเร็จ'));
   }
 }
 
@@ -346,12 +346,12 @@ async function remove(a) {
     if (editingId.value === a.id) resetForm();
     toast.success('ลบประกาศแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 
 function subscribe(scheduleId) {
-  if (!window.Echo) return;
+  if (!window.Echo) return whenEcho(() => activeId.value === scheduleId && subscribe(scheduleId));
   currentChannel = window.Echo.private(`announcements.schedule.${scheduleId}`)
     .listen('.announcement.posted', () => loadItems())
     .subscribed(() => { wsConnected.value = true; })

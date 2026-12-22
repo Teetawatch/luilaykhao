@@ -314,6 +314,39 @@ class SeoMetaTest extends TestCase
         $this->assertSame('ค้นหาทริปทั้งหมด', $crumbs['itemListElement'][1]['name']);
     }
 
+    /** หน้ารวมทริปบอก Google ว่าเป็นรายการทริปอะไร — ทริปที่ปิดไม่อยู่ในรายการ */
+    public function test_the_trips_page_lists_open_trips_as_an_item_list(): void
+    {
+        $this->makeTrip()->forceFill(['views_count' => 5])->saveQuietly();
+        $this->makeTrip(['title' => 'ภูกระดึง', 'slug' => 'phu-kradueng'])->forceFill(['views_count' => 50])->saveQuietly();
+        $this->makeTrip(['title' => 'ทริปปิด', 'slug' => 'closed-trip', 'status' => 'inactive']);
+
+        $list = $this->jsonLdOfType($this->get('/trips')->getContent(), 'ItemList');
+
+        $this->assertNotNull($list);
+        $this->assertSame(2, $list['numberOfItems']);
+        $this->assertSame('ภูกระดึง', $list['itemListElement'][0]['name'], 'คนดูมากก่อน');
+        $this->assertSame(url('/trips/phu-kradueng'), $list['itemListElement'][0]['url']);
+        $this->assertSame(2, $list['itemListElement'][1]['position']);
+    }
+
+    public function test_the_places_page_lists_published_places(): void
+    {
+        Place::create(['name' => 'ภูกระดึง', 'slug' => 'phu-kradueng', 'type' => 'mountain', 'status' => 'published']);
+        Place::create(['name' => 'ร่าง', 'slug' => 'draft-place', 'type' => 'mountain', 'status' => 'draft']);
+
+        $list = $this->jsonLdOfType($this->get('/places')->getContent(), 'ItemList');
+
+        $this->assertSame(1, $list['numberOfItems']);
+        $this->assertSame(url('/places/phu-kradueng'), $list['itemListElement'][0]['url']);
+    }
+
+    public function test_an_empty_listing_declares_no_item_list(): void
+    {
+        $this->assertNull($this->jsonLdOfType($this->get('/trips')->getContent(), 'ItemList'));
+        $this->assertNull($this->jsonLdOfType($this->get('/contact')->getContent(), 'ItemList'));
+    }
+
     public function test_the_home_page_has_no_breadcrumb_at_all(): void
     {
         $this->assertNull($this->jsonLdOfType($this->get('/')->getContent(), 'BreadcrumbList'));
@@ -438,9 +471,19 @@ class SeoMetaTest extends TestCase
         }
     }
 
+    public function test_partner_dashboard_and_secret_links_are_noindex(): void
+    {
+        foreach (['/partner/dashboard', '/partner/dashboard/links', '/host/abc123', '/stays/bookings/LLK-STAY-260101-0001', '/van-hire/bookings/LLK-VAN-260101-0001'] as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+
+            $this->assertSame('noindex, nofollow', $this->meta($html, 'name', 'robots'), "{$path} was left indexable.");
+        }
+    }
+
     public function test_public_pages_stay_indexable(): void
     {
-        foreach (['/', '/trips', '/about', '/faq'] as $path) {
+        // /partner = หน้าชวนสมัครพาร์ทเนอร์ (สาธารณะ) — เคยมี key ซ้ำใน config/seo.php ตัวหนึ่งเป็น noindex
+        foreach (['/', '/trips', '/about', '/faq', '/partner'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
 
             $this->assertStringStartsWith('index, follow', $this->meta($html, 'name', 'robots'), $path);

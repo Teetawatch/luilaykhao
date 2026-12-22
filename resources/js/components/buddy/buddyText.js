@@ -4,14 +4,7 @@
  * โมเดลได้รับอนุญาตแค่ **ตัวหนา** และบรรทัดที่ขึ้นต้นด้วย "- " — เรา escape ทุกอย่าง
  * ก่อน แล้วค่อยเปลี่ยนสองอย่างนี้เป็นแท็ก จึงไม่มีทางที่ข้อความจะฝัง HTML/สคริปต์ได้
  */
-function escapeHtml(text) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { escapeHtml } from '../../lib/html.js';
 
 function inline(text) {
   return escapeHtml(text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');

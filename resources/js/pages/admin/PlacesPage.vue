@@ -297,6 +297,7 @@ import AdminContentTranslationPanel from '../../components/AdminContentTranslati
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { THAI_MONTHS_SHORT } from '../../lib/thaiDate';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const TYPES = [
   { key: 'mountain', label: 'ภูเขา / ยอดดอย' },
@@ -460,7 +461,7 @@ async function submit() {
     showForm.value = false;
     await fetchPlaces();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -479,7 +480,7 @@ async function confirmDelete(place) {
     toast.success('ลบสถานที่แล้ว');
     await fetchPlaces();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'ลบไม่สำเร็จ'));
   }
 }
 

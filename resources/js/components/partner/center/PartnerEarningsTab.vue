@@ -58,6 +58,7 @@ import { baht, thaiDate } from '../../../lib/partnerFormat';
 import PartnerEarningsPanel from '../PartnerEarningsPanel.vue';
 import PartnerWithdrawCard from '../PartnerWithdrawCard.vue';
 import PartnerCommissionRow from './PartnerCommissionRow.vue';
+import { apiErrorMessage } from '../../../lib/apiError';
 
 defineProps({ partner: { type: Object, required: true } });
 defineEmits(['patch', 'go']);
@@ -88,7 +89,7 @@ async function loadRows(p) {
     page.value = res.data.meta.current_page;
     hasMore.value = res.data.meta.current_page < res.data.meta.last_page;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }

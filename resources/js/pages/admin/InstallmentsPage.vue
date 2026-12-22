@@ -320,6 +320,8 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { thaiShort } from '../../lib/thaiDate';
+import { baht as money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const toast = useToast();
 const swal = useSwal();
@@ -409,7 +411,7 @@ async function fetchData() {
     }
   } catch (e) {
     items.value = [];
-    toast.error(e.response?.data?.message || 'โหลดข้อมูลผ่อนชำระไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลผ่อนชำระไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -453,7 +455,7 @@ async function approveSlip(row, inst) {
     toast.success('อนุมัติสลิปแล้ว');
     await refreshRow(row.booking_ref);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'อนุมัติสลิปไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'อนุมัติสลิปไม่สำเร็จ'));
   }
 }
 
@@ -477,7 +479,7 @@ async function rejectSlip(row, inst) {
     toast.success('ปฏิเสธสลิปแล้ว');
     await refreshRow(row.booking_ref);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ปฏิเสธสลิปไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ปฏิเสธสลิปไม่สำเร็จ'));
   }
 }
 
@@ -494,7 +496,7 @@ async function sendPaymentLink(row) {
     await api.post(`/admin/payments/${row.booking_ref}/send-link`, { channels: ['email'] });
     toast.success('ส่งลิงก์ชำระเงินแล้ว');
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ส่งลิงก์ไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ส่งลิงก์ไม่สำเร็จ'));
   } finally {
     sending.value = null;
   }
@@ -510,11 +512,6 @@ async function copyPayLink(row) {
   } catch {
     prompt('คัดลอกลิงก์นี้:', row.pay_url);
   }
-}
-
-function money(value) {
-  const number = Number(value ?? 0);
-  return `฿${number.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
 }
 
 function dateTime(value) {

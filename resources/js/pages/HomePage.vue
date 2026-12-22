@@ -26,6 +26,8 @@
       >
         <img
           :src="slide.image"
+          :srcset="slide.srcset || undefined"
+          :sizes="slide.srcset ? '100vw' : undefined"
           :alt="slide.alt"
           class="hero-slide-img absolute inset-0 w-full h-full object-cover"
           :loading="index === 0 ? 'eager' : 'lazy'"
@@ -240,6 +242,9 @@
 
     <!-- แถบใบอนุญาต + ช่องทางติดต่อ (ชุดเดียวกับทุกหน้า) -->
     <TrustStrip />
+
+    <!-- ทริปที่ดูล่าสุด (เฉพาะเครื่องนี้) -->
+    <RecentlyViewed :trips="allTrips" />
 
     <!-- รอบที่ออกเดินทางเร็ว ๆ นี้ -->
     <DepartureBoard :trips="allTrips" :loading="loading" />
@@ -489,7 +494,7 @@ import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import api from '../lib/axios';
-import { tripCardImage } from '../lib/tripImage';
+import { tripCardImage, tripHeroSrcset } from '../lib/tripImage';
 import CommunityFeedStrip from '../components/CommunityFeedStrip.vue';
 import LatestArticles from '../components/LatestArticles.vue';
 import HeroSearchBar from '../components/HeroSearchBar.vue';
@@ -501,6 +506,7 @@ import DepartureBoard from '../components/home/DepartureBoard.vue';
 import TripShowcase from '../components/home/TripShowcase.vue';
 import PopularDestinations from '../components/home/PopularDestinations.vue';
 import GroupTripBand from '../components/home/GroupTripBand.vue';
+import RecentlyViewed from '../components/home/RecentlyViewed.vue';
 import { supportHours, supportLineUrl } from '../lib/contact';
 import { licenceNo } from '../lib/licence';
 import { bangkokToday } from '../lib/bangkokDate';
@@ -723,6 +729,8 @@ const heroSlides = computed(() => {
       return {
         key: `trip-${t.id}`,
         image,
+        // รูปปกย่อหลายขนาด — มือถือไม่ต้องโหลดรูปเต็มหลาย MB (ใช้ได้เฉพาะเมื่อสไลด์ใช้รูปปก)
+        srcset: t.cover_image ? tripHeroSrcset(t) : null,
         ...tripPhotos(t, image),
         thumb: tripCardImage(t) || t.cover_image,
         alt: t.title,

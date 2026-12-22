@@ -137,6 +137,10 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import api from '../lib/axios';
+import { ensureStylesheet, PLAYFAIR_CSS } from '../lib/fonts';
+
+// ชื่อแบรนด์บนแถบแอดมินใช้ Playfair — โหลดเฉพาะหลังบ้าน ไม่ให้ลูกค้าทุกคนต้องโหลด
+ensureStylesheet(PLAYFAIR_CSS);
 
 const router = useRouter();
 const auth = useAuthStore();

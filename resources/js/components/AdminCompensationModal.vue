@@ -130,6 +130,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
+import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
   schedule: { type: Object, default: null },
@@ -173,7 +174,7 @@ const load = async (id) => {
     // คนที่เคยได้ไปแล้วไม่ติ๊กให้เอง — กันแจกซ้ำโดยไม่ตั้งใจ
     selected.value = overview.value.bookings.filter((b) => !b.compensated.length).map((b) => b.id);
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'โหลดข้อมูลไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดข้อมูลไม่สำเร็จ'));
     emit('close');
   } finally {
     loading.value = false;
@@ -235,7 +236,7 @@ const submit = async () => {
     emit('issued', res.data.data);
     await load(props.schedule.id);
   } catch (e) {
-    toast.error(e?.response?.data?.message || 'แจกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'แจกไม่สำเร็จ'));
   } finally {
     submitting.value = false;
   }

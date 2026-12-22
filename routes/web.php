@@ -42,6 +42,7 @@ use App\Support\PageTrip;
 use App\Support\PostShell;
 use App\Support\SeoMeta;
 use App\Support\SiteLocale;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,34 +53,40 @@ Route::get('/google2a5171f00ca2654e.html', function () {
         ->header('Content-Type', 'text/html');
 });
 
-// XML Sitemap
+// XML Sitemap — สร้างครั้งละหลายคิวรี (ทริป สถานที่ ที่พัก บทความ คำแปล) แต่บอตเรียกบ่อย
+// จึงเก็บผลไว้ 30 นาที เนื้อหาใหม่ขึ้นช้าสุดครึ่งชั่วโมง ซึ่ง Google เองก็ไม่ได้อ่านถี่กว่านั้น
 Route::get('/sitemap.xml', function () {
-    $trips = Trip::whereIn('status', ['published', 'active'])
-        // Opening a round changes what the trip page says without touching the
-        // trip row, so <lastmod> takes the later of the two (see the view).
-        ->withMax('schedules', 'updated_at')
-        ->get();
+    // ห้ามแยกเป็นฟังก์ชันระดับไฟล์: prod ใช้ route:cache ไฟล์นี้จึงไม่ถูกโหลด ฟังก์ชันจะหายไป
+    $xml = Cache::remember('sitemap.xml:v2', now()->addMinutes(30), function () {
+        $trips = Trip::whereIn('status', ['published', 'active'])
+            // Opening a round changes what the trip page says without touching the
+            // trip row, so <lastmod> takes the later of the two (see the view).
+            ->withMax('schedules', 'updated_at')
+            ->get();
 
-    // ชื่อทริปที่แปลแล้ว (อังกฤษ จีน) สำหรับคำบรรยายรูปของหน้า /en และ /zh — คิวรีเดียว
-    $translatedTitles = ContentTranslation::query()
-        ->where('translatable_type', 'trip')
-        ->whereIn('locale', ['en', 'zh'])
-        ->where('path', 'title')
-        ->whereIn('translatable_id', $trips->modelKeys())
-        ->get(['locale', 'translatable_id', 'text'])
-        ->groupBy('locale')
-        ->map(fn ($rows) => $rows->pluck('text', 'translatable_id')->all())
-        ->all();
+        // ชื่อทริปที่แปลแล้ว (อังกฤษ จีน) สำหรับคำบรรยายรูปของหน้า /en และ /zh — คิวรีเดียว
+        $translatedTitles = ContentTranslation::query()
+            ->where('translatable_type', 'trip')
+            ->whereIn('locale', ['en', 'zh'])
+            ->where('path', 'title')
+            ->whereIn('translatable_id', $trips->modelKeys())
+            ->get(['locale', 'translatable_id', 'text'])
+            ->groupBy('locale')
+            ->map(fn ($rows) => $rows->pluck('text', 'translatable_id')->all())
+            ->all();
 
-    return response()->view('sitemap', [
-        'trips' => $trips,
-        'translatedTitles' => $translatedTitles,
-        'places' => Place::published()->orderBy('name')->get(),
-        'stays' => Stay::active()->orderBy('name')->get(),
-        'articles' => Article::published()->orderByDesc('published_at')->get(),
-        'articleCategories' => ArticleCategory::whereHas('articles', fn ($q) => $q->published())->get(),
-        'articleTags' => Tag::whereHas('articles', fn ($q) => $q->published())->get(),
-    ])->header('Content-Type', 'text/xml');
+        return view('sitemap', [
+            'trips' => $trips,
+            'translatedTitles' => $translatedTitles,
+            'places' => Place::published()->orderBy('name')->get(),
+            'stays' => Stay::active()->orderBy('name')->get(),
+            'articles' => Article::published()->orderByDesc('published_at')->get(),
+            'articleCategories' => ArticleCategory::whereHas('articles', fn ($q) => $q->published())->get(),
+            'articleTags' => Tag::whereHas('articles', fn ($q) => $q->published())->get(),
+        ])->render();
+    });
+
+    return response($xml)->header('Content-Type', 'text/xml');
 });
 
 // Blog (server-rendered for SEO — must be before the SPA catch-all). The

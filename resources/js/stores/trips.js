@@ -24,6 +24,11 @@ export const useTripsStore = defineStore('trips', {
       date: '',
       min_days: '',
       max_days: '',
+      // เดือนที่ออกเดินทาง 'YYYY-MM' — ส่งเป็นช่วง date_from/date_to ของเดือนนั้น
+      month: '',
+      // งบต่อคน (บาท) — '' = ไม่จำกัด
+      min_price: '',
+      max_price: '',
       sort: 'popular',
     },
   }),
@@ -44,6 +49,14 @@ export const useTripsStore = defineStore('trips', {
         if (this.filters.date) params.date = this.filters.date;
         if (this.filters.min_days) params.min_days = this.filters.min_days;
         if (this.filters.max_days) params.max_days = this.filters.max_days;
+        if (/^\d{4}-\d{2}$/.test(this.filters.month)) {
+          const [y, m] = this.filters.month.split('-').map(Number);
+          const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+          params.date_from = `${this.filters.month}-01`;
+          params.date_to = `${this.filters.month}-${String(lastDay).padStart(2, '0')}`;
+        }
+        if (this.filters.min_price !== '') params.min_price = this.filters.min_price;
+        if (this.filters.max_price !== '') params.max_price = this.filters.max_price;
         // ส่งไปให้ backend เรียง เพื่อให้การเรียงครอบคลุมทุกหน้า ไม่ใช่แค่หน้าที่กำลังดู
         if (this.filters.sort) params.sort = this.filters.sort;
 
@@ -108,7 +121,7 @@ export const useTripsStore = defineStore('trips', {
     },
 
     clearFilters() {
-      this.filters = { type: '', private: false, destination: '', region: '', country: '', province: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', sort: 'popular' };
+      this.filters = { type: '', private: false, destination: '', region: '', country: '', province: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', month: '', min_price: '', max_price: '', sort: 'popular' };
     },
   },
 });

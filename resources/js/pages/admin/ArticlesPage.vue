@@ -95,6 +95,7 @@ import { useRouter } from 'vue-router';
 import { useAdminStore } from '../../stores/admin';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const router = useRouter();
 const admin = useAdminStore();
@@ -124,7 +125,7 @@ async function togglePublish(a) {
     toast.success(a.status === 'published' ? 'เปลี่ยนเป็นฉบับร่างแล้ว' : 'เผยแพร่บทความแล้ว');
     fetchData();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ทำรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ทำรายการไม่สำเร็จ'));
   }
 }
 
@@ -141,7 +142,7 @@ async function remove(a) {
     toast.success('ลบบทความแล้ว');
     fetchData();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   }
 }
 

@@ -226,6 +226,8 @@ import CustomPickupModal from '../components/CustomPickupModal.vue';
 import PageHeader from '../components/PageHeader.vue';
 import VanHirePhotos from '../components/VanHirePhotos.vue';
 import { vanPriceText } from '../lib/vanHire';
+import { money } from '../lib/money';
+import { apiErrorMessage } from '../lib/apiError';
 
 /**
  * หน้ารายละเอียดแพ็กเกจเหมารถตู้ + ฟอร์มขอเหมา (VanHireService) — กดจากการ์ดใน /van-hire
@@ -316,10 +318,6 @@ const canSubmit = computed(() => Boolean(
   && /^\d{2}:\d{2}$/.test(form.start_time) && form.place && form.contact_name.trim() && form.contact_phone.trim(),
 ));
 
-function money(n) {
-  return Number(n || 0).toLocaleString(DATE_LOCALE);
-}
-
 function fits(t) {
   return form.passengers <= t.max_passengers && (t.max_luggage == null || form.luggage <= t.max_luggage);
 }
@@ -374,7 +372,7 @@ async function submit() {
     });
     router.push(`/van-hire/bookings/${res.data.data.ref}`);
   } catch (e) {
-    submitError.value = e?.response?.data?.message || $t('ส่งคำขอไม่สำเร็จ ลองใหม่อีกครั้ง');
+    submitError.value = apiErrorMessage(e, $t('ส่งคำขอไม่สำเร็จ ลองใหม่อีกครั้ง'));
   } finally {
     submitting.value = false;
   }

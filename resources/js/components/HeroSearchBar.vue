@@ -277,7 +277,6 @@
 
 <script setup>
 import { $t } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../lib/axios';
@@ -291,6 +290,7 @@ import {
   scheduleAvailabilityDotClass,
   scheduleAvailabilityTextClass,
 } from '../lib/scheduleHelpers';
+import { money } from '../lib/money';
 
 const props = defineProps({
   /** ทริปทั้งหมดที่ขายอยู่ (โหลดมาแล้วจากหน้าแรก) */
@@ -481,10 +481,6 @@ function goBook() {
 }
 
 // ── ข้อความในแต่ละแถว ───────────────────────────────────────
-
-function money(value) {
-  return Number(value || 0).toLocaleString(DATE_LOCALE);
-}
 
 function tripSubtitle(trip) {
   if (trip.all) return $t('ดูรอบเดินทางทั้งหมด');

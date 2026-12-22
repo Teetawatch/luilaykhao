@@ -282,6 +282,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
+import { apiErrorMessage } from '../../lib/apiError';
 
 // คลังเกมรอบวง — ดู PartyGameService (รูปร่าง data ต่อเกมตรวจที่ normalize())
 // แอปดึงผ่าน GET party-games เฉพาะคนที่อยู่ในรอบที่ใกล้/กำลังเดินทาง
@@ -370,7 +371,7 @@ function errorText(e, fallback) {
     const first = Object.values(errors)[0];
     if (Array.isArray(first) && first.length) return first[0];
   }
-  return e.response?.data?.message || fallback;
+  return apiErrorMessage(e, fallback);
 }
 
 const countFor = (g) => cards.value.filter((c) => c.game === g && c.is_active).length;

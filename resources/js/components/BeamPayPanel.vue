@@ -162,12 +162,13 @@
 </template>
 
 <script setup>
-import { $t, DATE_LOCALE } from '@/i18n';
+import { $t } from '@/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import PayMethodRow from './PayMethodRow.vue';
 import PayTimeline from './PayTimeline.vue';
 import PaymentCheckoutMethods from './PaymentCheckoutMethods.vue';
 import PaymentSettlingPanel from './PaymentSettlingPanel.vue';
+import { money } from '../lib/money';
 
 const props = defineProps({
   /** reactive(useBeamCharge(...)) ของหน้า */
@@ -197,8 +198,6 @@ const choice = ref('qr');
 const bankChoice = ref('');
 const showQr = ref(false);
 const qrEl = ref(null);
-
-const money = (n) => Number(n || 0).toLocaleString(DATE_LOCALE, { maximumFractionDigits: 2 });
 
 /** ใบที่ส่งลูกค้าออกไปหน้าอื่น (แอปธนาคาร/หน้าของ Beam) ไม่ใช่ QR */
 const awayPayment = computed(() => !!props.beam.payment?.redirect_url);

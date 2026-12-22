@@ -114,6 +114,7 @@ import { useRoute } from 'vue-router';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { thaiShort } from '../lib/thaiDate';
+import { apiErrorMessage } from '../lib/apiError';
 
 const route = useRoute();
 const toast = useToast();
@@ -327,7 +328,7 @@ onMounted(async () => {
     const res = await api.get(`/bookings/${route.params.ref}/recap`);
     recap.value = res.data?.data;
   } catch (err) {
-    error.value = err.response?.data?.message || $t('โหลดสรุปทริปไม่สำเร็จ');
+    error.value = apiErrorMessage(err, $t('โหลดสรุปทริปไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }

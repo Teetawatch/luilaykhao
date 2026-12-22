@@ -245,6 +245,7 @@ import { useSwal } from '../lib/swal';
 import { thaiLong } from '../lib/thaiDate';
 import { shrinkDocument } from '../lib/shrinkDocument';
 import PageHero from '../components/PageHero.vue';
+import { apiErrorMessage } from '../lib/apiError';
 
 const auth = useAuthStore();
 const toast = useToast();
@@ -360,7 +361,7 @@ async function load() {
     editing.value = !application.value && state.value.can_submit;
     if (editing.value) fillFrom(state.value.prefill);
   } catch (e) {
-    toast.error(e.response?.data?.message || $t('โหลดข้อมูลไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('โหลดข้อมูลไม่สำเร็จ')));
   } finally {
     loading.value = false;
   }
@@ -418,7 +419,7 @@ async function submit() {
   } catch (e) {
     const errors = e.response?.data?.errors;
     const first = errors ? Object.values(errors)[0]?.[0] : null;
-    toast.error(first || e.response?.data?.message || $t('ส่งใบสมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'));
+    toast.error(first || apiErrorMessage(e, $t('ส่งใบสมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')));
   } finally {
     busy.value = false;
   }
@@ -438,7 +439,7 @@ async function withdraw() {
     state.value = res.data.data || {};
     toast.success(res.data.message);
   } catch (e) {
-    toast.error(e.response?.data?.message || $t('ทำรายการไม่สำเร็จ'));
+    toast.error(apiErrorMessage(e, $t('ทำรายการไม่สำเร็จ')));
   } finally {
     busy.value = false;
   }

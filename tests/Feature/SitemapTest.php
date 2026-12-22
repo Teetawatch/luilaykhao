@@ -37,6 +37,28 @@ class SitemapTest extends TestCase
             ->assertSee(url('/trips/phu-soi-dao'));
     }
 
+    public function test_public_service_pages_are_listed(): void
+    {
+        $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+        foreach (['/explore', '/gallery', '/van-hire', '/partner'] as $path) {
+            $this->assertStringContainsString('<loc>'.url($path).'</loc>', $xml, $path);
+        }
+        $this->assertStringNotContainsString(url('/partner/dashboard'), $xml);
+    }
+
+    /** บอตเรียกถี่ — ครั้งที่สองภายใน 30 นาทีต้องไม่ประกอบใหม่ (ทริปใหม่ขึ้นรอบถัดไป) */
+    public function test_the_sitemap_is_cached(): void
+    {
+        $this->get('/sitemap.xml')->assertOk();
+        $this->makeTrip();
+
+        $this->get('/sitemap.xml')->assertDontSee(url('/trips/phu-soi-dao'));
+
+        $this->travel(31)->minutes();
+        $this->get('/sitemap.xml')->assertSee(url('/trips/phu-soi-dao'));
+    }
+
     public function test_an_unpublished_trip_is_not_listed(): void
     {
         $this->makeTrip(['status' => 'inactive']);

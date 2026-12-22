@@ -619,6 +619,8 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import AdminConvoyPanel from '../../components/AdminConvoyPanel.vue';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 
@@ -892,8 +894,6 @@ const careChips = computed(() => {
     .map((chip) => ({ ...chip, count: care[chip.key] }));
 });
 
-const money = (amount) => Number(amount || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
-
 const difficultyLabel = (difficulty) => {
   const labels = { easy: 'ง่าย', moderate: 'ปานกลาง', hard: 'ยาก', extreme: 'ยากมาก' };
   return labels[difficulty] || difficulty || 'ไม่ระบุ';
@@ -957,7 +957,7 @@ const loadData = async () => {
       await loadAssignedStaff();
     }
   } catch (e) {
-    alert(e?.response?.data?.message || 'โหลดข้อมูลสตาฟไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดข้อมูลสตาฟไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -1013,7 +1013,7 @@ const loadAssignedStaff = async () => {
     const res = await admin.fetchScheduleStaff(selectedScheduleId.value);
     applyStaffPayload(res.data);
   } catch (e) {
-    alert(e?.response?.data?.message || 'โหลดรายการสตาฟของรอบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดรายการสตาฟของรอบไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -1066,7 +1066,7 @@ const saveAssignments = async () => {
     await refreshAfterStaffChange();
     alert('บันทึกการมอบหมายสตาฟสำเร็จ');
   } catch (e) {
-    alert(e?.response?.data?.message || 'บันทึกข้อมูลไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกข้อมูลไม่สำเร็จ'));
   } finally {
     saving.value = false;
   }
@@ -1082,7 +1082,7 @@ const releaseAllStaff = async () => {
     await refreshAfterStaffChange();
     alert(res.message || 'รีเซ็ตสตาฟรอบนี้แล้ว');
   } catch (e) {
-    alert(e?.response?.data?.message || 'รีเซ็ตสตาฟไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'รีเซ็ตสตาฟไม่สำเร็จ'));
   } finally {
     releasing.value = false;
   }
@@ -1106,7 +1106,7 @@ const loadRoster = async () => {
     rosterSchedules.value = data.schedules || [];
     rosterAssignments.value = data.assignments || {};
   } catch (e) {
-    alert(e?.response?.data?.message || 'โหลดตารางงานไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดตารางงานไม่สำเร็จ'));
   } finally {
     rosterLoading.value = false;
   }

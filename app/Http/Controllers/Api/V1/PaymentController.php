@@ -320,6 +320,25 @@ class PaymentController extends Controller
     }
 
     /**
+     * บัญชีรับเงินของบริษัทที่หน้าจ่ายเงินบนเว็บใช้ (โชว์เลข + ประกอบ QR พร้อมเพย์ตามยอดที่ลูกค้าเลือก)
+     * ทุกค่ามาจาก config/payment.php — เปลี่ยนบัญชีแก้ .env ที่เดียว ไม่ต้อง build เว็บใหม่
+     * ไม่ใช่ข้อมูลลับ (เลขเดียวกันอยู่ใน QR ที่ลูกค้าทุกคนสแกนอยู่แล้ว) จึงไม่ต้องล็อกอิน
+     * ไม่ส่งชื่อเจ้าของบัญชีตามบัตร — หน้าเว็บโชว์ชื่อแบรนด์ (account_label)
+     */
+    public function receivingAccount(): JsonResponse
+    {
+        return $this->success([
+            'promptpay_id' => preg_replace('/\D/', '', (string) config('payment.promptpay_id')),
+            'promptpay_id_display' => (string) config('payment.promptpay_id_display'),
+            'merchant_name' => (string) config('payment.merchant_name'),
+            'bank_name' => (string) config('payment.bank_name'),
+            'bank_short' => (string) config('payment.bank_short'),
+            'bank_account' => preg_replace('/\D/', '', (string) config('payment.bank_account')),
+            'account_label' => (string) config('payment.account_label'),
+        ]);
+    }
+
+    /**
      * QR พร้อมเพย์ของยอดที่ต้องโอน "ตอนนี้"
      *
      * มีไว้เพื่อไม่ให้ client แต่ละตัวไปประกอบ EMVCo payload เอง — เว็บกับแอปทำเอง

@@ -1772,6 +1772,8 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import api from '../../lib/axios';
 import SeatMap from '../../components/SeatMap.vue';
+import { escapeHtml } from '../../lib/html';
+import { apiErrorMessage } from '../../lib/apiError';
 
 const admin = useAdminStore();
 
@@ -2255,7 +2257,7 @@ async function loadSchedulePayments(scheduleId) {
     schedulePaymentBookings.value = res.data?.data || [];
   } catch (e) {
     console.error('Failed to fetch schedule payments', e);
-    paymentsError.value = e.response?.data?.message || 'ไม่สามารถโหลดข้อมูลการชำระเงินได้';
+    paymentsError.value = apiErrorMessage(e, 'ไม่สามารถโหลดข้อมูลการชำระเงินได้');
   } finally {
     loadingPayments.value = false;
   }
@@ -2297,7 +2299,7 @@ async function viewSeatLayout(sch) {
     seatData.value = res.data?.data || null;
   } catch (e) {
     console.error('Failed to fetch seat layout', e);
-    seatError.value = e.response?.data?.message || 'ไม่สามารถโหลดผังที่นั่งได้';
+    seatError.value = apiErrorMessage(e, 'ไม่สามารถโหลดผังที่นั่งได้');
   } finally {
     loadingSeats.value = false;
   }
@@ -3080,7 +3082,7 @@ async function markBorderPassSubmitted(people, submitted) {
     });
     await reloadBorderPass();
   } catch (e) {
-    alert(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     borderPass.busy = false;
   }
@@ -3109,7 +3111,7 @@ async function chargeBorderPassFee(person) {
     alert(`${res.data.message} · ใบนี้ค้างจ่าย ${formatCurrency(res.data.data.extra_due)}`);
     await reloadBorderPass();
   } catch (e) {
-    alert(e.response?.data?.message || 'เรียกเก็บไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'เรียกเก็บไม่สำเร็จ'));
   } finally {
     borderPass.busy = false;
   }
@@ -3124,7 +3126,7 @@ async function openBorderPass(sch) {
     borderPass.data = res.data.data;
   } catch (e) {
     borderPass.open = false;
-    alert(e.response?.data?.message || 'โหลดรายชื่อ Border Pass ไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดรายชื่อ Border Pass ไม่สำเร็จ'));
   } finally {
     borderPass.loading = false;
   }
@@ -3186,7 +3188,7 @@ async function openRoundDocs(sch) {
     if (roundDocs.data.permit_form?.requires_signature) sch.permit_unsigned_count = roundDocsUnsignedTotal.value;
   } catch (e) {
     roundDocs.open = false;
-    alert(e.response?.data?.message || 'โหลดเอกสารของรอบไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'โหลดเอกสารของรอบไม่สำเร็จ'));
   } finally {
     roundDocs.loading = false;
   }
@@ -3289,7 +3291,7 @@ async function toggleFormFill() {
     if (Array.isArray(saved)) formFill.selected = saved.filter((id) => known.has(id));
     else setFormFillSelection('default');
   } catch (e) {
-    formFill.error = e.response?.data?.message || 'โหลดรายการข้อมูลไม่สำเร็จ';
+    formFill.error = apiErrorMessage(e, 'โหลดรายการข้อมูลไม่สำเร็จ');
   } finally {
     formFill.loading = false;
   }
@@ -3351,7 +3353,7 @@ async function remindRoundPermit() {
     const res = await api.post(`/admin/schedules/${data.schedule_id}/permit-reminder`);
     roundDocs.remindNote = res.data.message || 'ส่งแจ้งเตือนแล้ว';
   } catch (e) {
-    alert(e.response?.data?.message || 'ส่งแจ้งเตือนไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ส่งแจ้งเตือนไม่สำเร็จ'));
   } finally {
     roundDocs.busy = null;
   }
@@ -3366,7 +3368,7 @@ async function remindStaffPermit(member) {
     const row = data.staff.find((m) => m.user_id === member.user_id);
     if (row) row.reminded_today = true;
   } catch (e) {
-    alert(e.response?.data?.message || 'ส่งแจ้งเตือนไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ส่งแจ้งเตือนไม่สำเร็จ'));
   } finally {
     roundDocs.busy = null;
   }
@@ -3379,7 +3381,7 @@ async function clearStaffPermit(member) {
     await api.delete(`/admin/schedules/${roundDocs.data.schedule_id}/staff/${member.user_id}/permit-signature`);
     await openRoundDocs(roundDocs.schedule);
   } catch (e) {
-    alert(e.response?.data?.message || 'ล้างลายเซ็นไม่สำเร็จ');
+    alert(apiErrorMessage(e, 'ล้างลายเซ็นไม่สำเร็จ'));
   } finally {
     roundDocs.busy = null;
   }
@@ -3424,15 +3426,6 @@ async function saveBirthDate(person, event) {
   } finally {
     savingBirthId.value = null;
   }
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;');
 }
 
 function transportIcon(type) {

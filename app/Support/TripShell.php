@@ -62,6 +62,8 @@ final class TripShell
             'title' => (string) $trip->title,
             'url' => url('/trips/'.$trip->slug),
             'cover' => MediaDisk::url($trip->cover_image),
+            // ชุดเดียวกับ hero ของ SPA (srcset + sizes เหมือนกัน) เบราว์เซอร์จึงเลือกไฟล์เดียวกัน ไม่โหลดซ้ำ
+            'cover_srcset' => $trip->heroSrcset(),
             'type_label' => self::TYPE_LABELS[$trip->type] ?? 'ทริปท่องเที่ยว',
             'summary' => self::paragraphs($trip->description),
             'facts' => self::facts($trip),

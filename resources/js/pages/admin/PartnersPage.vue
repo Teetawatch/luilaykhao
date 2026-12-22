@@ -388,6 +388,9 @@ import AdminPartnerRewards from '../../components/admin/AdminPartnerRewards.vue'
 import AdminPartnerReviewQueue from '../../components/admin/AdminPartnerReviewQueue.vue';
 import AdminPartnerCampaigns from '../../components/admin/AdminPartnerCampaigns.vue';
 import AdminPartnerAnalytics from '../../components/admin/AdminPartnerAnalytics.vue';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiDateTimeYY as formatDateTime, thaiShortYY as formatDate } from '../../lib/thaiDate';
 
 // พาร์ทเนอร์ช่วยขาย (หลังบ้าน) — ดู App\Services\PartnerService
 // ยอดคอมคำนวณฝั่งเซิร์ฟเวอร์ทั้งหมด หน้านี้แค่แสดงและสั่งงาน
@@ -455,25 +458,10 @@ const form = ref(blankForm());
 let searchTimer = null;
 let userTimer = null;
 
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
 const statusLabel = (c) => {
   if (c.type === 'clawback') return 'หักคืน';
   return { pending: 'รอเดินทาง', approved: 'รอโอน', paid: 'โอนแล้ว', void: 'ตัดทิ้ง' }[c.status] || c.status;
 };
-
-function formatDate(d) {
-  if (!d) return '';
-  const date = new Date(`${d}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? d : date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
-
-function formatDateTime(d) {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return d;
-  return date.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-}
 
 // ช่องอัตราคอม — ใช้ทั้งฟอร์มเปิดบัญชีและฟอร์มแก้ไข
 const RateFields = defineComponent({
@@ -541,7 +529,7 @@ async function load() {
     items.value = res.data.data?.partners || [];
     summary.value = res.data.data?.summary || {};
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายการไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายการไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -631,7 +619,7 @@ async function create() {
     await load();
     openDetail(res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'เปิดบัญชีไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'เปิดบัญชีไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -694,7 +682,7 @@ async function open(p) {
     const res = await api.get(`/admin/partners/${p.id}`);
     openDetail(res.data.data);
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดรายละเอียดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดรายละเอียดไม่สำเร็จ'));
   }
 }
 
@@ -722,7 +710,7 @@ async function save() {
     openDetail(res.data.data);
     await load();
   } catch (err) {
-    toast.error(err.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -747,7 +735,7 @@ async function payout() {
     openDetail(r.data.data.partner);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -762,7 +750,7 @@ async function clearFlag(c) {
     await open(detail.value);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -786,7 +774,7 @@ async function rejectWithdrawal() {
     openDetail(r.data.data.partner);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -808,7 +796,7 @@ async function voidCommission(c) {
     await open(detail.value);
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

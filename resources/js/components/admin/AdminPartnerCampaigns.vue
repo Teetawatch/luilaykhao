@@ -104,6 +104,9 @@ import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { useAuthStore } from '../../stores/auth';
+import { money } from '../../lib/money';
+import { apiErrorMessage } from '../../lib/apiError';
+import { thaiShortYY as formatDate } from '../../lib/thaiDate';
 
 // แคมเปญพาร์ทเนอร์ (Creator Partner เฟส 3) — ดู App\Services\PartnerCampaignService
 
@@ -126,14 +129,6 @@ const canEdit = computed(() => {
 
 const stateLabel = { live: 'กำลังใช้', upcoming: 'ยังไม่เริ่ม', ended: 'จบแล้ว', paused: 'หยุดอยู่', budget_out: 'งบหมด' };
 const kindLabel = { partner: 'พาร์ทเนอร์ทุกคน', creator: 'ครีเอเตอร์ทุกคน' };
-
-const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-function formatDate(d) {
-  if (!d) return '';
-  const date = new Date(`${d}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? d : date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
-}
 
 const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -158,7 +153,7 @@ async function load() {
     campaigns.value = res.data.data.campaigns;
     options.value = res.data.data.options;
   } catch (e) {
-    toast.error(e.response?.data?.message || 'โหลดไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'โหลดไม่สำเร็จ'));
   } finally {
     loading.value = false;
   }
@@ -219,7 +214,7 @@ async function save() {
     form.value = null;
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -233,7 +228,7 @@ async function setStatus(c, status) {
     toast.success(res.data.message || 'บันทึกแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'บันทึกไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'บันทึกไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }
@@ -248,7 +243,7 @@ async function remove(c) {
     toast.success('ลบแล้ว');
     await load();
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ลบไม่สำเร็จ');
+    toast.error(apiErrorMessage(e, 'ลบไม่สำเร็จ'));
   } finally {
     busy.value = false;
   }

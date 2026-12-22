@@ -146,8 +146,9 @@ test('คำแปลใช้ตัวแปรชุดเดียวกั�
 });
 
 // ── คำแปลภาษาจีน ─────────────────────────────────────────────────────
-// ข้อความที่ยังไม่มีคำแปลจีน หน้า /zh ใช้คำแปลอังกฤษแทน (loadMessages) จึงไม่บังคับให้ครบ
-// แต่ที่มีต้องใช้ตัวแปรชุดเดิม และไม่มีคีย์ที่ en.json ไม่มี (คีย์เก่าที่โค้ดเลิกใช้)
+// ต้องครบทุกคีย์ของ en.json: หน้า /zh โหลด zh.json ไฟล์เดียว (เดิมโหลด en.json คู่ไว้เป็นตัวสำรอง
+// อีก ~135 kB gzip ทุกครั้ง) คีย์ที่ขาดจะตกไปเป็นภาษาไทยบนหน้าจีน
+// ที่มีต้องใช้ตัวแปรชุดเดิม และไม่มีคีย์ที่ en.json ไม่มี (คีย์เก่าที่โค้ดเลิกใช้)
 test('คำแปลจีนใช้ตัวแปรชุดเดียวกับต้นฉบับ และไม่มีภาษาไทยหลงมา', () => {
   const broken = [];
   for (const [key, value] of Object.entries(zh)) {
@@ -163,6 +164,11 @@ test('คำแปลจีนใช้ตัวแปรชุดเดีย�
     if (key.includes(':licence') && !value.includes(':licence')) broken.push(`ทำ :licence หาย: ${key}`);
   }
   assert.deepEqual(broken, []);
+});
+
+test('คำแปลจีนครบทุกคีย์ของ en.json (หน้า /zh ไม่โหลดอังกฤษสำรองแล้ว)', () => {
+  const missing = Object.keys(en).filter((key) => typeof zh[key] !== 'string' || !zh[key].trim());
+  assert.deepEqual(missing, [], `ยังไม่มีคำแปลใน resources/js/i18n/zh.json:\n${missing.join('\n')}`);
 });
 
 const zhMissing = Object.keys(en).filter((key) => !zh[key]).length;
