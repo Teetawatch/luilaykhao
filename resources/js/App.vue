@@ -150,6 +150,7 @@ import { withLicence } from './lib/licence';
 import { useSwal } from './lib/swal';
 import { useHead } from '@unhead/vue';
 import api from './lib/axios';
+import { hasSession } from './lib/authSession';
 
 const route = useRoute();
 const router = useRouter();
@@ -283,7 +284,7 @@ const checkingActiveBooking = ref(false);
 async function dropSettledBooking() {
   const bookingRef = seatsStore.activeBookingInfo?.bookingRef;
   // ยังไม่ล็อกอิน = ถามไม่ได้ (401 จะพาไปหน้าล็อกอิน) ปล่อยไว้ตามเดิม
-  if (!bookingRef || !localStorage.getItem('auth_token')) return false;
+  if (!bookingRef || !hasSession()) return false;
   try {
     const res = await api.get(`/bookings/${bookingRef}`);
     const booking = res.data?.data;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\WebAuthCookie;
 use App\Traits\ApiResponse;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -92,7 +93,11 @@ class PasswordResetController extends Controller
         });
 
         if ($status === Password::PASSWORD_RESET) {
-            return $this->success(null, 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้วครับ เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย');
+            // token ทุกใบถูกลบไปแล้ว — cookie ของเว็บก็ต้องไปด้วย
+            $response = $this->success(null, 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้วครับ เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย');
+            $response->headers->setCookie(WebAuthCookie::forget($request));
+
+            return $response;
         }
 
         if ($status === Password::INVALID_TOKEN) {

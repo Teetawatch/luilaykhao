@@ -130,7 +130,8 @@ async function poll() {
     if (!alive || session.value?.id !== id) return;
     const data = res.data.data || {};
 
-    if (data.status === 'approved' && data.token) {
+    // token อยู่ใน cookie HttpOnly ที่เซิร์ฟเวอร์ตั้งให้แล้ว (data.token มาเฉพาะ build ที่ API อยู่โดเมนอื่น)
+    if (data.status === 'approved' && (data.token || data.user)) {
       clearTimers();
       auth.setAuth({ user: data.user, token: data.token });
       useSeatsStore().restoreCountdown();

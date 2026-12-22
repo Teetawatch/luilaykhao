@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\WebAuthCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -181,6 +182,27 @@ class WebAuthModalTest extends TestCase
         $this->assertSame('web', $user->tokens()->latest('id')->first()->name);
     }
 
+    public function test_apple_callback_in_cookie_mode_sends_a_one_time_code_not_the_token(): void
+    {
+        [$state, $nonce] = $this->startAppleLogin(cookie: true);
+        $idToken = $this->appleIdToken(['sub' => 'apple-sub-c', 'email' => 'cookie@icloud.com', 'nonce' => $nonce]);
+
+        $location = $this->post('/api/v1/auth/apple/callback', ['state' => $state, 'id_token' => $idToken])
+            ->headers->get('Location');
+        parse_str(parse_url($location, PHP_URL_QUERY), $query);
+
+        // ไม่มี token และไม่มีโปรไฟล์ใน URL — มีแค่โค้ดที่แลกได้ครั้งเดียว
+        $this->assertArrayNotHasKey('token', $query);
+        $this->assertArrayNotHasKey('user', $query);
+        $this->assertNotEmpty($query['code']);
+
+        $this->withHeaders(['X-Client' => 'web', 'X-Auth-Mode' => 'cookie'])
+            ->postJson('/api/v1/auth/web-session', ['code' => $query['code']])
+            ->assertOk()
+            ->assertJsonPath('data.user.email', 'cookie@icloud.com')
+            ->assertCookie(WebAuthCookie::NAME, null, false);
+    }
+
     public function test_apple_on_the_web_reaches_the_account_made_in_the_app(): void
     {
         $appUser = User::factory()->create([
@@ -262,11 +284,12 @@ class WebAuthModalTest extends TestCase
     // ── helpers ─────────────────────────────────────────────────
 
     /** @return array{0: string, 1: string} state, nonce */
-    private function startAppleLogin(bool $popup = false): array
+    private function startAppleLogin(bool $popup = false, bool $cookie = false): array
     {
         $this->fakeAppleKeys();
 
-        $location = $this->get('/api/v1/auth/apple/redirect'.($popup ? '?popup=1' : ''))->headers->get('Location');
+        $query = http_build_query(array_filter(['popup' => $popup ? 1 : null, 'cookie' => $cookie ? 1 : null]));
+        $location = $this->get('/api/v1/auth/apple/redirect'.($query ? '?'.$query : ''))->headers->get('Location');
         parse_str(parse_url($location, PHP_URL_QUERY), $query);
 
         return [$query['state'], $query['nonce']];

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AccountClaimService;
 use App\Support\ClientChannel;
 use App\Support\PhoneNumber;
+use App\Support\WebAuthCookie;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -147,13 +148,14 @@ class AccountClaimController extends Controller
             }
 
             $moved = $this->claims->mergeInto($existing, $shadow);
+            $token = ClientChannel::issueToken($existing, ClientChannel::fromHeaders($request));
 
-            return $this->success([
+            return WebAuthCookie::attach($request, $this->success([
                 'user' => ['id' => $existing->id, 'name' => $existing->name, 'email' => $existing->email],
-                'token' => ClientChannel::issueToken($existing, ClientChannel::fromHeaders($request)),
+                'token' => WebAuthCookie::tokenForBody($request, $token),
                 'bookings_moved' => $moved,
                 'merged' => true,
-            ], 'ย้ายการจอง '.$moved.' รายการเข้าบัญชีของคุณแล้ว');
+            ], 'ย้ายการจอง '.$moved.' รายการเข้าบัญชีของคุณแล้ว'), $token);
         }
 
         try {
@@ -162,12 +164,14 @@ class AccountClaimController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        return $this->success([
+        $token = ClientChannel::issueToken($user, ClientChannel::fromHeaders($request));
+
+        return WebAuthCookie::attach($request, $this->success([
             'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
-            'token' => ClientChannel::issueToken($user, ClientChannel::fromHeaders($request)),
+            'token' => WebAuthCookie::tokenForBody($request, $token),
             'bookings_moved' => $this->claims->bookingsOf($user)->count(),
             'merged' => false,
-        ], 'เปิดใช้บัญชีเรียบร้อยแล้ว');
+        ], 'เปิดใช้บัญชีเรียบร้อยแล้ว'), $token);
     }
 
     /**

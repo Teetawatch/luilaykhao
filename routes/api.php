@@ -72,7 +72,6 @@ use App\Http\Controllers\Api\V1\ChatTranslationController;
 use App\Http\Controllers\Api\V1\ChatWellnessController;
 use App\Http\Controllers\Api\V1\CoinController;
 use App\Http\Controllers\Api\V1\ConciergeController;
-use App\Http\Controllers\Api\V1\TravelBuddyController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ConvoyController;
 use App\Http\Controllers\Api\V1\CountryController;
@@ -145,6 +144,7 @@ use App\Http\Controllers\Api\V1\StayHostController;
 use App\Http\Controllers\Api\V1\StickerController;
 use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\ThaiAddressController;
+use App\Http\Controllers\Api\V1\TravelBuddyController;
 use App\Http\Controllers\Api\V1\TravelDocumentController;
 use App\Http\Controllers\Api\V1\TripAlertController;
 use App\Http\Controllers\Api\V1\TripAttendanceController;
@@ -167,6 +167,9 @@ Route::prefix('v1')->group(function () {
 
     // หน้าเว็บถามผลการสแกน QR ทุก ~1.5 วินาที — นอกกลุ่ม throttle:auth (10/นาที) ที่จะตัดกลางทาง
     Route::get('auth/qr-login/{id}', [AuthController::class, 'qrLoginPoll'])->middleware('throttle:90,1');
+    // ย้าย token ของเว็บเข้า cookie HttpOnly (WebAuthCookie) — วันแรกหลัง deploy ลูกค้าทุกคนที่
+    // ล็อกอินอยู่เรียกครั้งหนึ่ง คนหลังเน็ตเดียวกัน (ออฟฟิศ) จึงไม่ใช้ถัง throttle:auth
+    Route::post('auth/web-session', [AuthController::class, 'webSession'])->middleware('throttle:30,1');
 
     // Auth
     Route::prefix('auth')->middleware('throttle:auth')->group(function () {

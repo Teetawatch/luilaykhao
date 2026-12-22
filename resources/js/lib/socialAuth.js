@@ -1,5 +1,5 @@
 import api from './axios';
-import { API_BASE_URL } from './apiBase';
+import { API_BASE_URL, COOKIE_AUTH } from './apiBase';
 import { safeRedirect } from './safeRedirect';
 import { LOCALE, isForeign, rememberLocale } from '../i18n/index.js';
 
@@ -127,11 +127,13 @@ export function startSocialLogin(provider, { returnTo } = {}) {
   // ผู้ให้บริการส่งกลับมาที่ URL ไทยเสมอ — จำภาษาไว้ก่อน หน้าที่กลับมาจะพาไป /en, /zh เอง
   if (isForeign) rememberLocale(LOCALE);
 
-  const url = `${API_BASE_URL}/auth/${provider}/redirect`;
+  // cookie=1: ขากลับได้โค้ดใช้ครั้งเดียวแทน token ใน URL (แลกเป็น cookie HttpOnly ที่หน้า callback)
+  const url = `${API_BASE_URL}/auth/${provider}/redirect${COOKIE_AUTH ? '?cookie=1' : ''}`;
+  const withPopup = `${url}${COOKIE_AUTH ? '&' : '?'}popup=1`;
 
   if (canUsePopup()) {
     const since = Date.now();
-    let popup = openPopup(`${url}?popup=1`);
+    let popup = openPopup(withPopup);
 
     if (popup) {
       let finish;
@@ -165,7 +167,7 @@ export function startSocialLogin(provider, { returnTo } = {}) {
           finish({ status: 'cancelled' });
         },
         reopen() {
-          popup = openPopup(`${url}?popup=1`) || popup;
+          popup = openPopup(withPopup) || popup;
           popup?.focus?.();
         },
       };

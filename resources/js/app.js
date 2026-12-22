@@ -9,7 +9,8 @@ import { installMotion } from './lib/motion';
 import { installDialog } from './lib/dialog';
 import { applySavedLocale, installI18n, loadMessages } from './i18n';
 import { installErrorReporting } from './lib/errorReporting';
-import { onSessionExpired } from './lib/axios';
+import api, { onSessionExpired } from './lib/axios';
+import { migrateLegacyToken } from './lib/authSession';
 import { useAuthStore } from './stores/auth';
 import { useAuthModal } from './stores/authModal';
 
@@ -33,6 +34,8 @@ if (!applySavedLocale()) {
         installDialog(app);
         installSessionExpiry();
         app.mount('#app');
+        // ล็อกอินไว้ก่อนย้าย token เข้า cookie HttpOnly — ย้ายครั้งเดียวแล้วลบออกจาก localStorage
+        migrateLegacyToken(api, { onExpired: () => useAuthStore().clearAuth() });
     });
 }
 

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import api from '../lib/axios';
+import { hasSession } from '../lib/authSession';
 import { $t } from '../i18n';
 
 /**
@@ -70,7 +71,7 @@ export const useBuddyStore = defineStore('buddy', {
 
     /** คำทักทาย + คำถามแนะนำของหน้านี้ (ไม่เรียกโมเดล ไม่เสียเงิน) */
     async loadHello(context) {
-      const key = `${context.page}|${context.trip_slug || ''}|${localStorage.getItem('auth_token') ? 1 : 0}`;
+      const key = `${context.page}|${context.trip_slug || ''}|${hasSession() ? 1 : 0}`;
       if (this.helloKey === key && this.hello) return;
       this.helloKey = key;
       try {

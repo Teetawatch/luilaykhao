@@ -1,17 +1,20 @@
 import { defineStore } from 'pinia';
 import { useBuddyStore } from './buddy';
 import api from '../lib/axios';
+import { clearSession, saveSession, saveUser, sessionId, storedUser } from '../lib/authSession';
 import { useSeatsStore } from './seats';
 
 export const useAuthStore = defineStore('auth', {
+  // token ไม่อยู่ที่นี่แล้ว — อยู่ใน cookie HttpOnly ที่ JavaScript อ่านไม่ได้ (lib/authSession.js)
+  // session = เลขสุ่มของการเข้าสู่ระบบครั้งนี้ (ไม่ใช่ความลับ) ไว้บอกว่าล็อกอินอยู่ไหม
   state: () => ({
-    user: JSON.parse(localStorage.getItem('auth_user') || 'null'),
-    token: localStorage.getItem('auth_token') || null,
+    user: storedUser(),
+    session: sessionId(),
     loading: false,
   }),
 
   getters: {
-    isLoggedIn: (state) => !!state.token,
+    isLoggedIn: (state) => !!state.session,
     userName: (state) => state.user?.name || '',
     // Compact name for tight spots (e.g. navbar): keep the first word in full and
     // abbreviate every following word to its initial — "สมชาย วงศ์สุวรรณ" → "สมชาย ว."
@@ -70,8 +73,8 @@ export const useAuthStore = defineStore('auth', {
       this.loading = true;
       try {
         const res = await api.post('/auth/reset-password', payload);
-        // Every token on the account was just revoked server-side, so a stale
-        // one sitting in localStorage would only 401 on the next request.
+        // Every token on the account was just revoked server-side (and the
+        // web cookie cleared), so a stale session here would only 401 next.
         this.clearAuth();
         return res.data;
       } finally {
@@ -95,30 +98,30 @@ export const useAuthStore = defineStore('auth', {
       try {
         const res = await api.get('/auth/me');
         this.user = res.data.data;
-        localStorage.setItem('auth_user', JSON.stringify(this.user));
+        saveUser(this.user);
       } catch {
         this.clearAuth();
       }
     },
 
-    setAuth({ user, token }) {
+    // token มาเฉพาะตอนเซิร์ฟเวอร์ไม่ได้ตั้ง cookie ให้ (API อยู่โดเมนอื่น) — ปกติเป็น null
+    setAuth({ user, token = null }) {
+      saveSession({ user, token });
       this.user = user;
-      this.token = token;
-      localStorage.setItem('auth_token', token);
-      localStorage.setItem('auth_user', JSON.stringify(user));
+      this.session = sessionId();
     },
 
     // อีกหน้าต่างเพิ่งเข้าสู่ระบบให้ (หน้าต่างเล็กของ LINE/Google/Apple) — อ่านค่าที่มันเขียนไว้
+    // cookie ใช้ร่วมกันทุกหน้าต่างอยู่แล้ว
     syncFromStorage() {
-      this.token = localStorage.getItem('auth_token') || null;
-      this.user = JSON.parse(localStorage.getItem('auth_user') || 'null');
+      this.session = sessionId();
+      this.user = storedUser();
     },
 
     clearAuth() {
       this.user = null;
-      this.token = null;
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
+      this.session = null;
+      clearSession();
       useSeatsStore().pauseSession();
       // บทสนทนากับน้องนำทางอาจมีเรื่องการจองของบัญชีนี้ — ไม่ให้ค้างให้คนถัดไปเห็น
       try { sessionStorage.removeItem('llk_buddy_v1'); } catch { /* ignore */ }

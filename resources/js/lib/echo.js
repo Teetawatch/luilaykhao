@@ -1,6 +1,7 @@
 import { getCurrentInstance } from 'vue';
 import axios from 'axios';
 import { API_BASE_URL, CLIENT_HEADERS } from './apiBase';
+import { authHeaders } from './authSession';
 
 /**
  * Reverb (laravel-echo + pusher-js) แบบโหลดเมื่อจำเป็น
@@ -29,7 +30,7 @@ export function ensureEcho() {
           wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
           forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'http') === 'https',
           enabledTransports: ['ws', 'wss'],
-          // Private channels (เช่น แชทกลุ่ม) ยืนยันสิทธิ์ผ่าน API ด้วย Bearer token
+          // Private channels (เช่น แชทกลุ่ม) ยืนยันสิทธิ์ผ่าน API ด้วย cookie เข้าสู่ระบบของเว็บ
           authorizer: (channel) => ({
             authorize: (socketId, callback) => {
               axios
@@ -40,7 +41,8 @@ export function ensureEcho() {
                     headers: {
                       ...CLIENT_HEADERS,
                       'X-Requested-With': 'XMLHttpRequest',
-                      Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`,
+                      // cookie HttpOnly ไปกับ request เอง — ดู authHeaders()
+                      ...authHeaders(),
                     },
                   },
                 )

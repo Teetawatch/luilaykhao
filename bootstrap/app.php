@@ -3,7 +3,9 @@
 use App\Http\Middleware\SetAppLocale;
 use App\Http\Middleware\SetPublicPageLocale;
 use App\Http\Middleware\TrackApiClient;
+use App\Http\Middleware\UseWebAuthCookie;
 use App\Support\AppLocale;
+use App\Support\WebAuthCookie;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // ภาษาของข้อความที่ API สร้าง — ตาม X-App-Language ที่แอปส่ง (AppLocale)
         $middleware->api(append: [SetAppLocale::class, TrackApiClient::class]);
+
+        // เว็บเก็บ token ไว้ใน cookie HttpOnly — แปลงเป็น Bearer ก่อนถึง auth:sanctum
+        // (ต้องอยู่ต้นกลุ่ม ก่อน middleware ใดที่อ่าน $request->user())
+        $middleware->api(prepend: [UseWebAuthCookie::class]);
+        // token อยู่ใน cookie ตรง ๆ (กลุ่ม api ไม่ได้เข้ารหัส cookie) — กลุ่ม web ไม่ต้องพยายามถอดรหัส
+        $middleware->encryptCookies(except: [WebAuthCookie::NAME]);
 
         // อยู่หลัง CDN/load balancer เมื่อไหร่ ต้องบอก IP ของพร็อกซีไว้ใน TRUSTED_PROXIES
         // (คั่นด้วย ,) ไม่อย่างนั้น request()->ip() จะเป็น IP ของพร็อกซี และ rate limit

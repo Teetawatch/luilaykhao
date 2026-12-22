@@ -16,6 +16,7 @@ use App\Support\AppLinks;
 use App\Support\ClientChannel;
 use App\Support\MediaDisk;
 use App\Support\PersonName;
+use App\Support\WebAuthCookie;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
@@ -66,10 +68,10 @@ class AuthController extends Controller
         // Welcome email doubles as the verification email — see MailService.
         $this->mailService->sendWelcomeEmail($user, AccountLinks::verifyEmail($user));
 
-        return $this->success([
+        return WebAuthCookie::attach($request, $this->success([
             'user' => $this->formatUser($user),
-            'token' => $token,
-        ], 'ลงทะเบียนสำเร็จ', 201);
+            'token' => WebAuthCookie::tokenForBody($request, $token),
+        ], 'ลงทะเบียนสำเร็จ', 201), $token);
     }
 
     public function login(LoginRequest $request): JsonResponse
@@ -83,10 +85,10 @@ class AuthController extends Controller
         $user->load('roles');
         $token = ClientChannel::issueToken($user, ClientChannel::fromHeaders($request));
 
-        return $this->success([
+        return WebAuthCookie::attach($request, $this->success([
             'user' => $this->formatUser($user),
-            'token' => $token,
-        ], 'เข้าสู่ระบบสำเร็จ');
+            'token' => WebAuthCookie::tokenForBody($request, $token),
+        ], 'เข้าสู่ระบบสำเร็จ'), $token);
     }
 
     /**
@@ -145,11 +147,11 @@ class AuthController extends Controller
         if ($result['status'] === QrLoginService::STATUS_APPROVED) {
             $user = User::with('roles')->findOrFail($result['user_id']);
 
-            return $this->success([
+            return WebAuthCookie::attach($request, $this->success([
                 'status' => QrLoginService::STATUS_APPROVED,
-                'token' => $result['token'],
+                'token' => WebAuthCookie::tokenForBody($request, $result['token']),
                 'user' => $this->formatUser($user),
-            ]);
+            ]), $result['token']);
         }
 
         return $this->success($result);
@@ -182,7 +184,40 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
 
-        return $this->success(null, 'ออกจากระบบสำเร็จ');
+        $response = $this->success(null, 'ออกจากระบบสำเร็จ');
+        $response->headers->setCookie(WebAuthCookie::forget($request));
+
+        return $response;
+    }
+
+    /**
+     * ย้าย token ของเว็บเข้า cookie HttpOnly (WebAuthCookie)
+     *
+     *  - `code` — โค้ดใช้ครั้งเดียวจากหน้า /auth/social/callback (เข้าสู่ระบบด้วย LINE/Google/Apple)
+     *  - ไม่มี code แต่ส่ง Bearer มา — หน้าเว็บที่ยังมี token เก่าใน localStorage (ก่อนเปลี่ยนมาใช้
+     *    cookie) ขอย้ายครั้งเดียว แล้วลบออกจาก localStorage เอง
+     *
+     * ย้ายได้เฉพาะ token ของเว็บ (และชื่อเก่า auth-token ของเว็บรุ่นแรก) — token ของแอป/LIFF ไม่
+     * ควรมาอยู่ใน cookie ของเบราว์เซอร์
+     */
+    public function webSession(Request $request): JsonResponse
+    {
+        $code = (string) $request->input('code', '');
+        $token = $code !== '' ? WebAuthCookie::redeem($code) : $request->bearerToken();
+        $model = $token ? PersonalAccessToken::findToken($token) : null;
+
+        if (! $model
+            || ($model->expires_at && ! $model->expires_at->isFuture())
+            || ! in_array($model->name, [ClientChannel::WEB, ClientChannel::LEGACY_TOKEN], true)
+            || ! $model->tokenable instanceof User) {
+            return $this->error('เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง', 401);
+        }
+
+        $user = $model->tokenable->load('roles');
+        $response = $this->success(['user' => $this->formatUser($user)]);
+        $response->headers->setCookie(WebAuthCookie::make($request, $token));
+
+        return $response;
     }
 
     public function deleteAccount(Request $request): JsonResponse
@@ -213,7 +248,10 @@ class AuthController extends Controller
         $user->tokens()->delete();
         $user->delete();
 
-        return $this->success(null, 'ลบบัญชีเรียบร้อยแล้ว');
+        $response = $this->success(null, 'ลบบัญชีเรียบร้อยแล้ว');
+        $response->headers->setCookie(WebAuthCookie::forget($request));
+
+        return $response;
     }
 
     public function me(Request $request): JsonResponse
@@ -320,13 +358,15 @@ class AuthController extends Controller
         $this->validateProvider($provider);
 
         $popup = $request->boolean('popup');
+        // เว็บที่เก็บ token ใน cookie — ขากลับส่งโค้ดใช้ครั้งเดียวแทน token ใน URL
+        $cookie = $request->boolean('cookie');
 
         if ($provider === 'apple') {
-            return $this->appleWebRedirect($popup);
+            return $this->appleWebRedirect($popup, $cookie);
         }
 
         $driver = Socialite::driver($provider)->stateless();
-        $state = $this->makeSocialState($request->query('return_to'), $popup);
+        $state = $this->makeSocialState($request->query('return_to'), $popup, $cookie);
 
         if ($state) {
             $driver = $driver->with([
@@ -407,7 +447,14 @@ class AuthController extends Controller
             $user->load('roles');
             $token = ClientChannel::issueToken($user, $mobileReturnTo ? ClientChannel::APP : ClientChannel::WEB);
 
-            return $this->redirectSocialSuccess($frontendUrl, $mobileReturnTo, $popup, $token, $this->formatUser($user));
+            return $this->redirectSocialSuccess(
+                $frontendUrl,
+                $mobileReturnTo,
+                $popup,
+                $token,
+                $this->formatUser($user),
+                ! $mobileReturnTo && $this->cookieFromState($request->get('state')),
+            );
         } catch (\Throwable $e) {
             \Log::error('Social user processing error: '.$e->getMessage(), [
                 'provider' => $provider,
@@ -551,11 +598,15 @@ class AuthController extends Controller
         return $user;
     }
 
-    private function makeSocialState(?string $returnTo, bool $popup = false): string
+    private function makeSocialState(?string $returnTo, bool $popup = false, bool $cookie = false): string
     {
         $payload = [
             'nonce' => Str::random(24),
         ];
+
+        if ($cookie && ! ($returnTo && $this->isAllowedMobileReturnTo($returnTo))) {
+            $payload['cookie'] = true;
+        }
 
         if ($returnTo && $this->isAllowedMobileReturnTo($returnTo)) {
             $payload['return_to'] = $returnTo;
@@ -590,6 +641,11 @@ class AuthController extends Controller
         return is_array($payload) ? $payload : [];
     }
 
+    private function cookieFromState(mixed $state): bool
+    {
+        return ($this->socialStatePayload($state)['cookie'] ?? false) === true;
+    }
+
     private function popupFromState(mixed $state): bool
     {
         return ($this->socialStatePayload($state)['popup'] ?? false) === true;
@@ -619,12 +675,17 @@ class AuthController extends Controller
         bool $popup,
         string $token,
         array $user,
+        bool $cookie = false,
     ): RedirectResponse {
         $baseUrl = $mobileReturnTo ?: rtrim($frontendUrl, '/').'/auth/social/callback';
 
+        // โหมด cookie: token ไม่อยู่ใน URL (ประวัติเบราว์เซอร์ / log ของเซิร์ฟเวอร์) — หน้า callback
+        // เอาโค้ดใช้ครั้งเดียว (หมดใน 2 นาที) ไปแลกที่ POST auth/web-session แล้วได้ cookie
         return $this->redirectWithQuery($baseUrl, array_filter([
-            'token' => $token,
-            'user' => json_encode($user),
+            'token' => $cookie ? null : $token,
+            'code' => $cookie ? WebAuthCookie::stash($token) : null,
+            // ข้อมูลผู้ใช้ก็ไม่ต้องอยู่ใน URL — หน้า callback ได้จาก auth/web-session
+            'user' => $cookie ? null : json_encode($user),
             'popup' => $popup ? '1' : null,
         ]));
     }
@@ -699,7 +760,7 @@ class AuthController extends Controller
      * (เหมือนในแอป) ไม่ต้องแลก code จึงไม่ต้องเก็บกุญแจ .p8 ไว้ทำ client secret
      * nonce ผูกกับ state ที่เก็บในแคชและใช้ได้ครั้งเดียว กัน id_token ที่ถูกขโมยมาใช้ซ้ำ
      */
-    private function appleWebRedirect(bool $popup): RedirectResponse
+    private function appleWebRedirect(bool $popup, bool $cookie = false): RedirectResponse
     {
         $frontendUrl = config('app.frontend_url') ?: config('app.url');
 
@@ -713,6 +774,7 @@ class AuthController extends Controller
         Cache::put('apple_web_state:'.$state, [
             'nonce' => $nonce,
             'popup' => $popup,
+            'cookie' => $cookie,
         ], now()->addMinutes(15));
 
         $query = http_build_query([
@@ -777,7 +839,14 @@ class AuthController extends Controller
             $user->load('roles');
             $token = ClientChannel::issueToken($user, ClientChannel::WEB);
 
-            return $this->redirectSocialSuccess($frontendUrl, null, $popup, $token, $this->formatUser($user));
+            return $this->redirectSocialSuccess(
+                $frontendUrl,
+                null,
+                $popup,
+                $token,
+                $this->formatUser($user),
+                (bool) ($stored['cookie'] ?? false),
+            );
         } catch (\Throwable $e) {
             \Log::error('Apple web login error: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
 

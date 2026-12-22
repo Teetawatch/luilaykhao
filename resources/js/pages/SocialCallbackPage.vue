@@ -26,6 +26,7 @@ import { $t } from '@/i18n';
 import { onMounted, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import api from '../lib/axios';
 import { consumeReturnPath, reportPopupResult } from '../lib/socialAuth';
 import { safeRedirect } from '../lib/safeRedirect';
 
@@ -51,10 +52,21 @@ function finishPopup(result) {
   setTimeout(() => { state.value = 'popup-done'; }, 300);
 }
 
-onMounted(() => {
-  const { token, user: userParam, error, message } = route.query;
+function fail(message) {
+  if (isPopup) {
+    finishPopup({ status: 'error', message });
+    return;
+  }
+  state.value = 'error';
+  errorMsg.value = message;
+}
 
-  if (error || !token || !userParam) {
+onMounted(async () => {
+  // code = โค้ดใช้ครั้งเดียว แลกเป็น cookie HttpOnly + ข้อมูลผู้ใช้ (token/โปรไฟล์ไม่อยู่ใน URL)
+  // token + user = แบบเดิม (build ที่ API อยู่โดเมนอื่น)
+  const { token, code, user: userParam, error, message } = route.query;
+
+  if (error || !(code || (token && userParam))) {
     if (isPopup) {
       finishPopup({
         status: error === 'social_auth_cancelled' ? 'cancelled' : 'error',
@@ -67,18 +79,28 @@ onMounted(() => {
     return;
   }
 
-  try {
-    const user = JSON.parse(userParam);
-    auth.setAuth({ user, token });
-  } catch {
-    if (isPopup) {
-      finishPopup({ status: 'error', message: $t('เกิดข้อผิดพลาดในการประมวลผลข้อมูล กรุณาลองใหม่อีกครั้ง') });
+  let user = null;
+  if (code) {
+    // เอาโค้ดออกจากแถบที่อยู่ก่อน — ใช้ได้ครั้งเดียวอยู่แล้ว แต่ไม่ต้องค้างในประวัติ
+    router.replace({ query: { ...route.query, code: undefined } }).catch(() => {});
+    try {
+      const res = await api.post('/auth/web-session', { code });
+      user = res.data?.data?.user || null;
+      if (!user) throw new Error('no user');
+    } catch {
+      fail($t('การเข้าสู่ระบบผ่าน Social ล้มเหลว กรุณาลองใหม่อีกครั้ง'));
       return;
     }
-    state.value = 'error';
-    errorMsg.value = $t('เกิดข้อผิดพลาดในการประมวลผลข้อมูล กรุณาลองใหม่อีกครั้ง');
-    return;
+  } else {
+    try {
+      user = JSON.parse(userParam);
+    } catch {
+      fail($t('เกิดข้อผิดพลาดในการประมวลผลข้อมูล กรุณาลองใหม่อีกครั้ง'));
+      return;
+    }
   }
+
+  auth.setAuth({ user, token: code ? null : token });
 
   if (isPopup) {
     finishPopup({ status: 'success' });
