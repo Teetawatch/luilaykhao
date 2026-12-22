@@ -395,6 +395,7 @@ import { useAdminStore } from '../../stores/admin';
 import { vehicleTypeLabel } from '../../lib/vehicleDisplay';
 import { bangkokToday } from '../../lib/bangkokDate';
 import { baht as formatMoney } from '../../lib/money';
+import { escapeHtml } from '../../lib/html';
 
 const admin = useAdminStore();
 const activeTab = ref('bookings');
@@ -528,8 +529,16 @@ function exportExcel(type) {
 
   // Generate CSV (Excel-compatible with BOM for Thai)
   const BOM = '\uFEFF';
-  const csv = BOM + [headers.join(','), ...data.map(row => row.map(cell => `"${cell}"`).join(','))].join('\n');
+  const csv = BOM + [headers, ...data].map(row => row.map(csvCell).join(',')).join('\n');
   downloadFile(csv, filename + '.csv', 'text/csv;charset=utf-8');
+}
+
+// ช่อง CSV: ครอบด้วย " และเบิ้ล " ข้างใน — ชื่อลูกค้า/ทริปที่ขึ้นต้นด้วย = + - @ ใส่ ' นำหน้า
+// ไม่งั้น Excel อ่านเป็นสูตร (CSV injection) แบบเดียวกับ export ฝั่งหลังบ้าน
+function csvCell(cell) {
+  let text = String(cell ?? '');
+  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
 }
 
 function exportPdf(type) {
@@ -574,7 +583,7 @@ function exportPdf(type) {
   } else return;
 
   // Generate printable HTML
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
   body{font-family:'DB Heavent', 'Anuphan',sans-serif;padding:40px;color:#333}
   h1{color:#2d7a4f;margin-bottom:8px}
@@ -586,11 +595,11 @@ function exportPdf(type) {
   tr:nth-child(even) td{background:#FAFAFA}
   .footer{margin-top:30px;text-align:center;color:#9ca3af;font-size:11px}
 </style></head><body>
-<h1>${title}</h1>
+<h1>${escapeHtml(title)}</h1>
 <p style="color:#6b7280;font-size:13px">สร้างเมื่อ ${new Date().toLocaleString('th-TH')}</p>
-<div class="summary">${summaryLines.map(l => `<p>${l}</p>`).join('')}</div>
-<table><thead><tr>${tableHeaders.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-<tbody>${tableRows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>
+<div class="summary">${summaryLines.map(l => `<p>${escapeHtml(l)}</p>`).join('')}</div>
+<table><thead><tr>${tableHeaders.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+<tbody>${tableRows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <div class="footer">TrailDive Admin - รายงานอัตโนมัติ</div></body></html>`;
 
   const printWindow = window.open('', '_blank');

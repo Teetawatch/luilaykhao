@@ -157,6 +157,7 @@ import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import './admin-shared.css';
 import { apiErrorMessage } from '../../lib/apiError';
+import { escapeHtml } from '../../lib/html';
 
 const toast = useToast();
 const swal = useSwal();
@@ -249,8 +250,8 @@ async function send() {
   // ส่ง push ย้อนกลับไม่ได้ จึงต้องให้ยืนยันอีกชั้นเสมอ
   const ok = await swal.confirm({
     title: 'ส่งข้อความนี้เลยไหม?',
-    html: `<div style="text-align:right"><b>${form.title}</b><br><span style="color:#6b7280">${form.body}</span>`
-      + `<br><br>ถึง: ${audienceLabel} (${estimatedReach.value} คน)<br>`
+    html: `<div style="text-align:right"><b>${escapeHtml(form.title)}</b><br><span style="color:#6b7280">${escapeHtml(form.body)}</span>`
+      + `<br><br>ถึง: ${escapeHtml(audienceLabel)} (${escapeHtml(estimatedReach.value)} คน)<br>`
       + '<span style="color:#b91c1c">ส่งแล้วเรียกคืนไม่ได้</span></div>',
     icon: 'question',
     confirmText: 'ส่งเลย',

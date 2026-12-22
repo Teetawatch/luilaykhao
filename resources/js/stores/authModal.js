@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { safeRedirect } from '../lib/safeRedirect';
 
 // ตัว resolve ของ Promise ไม่ใช่ state (ใส่ใน pinia แล้ว devtools พยายาม serialize)
 let settle = null;
@@ -21,7 +22,7 @@ export const useAuthModal = defineStore('authModal', {
     show({ mode = 'login', redirect = null } = {}) {
       settle?.(false);
       this.mode = mode === 'register' ? 'register' : 'login';
-      this.redirect = redirect;
+      this.redirect = safeRedirect(redirect);
       this.open = true;
 
       return new Promise((resolve) => { settle = resolve; });

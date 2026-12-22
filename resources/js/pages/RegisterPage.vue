@@ -217,7 +217,7 @@
         <div class="mt-6 sm:mt-8 text-center lg:text-left border-t border-sand-dark/50 pt-6">
           <p class="text-sm text-text-muted">
             {{ $t('มีบัญชีอยู่แล้ว?') }}
-            <router-link :to="{ name: 'login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" class="text-accent hover:text-accent-mid font-semibold inline-flex items-center gap-1 transition-colors">
+            <router-link :to="{ name: 'login', query: safeRedirect(route.query.redirect) ? { redirect: safeRedirect(route.query.redirect) } : {} }" class="text-accent hover:text-accent-mid font-semibold inline-flex items-center gap-1 transition-colors">
               {{ $t('เข้าสู่ระบบเลย') }}
               <i class="fa-solid fa-arrow-right-to-bracket text-xs ml-1"></i>
             </router-link>
@@ -235,6 +235,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { bangkokToday } from '../lib/bangkokDate';
 import { apiErrorMessage } from '../lib/apiError';
+import { safeRedirect } from '../lib/safeRedirect';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -291,7 +292,7 @@ async function handleRegister() {
   try {
     await auth.register(form.value);
     // มาจากลิงก์ที่ต้องล็อกอินก่อน (เช่น คำเชิญร่วมทริป) — พากลับไปที่เดิม
-    router.push(route.query.redirect || '/');
+    router.push(safeRedirect(route.query.redirect, '/'));
   } catch (e) {
     const errors = e?.response?.data?.errors;
     if (errors) {

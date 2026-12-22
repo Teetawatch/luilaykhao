@@ -20,13 +20,14 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthPanel from '../components/auth/AuthPanel.vue';
 import { consumeReturnPath } from '../lib/socialAuth';
+import { safeRedirect } from '../lib/safeRedirect';
 
 const router = useRouter();
 const route = useRoute();
 const panel = ref(null);
 
 // ไปหน้าผู้ให้บริการทั้งหน้าแล้วกลับมาพร้อมข้อผิดพลาด — หน้าที่จำไว้ยังใช้ได้
-const target = route.query.redirect || consumeReturnPath() || '/';
+const target = safeRedirect(route.query.redirect) || consumeReturnPath() || '/';
 
 // ข้อผิดพลาดจากการเข้าสู่ระบบด้วยโซเชียล (?error=)
 let initialError = '';

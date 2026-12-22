@@ -617,6 +617,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../lib/axios';
 import { thaiShort, thaiDayMonth, THAI_MONTHS_SHORT } from '../../lib/thaiDate';
+import { escapeHtml } from '../../lib/html';
 
 const router = useRouter();
 const route = useRoute();
@@ -1097,18 +1098,19 @@ const printQr = () => {
     return;
   }
 
+  // ชื่อลิงก์/URL เป็นข้อความที่คนพิมพ์มา — escape ก่อนเขียนลงหน้าต่าง ส่วน svg เป็นรูป QR ที่หลังบ้านสร้าง
   win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8">
-    <title>${qr.value.label || 'ลิงก์เก็บข้อมูลลูกค้า'}</title>
+    <title>${escapeHtml(qr.value.label || 'ลิงก์เก็บข้อมูลลูกค้า')}</title>
     <style>
       body { font-family: sans-serif; text-align: center; padding: 32px; }
       h1 { font-size: 20px; margin-bottom: 4px; }
       p { font-size: 12px; color: #555; word-break: break-all; }
       svg { width: 320px; height: 320px; }
     </style></head><body>
-    <h1>${qr.value.label || 'กรอกข้อมูลผู้เดินทาง'}</h1>
+    <h1>${escapeHtml(qr.value.label || 'กรอกข้อมูลผู้เดินทาง')}</h1>
     <p>สแกนเพื่อกรอกข้อมูลผู้เดินทาง</p>
     ${qr.value.svg}
-    <p>${qr.value.url}</p>
+    <p>${escapeHtml(qr.value.url)}</p>
     </body></html>`);
   win.document.close();
   win.focus();

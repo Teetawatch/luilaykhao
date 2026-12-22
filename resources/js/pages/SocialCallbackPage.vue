@@ -27,6 +27,7 @@ import { onMounted, ref } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { consumeReturnPath, reportPopupResult } from '../lib/socialAuth';
+import { safeRedirect } from '../lib/safeRedirect';
 
 const router = useRouter();
 const route = useRoute();
@@ -85,6 +86,6 @@ onMounted(() => {
   }
 
   // ไปทั้งหน้า (มือถือ) — กลับไปหน้าที่ลูกค้าอยู่ก่อนกดเข้าสู่ระบบ
-  router.replace(consumeReturnPath() || route.query.redirect || '/');
+  router.replace(consumeReturnPath() || safeRedirect(route.query.redirect, '/'));
 });
 </script>

@@ -131,6 +131,7 @@
 <script setup>
 import { $t } from '@/i18n';
 import { addBaseTiles } from '../lib/mapTiles';
+import api from '../lib/axios';
 import { isHotelPickup, normalizeZone, pickupZoneCheck } from '../lib/pickupZone';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 
@@ -224,7 +225,8 @@ function syncCenter() {
   }
 }
 
-// ── ค้นหาสถานที่ตามชื่อ (Nominatim / OpenStreetMap) ──
+// ── ค้นหาสถานที่ตามชื่อ — ผ่าน geo/search ของเรา (PlaceSearchController: Nominatim + แคช 7 วัน)
+// ห้ามยิง Nominatim จากเบราว์เซอร์ตรง: OSM ให้ระบุตัวตนผู้เรียกและจำกัดความถี่ ──
 function onSearchInput() {
   searchedEmpty.value = false;
   clearTimeout(searchTimer);
@@ -243,15 +245,15 @@ async function runSearch() {
   searching.value = true;
   searchedEmpty.value = false;
   try {
-    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=th&countrycodes=th&q='
-      + encodeURIComponent(q);
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    const data = await res.json();
+    // ส่งกลางแผนที่ไปด้วย ให้ชื่อที่อยู่ใกล้ ๆ ขึ้นก่อน (หลังบ้านปัดเป็นทศนิยม 1 ตำแหน่ง แคชร่วมกันได้)
+    const center = map ? map.getCenter() : { lat: props.centerLat, lng: props.centerLng };
+    const res = await api.get('/geo/search', { params: { q, lat: center.lat, lng: center.lng } });
     if (seq !== searchSeq) return; // ผลลัพธ์เก่า ทิ้งไป
-    searchResults.value = (Array.isArray(data) ? data : []).map((r) => ({
-      label: r.display_name,
-      lat: parseFloat(r.lat),
-      lng: parseFloat(r.lon),
+    const rows = res.data?.data?.results;
+    searchResults.value = (Array.isArray(rows) ? rows : []).slice(0, 6).map((r) => ({
+      label: r.label,
+      lat: Number(r.lat),
+      lng: Number(r.lng),
     }));
     searchedEmpty.value = searchResults.value.length === 0;
   } catch (e) {

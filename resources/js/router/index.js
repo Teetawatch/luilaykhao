@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth';
 import { useAuthModal } from '../stores/authModal';
 import { pageView } from '../lib/analytics';
 import { rememberPartnerCode, reportPartnerClick } from '../lib/partnerRef';
+import { safeRedirect } from '../lib/safeRedirect';
 import { ROUTER_BASE, localePath } from '../i18n';
 
 // Home stays eagerly bundled so the most common landing renders without a
@@ -504,7 +505,7 @@ router.beforeEach((to, from, next) => {
   // ไม่เปลี่ยนหน้า เปิดลิงก์ตรง (อีเมล, LINE, รีเฟรช) ยังได้หน้า /login เต็มแบบเดิม
   if (!auth.isLoggedIn && opensAuthModal(from)) {
     if (to.name === 'login' || to.name === 'register') {
-      useAuthModal().show({ mode: to.name, redirect: to.query.redirect || null });
+      useAuthModal().show({ mode: to.name, redirect: safeRedirect(to.query.redirect) });
       next(false);
       return;
     }

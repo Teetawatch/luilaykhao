@@ -602,6 +602,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { apiErrorMessage } from '../lib/apiError';
 import LoadErrorState from '../components/LoadErrorState.vue';
 import { thaiLong as formatDate } from '../lib/thaiDate';
+import { escapeHtml } from '../lib/html';
 
 const swal = useSwal();
 const toast = useToast();
@@ -964,7 +965,7 @@ async function openShareTracking(b) {
 
     const { isConfirmed } = await swal.confirm({
       title: $t('แชร์ให้ที่บ้านติดตาม'),
-      html: $t('<p style="margin-bottom:8px">ส่งลิงก์นี้ให้คนที่บ้านดูตำแหน่งรถได้แบบไม่ต้องล็อกอิน</p>\n             <code style="word-break:break-all;font-size:13px">{url}</code>', { url }),
+      html: $t('<p style="margin-bottom:8px">ส่งลิงก์นี้ให้คนที่บ้านดูตำแหน่งรถได้แบบไม่ต้องล็อกอิน</p>\n             <code style="word-break:break-all;font-size:13px">{url}</code>', { url: escapeHtml(url) }),
       icon: 'info',
       confirmText: $t('คัดลอกลิงก์'),
       cancelText: $t('ปิด'),

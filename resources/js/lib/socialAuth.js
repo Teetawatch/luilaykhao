@@ -1,5 +1,6 @@
 import api from './axios';
 import { API_BASE_URL } from './apiBase';
+import { safeRedirect } from './safeRedirect';
 import { LOCALE, isForeign, rememberLocale } from '../i18n/index.js';
 
 /**
@@ -80,7 +81,7 @@ export function consumeReturnPath() {
     const saved = raw ? JSON.parse(raw) : null;
     if (!saved?.path || Date.now() - saved.at > RETURN_TTL_MS) return null;
     // กันพาไปเว็บอื่น: ต้องเป็น path ในเว็บเราเท่านั้น
-    return String(saved.path).startsWith('/') && !String(saved.path).startsWith('//') ? saved.path : null;
+    return safeRedirect(saved.path);
   } catch {
     return null;
   }
