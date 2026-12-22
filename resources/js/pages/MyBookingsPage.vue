@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan relative overflow-hidden">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-heavent relative overflow-hidden">
     <PageHeader
       :title="$t('การจองของฉัน')"
       :subtitle="$t('ทริป ที่พัก และทุกการจองของคุณ รวมไว้ที่นี่')"

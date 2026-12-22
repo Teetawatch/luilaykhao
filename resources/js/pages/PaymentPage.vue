@@ -3,7 +3,7 @@
   <div v-if="loading" class="flex items-center justify-center min-h-[60vh]">
     <div class="flex flex-col items-center gap-4">
       <div class="w-12 h-12 rounded-full border-4 border-[#b4eae9] border-t-[var(--color-accent)] animate-spin"></div>
-      <p class="text-[#6e7979] font-['DB Heavent', 'Anuphan']">{{ $t('กำลังโหลด...') }}</p>
+      <p class="text-[#6e7979] font-['DB Heavent', 'DB Heavent']">{{ $t('กำลังโหลด...') }}</p>
     </div>
   </div>
 
@@ -15,13 +15,13 @@
   />
 
   <!-- No booking -->
-  <div v-else-if="!booking" class="flex flex-col items-center justify-center min-h-[60vh] text-[#6e7979] font-['DB Heavent', 'Anuphan']">
+  <div v-else-if="!booking" class="flex flex-col items-center justify-center min-h-[60vh] text-[#6e7979] font-['DB Heavent', 'DB Heavent']">
     <span class="material-symbols-rounded text-6xl mb-4 text-[#bdc9c8]">sentiment_dissatisfied</span>
     <p class="text-lg">{{ $t('ไม่พบข้อมูลการจอง') }}</p>
   </div>
 
   <!-- Main Content -->
-  <div v-else class="font-['DB Heavent', 'Anuphan'] bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-16 sm:pb-32 lg:pb-24 px-4 md:px-8 lg:px-12">
+  <div v-else class="font-['DB Heavent', 'DB Heavent'] bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-16 sm:pb-32 lg:pb-24 px-4 md:px-8 lg:px-12">
     <!-- Progress Stepper -->
     <div class="flex items-center justify-center mb-8 sm:mb-12 max-w-7xl mx-auto pay-rise">
       <div class="flex items-center w-full max-w-2xl">

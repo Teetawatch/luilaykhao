@@ -15,7 +15,7 @@ img { max-width: 100%; height: auto; }
 
 body {
   margin: 0;
-  font-family: 'DB Heavent', 'Anuphan', system-ui, -apple-system, sans-serif;
+  font-family: 'DB Heavent', system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
   font-size: 15px;

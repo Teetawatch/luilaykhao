@@ -7,7 +7,7 @@
           <div class="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mx-auto mb-5">
             <i class="fa-solid fa-key text-accent text-2xl"></i>
           </div>
-          <h1 class="font-anuphan text-3xl font-bold text-text-dark mb-2">{{ $t('ลืมรหัสผ่าน') }}</h1>
+          <h1 class="font-heavent text-3xl font-bold text-text-dark mb-2">{{ $t('ลืมรหัสผ่าน') }}</h1>
           <p class="text-text-muted text-sm leading-relaxed">
             {{ $t('ไม่ต้องกังวลนะครับ กรอกอีเมลที่ใช้สมัคร แล้วเราจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้') }}
           </p>

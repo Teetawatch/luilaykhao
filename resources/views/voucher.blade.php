@@ -6,8 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $voucher ? 'บัตรของขวัญ 🎁 | ลุยเลเขา' : 'ไม่พบบัตรของขวัญ | ลุยเลเขา' }}</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('fonts/db-heavent/db-heavent.css') }}?v={{ filemtime(public_path('fonts/db-heavent/db-heavent.css')) }}">
 
     @php
         // ต้องตรงกับลายการ์ดในแอป (lib/widgets/gift_voucher_card.dart)
@@ -33,7 +32,7 @@
 
         html, body {
             min-height: 100%;
-            font-family: 'Anuphan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'DB Heavent', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             color: var(--ink);
             background: linear-gradient(160deg, #0B1F1C 0%, #08302A 55%, #044C4D 100%);
             -webkit-font-smoothing: antialiased;

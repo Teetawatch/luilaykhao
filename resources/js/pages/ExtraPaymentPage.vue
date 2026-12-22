@@ -2,16 +2,16 @@
   <div v-if="loading" class="flex items-center justify-center min-h-[60vh]">
     <div class="flex flex-col items-center gap-4">
       <div class="w-12 h-12 rounded-full border-4 border-amber-200 border-t-amber-600 animate-spin"></div>
-      <p class="text-gray-500 font-anuphan font-bold">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+      <p class="text-gray-500 font-heavent font-bold">{{ $t('กำลังโหลดข้อมูล...') }}</p>
     </div>
   </div>
 
-  <div v-else-if="!booking" class="flex flex-col items-center justify-center min-h-[60vh] text-gray-500 font-anuphan">
+  <div v-else-if="!booking" class="flex flex-col items-center justify-center min-h-[60vh] text-gray-500 font-heavent">
     <span class="material-symbols-rounded text-6xl mb-4 text-gray-300">sentiment_dissatisfied</span>
     <p class="text-lg">{{ $t('ไม่พบข้อมูลการจอง') }}</p>
   </div>
 
-  <div v-else class="font-anuphan bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
+  <div v-else class="font-heavent bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
     <div class="max-w-2xl mx-auto mb-6">
       <router-link :to="`/confirmation/${booking.booking_ref}`" class="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-amber-700 transition-colors">
         <span class="material-symbols-rounded text-[18px]">arrow_back</span> {{ $t('กลับไปหน้าการจอง') }}

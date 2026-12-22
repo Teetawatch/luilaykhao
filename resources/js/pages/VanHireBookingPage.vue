@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4">
+  <div class="font-heavent bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4">
     <div class="max-w-2xl mx-auto">
       <router-link to="/van-hire" class="inline-flex items-center gap-1 text-sm font-bold text-gray-500 hover:text-emerald-700">
         <span class="material-symbols-rounded text-[18px]">arrow_back</span> {{ $t('เหมารถตู้') }}

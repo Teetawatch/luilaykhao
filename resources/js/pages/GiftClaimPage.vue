@@ -1,10 +1,10 @@
 <template>
-  <div class="gift-claim min-h-screen bg-[#F4F7F6] pt-6 sm:pt-10 pb-16 sm:pb-28 font-anuphan">
+  <div class="gift-claim min-h-screen bg-[#F4F7F6] pt-6 sm:pt-10 pb-16 sm:pb-28 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <header class="mb-5">
         <p class="text-xs font-bold text-[var(--color-accent)] tracking-wider mb-1">{{ $t('รับของขวัญ') }}</p>
-        <h1 class="text-2xl sm:text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent','Anuphan',sans-serif;">
+        <h1 class="text-2xl sm:text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent',sans-serif;">
           {{ preview ? $t('มีคนส่งทริปมาให้คุณ 🎁') : $t('กรอกโค้ดของขวัญ') }}
         </h1>
       </header>

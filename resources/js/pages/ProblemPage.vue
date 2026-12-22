@@ -1,5 +1,5 @@
 <template>
-  <div class="problem-page font-anuphan bg-[var(--color-sand)]">
+  <div class="problem-page font-heavent bg-[var(--color-sand)]">
 
     <PageHero
       image="/images/about.jpg"

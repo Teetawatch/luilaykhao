@@ -6,7 +6,7 @@
       <div class="w-14 h-14 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
         <i class="fa-solid fa-qrcode text-accent text-2xl"></i>
       </div>
-      <h1 class="font-anuphan text-2xl font-bold text-text-dark mb-2">{{ $t('เข้าสู่ระบบบนคอมพิวเตอร์') }}</h1>
+      <h1 class="font-heavent text-2xl font-bold text-text-dark mb-2">{{ $t('เข้าสู่ระบบบนคอมพิวเตอร์') }}</h1>
       <p class="text-sm text-text-muted leading-relaxed mb-6">
         {{ $t('QR นี้ใช้กับแอปลุยเลเขาเท่านั้น เปิดแอปที่เข้าสู่ระบบไว้ แล้วกดอนุญาตในแอป') }}
       </p>

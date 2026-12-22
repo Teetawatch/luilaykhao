@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="booking-guide-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div ref="root" class="booking-guide-page font-heavent bg-[var(--color-sand)] min-h-screen">
 
     <PageHero
       image="/images/landscape.webp"

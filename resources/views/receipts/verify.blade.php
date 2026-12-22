@@ -5,12 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $receipt ? 'ใบเสร็จ '.$receipt->receipt_no.' | ลุยเลเขา' : 'ไม่พบใบเสร็จ | ลุยเลเขา' }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('fonts/db-heavent/db-heavent.css') }}?v={{ filemtime(public_path('fonts/db-heavent/db-heavent.css')) }}">
     <style>
         :root { --brand:#006565; --brand-dark:#0f3d3e; --ink:#16302f; --muted:#66756f; --line:#e6ecea; --bg:#eef3f1; --amber:#b45309; }
         * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-        body { font-family:'Anuphan',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; padding:24px 16px 48px; }
+        body { font-family:'DB Heavent',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; padding:24px 16px 48px; }
         .wrap { max-width:560px; margin:0 auto; }
 
         .card { background:#fff; border:1px solid var(--line); border-radius:24px; overflow:hidden; }

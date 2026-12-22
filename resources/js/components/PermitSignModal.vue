@@ -174,6 +174,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { apiErrorMessage } from '../lib/apiError';
+import { openPendingTab } from '../lib/openTab';
 
 /**
  * เซ็นแบบฟอร์มอุทยาน — สิทธิ์ว่าใครเซ็นให้ใครได้ และกำหนดเซ็น มาจาก
@@ -343,7 +344,7 @@ async function copyLink(p) {
 
 async function openPdf() {
   // เปิดแท็บไว้ก่อนตอนยังอยู่ในจังหวะคลิก ไม่งั้นเบราว์เซอร์บล็อกป๊อปอัป
-  const tab = window.open('', '_blank');
+  const tab = openPendingTab();
   pdfLoading.value = true;
   try {
     const res = await api.get(`${base.value}/passengers/${current.value.passenger.id}/pdf`, { responseType: 'blob' });

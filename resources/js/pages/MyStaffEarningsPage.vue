@@ -144,6 +144,7 @@ import api from '../lib/axios';
 import { useToast } from '../lib/toast';
 import { baht as money } from '../lib/money';
 import { apiErrorMessage } from '../lib/apiError';
+import { openPendingTab } from '../lib/openTab';
 
 const toast = useToast();
 const loading = ref(true);
@@ -203,7 +204,7 @@ async function saveAccount() {
 
 async function openCertificate(p) {
   // เปิดแท็บก่อนรอ API — Safari บล็อก window.open ที่เกิดหลัง await
-  const tab = window.open('', '_blank');
+  const tab = openPendingTab();
   try {
     const res = await api.get(`/staff/payouts/${p.id}/certificate`);
     if (tab) tab.location.href = res.data.data.url;
@@ -218,7 +219,7 @@ onMounted(load);
 </script>
 
 <style scoped>
-.earn-page, .earn-page h1, .earn-page h2 { font-family: 'DB Heavent', 'Anuphan', sans-serif; }
+.earn-page, .earn-page h1, .earn-page h2 { font-family: 'DB Heavent', sans-serif; }
 .card { background: #fff; border: 1px solid #E8EEEF; border-radius: 16px; padding: 16px; }
 .stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
 .stat span { font-size: 12px; color: #889696; font-weight: 700; }

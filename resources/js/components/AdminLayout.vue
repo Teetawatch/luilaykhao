@@ -138,6 +138,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import api from '../lib/axios';
 import { ensureStylesheet, PLAYFAIR_CSS } from '../lib/fonts';
+import { whenVisible } from '../lib/visibility';
 
 // ชื่อแบรนด์บนแถบแอดมินใช้ Playfair — โหลดเฉพาะหลังบ้าน ไม่ให้ลูกค้าทุกคนต้องโหลด
 ensureStylesheet(PLAYFAIR_CSS);
@@ -482,22 +483,23 @@ onMounted(() => {
   });
 
   loadSosCount();
+  // SOS นับต่อแม้แท็บถูกซ่อน — ตัวเลขนี้ต้องขึ้นทันทีที่กลับมาดู
   sosTimer = setInterval(loadSosCount, 30000);
 
   loadIntakeCount();
-  intakeTimer = setInterval(loadIntakeCount, 120000);
+  intakeTimer = setInterval(whenVisible(loadIntakeCount), 120000);
 
   loadStayAttention();
-  stayTimer = setInterval(loadStayAttention, 120000);
+  stayTimer = setInterval(whenVisible(loadStayAttention), 120000);
 
   loadStaffApplicationCount();
-  staffApplicationTimer = setInterval(loadStaffApplicationCount, 300000);
+  staffApplicationTimer = setInterval(whenVisible(loadStaffApplicationCount), 300000);
 
   loadFinanceOverdueCount();
-  financeTimer = setInterval(loadFinanceOverdueCount, 600000);
+  financeTimer = setInterval(whenVisible(loadFinanceOverdueCount), 600000);
 
   loadTrackingAttention();
-  trackingTimer = setInterval(loadTrackingAttention, 120000);
+  trackingTimer = setInterval(whenVisible(loadTrackingAttention), 120000);
 });
 
 onBeforeUnmount(() => {

@@ -11,7 +11,6 @@
     <title>{{ $seo['title'] }}</title>
     <meta name="title" content="{{ $seo['title'] }}">
     <meta name="description" content="{{ $seo['description'] }}">
-    <meta name="keywords" content="ลุยเลเขา, Luilaykhao, จองทริป, จัดทริป, เที่ยวไทย, เดินป่า, ดำน้ำตื้น, เช่ารถตู้นำเที่ยว, ทริปเดินป่า, ทริปดำน้ำ, ทริปภูเขา, ทริปทะเล, เที่ยวธรรมชาติ, แพลตฟอร์มจองทริป, ทริปผจญภัย, ท่องเที่ยวทั่วไทย, จองทริปเที่ยว, รถตู้ VIP, ทริปภูกระดึง, ทริปภูสอยดาว, ทริปดำน้ำตื้น, ทริปเขาช้างเผือก, บริษัทนำเที่ยว, ทัวร์ธรรมชาติ, ทริปต่างประเทศ, เทรกกิ้งต่างประเทศ, ทัวร์ต่างประเทศ, outdoor activities thailand">
     <meta name="author" content="ลุยเลเขา Luilaykhao">
     <meta name="robots" content="{{ $seo['robots'] }}">
     <meta name="google-site-verification" content="6E_H_ur05qV8VIU5BXFa3-4sCSv-C9nQGDcMceZLVc8" />
@@ -107,7 +106,7 @@
     <meta name="twitter:image:alt" content="{{ $seo['image_alt'] }}">
 
     {{-- Page-specific structured data (trip offer, place, breadcrumb, FAQ). The
-         site-wide Organization / TravelAgency / WebSite blocks stay below. --}}
+         site-wide TravelAgency (the organisation) / WebSite blocks stay below. --}}
     {{-- JSON_HEX_TAG is load-bearing, not cosmetic: without it a trip title
          containing "</script>" would close this tag and everything after it
          would be parsed as markup. --}}
@@ -115,16 +114,23 @@
     <script type="application/ld+json">{!! json_encode($block, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endforeach
 
-    <!-- JSON-LD Structured Data: Organization -->
+    {{-- One organisation block. TravelAgency is a LocalBusiness, which is an
+         Organization, so a separate Organization block only told Google the
+         same company twice with two different names. --}}
+    <!-- JSON-LD Structured Data: TravelAgency (Organization) -->
     <script type="application/ld+json">
     {
         "@@context": "https://schema.org",
-        "@@type": "Organization",
+        "@@type": "TravelAgency",
+        "@@id": "{{ url('/') }}#organization",
         "name": "ลุยเลเขา",
         "alternateName": "Luilaykhao",
         "url": "{{ url('/') }}",
         "logo": "{{ asset('images/logo.png').'?v=2' }}",
-        "description": "แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ บริการเดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว",
+        "image": "{{ asset('images/logo.png').'?v=2' }}",
+        "description": "แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ใบอนุญาตนำเที่ยวเลขที่ {{ \App\Support\SiteSettings::licenceNo() }} นำเที่ยวได้ทั้งในและต่างประเทศ",
+        "telephone": "{{ \App\Support\PhoneNumber::international(\App\Support\SiteSettings::supportPhone()) }}",
+        "email": "{{ \App\Support\SiteSettings::supportEmail() }}",
         "contactPoint": {
             "@@type": "ContactPoint",
             "telephone": "{{ \App\Support\PhoneNumber::international(\App\Support\SiteSettings::supportPhone()) }}",
@@ -148,22 +154,6 @@
                 "name": "กรมการท่องเที่ยว กระทรวงการท่องเที่ยวและกีฬา"
             }
         },
-        "sameAs": {!! json_encode(array_values(array_filter(config('company.social', []))), JSON_UNESCAPED_SLASHES) !!}
-    }
-    </script>
-
-    <!-- JSON-LD Structured Data: LocalBusiness (TravelAgency) -->
-    <script type="application/ld+json">
-    {
-        "@@context": "https://schema.org",
-        "@@type": "TravelAgency",
-        "name": "ลุยเลเขา Luilaykhao",
-        "url": "{{ url('/') }}",
-        "logo": "{{ asset('images/logo.png').'?v=2' }}",
-        "image": "{{ asset('images/logo.png').'?v=2' }}",
-        "description": "แพลตฟอร์มจองและจัดทริปเที่ยวทั่วประเทศไทยและต่างประเทศ เดินป่า ดำน้ำตื้น เช่ารถตู้นำเที่ยว ใบอนุญาตนำเที่ยวเลขที่ {{ \App\Support\SiteSettings::licenceNo() }} นำเที่ยวได้ทั้งในและต่างประเทศ",
-        "telephone": "{{ \App\Support\PhoneNumber::international(\App\Support\SiteSettings::supportPhone()) }}",
-        "email": "{{ \App\Support\SiteSettings::supportEmail() }}",
         "sameAs": {!! json_encode(array_values(array_filter(config('company.social', []))), JSON_UNESCAPED_SLASHES) !!},
         "address": {
             "@@type": "PostalAddress",
@@ -241,10 +231,7 @@
          ไม่ต้องรอ db-heavent.css มาก่อนถึงรู้ว่าต้องใช้ไฟล์ไหน --}}
     <link rel="preload" href="{{ asset('fonts/db-heavent/DBHeavent-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ asset('fonts/db-heavent/DBHeavent-Bold.woff2') }}" as="font" type="font/woff2" crossorigin>
-    {{-- Anuphan = ฟอนต์สำรองเมื่อ DB Heavent ไม่มี glyph เท่านั้น จึงโหลดแบบไม่บล็อกการแสดงผล
-         (media=print แล้วสลับเป็น all เมื่อโหลดเสร็จ) Playfair ย้ายไปโหลดเฉพาะหลังบ้าน (lib/fonts.js) --}}
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;700;800;900&display=swap" rel="stylesheet"></noscript>
+    {{-- เว็บใช้ DB Heavent ตัวเดียว (เลิกใช้ Anuphan แล้ว) Playfair โหลดเฉพาะหลังบ้าน (lib/fonts.js) --}}
     {{-- Only the axes the site actually uses: FILL 0/1, wght 200–700 (inline
          styles stay in 200–600, plus a couple of font-bold icons), opsz and
          GRAD at their defaults. Asking for every axis made Google serve a
@@ -333,7 +320,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-[var(--color-white)] text-[var(--color-text-mid)] antialiased" style="font-family: 'DB Heavent', 'Anuphan', sans-serif;">
+<body class="bg-[var(--color-white)] text-[var(--color-text-mid)] antialiased" style="font-family: 'DB Heavent', sans-serif;">
     <div id="app">@include('partials.boot-shell')</div>
 
 

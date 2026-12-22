@@ -467,6 +467,7 @@ import { useSwal } from '../../lib/swal';
 import { useEchoReady } from '../../lib/echo';
 import { apiErrorMessage } from '../../lib/apiError';
 import { thaiShort } from '../../lib/thaiDate';
+import { whenVisible } from '../../lib/visibility';
 
 const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
@@ -1062,7 +1063,7 @@ watch(draft, autoGrow);
 onMounted(() => {
   loadConversations();
   // ห้องอื่นไม่ได้ต่อ socket ไว้ — รีเฟรชเงียบ ๆ เพื่อให้ "รอตอบ" ไม่ค้างของเก่า
-  listTimer = setInterval(() => loadConversations(true), 60000);
+  listTimer = setInterval(whenVisible(() => loadConversations(true)), 60000);
 });
 
 onBeforeUnmount(() => {

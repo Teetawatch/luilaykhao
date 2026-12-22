@@ -619,7 +619,7 @@ onMounted(() => loadReviews());
   resize: none;
   outline: none;
   box-sizing: border-box;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 
 .reply-textarea:focus { border-color: var(--color-accent); }

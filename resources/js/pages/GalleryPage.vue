@@ -1,5 +1,5 @@
 <template>
-  <div class="gallery-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div class="gallery-page font-heavent bg-[var(--color-sand)] min-h-screen">
     <PageHero
       :title="$t('รูปจากคนที่ไปมาแล้ว')"
       :subtitle="$t('ทุกรูปในหน้านี้ผู้ร่วมทริปถ่ายเองและแนบมากับรีวิว ทีมงานไม่ได้คัดออก')"

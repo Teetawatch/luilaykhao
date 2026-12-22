@@ -347,6 +347,7 @@ import api from '../../lib/axios';
 import { vehicleTypeIcon, vehicleTypeLabel, VEHICLE_TYPES } from '../../lib/vehicleDisplay';
 import { useEchoReady } from '../../lib/echo';
 import { apiErrorMessage } from '../../lib/apiError';
+import { whenVisible } from '../../lib/visibility';
 
 const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
@@ -901,14 +902,14 @@ onMounted(async () => {
   initMap();
   await refreshLocations();
   loadSharing();
-  sharingInterval = setInterval(loadSharing, 60000);
+  sharingInterval = setInterval(whenVisible(loadSharing), 60000);
   loadMapsUsage();
-  mapsUsageInterval = setInterval(loadMapsUsage, 120000);
+  mapsUsageInterval = setInterval(whenVisible(loadMapsUsage), 120000);
   initEcho();
   
-  pollInterval = setInterval(() => {
+  pollInterval = setInterval(whenVisible(() => {
     refreshLocations(true);
-  }, 5000);
+  }), 5000);
   clockInterval = setInterval(() => { nowTs.value = Date.now(); }, 1000);
 });
 

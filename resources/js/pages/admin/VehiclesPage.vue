@@ -1792,7 +1792,7 @@ onMounted(() => fetchData());
   color: var(--color-text-mid);
   cursor: pointer;
   transition: all 0.15s;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 .type-tab .material-symbols-rounded { font-size: 16px; }
 .type-tab:hover { border-color: var(--color-accent); color: var(--color-accent); }
@@ -1827,7 +1827,7 @@ onMounted(() => fetchData());
   color: var(--color-text-mid);
   border-radius: 8px; cursor: pointer;
   transition: all 0.15s;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 .view-toggle-btn .material-symbols-rounded { font-size: 17px; }
 .view-toggle-btn:hover { color: var(--color-accent); }
@@ -2215,7 +2215,7 @@ onMounted(() => fetchData());
   padding: 7px 14px; border-radius: 8px;
   border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c;
   font-size: 13px; font-weight: 600; cursor: pointer;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 .btn-clear .material-symbols-rounded { font-size: 16px; }
 .btn-clear:hover:not(:disabled) { background: #fee2e2; }
@@ -2277,7 +2277,7 @@ onMounted(() => fetchData());
   background: var(--color-sand); border: 1px solid var(--color-sand-dark);
   padding: 3px 10px; border-radius: 8px;
   cursor: pointer; transition: all 0.15s; font-weight: 500;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 .footer-chip:hover { border-color: var(--color-accent); color: var(--color-accent); background: #f0fdf4; }
 .footer-chip .material-symbols-rounded { font-size: 14px; }

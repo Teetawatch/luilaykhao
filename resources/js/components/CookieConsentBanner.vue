@@ -3,7 +3,7 @@
     <Transition name="consent-rise">
       <div
         v-if="visible"
-        class="fixed bottom-0 left-0 right-0 z-[9999] p-3 sm:p-4 font-anuphan"
+        class="fixed bottom-0 left-0 right-0 z-[9999] p-3 sm:p-4 font-heavent"
         role="dialog"
         aria-live="polite"
         :aria-label="$t('การตั้งค่าคุกกี้')"

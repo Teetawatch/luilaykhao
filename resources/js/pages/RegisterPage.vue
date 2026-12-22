@@ -6,7 +6,7 @@
       <!-- ภาพของหน้าไทยมีตัวหนังสือไทยฝังอยู่ในภาพ หน้าอังกฤษใช้ภาพที่ไม่มีตัวหนังสือ -->
       <img :src="$isForeign ? '/images/hiking.webp' : '/images/register_page.png'" :alt="$t('เริ่มต้นการเดินทาง')" class="absolute inset-0 w-full h-full object-cover" />
       <div class="relative z-20 flex flex-col justify-center px-6 sm:px-10 md:px-16 text-white h-full">
-        <h1 class="font-anuphan text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-6 leading-tight">
+        <h1 class="font-heavent text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-6 leading-tight">
           {{ $t('เริ่มต้นการเดินทาง') }}<br />{{ $t('ครั้งใหม่ไปกับเรา') }}
         </h1>
         <p class="hidden sm:block text-sm md:text-lg text-white/90 max-w-md leading-relaxed mb-6 md:mb-12">
@@ -37,7 +37,7 @@
           <div class="lg:hidden w-16 h-16 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-mountain-sun text-accent text-2xl"></i>
           </div>
-          <h2 class="font-anuphan text-3xl md:text-4xl font-bold text-text-dark mb-3">{{ $t('สร้างบัญชีใหม่') }}</h2>
+          <h2 class="font-heavent text-3xl md:text-4xl font-bold text-text-dark mb-3">{{ $t('สร้างบัญชีใหม่') }}</h2>
           <p class="text-text-muted">{{ $t('กรอกข้อมูลด้านล่างเพื่อเริ่มต้นใช้งาน ลุยเลเขา') }}</p>
         </div>
 

@@ -1,6 +1,6 @@
 <template>
   <!-- pb บนมือถือเผื่อแถบจองที่ fixed ด้านล่าง (สูงขึ้นเมื่อมีบรรทัดผ่อนชำระ) -->
-  <div class="trip-detail-page bg-[var(--color-sand)] min-h-screen font-anuphan selection:bg-[var(--color-accent)] selection:text-white pb-16 sm:pb-32 lg:pb-20">
+  <div class="trip-detail-page bg-[var(--color-sand)] min-h-screen font-heavent selection:bg-[var(--color-accent)] selection:text-white pb-16 sm:pb-32 lg:pb-20">
     <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center min-h-[70vh]">
       <div class="flex flex-col items-center gap-5">

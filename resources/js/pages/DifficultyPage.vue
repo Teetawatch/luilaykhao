@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
+  <div class="font-heavent bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <PageHero
       image="/images/khaochangphueak.webp"
       :title="content.title"

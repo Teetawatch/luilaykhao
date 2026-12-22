@@ -1,5 +1,5 @@
 <template>
-  <div class="join-team-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div class="join-team-page font-heavent bg-[var(--color-sand)] min-h-screen">
     <PageHero
       :title="$t('ร่วมงานกับเรา')"
       :subtitle="$t('สมัครเป็นสตาฟฟรีแลนซ์ของลุยเลเขา พาลูกทริปเดินป่า ขึ้นดอย ลงทะเล ในวันที่คุณสะดวก')"

@@ -17,7 +17,7 @@
 
     .medal-art__ring,
     .medal-art__banner {
-        font-family: 'Anuphan', -apple-system, 'Segoe UI', sans-serif;
+        font-family: 'DB Heavent', -apple-system, 'Segoe UI', sans-serif;
         font-weight: 800;
         letter-spacing: .6px;
     }
@@ -36,7 +36,7 @@
         justify-content: center;
         text-align: center;
         color: #fff;
-        font-family: 'Anuphan', -apple-system, 'Segoe UI', sans-serif;
+        font-family: 'DB Heavent', -apple-system, 'Segoe UI', sans-serif;
         font-weight: 800;
         line-height: 1.2;
         overflow: hidden;

@@ -309,7 +309,7 @@ onMounted(loadAnalytics);
   color: var(--color-text-dark);
   background-color: var(--color-white);
   transition: all 0.2s ease;
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
 }
 
 .date-input:focus { 
@@ -377,7 +377,7 @@ onMounted(loadAnalytics);
   font-size: 28px;
   font-weight: 700;
   color: var(--color-text-dark);
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
 }
 
 .stat-badge {

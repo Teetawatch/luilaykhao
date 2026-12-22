@@ -11,7 +11,7 @@
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', 'Anuphan', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <template v-else>
@@ -22,34 +22,34 @@
           <div class="relative p-6 sm:p-8">
             <div class="flex justify-between items-start mb-6">
               <div>
-                <p class="text-white/80 text-[13px] font-bold uppercase tracking-wide mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ระดับสมาชิก') }}<span v-if="account?.tier_level && account?.tier_count"> · {{ $t('{level} จาก {count}', { level: account.tier_level, count: account.tier_count }) }}</span></p>
-                <p class="text-3xl font-bold" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ account?.tier_label }}</p>
-                <p v-if="account?.tier_tagline" class="text-white/75 text-sm mt-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ account.tier_tagline }}</p>
+                <p class="text-white/80 text-[13px] font-bold uppercase tracking-wide mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('ระดับสมาชิก') }}<span v-if="account?.tier_level && account?.tier_count"> · {{ $t('{level} จาก {count}', { level: account.tier_level, count: account.tier_count }) }}</span></p>
+                <p class="text-3xl font-bold" style="font-family:'DB Heavent', sans-serif;">{{ account?.tier_label }}</p>
+                <p v-if="account?.tier_tagline" class="text-white/75 text-sm mt-1" style="font-family:'DB Heavent', sans-serif;">{{ account.tier_tagline }}</p>
               </div>
               <span class="material-symbols-rounded text-[48px] opacity-90" style="font-variation-settings:'FILL' 1;">explore</span>
             </div>
             
             <div class="flex flex-wrap gap-6 sm:gap-8 mb-4">
               <div>
-                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('แต้มคงเหลือ') }}</p>
-                <p class="text-4xl font-extrabold tracking-tight" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ account?.points?.toLocaleString() }}</p>
-                <p v-if="account?.expiring_points" class="text-[12px] font-bold text-white/90 mt-1.5 flex items-center gap-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('แต้มคงเหลือ') }}</p>
+                <p class="text-4xl font-extrabold tracking-tight" style="font-family:'DB Heavent', sans-serif;">{{ account?.points?.toLocaleString() }}</p>
+                <p v-if="account?.expiring_points" class="text-[12px] font-bold text-white/90 mt-1.5 flex items-center gap-1" style="font-family:'DB Heavent', sans-serif;">
                   <span class="material-symbols-rounded text-[14px]">schedule</span> {{ $t('{expiring_points} แต้มหมดอายุ {thaiShort}', { expiring_points: account.expiring_points.toLocaleString(), thaiShort: thaiShort(account.expiring_at) }) }}
                 </p>
               </div>
               <div>
-                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('แต้มสะสมตลอดกาล') }}</p>
-                <p class="text-2xl font-bold mt-2 tracking-tight" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ account?.lifetime_points?.toLocaleString() }}</p>
+                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('แต้มสะสมตลอดกาล') }}</p>
+                <p class="text-2xl font-bold mt-2 tracking-tight" style="font-family:'DB Heavent', sans-serif;">{{ account?.lifetime_points?.toLocaleString() }}</p>
               </div>
               <div>
-                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ไปด้วยกันมาแล้ว') }}</p>
-                <p class="text-2xl font-bold mt-2 tracking-tight" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('{toLocaleString} ทริป', { toLocaleString: (account?.lifetime_trips ?? 0).toLocaleString() }) }}</p>
+                <p class="text-white/80 text-[13px] font-bold mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('ไปด้วยกันมาแล้ว') }}</p>
+                <p class="text-2xl font-bold mt-2 tracking-tight" style="font-family:'DB Heavent', sans-serif;">{{ $t('{toLocaleString} ทริป', { toLocaleString: (account?.lifetime_trips ?? 0).toLocaleString() }) }}</p>
               </div>
             </div>
 
             <!-- Progress to next tier -->
             <div v-if="account?.next_tier" class="mt-6 bg-black/10 rounded-[16px] p-4 backdrop-blur-sm">
-              <div class="flex justify-between text-[13px] font-bold text-white mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+              <div class="flex justify-between text-[13px] font-bold text-white mb-2" style="font-family:'DB Heavent', sans-serif;">
                 <span>{{ account.tier_label }}</span>
                 <span>{{ $t('{label} ({at} ทริป)', { label: account.next_tier.label, at: account.next_tier.at.toLocaleString() }) }}</span>
               </div>
@@ -58,11 +58,11 @@
                   class="h-full bg-white rounded-full transition-all duration-1000 ease-out"
                   :style="{ width: tierProgress + '%' }"></div>
               </div>
-              <p class="text-[12px] text-white/90 mt-2 font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('ไปด้วยกันอีก {trips_needed} ทริป เพื่อเลื่อนระดับเป็น {label}', { trips_needed: account.next_tier.trips_needed.toLocaleString(), label: account.next_tier.label }) }}
+              <p class="text-[12px] text-white/90 mt-2 font-medium" style="font-family:'DB Heavent', sans-serif;"> {{ $t('ไปด้วยกันอีก {trips_needed} ทริป เพื่อเลื่อนระดับเป็น {label}', { trips_needed: account.next_tier.trips_needed.toLocaleString(), label: account.next_tier.label }) }}
               </p>
             </div>
             <div v-else class="mt-6">
-              <span class="text-[13px] font-bold bg-white/20 rounded-[12px] px-3.5 py-1.5 flex items-center w-fit gap-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+              <span class="text-[13px] font-bold bg-white/20 rounded-[12px] px-3.5 py-1.5 flex items-center w-fit gap-1" style="font-family:'DB Heavent', sans-serif;">
                 <span class="material-symbols-rounded text-[18px]">verified</span> {{ $t('ระดับสูงสุด') }} </span>
             </div>
           </div>
@@ -112,7 +112,7 @@
             @click="activeTab = tab.key"
             class="px-4 sm:px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2 shrink-0 whitespace-nowrap"
             :class="activeTab === tab.key ? 'bg-white text-[var(--color-accent)]' : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-white/40'"
-            style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            style="font-family:'DB Heavent', sans-serif;">
             <span class="material-symbols-rounded text-[20px]" :style="activeTab === tab.key ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">
               {{ tab.icon }}
             </span>
@@ -126,7 +126,7 @@
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">card_giftcard</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ยังไม่มีของรางวัลในขณะนี้') }}</p>
+            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีของรางวัลในขณะนี้') }}</p>
           </div>
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div
@@ -141,19 +141,19 @@
                   <span class="material-symbols-rounded text-[28px] text-[var(--color-accent)]">{{ rewardIcon(r.type) }}</span>
                 </div>
                 <span class="ml-auto text-[12px] font-bold bg-[#E3F2F2] text-[var(--color-accent)] rounded-[8px] px-3 py-1.5"
-                  style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('ใช้ {points_required} แต้ม', { points_required: r.points_required.toLocaleString() }) }} </span>
+                  style="font-family:'DB Heavent', sans-serif;"> {{ $t('ใช้ {points_required} แต้ม', { points_required: r.points_required.toLocaleString() }) }} </span>
               </div>
-              <h3 class="text-[16px] font-bold text-[#1a1c1c] mb-1.5" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ r.name }}</h3>
-              <p class="text-[14px] text-[#505E5E] flex-1 mb-5 leading-relaxed" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ r.description }}</p>
+              <h3 class="text-[16px] font-bold text-[#1a1c1c] mb-1.5" style="font-family:'DB Heavent', sans-serif;">{{ r.name }}</h3>
+              <p class="text-[14px] text-[#505E5E] flex-1 mb-5 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">{{ r.description }}</p>
               <div class="flex justify-between items-center pt-4 border-t border-[#F4F7F6]">
-                <span class="text-[14px] font-bold text-[var(--color-accent)]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <span class="text-[14px] font-bold text-[var(--color-accent)]" style="font-family:'DB Heavent', sans-serif;">
                   {{ rewardValue(r) }}
                 </span>
                 <button
                   @click="redeemReward(r)"
                   :disabled="(account?.points ?? 0) < r.points_required || redeeming === r.id"
                   class="bg-[var(--color-accent)] text-white px-5 py-2.5 rounded-[12px] text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[var(--color-accent-mid)] transition-all flex items-center gap-1.5 shadow-sm/20"
-                  style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                  style="font-family:'DB Heavent', sans-serif;">
                   <span v-if="redeeming === r.id" class="material-symbols-rounded text-[18px] animate-spin">progress_activity</span>
                   {{ redeeming === r.id ? $t('กำลังแลก...') : $t('แลกรับเลย') }}
                 </button>
@@ -168,7 +168,7 @@
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">local_activity</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ยังไม่มีคูปอง') }}</p>
+            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีคูปอง') }}</p>
           </div>
           <div v-else class="space-y-4">
             <div
@@ -180,18 +180,18 @@
                  <span class="material-symbols-rounded text-[32px] text-[var(--color-accent)]">{{ rewardIcon(c.reward_type) }}</span>
               </div>
               <div class="flex-1 min-w-0 pr-4">
-                <p class="font-bold text-[15px] text-[#1a1c1c] truncate" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ c.reward_name }}</p>
+                <p class="font-bold text-[15px] text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">{{ c.reward_name }}</p>
                 <div class="flex items-center gap-3 mt-1">
                   <p class="font-mono text-lg text-[var(--color-accent)] font-bold tracking-widest bg-[#E3F2F2] px-2 py-0.5 rounded-[6px]">{{ c.coupon_code }}</p>
                 </div>
-                <p class="text-[12px] text-[#889696] mt-2 flex items-center gap-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <p class="text-[12px] text-[#889696] mt-2 flex items-center gap-1" style="font-family:'DB Heavent', sans-serif;">
                   <span class="material-symbols-rounded text-[14px]">event</span> {{ $t('หมดอายุ: {formatDate}', { formatDate: formatDate(c.expires_at) }) }}
                 </p>
               </div>
               <span
                 class="shrink-0 text-[11px] font-bold rounded-[8px] px-3 py-1.5 flex items-center gap-1 border"
                 :class="c.is_used ? 'bg-[#F4F7F6] text-[#A0B0B0] border-[#E8EEEF]' : isExpired(c.expires_at) ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FCA5A5]' : 'bg-[#E3F2F2] text-[var(--color-accent)] border-[#BCDFDF]'"
-                style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                style="font-family:'DB Heavent', sans-serif;">
                 <span v-if="c.is_used" class="material-symbols-rounded text-[14px]">check_circle</span>
                 <span v-else-if="isExpired(c.expires_at)" class="material-symbols-rounded text-[14px]">error</span>
                 <span v-else class="material-symbols-rounded text-[14px]">verified</span>
@@ -210,7 +210,7 @@
             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">history</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ยังไม่มีประวัติแต้ม') }}</p>
+            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีประวัติแต้ม') }}</p>
           </div>
           <div v-else class="space-y-3">
             <div
@@ -223,8 +223,8 @@
                 <span class="material-symbols-rounded text-[24px]">{{ t.type === 'earn' ? 'add' : 'remove' }}</span>
               </div>
               <div class="flex-1 min-w-0 pr-4">
-                <p class="text-[14px] font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ t.description }}</p>
-                <p class="text-[12px] text-[#A0B0B0] mt-0.5 flex items-center gap-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <p class="text-[14px] font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">{{ t.description }}</p>
+                <p class="text-[12px] text-[#A0B0B0] mt-0.5 flex items-center gap-1" style="font-family:'DB Heavent', sans-serif;">
                   <span class="material-symbols-rounded text-[14px]">calendar_today</span>
                   {{ formatDate(t.created_at) }}
                 </p>
@@ -233,10 +233,10 @@
                 <p
                   class="font-bold text-lg"
                   :class="t.type === 'earn' ? 'text-[var(--color-accent)]' : 'text-[#D97706]'"
-                  style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                  style="font-family:'DB Heavent', sans-serif;">
                   {{ t.type === 'earn' ? '+' : '-' }}{{ Math.abs(t.points) }}
                 </p>
-                <p class="text-[12px] text-[#889696] font-medium mt-0.5" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('คงเหลือ {balance_after}', { balance_after: t.balance_after }) }}</p>
+                <p class="text-[12px] text-[#889696] font-medium mt-0.5" style="font-family:'DB Heavent', sans-serif;">{{ $t('คงเหลือ {balance_after}', { balance_after: t.balance_after }) }}</p>
               </div>
             </div>
           </div>
@@ -250,21 +250,21 @@
           <div class="w-20 h-20 bg-[#E3F2F2] rounded-full flex items-center justify-center mx-auto mb-5 border-4 border-white">
             <span class="material-symbols-rounded text-[40px] text-[var(--color-accent)]">check_circle</span>
           </div>
-          <h2 class="text-2xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('แลกรับสำเร็จ!') }}</h2>
-          <p class="text-[#505E5E] mb-5 text-[15px]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ redeemResult.reward?.name }}</p>
+          <h2 class="text-2xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('แลกรับสำเร็จ!') }}</h2>
+          <p class="text-[#505E5E] mb-5 text-[15px]" style="font-family:'DB Heavent', sans-serif;">{{ redeemResult.reward?.name }}</p>
           
           <div class="bg-[#F9FAFA] border border-[#E8EEEF] rounded-[16px] px-4 py-4 mb-5 relative overflow-hidden">
-             <p class="text-[12px] text-[#889696] font-bold uppercase tracking-wider mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('รหัสคูปองของคุณ') }}</p>
+             <p class="text-[12px] text-[#889696] font-bold uppercase tracking-wider mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('รหัสคูปองของคุณ') }}</p>
              <p class="text-3xl font-mono font-bold text-[var(--color-accent)] tracking-widest">
                {{ redeemResult.coupon_code }}
              </p>
           </div>
           
-          <p class="text-[14px] text-[#505E5E] mb-6 font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('แต้มคงเหลือ') }} <span class="font-bold text-[#1a1c1c]">{{ redeemResult.points_remaining?.toLocaleString() }}</span> {{ $t('แต้ม') }} </p>
+          <p class="text-[14px] text-[#505E5E] mb-6 font-medium" style="font-family:'DB Heavent', sans-serif;"> {{ $t('แต้มคงเหลือ') }} <span class="font-bold text-[#1a1c1c]">{{ redeemResult.points_remaining?.toLocaleString() }}</span> {{ $t('แต้ม') }} </p>
           <button
             @click="redeemResult = null"
             class="w-full bg-[var(--color-accent)] text-white py-3.5 rounded-[16px] font-bold hover:bg-[var(--color-accent-mid)] transition-all"
-            style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('ตกลง') }} </button>
+            style="font-family:'DB Heavent', sans-serif;"> {{ $t('ตกลง') }} </button>
         </div>
       </div>
 

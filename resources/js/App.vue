@@ -36,7 +36,7 @@
                   ? 'bg-amber-100 text-amber-700 border-amber-200' 
                   : 'bg-accent text-white border-accent'">
               <span class="material-symbols-rounded text-[14px] md:text-[16px]" :class="seatsStore.countdownSeconds <= 60 ? 'animate-spin-slow' : ''">hourglass_bottom</span>
-              <span class="font-anuphan tracking-tighter">{{ formattedGlobal }}</span>
+              <span class="font-heavent tracking-tighter">{{ formattedGlobal }}</span>
             </div>
 
             <!-- Action Buttons -->

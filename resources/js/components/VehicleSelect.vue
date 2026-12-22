@@ -181,7 +181,7 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocPointer));
   font-size: 14px;
   outline: none;
   transition: border-color 0.15s;
-  font-family: 'DB Heavent', 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
 }
 .vs-control input:focus {
   border-color: var(--color-accent);

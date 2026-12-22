@@ -80,6 +80,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import './admin-shared.css';
+import { whenVisible } from '../../lib/visibility';
 
 const toast = useToast();
 
@@ -131,7 +132,7 @@ async function load(silent = false) {
 onMounted(() => {
   load();
   // หน้านี้มักถูกเปิดค้างไว้เป็นแดชบอร์ดประจำวัน จึงรีเฟรชเงียบ ๆ ให้เอง
-  refreshTimer = setInterval(() => load(true), 60000);
+  refreshTimer = setInterval(whenVisible(() => load(true)), 60000);
 });
 
 onBeforeUnmount(() => {

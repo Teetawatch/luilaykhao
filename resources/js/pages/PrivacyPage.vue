@@ -1,5 +1,5 @@
 <template>
-  <div class="privacy-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div class="privacy-page font-heavent bg-[var(--color-sand)] min-h-screen">
     <PageHero
       image="/images/phusoidao.webp"
       :title="$t('นโยบายความเป็นส่วนตัว')"

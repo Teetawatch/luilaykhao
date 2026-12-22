@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] font-anuphan flex flex-col" style="height: 100dvh;">
+  <div class="min-h-screen bg-[#F4F7F6] font-heavent flex flex-col" style="height: 100dvh;">
 
     <!-- Header -->
     <div class="bg-white border-b border-[#E8EEEF] px-4 py-3 flex items-center gap-3 shrink-0">
@@ -7,15 +7,15 @@
         <span class="material-symbols-rounded text-[20px] text-[#505E5E]">arrow_back</span>
       </button>
       <div class="flex-1 min-w-0">
-        <h1 class="text-base font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+        <h1 class="text-base font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">
           {{ tripTitle || $t('แชทกลุ่มทริป') }}
         </h1>
-        <p v-if="departureDate" class="text-xs text-[#889696]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('เดินทาง {formatDate}', { formatDate: formatDate(departureDate) }) }}
+        <p v-if="departureDate" class="text-xs text-[#889696]" style="font-family:'DB Heavent', sans-serif;"> {{ $t('เดินทาง {formatDate}', { formatDate: formatDate(departureDate) }) }}
         </p>
       </div>
       <div class="flex items-center gap-1.5">
         <span class="w-2 h-2 rounded-full transition-colors" :class="wsConnected ? 'bg-green-500' : 'bg-gray-300'"></span>
-        <span class="text-[11px] font-medium" :class="wsConnected ? 'text-green-600' : 'text-gray-400'" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+        <span class="text-[11px] font-medium" :class="wsConnected ? 'text-green-600' : 'text-gray-400'" style="font-family:'DB Heavent', sans-serif;">
           {{ wsConnected ? $t('เรียลไทม์') : $t('ออฟไลน์') }}
         </span>
       </div>
@@ -26,15 +26,15 @@
       <div class="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
         <span class="material-symbols-rounded text-3xl text-red-400">lock</span>
       </div>
-      <p class="text-[#1a1c1c] font-bold mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ไม่สามารถเข้าถึงได้') }}</p>
-      <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ errorMsg }}</p>
-      <button @click="$router.push('/my-bookings')" class="mt-5 px-5 py-2.5 bg-[var(--color-accent)] text-white rounded-full text-sm font-bold" style="font-family:'DB Heavent', 'Anuphan',sans-serif;"> {{ $t('กลับหน้าการจอง') }} </button>
+      <p class="text-[#1a1c1c] font-bold mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('ไม่สามารถเข้าถึงได้') }}</p>
+      <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', sans-serif;">{{ errorMsg }}</p>
+      <button @click="$router.push('/my-bookings')" class="mt-5 px-5 py-2.5 bg-[var(--color-accent)] text-white rounded-full text-sm font-bold" style="font-family:'DB Heavent', sans-serif;"> {{ $t('กลับหน้าการจอง') }} </button>
     </div>
 
     <template v-else>
       <!-- Load older messages -->
       <div class="shrink-0 text-center py-2" v-if="hasMore">
-        <button @click="loadOlder" :disabled="loadingOlder" class="text-xs font-bold text-[var(--color-accent)] hover:underline disabled:opacity-50" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+        <button @click="loadOlder" :disabled="loadingOlder" class="text-xs font-bold text-[var(--color-accent)] hover:underline disabled:opacity-50" style="font-family:'DB Heavent', sans-serif;">
           {{ loadingOlder ? $t('กำลังโหลด...') : $t('โหลดข้อความก่อนหน้า') }}
         </button>
       </div>
@@ -50,20 +50,20 @@
             <div class="w-16 h-16 rounded-full bg-[#E8EEEF] flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-3xl text-[#A0B0B0]">chat_bubble</span>
             </div>
-            <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ยังไม่มีข้อความ เริ่มสนทนากับสตาฟได้เลย!') }}</p>
+            <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีข้อความ เริ่มสนทนากับสตาฟได้เลย!') }}</p>
           </div>
 
           <!-- ข้อความอัตโนมัติจากระบบ (ไทม์ไลน์ทริป) — การ์ดเต็มความกว้าง อ่านเป็นย่อหน้า -->
           <template v-for="m in messages" :key="m.id">
           <div v-if="m.sender_role === 'system'" class="rounded-2xl border border-[var(--color-accent)]/20 bg-[var(--color-accent)]/[0.06] px-4 py-3">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-black tracking-wide text-[var(--color-accent)]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ข้อความจากทีมงาน') }}</span>
+              <span class="text-[10px] font-black tracking-wide text-[var(--color-accent)]" style="font-family:'DB Heavent', sans-serif;">{{ $t('ข้อความจากทีมงาน') }}</span>
               <span class="text-[10px] text-[#A0B0B0]">{{ formatTime(m.created_at) }}</span>
             </div>
             <!-- v-html ปลอดภัย: escape ทั้งก้อนก่อน แล้วค่อยแปลงเฉพาะเบอร์โทรเป็นลิงก์ tel: -->
             <!-- กำหนดการที่มีรูปของจุดแวะ: ตัดเป็นท่อนตาม body_photos แล้วแทรกรูปเล็กใต้เวลานั้น -->
             <template v-for="(chunk, ci) in systemChunks(m)" :key="ci">
-              <p v-if="chunk.text" class="text-sm text-[#1a1c1c] leading-relaxed whitespace-pre-line" style="font-family:'DB Heavent', 'Anuphan',sans-serif;" v-html="systemBodyHtml(chunk.text)"></p>
+              <p v-if="chunk.text" class="text-sm text-[#1a1c1c] leading-relaxed whitespace-pre-line" style="font-family:'DB Heavent', sans-serif;" v-html="systemBodyHtml(chunk.text)"></p>
               <div v-if="chunk.photo" class="sys-photo-strip">
                 <button
                   v-for="(url, ii) in chunk.photo.images"
@@ -78,7 +78,7 @@
               </div>
             </template>
             <!-- "รับทราบ" ใต้ประกาศของทีมงาน — แทนการพิมพ์ "รับทราบครับ" ตามกันทั้งห้อง -->
-            <div v-if="m.ack" class="mt-2 flex items-center gap-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <div v-if="m.ack" class="mt-2 flex items-center gap-2" style="font-family:'DB Heavent', sans-serif;">
               <button v-if="m.ack.acked_by_me === false" @click="ackMessage(m)" :disabled="ackingId === m.id"
                 class="flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-accent)] text-white text-[12.5px] font-bold disabled:opacity-60">
                 <span class="material-symbols-rounded ack-icon">thumb_up</span> {{ $t('รับทราบ') }} </button>
@@ -105,18 +105,18 @@
             <div class="flex flex-col gap-0.5" :class="m.is_mine ? 'items-end' : 'items-start'" style="max-width: 72%;">
               <!-- Name + role -->
               <div v-if="!m.is_mine" class="flex items-center gap-1.5 px-1">
-                <span class="text-[11px] font-bold text-[#374151]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <span class="text-[11px] font-bold text-[#374151]" style="font-family:'DB Heavent', sans-serif;">
                   {{ m.user?.nickname || m.user?.name || $t('ผู้ใช้') }}
                 </span>
                 <TierBadge :tier="m.user?.tier" :label="m.user?.tier_label" size="sm" />
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full" :class="roleTagClass(m.sender_role)" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full" :class="roleTagClass(m.sender_role)" style="font-family:'DB Heavent', sans-serif;">
                   {{ roleLabel(m.sender_role) }}
                 </span>
               </div>
 
               <!-- โพล — การ์ดโหวตแทนบับเบิลข้อความ -->
               <div v-if="m.poll" class="w-full bg-white border border-[#E8EEEF] rounded-2xl px-3.5 py-3"
-                style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+                style="font-family:'DB Heavent', sans-serif;">
                 <div class="flex items-start gap-1.5 mb-1">
                   <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)] shrink-0">bar_chart</span>
                   <p class="text-sm font-bold text-[#1a1c1c] leading-snug">{{ m.poll.question }}</p>
@@ -156,7 +156,7 @@
                 :class="m.is_mine
                   ? 'bg-[var(--color-accent)] text-white rounded-tr-sm'
                   : 'bg-white text-[#1a1c1c] border border-[#E8EEEF] rounded-tl-sm'"
-                style="font-family:'DB Heavent', 'Anuphan',sans-serif; word-break: break-word;">
+                style="font-family:'DB Heavent', sans-serif; word-break: break-word;">
                 <!-- Image -->
                 <img v-if="m.image_url" :src="m.image_url" :alt="$t('รูปภาพ')"
                   class="max-w-[220px] rounded-xl mb-1 cursor-pointer"
@@ -169,7 +169,7 @@
 
               <div v-if="m.ack" class="px-1">
             <!-- "รับทราบ" ใต้ประกาศของทีมงาน — แทนการพิมพ์ "รับทราบครับ" ตามกันทั้งห้อง -->
-            <div v-if="m.ack" class="flex items-center gap-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <div v-if="m.ack" class="flex items-center gap-2" style="font-family:'DB Heavent', sans-serif;">
               <button v-if="m.ack.acked_by_me === false" @click="ackMessage(m)" :disabled="ackingId === m.id"
                 class="flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-accent)] text-white text-[12.5px] font-bold disabled:opacity-60">
                 <span class="material-symbols-rounded ack-icon">thumb_up</span> {{ $t('รับทราบ') }} </button>
@@ -180,7 +180,7 @@
               </div>
 
               <!-- Time -->
-              <span class="text-[10px] text-[#A0B0B0] px-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ formatTime(m.created_at) }}</span>
+              <span class="text-[10px] text-[#A0B0B0] px-1" style="font-family:'DB Heavent', sans-serif;">{{ formatTime(m.created_at) }}</span>
             </div>
           </div>
           </template>
@@ -194,7 +194,7 @@
           :key="s.key"
           @click="openInfo(s.key)"
           class="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border border-[#E8EEEF] text-[12.5px] font-bold text-[#505E5E] hover:border-[var(--color-accent)]/40 hover:text-[var(--color-accent)] transition-all"
-          style="font-family:'DB Heavent', 'Anuphan',sans-serif;"
+          style="font-family:'DB Heavent', sans-serif;"
         >
           <span class="material-symbols-rounded info-chip-icon">{{ s.icon }}</span>
           {{ s.label }}
@@ -207,8 +207,8 @@
         <div v-if="imagePreview" class="absolute bottom-20 left-4 right-4 bg-white border border-[#E8EEEF] rounded-2xl p-3 flex items-center gap-3">
           <img :src="imagePreview" class="w-16 h-16 rounded-xl object-cover" />
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ imageFile?.name }}</p>
-            <p class="text-xs text-[#889696]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('แนบรูปภาพ') }}</p>
+            <p class="text-sm font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">{{ imageFile?.name }}</p>
+            <p class="text-xs text-[#889696]" style="font-family:'DB Heavent', sans-serif;">{{ $t('แนบรูปภาพ') }}</p>
           </div>
           <button @click="clearImage" class="w-7 h-7 rounded-full bg-[#F4F7F6] flex items-center justify-center">
             <span class="material-symbols-rounded text-[16px] text-[#505E5E]">close</span>
@@ -231,7 +231,7 @@
             @input="autoResize"
             ref="textareaEl"
             class="flex-1 bg-transparent text-sm text-[#1a1c1c] resize-none outline-none placeholder-[#A0B0B0] max-h-28 leading-relaxed"
-            style="font-family:'DB Heavent', 'Anuphan',sans-serif;"
+            style="font-family:'DB Heavent', sans-serif;"
           ></textarea>
         </div>
 
@@ -254,7 +254,7 @@
     <!-- Lightbox -->
     <div v-if="lightboxUrl" v-dialog="() => (lightboxUrl = null)" class="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center gap-3 p-4" @click="lightboxUrl = null">
       <img :src="lightboxUrl" class="max-w-full min-h-0 flex-1 rounded-xl object-contain" />
-      <p v-if="lightboxCaption" class="shrink-0 text-white text-[15px] font-bold text-center" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ lightboxCaption }}</p>
+      <p v-if="lightboxCaption" class="shrink-0 text-white text-[15px] font-bold text-center" style="font-family:'DB Heavent', sans-serif;">{{ lightboxCaption }}</p>
     </div>
   </div>
 </template>
@@ -271,6 +271,7 @@ import { useAuthStore } from '../stores/auth';
 import { useEchoReady } from '../lib/echo';
 import { apiErrorMessage } from '../lib/apiError';
 import { thaiLong as formatDate } from '../lib/thaiDate';
+import { pageHidden } from '../lib/visibility';
 
 const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 let echoChecked = false;
@@ -495,6 +496,7 @@ function subscribe() {
 function startPolling() {
   if (pollTimer) return;
   pollTimer = setInterval(async () => {
+    if (pageHidden()) return; // แท็บถูกซ่อน — กลับมาแล้วรอบถัดไปดึงต่อจาก id ล่าสุดเอง
     const lastId = messages.value.at(-1)?.id ?? 0;
     try {
       const res = await api.get(`/schedules/${scheduleId}/chat/messages`, {

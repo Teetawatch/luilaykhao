@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sdp {
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
 }
 
 .sdp-section + .sdp-section {

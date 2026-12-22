@@ -1,5 +1,5 @@
 <template>
-  <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
+  <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-heavent selection:bg-[var(--color-accent)] selection:text-white">
     <!-- หัวหน้า: ชื่อ/คำอธิบายเปลี่ยนตามตัวกรอง ช่องค้นหาอยู่ฝั่งขวา
          แท็บในประเทศ/ต่างประเทศวางเส้นใต้ทับขอบล่างของหัว (flush + -mb-px) -->
     <PageHeader

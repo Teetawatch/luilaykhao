@@ -1,5 +1,5 @@
 <template>
-  <div class="stay-page font-anuphan min-h-screen bg-[var(--color-sand)] pb-28 lg:pb-24">
+  <div class="stay-page font-heavent min-h-screen bg-[var(--color-sand)] pb-28 lg:pb-24">
     <div v-if="loading" aria-hidden="true" class="mx-auto max-w-6xl px-4 pt-6 sm:px-6 md:px-8">
       <div class="h-4 w-40 rounded shimmer"></div>
       <div class="mt-4 h-10 w-2/3 rounded-lg shimmer"></div>

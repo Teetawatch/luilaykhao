@@ -3,15 +3,15 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <section class="mb-6 sm:mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ตารางงานสตาฟของฉัน</h1>
-          <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
+          <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">ตารางงานสตาฟของฉัน</h1>
+          <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <router-link v-if="isStaff" to="/my-staff-earnings" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-accent)] text-white font-semibold text-sm hover:opacity-90" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+          <router-link v-if="isStaff" to="/my-staff-earnings" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-accent)] text-white font-semibold text-sm hover:opacity-90" style="font-family:'DB Heavent', sans-serif;">
             <span class="material-symbols-rounded text-[18px]">payments</span>
             รายได้ของฉัน
           </router-link>
-          <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#D7E0E1] text-[var(--color-accent)] font-semibold text-sm hover:bg-[#F7FBFB]" @click="refresh" :disabled="loading" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+          <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#D7E0E1] text-[var(--color-accent)] font-semibold text-sm hover:bg-[#F7FBFB]" @click="refresh" :disabled="loading" style="font-family:'DB Heavent', sans-serif;">
             <span class="material-symbols-rounded text-[18px]">refresh</span>
             รีเฟรช
           </button>
@@ -20,25 +20,25 @@
 
       <div class="grid sm:grid-cols-2 gap-4 mb-6">
         <div class="bg-white border border-[#E8EEEF] rounded-2xl p-4">
-          <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">คะแนนเฉลี่ยความพึงพอใจ</div>
+          <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', sans-serif;">คะแนนเฉลี่ยความพึงพอใจ</div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-rounded text-[#F59E0B]">star</span>
-            <span class="text-2xl font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ summary.avg_rating ?? '-' }}</span>
+            <span class="text-2xl font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', sans-serif;">{{ summary.avg_rating ?? '-' }}</span>
           </div>
         </div>
 
         <div class="bg-white border border-[#E8EEEF] rounded-2xl p-4">
-          <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">จำนวนรีวิวที่ได้รับ</div>
+          <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', sans-serif;">จำนวนรีวิวที่ได้รับ</div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-rounded text-[var(--color-accent)]">reviews</span>
-            <span class="text-2xl font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ summary.total_reviews || 0 }}</span>
+            <span class="text-2xl font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', sans-serif;">{{ summary.total_reviews || 0 }}</span>
           </div>
         </div>
       </div>
 
       <StaffJobBoard v-if="isStaff" ref="jobBoard" :cutoff-days="schedules[0]?.drop?.cutoff_days ?? 7" @claimed="loadData" />
 
-      <h2 v-if="isStaff" class="text-xl font-bold text-[#1a1c1c] mb-3" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">งานที่ได้รับแล้ว</h2>
+      <h2 v-if="isStaff" class="text-xl font-bold text-[#1a1c1c] mb-3" style="font-family:'DB Heavent', sans-serif;">งานที่ได้รับแล้ว</h2>
 
       <div v-if="loading" class="flex justify-center py-12 sm:py-20">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
@@ -46,27 +46,27 @@
 
       <div v-else-if="!isStaff" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">lock</span>
-        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">หน้านี้สำหรับผู้ใช้ที่มีสิทธิ์สตาฟเท่านั้น</p>
+        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', sans-serif;">หน้านี้สำหรับผู้ใช้ที่มีสิทธิ์สตาฟเท่านั้น</p>
       </div>
 
       <div v-else-if="!schedules.length" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">event_busy</span>
-        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">ยังไม่มีงานที่ได้รับมอบหมายในตอนนี้</p>
+        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', sans-serif;">ยังไม่มีงานที่ได้รับมอบหมายในตอนนี้</p>
       </div>
 
       <div v-else class="space-y-4">
         <article v-for="sch in schedules" :key="sch.id" class="bg-white border border-[#E8EEEF] rounded-2xl p-4 sm:p-5">
           <div class="flex flex-wrap justify-between gap-3 mb-3">
             <div>
-              <h2 class="text-lg font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ sch.trip?.title || 'ไม่ระบุทริป' }}</h2>
-              <p class="text-sm text-[#6b7280]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ sch.trip?.location || '-' }}</p>
+              <h2 class="text-lg font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', sans-serif;">{{ sch.trip?.title || 'ไม่ระบุทริป' }}</h2>
+              <p class="text-sm text-[#6b7280]" style="font-family:'DB Heavent', sans-serif;">{{ sch.trip?.location || '-' }}</p>
             </div>
-            <span class="inline-flex items-center h-fit px-3 py-1 rounded-full text-xs font-bold" :class="statusClass(sch.status)" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <span class="inline-flex items-center h-fit px-3 py-1 rounded-full text-xs font-bold" :class="statusClass(sch.status)" style="font-family:'DB Heavent', sans-serif;">
               {{ statusLabel(sch.status) }}
             </span>
           </div>
 
-          <div class="grid sm:grid-cols-3 gap-3 text-sm text-[#334155]" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+          <div class="grid sm:grid-cols-3 gap-3 text-sm text-[#334155]" style="font-family:'DB Heavent', sans-serif;">
             <div class="info-box">
               <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">event</span>
               <div>
@@ -91,7 +91,7 @@
           </div>
 
           <!-- ถอนตัว: ก่อนเส้นตายถอนเองได้ หลังเส้นตายแจ้งทีมงาน -->
-          <div v-if="sch.drop && (sch.drop.can_drop_self || sch.drop.can_request)" class="mt-3 pt-3 border-t border-[#F0F3F3] flex flex-wrap items-center justify-between gap-2 text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+          <div v-if="sch.drop && (sch.drop.can_drop_self || sch.drop.can_request)" class="mt-3 pt-3 border-t border-[#F0F3F3] flex flex-wrap items-center justify-between gap-2 text-sm" style="font-family:'DB Heavent', sans-serif;">
             <template v-if="sch.drop.requested_at">
               <span class="font-semibold text-[#9A3412]">แจ้งทีมงานว่าไปไม่ได้แล้ว รอทีมงานติดต่อกลับ</span>
               <button class="font-semibold text-[var(--color-accent)]" :disabled="busyId === sch.id" @click="cancelDrop(sch)">ไปได้แล้ว — ยกเลิกคำขอ</button>

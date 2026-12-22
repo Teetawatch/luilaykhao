@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-anuphan">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-16 sm:pb-32 font-heavent">
     <PageHeader
       :title="$t('ชวนเพื่อน รับแต้ม')"
       :subtitle="$t('แชร์โค้ดให้เพื่อน เมื่อเพื่อนจองทริปแรกสำเร็จ รับแต้มทั้งคู่')"

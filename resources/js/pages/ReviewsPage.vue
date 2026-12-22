@@ -1,5 +1,5 @@
 <template>
-  <div class="reviews-page font-anuphan bg-[var(--color-sand)] min-h-screen pb-12 sm:pb-20">
+  <div class="reviews-page font-heavent bg-[var(--color-sand)] min-h-screen pb-12 sm:pb-20">
 
     <!-- ══════════════════════════════════════════
          HEADER

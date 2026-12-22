@@ -10,8 +10,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0f3d3e">
     <title>{{ $b ? __('ใบเดินทาง ').$b['trip']['title'].__(' | ลุยเลเขา') : __('ไม่พบใบเดินทาง | ลุยเลเขา') }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('fonts/db-heavent/db-heavent.css') }}?v={{ filemtime(public_path('fonts/db-heavent/db-heavent.css')) }}">
     <style>
         :root {
             --brand:#006565; --brand-dark:#0f3d3e; --ink:#16302f; --muted:#66756f;
@@ -19,7 +18,7 @@
         }
         * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
         body {
-            font-family:'Anuphan',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+            font-family:'DB Heavent',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
             background:var(--bg); color:var(--ink); line-height:1.55;
             padding:20px 16px 40px;
         }

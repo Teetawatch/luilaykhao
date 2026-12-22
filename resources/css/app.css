@@ -8,10 +8,9 @@
 @source '../**/*.vue';
 
 @theme {
-    /* DB Heavent is the primary site font; Anuphan stays as a glyph fallback.
+    /* DB Heavent is the only site font (Anuphan was dropped 2026-12-22).
        Faces are declared in /public/fonts/db-heavent/db-heavent.css. */
-    --font-heavent:  'DB Heavent', 'Anuphan', sans-serif;
-    --font-anuphan:  'DB Heavent', 'Anuphan', sans-serif;
+    --font-heavent:  'DB Heavent', sans-serif;
     --font-playfair: 'Playfair Display', serif;
 
     /* ── Forest: dark brand surfaces only ──────────────────── */
@@ -88,19 +87,15 @@
 }
 
 body {
-    font-family: var(--font-anuphan);
+    font-family: var(--font-heavent);
     font-weight: 400;
     background-color: var(--color-sand);
     color: var(--color-text-mid);
 }
 
 /* ── Font Utility Classes ─────────────────────────────── */
-.font-anuphan {
-    font-family: 'DB Heavent', 'Anuphan', sans-serif;
-}
-
 .font-heavent {
-    font-family: 'DB Heavent', 'Anuphan', sans-serif;
+    font-family: 'DB Heavent', sans-serif;
 }
 
 .font-playfair {
@@ -111,7 +106,7 @@ body {
 .swal-popup {
     border-radius: 1.25rem !important;
     padding: 2rem !important;
-    font-family: var(--font-anuphan), sans-serif !important;
+    font-family: var(--font-heavent), sans-serif !important;
     box-shadow: 0 25px 60px rgba(0, 101, 101, 0.15) !important;
 }
 .swal-title {

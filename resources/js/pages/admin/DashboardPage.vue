@@ -374,7 +374,7 @@ onMounted(() => {
 }
 
 .page-title {
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
   font-size: 26px;
   font-weight: 700;
   color: var(--color-text-dark);
@@ -432,7 +432,7 @@ onMounted(() => {
 }
 
 .qa-label {
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
   font-size: 15px;
   font-weight: 700;
   color: var(--color-text-dark);
@@ -543,7 +543,7 @@ onMounted(() => {
   font-size: 28px;
   font-weight: 700;
   color: var(--color-text-dark);
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
   line-height: 1.2;
 }
 
@@ -869,7 +869,7 @@ onMounted(() => {
 }
 
 .booking-ref {
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
   font-size: 14px;
   color: var(--color-accent);
   font-weight: 700;

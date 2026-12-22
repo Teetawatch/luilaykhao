@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24 print:bg-white print:pb-0">
+  <div class="font-heavent bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24 print:bg-white print:pb-0">
     <PageHero
       class="print:hidden"
       image="/images/hiking.webp"

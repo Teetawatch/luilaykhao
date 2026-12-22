@@ -3,12 +3,12 @@
     <div class="w-12 h-12 rounded-full border-4 border-emerald-200 border-t-emerald-600 animate-spin"></div>
   </div>
 
-  <div v-else-if="loadError" class="flex flex-col items-center justify-center min-h-[60vh] text-gray-500 font-anuphan px-4 text-center">
+  <div v-else-if="loadError" class="flex flex-col items-center justify-center min-h-[60vh] text-gray-500 font-heavent px-4 text-center">
     <span class="material-symbols-rounded text-6xl mb-4 text-gray-300">sentiment_dissatisfied</span>
     <p class="text-lg">{{ loadError }}</p>
   </div>
 
-  <div v-else class="font-anuphan bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
+  <div v-else class="font-heavent bg-[#f9f9f9] min-h-screen pt-6 sm:pt-8 pb-14 sm:pb-24 px-4 md:px-8 lg:px-12">
     <div class="max-w-2xl mx-auto mb-6">
       <router-link :to="`/confirmation/${ref_}`" class="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-emerald-700 transition-colors">
         <span class="material-symbols-rounded text-[18px]">arrow_back</span> {{ $t('กลับไปหน้าการจอง') }}

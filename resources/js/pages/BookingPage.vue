@@ -34,7 +34,7 @@
           :src="schedule.trip.thumbnail_image || schedule.trip.cover_image" :alt="schedule.trip.title"
           class="w-16 h-16 md:w-20 md:h-20 rounded-2xl object-cover shrink-0" />
         <div class="min-w-0 flex-1">
-          <h1 class="font-anuphan text-lg md:text-2xl font-extrabold text-gray-900 leading-tight">
+          <h1 class="font-heavent text-lg md:text-2xl font-extrabold text-gray-900 leading-tight">
             {{ schedule.trip?.title }}
           </h1>
           <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 font-medium">
@@ -329,7 +329,7 @@
                 <div class="flex justify-between items-end">
                   <span class="text-sm font-bold text-gray-500 mb-1">{{ $t('ราคาต่อคน') }}</span>
                   <div class="text-right">
-                    <span class="text-3xl font-extrabold text-accent font-anuphan tracking-tight">
+                    <span class="text-3xl font-extrabold text-accent font-heavent tracking-tight">
                       <span class="text-lg text-accent mr-0.5">{{ $t('฿') }}</span>{{ Number(effectivePrice).toLocaleString() }}
                     </span>
                   </div>
@@ -1485,7 +1485,7 @@
                   <p class="text-sm font-bold text-gray-500 mb-1">{{ $t('ยอดรวมสุทธิ') }}</p>
                   <div class="flex items-baseline gap-1 text-accent">
                     <span class="text-lg font-bold">{{ $t('฿') }}</span>
-                    <span class="text-3xl font-extrabold font-anuphan tracking-tight">{{ totalAmount.toLocaleString() }}</span>
+                    <span class="text-3xl font-extrabold font-heavent tracking-tight">{{ totalAmount.toLocaleString() }}</span>
                   </div>
                   <p class="mt-2 text-[11px] text-gray-500 font-medium">{{ $t('รวมประกันอุบัติเหตุระหว่างเดินทางแล้ว') }}</p>
                 </div>
@@ -1701,7 +1701,7 @@
                 <div class="flex justify-between items-end mb-1">
                   <span class="text-sm font-bold text-gray-500 mb-1">{{ $t('ยอดรวมสุทธิ') }}</span>
                   <div class="text-right">
-                    <span class="text-3xl font-extrabold text-accent font-anuphan tracking-tighter">
+                    <span class="text-3xl font-extrabold text-accent font-heavent tracking-tighter">
                       <span class="text-xl text-accent mr-0.5">{{ $t('฿') }}</span>{{ totalAmount.toLocaleString() }}
                     </span>
                   </div>
@@ -1963,7 +1963,7 @@
         <!-- `window` ใช้ใน template ไม่ได้ (Vue ไม่เปิดให้) — เดิมกดตรงนี้แล้ว error -->
         <div v-else @click="scrollToTop" class="shrink-0 cursor-pointer">
           <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{ $t('ยอดรวมสุทธิ') }}</p>
-          <p class="text-xl font-extrabold text-accent font-anuphan tracking-tight">
+          <p class="text-xl font-extrabold text-accent font-heavent tracking-tight">
             <span class="text-sm mr-0.5">{{ $t('฿') }}</span>{{ totalAmount.toLocaleString() }}
           </p>
         </div>

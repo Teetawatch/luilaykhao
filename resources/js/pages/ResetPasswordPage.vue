@@ -7,7 +7,7 @@
           <div class="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mx-auto mb-5">
             <i class="fa-solid fa-lock-open text-accent text-2xl"></i>
           </div>
-          <h1 class="font-anuphan text-3xl font-bold text-text-dark mb-2">{{ $t('ตั้งรหัสผ่านใหม่') }}</h1>
+          <h1 class="font-heavent text-3xl font-bold text-text-dark mb-2">{{ $t('ตั้งรหัสผ่านใหม่') }}</h1>
           <p v-if="email" class="text-text-muted text-sm">{{ $t('สำหรับบัญชี {email}', { email }) }}</p>
         </div>
 

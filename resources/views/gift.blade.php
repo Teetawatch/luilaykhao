@@ -8,8 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>{{ $gift ? 'เปิดของขวัญ 🎁 | ลุยเลเขา' : 'ไม่พบของขวัญ | ลุยเลเขา' }}</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('fonts/db-heavent/db-heavent.css') }}?v={{ filemtime(public_path('fonts/db-heavent/db-heavent.css')) }}">
 
     <style>
         :root {
@@ -27,7 +26,7 @@
 
         html, body {
             min-height: 100%;
-            font-family: 'Anuphan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'DB Heavent', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             color: var(--ink);
             background:
                 radial-gradient(1200px 600px at 50% -10%, rgba(217,164,65,0.20), transparent 60%),

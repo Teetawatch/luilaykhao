@@ -1,5 +1,5 @@
 <template>
-  <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-anuphan min-h-screen">
+  <div class="pb-14 sm:pb-24 bg-[var(--color-sand)] font-heavent min-h-screen">
     <!-- หัวหน้าแบบเดียวกับหน้าทริป แล้วตามด้วยหมวดบริการ + การ์ดแพ็กเกจเรียงเป็นตาราง
          กดการ์ดเข้าหน้ารายละเอียด (/van-hire/:id) ที่มีฟอร์มขอเหมา -->
     <PageHeader

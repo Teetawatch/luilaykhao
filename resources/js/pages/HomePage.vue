@@ -1,5 +1,5 @@
 <template>
-  <div class="homepage bg-[var(--color-sand)] font-anuphan selection:bg-[var(--color-accent)] selection:text-white">
+  <div class="homepage bg-[var(--color-sand)] font-heavent selection:bg-[var(--color-accent)] selection:text-white">
 
     <!-- ══════════════════════════════════════════
          HERO — สไลด์เต็มความกว้าง หัวข้อชิดซ้าย ปุ่มเดียว ลูกศรซ้าย/ขวา จุดบอกหน้าใต้ภาพ
@@ -490,6 +490,7 @@
 </template>
 
 <script setup>
+import { useCategoriesStore } from '../stores/categories';
 import { $t } from '@/i18n';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
@@ -1057,12 +1058,12 @@ onMounted(async () => {
       api.get('/reviews', { params: { per_page: 30 } }),
       api.get('/stats'),
       api.get('/trips', { params: { per_page: 100 } }),
-      api.get('/categories'),
+      useCategoriesStore().fetchCategories(),
     ]);
     // ชุดเดียว 100 ทริป (เรียงตามความนิยม) ป้อนทุก section: ตารางรอบ แท็บแพ็กเกจ ปลายทาง และช่องค้นหา
     allTrips.value = allTripsRes.data.data || [];
     reviews.value = (reviewsRes.data.data || []).map((r) => ({ ...r, media: reviewMedia(r) }));
-    tripCategories.value = categoriesRes.data.data || [];
+    tripCategories.value = categoriesRes || [];
     
     // Update stats — ใช้สถิติจริงของชุมชน (ระยะทาง/ความสูงสะสม) แทนตัวเลขโฆษณา
     if (statsRes.data?.data) {

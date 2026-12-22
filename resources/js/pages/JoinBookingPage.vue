@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-anuphan">
+  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <!-- Loading -->
@@ -22,7 +22,7 @@
       <template v-else-if="preview">
         <section class="mb-6">
           <p class="text-xs font-bold text-[var(--color-accent)] tracking-wider mb-1">{{ $t('คำเชิญร่วมทริป') }}</p>
-          <h1 class="text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent','Anuphan',sans-serif;">
+          <h1 class="text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent',sans-serif;">
             {{ preview.invited_by ? $t('{invited_by} ชวนคุณไปทริปนี้', { invited_by: preview.invited_by }) : $t('มีคนชวนคุณไปทริปนี้') }}
           </h1>
         </section>

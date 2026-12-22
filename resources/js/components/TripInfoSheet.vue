@@ -20,7 +20,7 @@
             @click="active = t.key"
             class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-1.5 py-2 rounded-[12px] text-[13px] font-bold whitespace-nowrap transition-all"
             :class="active === t.key ? 'bg-[var(--color-accent)] text-white' : 'bg-[#F4F7F6] text-[#505E5E] hover:bg-[#E8EEEF]'"
-            style="font-family:'DB Heavent', 'Anuphan',sans-serif;"
+            style="font-family:'DB Heavent', sans-serif;"
           >
             <span class="material-symbols-rounded ti-icon ti-icon-tab">{{ t.icon }}</span>
             {{ t.label }}
@@ -35,7 +35,7 @@
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-4 py-4" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+      <div class="flex-1 overflow-y-auto px-4 py-4" style="font-family:'DB Heavent', sans-serif;">
         <div v-if="loading" class="flex justify-center py-7 sm:py-10">
           <div class="w-7 h-7 border-[3px] border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         </div>

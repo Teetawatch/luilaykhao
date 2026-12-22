@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[var(--color-sand)] pb-14 sm:pb-24 font-anuphan">
+  <div class="min-h-screen bg-[var(--color-sand)] pb-14 sm:pb-24 font-heavent">
 
     <!-- ══════════════════════════════════════════
          PROFILE HEADER

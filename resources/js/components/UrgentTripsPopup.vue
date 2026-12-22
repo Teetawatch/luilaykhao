@@ -44,7 +44,7 @@
                       {{ $t('ลด {discount_percent}%', { discount_percent: item.flash.discount_percent }) }}
                     </span>
                     <span v-if="countdowns[item.trip.id]"
-                      class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[10px] font-black font-anuphan tabular-nums">
+                      class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[10px] font-black font-heavent tabular-nums">
                       <span class="material-symbols-rounded text-[12px]">timer</span>
                       {{ countdowns[item.trip.id] }}
                     </span>

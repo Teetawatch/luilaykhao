@@ -90,7 +90,7 @@ const points = (xy) => {
 .medal-art__custom { width: 100%; height: 100%; object-fit: contain; }
 .medal-art__ring,
 .medal-art__banner {
-  font-family: 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
   font-weight: 800;
   letter-spacing: .6px;
 }
@@ -107,7 +107,7 @@ const points = (xy) => {
   justify-content: center;
   text-align: center;
   color: #fff;
-  font-family: 'Anuphan', sans-serif;
+  font-family: 'DB Heavent', sans-serif;
   font-size: 5.6px;
   font-weight: 800;
   line-height: 1.2;

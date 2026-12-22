@@ -1,5 +1,5 @@
 <template>
-  <div class="contact-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div class="contact-page font-heavent bg-[var(--color-sand)] min-h-screen">
     
     <PageHero
       :title="$t('ติดต่อเรา')"

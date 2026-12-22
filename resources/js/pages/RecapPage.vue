@@ -204,7 +204,7 @@ async function renderCard() {
   canvas.height = H;
 
   const ctx = canvas.getContext('2d');
-  const font = "'Anuphan', 'Noto Sans Thai', sans-serif";
+  const font = "'DB Heavent', 'Noto Sans Thai', sans-serif";
 
   ctx.fillStyle = '#0F3D3E';
   ctx.fillRect(0, 0, W, H);

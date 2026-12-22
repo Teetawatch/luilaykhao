@@ -1774,6 +1774,7 @@ import api from '../../lib/axios';
 import SeatMap from '../../components/SeatMap.vue';
 import { escapeHtml } from '../../lib/html';
 import { apiErrorMessage } from '../../lib/apiError';
+import { openPendingTab } from '../../lib/openTab';
 
 const admin = useAdminStore();
 
@@ -2748,19 +2749,18 @@ function exportInsurancePdf(scheduleItems, { title, note, cols, includeStaff, sh
     : '';
 
   // ฟอนต์เดียวกับเว็บ — DB Heavent โฮสต์เองบนโดเมนนี้ (ต้องเป็น URL เต็ม เพราะหน้าต่างพิมพ์
-  // เป็น about:blank) และ Anuphan เป็นตัวสำรองเหมือน app.css
+  // เป็น about:blank)
   const origin = window.location.origin;
   const html = `<!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8">
         <title>${escapeHtml(title)}</title>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;700;800&display=swap">
         <link rel="stylesheet" href="${origin}/fonts/db-heavent/db-heavent.css">
         <style>
           @page { size: A4 landscape; margin: 10mm; }
           * { box-sizing: border-box; }
-          body { font-family: 'DB Heavent', 'Anuphan', sans-serif; color: #111827; margin: 0; }
+          body { font-family: 'DB Heavent', sans-serif; color: #111827; margin: 0; }
           h1 { color: #166534; font-size: 22px; margin: 0 0 6px; }
           h2 { color: #111827; font-size: 15px; margin: 0 0 4px; }
           p { margin: 0; }
@@ -2798,7 +2798,7 @@ function exportInsurancePdf(scheduleItems, { title, note, cols, includeStaff, sh
       </body>
     </html>`;
 
-  const printWindow = window.open('', '_blank');
+  const printWindow = openPendingTab();
   if (!printWindow) return;
   printWindow.document.write(html);
   printWindow.document.close();

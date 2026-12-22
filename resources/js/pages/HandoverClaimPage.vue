@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-anuphan">
+  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <div v-if="loading" class="flex justify-center py-14 sm:py-24">
@@ -19,7 +19,7 @@
       <template v-else-if="preview">
         <section class="mb-6">
           <p class="text-xs font-bold text-[var(--color-accent)] tracking-wider mb-1">{{ $t('ส่งต่อที่นั่ง') }}</p>
-          <h1 class="text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent','Anuphan',sans-serif;">
+          <h1 class="text-3xl font-bold text-[#1a1c1c] tracking-tight" style="font-family:'DB Heavent',sans-serif;">
             {{ $t('{from_name} ส่งที่นั่งให้คุณ', { from_name: preview.from_name }) }} </h1>
         </section>
 

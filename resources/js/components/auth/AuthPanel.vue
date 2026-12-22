@@ -25,7 +25,7 @@
           class="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text-dark">
           <i class="fa-solid fa-arrow-left text-xs"></i>{{ $t('ย้อนกลับ') }}
         </button>
-        <h2 class="font-anuphan text-2xl font-bold text-text-dark mb-1" :class="{ 'sm:text-3xl': !showQr }">{{ heading }}</h2>
+        <h2 class="font-heavent text-2xl font-bold text-text-dark mb-1" :class="{ 'sm:text-3xl': !showQr }">{{ heading }}</h2>
         <p class="text-sm text-text-muted">{{ subheading }}</p>
       </div>
 

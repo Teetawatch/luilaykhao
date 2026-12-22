@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pt-6 sm:pt-8 pb-10 px-4">
+  <div class="font-heavent bg-[var(--color-sand)] min-h-screen pt-6 sm:pt-8 pb-10 px-4">
     <div class="max-w-2xl mx-auto">
       <router-link :to="backLink" class="inline-flex items-center gap-1 text-sm font-bold text-[var(--color-text-muted)] hover:text-[var(--color-accent)]">
         <span class="material-symbols-rounded icon-18">arrow_back</span> {{ bookingRef ? $t('กลับไปใบจอง') : $t('กลับไปหน้าที่พัก') }}

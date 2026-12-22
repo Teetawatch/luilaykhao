@@ -876,6 +876,8 @@ import { addSearchHistory } from '../lib/searchHistory';
 import SearchDiscoverPanel from './search/SearchDiscoverPanel.vue';
 import { SOCIAL_LINKS, supportHours, supportPhone, supportPhoneHref, supportLineUrl } from '../lib/contact';
 import { tripOnlyCategories } from '../lib/serviceCategory';
+import { whenVisible } from '../lib/visibility';
+import { useCategoriesStore } from '../stores/categories';
 
 // อ่านครั้งเดียวตอนสร้างคอมโพเนนต์ — ค่ามากับ shell แล้ว ไม่เปลี่ยนระหว่างหน้า
 const licence = licenceNo();
@@ -1009,9 +1011,9 @@ const sheetLinks = computed(() => [{ to: '/', icon: 'home', label: $t('หน้
 
 async function fetchTripCategories() {
   try {
-    const res = await api.get('/categories');
+    const list = await useCategoriesStore().fetchCategories();
     // บริการรถตู้มีลิงก์ "เหมารถตู้พร้อมคนขับ" ของตัวเองท้ายเมนูอยู่แล้ว
-    tripCategories.value = tripOnlyCategories(res.data.data).slice(0, 8);
+    tripCategories.value = tripOnlyCategories(list).slice(0, 8);
   } catch {
     // เมนูยังใช้ได้ด้วยลิงก์ทริปทั้งหมด
   }
@@ -1391,7 +1393,7 @@ function handleScroll() {
 
 onMounted(() => {
   fetchUnreadCount();
-  pollInterval = setInterval(fetchUnreadCount, 60000);
+  pollInterval = setInterval(whenVisible(fetchUnreadCount), 60000);
   window.addEventListener('scroll', handleScroll);
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('touchstart', handleClickOutside);

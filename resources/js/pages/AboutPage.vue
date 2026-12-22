@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="about-page font-anuphan bg-[var(--color-sand)]">
+  <div ref="root" class="about-page font-heavent bg-[var(--color-sand)]">
 
     <PageHero
       image="/images/phusoidao.webp"

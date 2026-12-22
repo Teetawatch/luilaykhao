@@ -1,7 +1,7 @@
 <template>
   <!-- คิวรอที่นั่งของฉัน — แสดงบนหน้าการจองเมื่อมีรายการที่ยัง active -->
   <section v-if="entries.length > 0" class="mb-6 sm:mb-8">
-    <h2 class="text-lg font-black text-[#1a1c1c] mb-3 flex items-center gap-2" style="font-family:'DB Heavent','Anuphan',sans-serif;">
+    <h2 class="text-lg font-black text-[#1a1c1c] mb-3 flex items-center gap-2" style="font-family:'DB Heavent',sans-serif;">
       <span class="material-symbols-rounded text-[var(--color-accent)]">hourglass_top</span>
       {{ $t('คิวรอที่นั่งของฉัน') }}
     </h2>

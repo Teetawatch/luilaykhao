@@ -618,6 +618,7 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../../lib/axios';
 import { thaiShort, thaiDayMonth, THAI_MONTHS_SHORT } from '../../lib/thaiDate';
 import { escapeHtml } from '../../lib/html';
+import { openPendingTab } from '../../lib/openTab';
 
 const router = useRouter();
 const route = useRoute();
@@ -1092,7 +1093,7 @@ const downloadQr = () => {
 
 /** หน้าต่างแยกเพื่อไม่ให้ CSS ของหน้าแอดมินติดไปกับกระดาษ */
 const printQr = () => {
-  const win = window.open('', '_blank', 'width=520,height=680');
+  const win = openPendingTab('width=520,height=680');
   if (!win) {
     alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ไว้ — อนุญาต popup ของเว็บนี้ก่อนนะครับ');
     return;

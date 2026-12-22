@@ -317,6 +317,7 @@ import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import { loadPdfjs } from '../../lib/pdfjs';
 import { apiErrorMessage } from '../../lib/apiError';
+import { openPendingTab } from '../../lib/openTab';
 
 // แบบฟอร์มอุทยาน — ดู PermitFormService/PermitFormFields ฝั่งเซิร์ฟเวอร์
 // ตำแหน่งช่องเก็บเป็นสัดส่วน 0–1 ของหน้า ขนาดตัวอักษรเป็น pt (เทียบกระดาษจริง)
@@ -798,7 +799,7 @@ async function save() {
 
 async function preview(form, fields) {
   // เปิดแท็บไว้ก่อนตอนยังอยู่ในจังหวะคลิก ไม่งั้นเบราว์เซอร์บล็อกป๊อปอัป
-  const tab = window.open('', '_blank');
+  const tab = openPendingTab();
   previewing.value = true;
   try {
     const res = await api.post(`/admin/permit-forms/${form.id}/preview`, { fields }, { responseType: 'blob' });

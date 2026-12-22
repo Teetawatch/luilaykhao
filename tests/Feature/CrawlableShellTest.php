@@ -56,6 +56,25 @@ class CrawlableShellTest extends TestCase
         return $matches[1];
     }
 
+    public function test_the_shell_is_never_cached_because_it_names_hashed_chunks(): void
+    {
+        // A cached shell after a deploy points at chunk files that no longer
+        // exist, so the page loads blank until the cache expires.
+        $cache = (string) $this->get('/trips')->assertOk()->headers->get('Cache-Control');
+
+        $this->assertStringContainsString('no-cache', $cache);
+        $this->assertStringContainsString('private', $cache);
+    }
+
+    public function test_the_shell_has_one_organisation_block_and_no_keywords_meta(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, '"@type": "TravelAgency"'));
+        $this->assertStringNotContainsString('"@type": "Organization"', $html);
+        $this->assertStringNotContainsString('name="keywords"', $html);
+    }
+
     public function test_the_shell_links_to_the_main_pages_without_any_javascript(): void
     {
         $links = $this->links($this->get('/')->assertOk()->getContent());

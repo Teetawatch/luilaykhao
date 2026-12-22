@@ -1,5 +1,5 @@
 <template>
-  <div class="font-anuphan bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
+  <div class="font-heavent bg-[var(--color-sand)] min-h-screen pb-14 sm:pb-24">
     <div v-if="loading" class="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 pt-8 space-y-4" aria-hidden="true">
       <div class="h-8 w-2/3 rounded-xl bg-white animate-pulse"></div>
       <div class="aspect-[16/9] rounded-3xl bg-white animate-pulse"></div>

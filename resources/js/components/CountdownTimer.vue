@@ -14,7 +14,7 @@
           :class="isUrgent ? 'text-red-500' : isWarning ? 'text-amber-600' : 'text-accent'">
           {{ isUrgent ? $t('เวลาใกล้หมดแล้ว!') : $t('เวลาที่เหลือในการจอง') }}
         </p>
-        <p class="text-xl font-extrabold font-anuphan tracking-tight"
+        <p class="text-xl font-extrabold font-heavent tracking-tight"
           :class="isUrgent ? 'text-red-700' : isWarning ? 'text-amber-700' : 'text-accent'">
           {{ formatted }}
         </p>

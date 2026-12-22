@@ -548,7 +548,9 @@ Route::get('/{any?}', function (?string $any = null) {
     $seo = SeoMeta::for($path, $trip, $calendar, $post);
     $seo['canonical'] = SiteLocale::url($path);
 
-    return view('app', array_filter([
+    // shell อ้างไฟล์ JS/CSS ที่มี hash ของ build นั้น — ถ้าเบราว์เซอร์/CDN เก็บ shell เก่าไว้ หลัง deploy
+    // จะโหลด chunk ที่ถูกลบไปแล้ว (หน้าขาว) จึงต้องถามเซิร์ฟเวอร์ทุกครั้ง ส่วนไฟล์ใน /build แคชยาวได้ตามปกติ
+    return response()->view('app', array_filter([
         'seo' => $seo,
         'alternates' => SiteLocale::alternates($path),
         // Absent rather than null: the shell switches on @isset.
@@ -559,5 +561,5 @@ Route::get('/{any?}', function (?string $any = null) {
         // ทริปแนะนำบนสไลด์หน้าแรก — [] = ไม่มีทริปแนะนำ (ต้องส่ง), null = นอกหน้าแรก
         // หรือหาไม่ได้ ให้เว็บไปถาม API เอง จึงกรองแค่ null
         'homeFeatured' => $trip || $calendar || $post ? null : HomeFeaturedShell::forPath($path),
-    ], fn ($value) => $value !== null));
+    ], fn ($value) => $value !== null))->header('Cache-Control', 'no-cache, private');
 })->where('any', '.*');

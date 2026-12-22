@@ -15,15 +15,15 @@
 
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <div v-else-if="notifications.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
         <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
           <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">notifications_off</span>
         </div>
-        <h3 class="text-lg font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ไม่มีการแจ้งเตือนใหม่') }}</h3>
-        <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">{{ $t('ขณะนี้คุณยังไม่มีข้อความแจ้งเตือนใดๆ') }}</p>
+        <h3 class="text-lg font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('ไม่มีการแจ้งเตือนใหม่') }}</h3>
+        <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ขณะนี้คุณยังไม่มีข้อความแจ้งเตือนใดๆ') }}</p>
       </div>
 
       <div v-else class="space-y-3">
@@ -47,14 +47,14 @@
 
           <div class="flex-1 min-w-0 pr-6">
             <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-1 sm:gap-4 mb-1">
-              <h4 class="font-semibold text-[15px] text-[#1a1c1c] line-clamp-1" :class="{ 'font-bold': !n.is_read }" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+              <h4 class="font-semibold text-[15px] text-[#1a1c1c] line-clamp-1" :class="{ 'font-bold': !n.is_read }" style="font-family:'DB Heavent', sans-serif;">
                 {{ n.title }}
               </h4>
-              <p class="text-xs font-medium text-[#889696] whitespace-nowrap shrink-0 sm:mt-0.5" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+              <p class="text-xs font-medium text-[#889696] whitespace-nowrap shrink-0 sm:mt-0.5" style="font-family:'DB Heavent', sans-serif;">
                 {{ timeAgo(n.created_at) }}
               </p>
             </div>
-            <p class="text-[14px] text-[#505E5E] line-clamp-2 leading-relaxed" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+            <p class="text-[14px] text-[#505E5E] line-clamp-2 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">
               {{ n.body }}
             </p>
           </div>

@@ -1,5 +1,5 @@
 <template>
-  <section class="mb-8" style="font-family:'DB Heavent', 'Anuphan',sans-serif;">
+  <section class="mb-8" style="font-family:'DB Heavent', sans-serif;">
     <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
       <div>
         <h2 class="text-xl font-bold text-[#1a1c1c]">งานที่เปิดรับ</h2>

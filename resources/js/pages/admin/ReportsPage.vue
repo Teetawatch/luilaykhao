@@ -396,6 +396,7 @@ import { vehicleTypeLabel } from '../../lib/vehicleDisplay';
 import { bangkokToday } from '../../lib/bangkokDate';
 import { baht as formatMoney } from '../../lib/money';
 import { escapeHtml } from '../../lib/html';
+import { openPendingTab } from '../../lib/openTab';
 
 const admin = useAdminStore();
 const activeTab = ref('bookings');
@@ -585,7 +586,7 @@ function exportPdf(type) {
   // Generate printable HTML
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
-  body{font-family:'DB Heavent', 'Anuphan',sans-serif;padding:40px;color:#333}
+  body{font-family:'DB Heavent', sans-serif;padding:40px;color:#333}
   h1{color:#2d7a4f;margin-bottom:8px}
   .summary{margin:16px 0;padding:12px;background:#FAFAFA;border-radius:8px}
   .summary p{margin:4px 0;font-size:14px}
@@ -602,7 +603,7 @@ function exportPdf(type) {
 <tbody>${tableRows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <div class="footer">TrailDive Admin - รายงานอัตโนมัติ</div></body></html>`;
 
-  const printWindow = window.open('', '_blank');
+  const printWindow = openPendingTab();
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.onload = () => printWindow.print();

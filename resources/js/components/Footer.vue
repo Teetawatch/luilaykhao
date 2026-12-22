@@ -162,8 +162,8 @@
 </template>
 
 <script setup>
+import { useCategoriesStore } from '../stores/categories';
 import { ref, onMounted } from 'vue';
-import api from '../lib/axios';
 import { categoryLink } from '../lib/serviceCategory';
 import {
   SOCIAL_LINKS,
@@ -184,9 +184,9 @@ const address = operatorAddress();
 
 onMounted(async () => {
   try {
-    const res = await api.get('/categories');
+    const list = await useCategoriesStore().fetchCategories();
     // Show only first 6 popular categories in footer
-    categories.value = (res.data.data || []).slice(0, 6);
+    categories.value = list.slice(0, 6);
   } catch (e) {
     console.error('Failed to fetch footer categories:', e);
   } finally {

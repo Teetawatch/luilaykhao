@@ -753,7 +753,7 @@ watch(tripQuery, () => {
   flex-direction: column;
   background: #fff;
   overflow: hidden;
-  font-family: var(--font-anuphan);
+  font-family: var(--font-heavent);
 }
 .hs-panel:focus {
   outline: none;

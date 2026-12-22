@@ -1,5 +1,5 @@
 <template>
-  <div class="terms-page font-anuphan bg-[var(--color-sand)] min-h-screen">
+  <div class="terms-page font-heavent bg-[var(--color-sand)] min-h-screen">
     <PageHero
       image="/images/landscape.webp"
       :title="$t('เงื่อนไขการให้บริการ')"
