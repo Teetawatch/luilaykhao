@@ -3791,7 +3791,7 @@ async function fetchAlbumPhotos() {
   color: var(--color-text-dark);
 }
 @media (min-width: 768px) {
-  .ed-title { font-size: 1.75rem; }
+  .ed-title { font-size: 1.5rem; }
 }
 
 /* Album sub-card header chip (kept from prior pass) */
