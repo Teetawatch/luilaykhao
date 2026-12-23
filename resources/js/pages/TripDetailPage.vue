@@ -866,7 +866,7 @@
                   </span>
                 </div>
                 <ReviewAiSummary
-                  v-if="reviewSummary?.praise?.length"
+                  v-if="reviewSummary?.text"
                   compact
                   :summary="reviewSummary"
                   @open="scrollToPageSection('reviews')"
@@ -1338,7 +1338,7 @@
           </div>
 
           <!-- สรุปรีวิวด้วย AI — อ่านก่อนตัดสินใจจอง ไม่ต้องไล่อ่านทีละรีวิว -->
-          <ReviewAiSummary v-if="reviewSummary" v-reveal :summary="reviewSummary" class="mb-8 sm:mb-12" />
+          <ReviewAiSummary v-if="reviewSummary?.text" v-reveal :summary="reviewSummary" class="mb-8 sm:mb-12" />
 
           <!-- Photo Album — every image from every review, in one gallery -->
           <div

@@ -4,7 +4,7 @@
       <div>
         <h3 class="rs-title"><span class="material-symbols-rounded">auto_awesome</span> สรุปรีวิวด้วย AI</h3>
         <p class="rs-sub">
-          ขึ้นหน้าทริป (เว็บ + แอป) แบบ "ลูกค้าชม / ลูกค้าติ" — ระบบสรุปใหม่เองวันละไม่เกินครั้งเมื่อมีรีวิวเปลี่ยน
+          ขึ้นหน้าทริป (เว็บ + แอป) เป็นย่อหน้า "ลูกค้าชม" (ไม่มีคำติ) — ระบบสรุปใหม่เองวันละไม่เกินครั้งเมื่อมีรีวิวเปลี่ยน
           ใช้เฉพาะรีวิวที่อนุมัติแล้ว และขึ้นเฉพาะเรื่องที่ลูกค้าพูดถึงตั้งแต่ 2 รีวิว
         </p>
       </div>
@@ -53,28 +53,19 @@
           </label>
         </div>
 
-        <p v-if="data.summary.view?.headline" class="rs-headline">{{ data.summary.view.headline }}</p>
-        <p v-if="!data.summary.view" class="rs-empty">AI ไม่พบเรื่องที่ลูกค้าพูดถึงซ้ำกันพอ — หน้าทริปจึงไม่แสดงการ์ดนี้</p>
+        <p v-if="data.summary.view?.text" class="rs-headline">{{ data.summary.view.text }}</p>
+        <p v-else-if="!isCurrentFormat" class="rs-empty">สรุปนี้เป็นรูปแบบเก่า (มีคำติ) — ระบบจะสรุปใหม่ในรอบชั่วโมงถัดไป หรือกด "สรุปใหม่ตอนนี้"</p>
+        <p v-else class="rs-empty">AI ไม่พบเรื่องที่ลูกค้าชมซ้ำกันพอ — หน้าทริปจึงไม่แสดงการ์ดนี้</p>
 
         <div class="rs-cols">
           <div>
-            <p class="rs-label good">ลูกค้าชม</p>
+            <p class="rs-label good">หัวข้อที่ลูกค้าชม</p>
             <ul class="rs-list">
               <li v-for="t in rawThemes('praise')" :key="`p-${t.th}`" :class="{ dim: t.mentions < 2 }">
                 <span>{{ t.th }}</span>
                 <small>{{ t.en }} · {{ t.mentions }} รีวิว</small>
               </li>
               <li v-if="!rawThemes('praise').length" class="dim">—</li>
-            </ul>
-          </div>
-          <div>
-            <p class="rs-label warn">ลูกค้าติ</p>
-            <ul class="rs-list">
-              <li v-for="t in rawThemes('critique')" :key="`c-${t.th}`" :class="{ dim: t.mentions < 2 }">
-                <span>{{ t.th }}</span>
-                <small>{{ t.en }} · {{ t.mentions }} รีวิว</small>
-              </li>
-              <li v-if="!rawThemes('critique').length" class="dim">—</li>
             </ul>
           </div>
         </div>
@@ -85,7 +76,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import api from '../lib/axios';
 import { apiErrorMessage } from '../lib/apiError';
 
@@ -98,6 +89,9 @@ const loading = ref(false);
 const working = ref(false);
 const error = ref('');
 const notice = ref('');
+
+// content.version >= 2 = ย่อหน้าคำชม (ReviewSummaryService::CONTENT_VERSION)
+const isCurrentFormat = computed(() => (data.value?.summary?.content?.version || 1) >= 2);
 
 const url = () => `/admin/trips/${props.tripId}/review-summary`;
 
@@ -183,10 +177,9 @@ onMounted(load);
 .rs-pill.off { background: #f3f4f6; color: #4b5563; }
 .rs-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: #374151; cursor: pointer; }
 .rs-headline { margin: 0; font-size: 16px; font-weight: 600; color: #111827; line-height: 1.5; }
-.rs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rs-cols { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .rs-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
 .rs-label.good { color: #047857; }
-.rs-label.warn { color: #92400e; }
 .rs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .rs-list li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #f9fafb; font-size: 15px; color: #111827; }
 .rs-list li small { font-size: 12px; color: #6b7280; }

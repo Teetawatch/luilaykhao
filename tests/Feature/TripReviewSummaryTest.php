@@ -18,7 +18,7 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * สรุปรีวิวด้วย AI บนหน้าทริป — "ลูกค้าชม: ไกด์ดูแลดี วิวสวย / ติ: ทางชัน"
+ * สรุปรีวิวด้วย AI บนหน้าทริป — ย่อหน้าเดียวเล่าว่าลูกค้าชมอะไร ไม่มีคำติ
  */
 class TripReviewSummaryTest extends TestCase
 {
@@ -42,10 +42,10 @@ class TripReviewSummaryTest extends TestCase
     private function fakeModel(?array $answer = null): void
     {
         $answer ??= [
-            'headline' => [
-                'th' => 'ลูกค้าส่วนใหญ่ประทับใจไกด์และวิว',
-                'en' => 'Most travellers loved the guides and views',
-                'zh' => '大多数游客喜欢向导和风景',
+            'text' => [
+                'th' => 'ลูกค้าส่วนใหญ่ประทับใจไกด์ที่ใจดีและคอยดูแลทุกคน ระหว่างทางได้ชมวิวสวยจนลืมเหนื่อย',
+                'en' => 'Most travellers loved the kind, caring guides and the beautiful views along the way.',
+                'zh' => '大多数游客喜欢亲切贴心的向导，沿途风景优美。',
             ],
             'praise' => [
                 ['th' => 'ไกด์ดูแลดี', 'en' => 'Caring guides', 'zh' => '向导很贴心', 'mentions' => 5],
@@ -53,6 +53,7 @@ class TripReviewSummaryTest extends TestCase
                 // พูดถึงรีวิวเดียว — ห้ามขึ้นหน้าทริป
                 ['th' => 'ห้องน้ำสะอาด', 'en' => 'Clean toilets', 'zh' => '厕所干净', 'mentions' => 1],
             ],
+            // โมเดลส่งคำติมาเองก็ไม่เก็บ ไม่โชว์
             'critique' => [
                 ['th' => 'ทางชัน', 'en' => 'Steep trail', 'zh' => '山路陡峭', 'mentions' => 3],
             ],
@@ -130,12 +131,14 @@ class TripReviewSummaryTest extends TestCase
 
         $this->getJson("/api/v1/reviews/stats?trip_id={$trip->id}")
             ->assertOk()
-            ->assertJsonPath('data.summary.headline', 'ลูกค้าส่วนใหญ่ประทับใจไกด์และวิว')
+            ->assertJsonPath('data.summary.text', 'ลูกค้าส่วนใหญ่ประทับใจไกด์ที่ใจดีและคอยดูแลทุกคน ระหว่างทางได้ชมวิวสวยจนลืมเหนื่อย')
             ->assertJsonPath('data.summary.praise.0.label', 'ไกด์ดูแลดี')
             ->assertJsonPath('data.summary.praise.1.label', 'วิวสวย')
             ->assertJsonCount(2, 'data.summary.praise')
-            ->assertJsonPath('data.summary.critique.0.label', 'ทางชัน')
+            ->assertJsonPath('data.summary.critique', [])
             ->assertJsonPath('data.summary.review_count', 6);
+
+        $this->assertArrayNotHasKey('critique', TripReviewSummary::where('trip_id', $trip->id)->value('content'));
 
         // รีวิวไม่เปลี่ยน = ไม่เรียกโมเดลซ้ำ แม้พ้นช่วงพักแล้ว
         TripReviewSummary::where('trip_id', $trip->id)->update(['generated_at' => now()->subDays(3)]);
@@ -151,11 +154,41 @@ class TripReviewSummaryTest extends TestCase
         app(ReviewSummaryService::class)->generate($trip);
 
         $this->getJson("/api/v1/reviews/stats?trip_id={$trip->id}", ['X-App-Language' => 'en'])
-            ->assertJsonPath('data.summary.praise.0.label', 'Caring guides')
-            ->assertJsonPath('data.summary.critique.0.label', 'Steep trail');
+            ->assertJsonPath('data.summary.text', 'Most travellers loved the kind, caring guides and the beautiful views along the way.')
+            ->assertJsonPath('data.summary.praise.0.label', 'Caring guides');
 
         $this->getJson("/api/v1/reviews/stats?trip_id={$trip->id}", ['X-App-Language' => 'en', 'X-Content-Language' => 'zh'])
+            ->assertJsonPath('data.summary.text', '大多数游客喜欢亲切贴心的向导，沿途风景优美。')
             ->assertJsonPath('data.summary.praise.0.label', '向导很贴心');
+    }
+
+    public function test_old_format_summary_with_critique_is_hidden_and_regenerated(): void
+    {
+        $trip = $this->makeTrip();
+        $reviews = $this->addReviews($trip, 5);
+        $this->fakeModel();
+        $service = app(ReviewSummaryService::class);
+
+        TripReviewSummary::create([
+            'trip_id' => $trip->id,
+            'content' => [
+                'headline' => ['th' => 'เก่า', 'en' => '', 'zh' => ''],
+                'praise' => [['th' => 'วิวสวย', 'en' => '', 'zh' => '', 'mentions' => 3]],
+                'critique' => [['th' => 'ทางชัน', 'en' => '', 'zh' => '', 'mentions' => 3]],
+            ],
+            'review_count' => 5,
+            'source_signature' => $service->signatureFor($service->reviewsFor($trip->id)),
+            'generated_at' => now(),
+        ]);
+
+        // รูปแบบเก่าไม่ขึ้นหน้าทริป (คำติเดิมไม่หลุดออกไป)
+        $this->getJson("/api/v1/reviews/stats?trip_id={$trip->id}")->assertJsonPath('data.summary', null);
+
+        // ลายเซ็นเดิมและเพิ่งสรุป ก็ยังสรุปใหม่
+        $this->artisan('reviews:summarize')->assertSuccessful();
+        $this->assertSame(1, $this->calls);
+        $this->getJson("/api/v1/reviews/stats?trip_id={$trip->id}")
+            ->assertJsonPath('data.summary.praise.0.label', 'ไกด์ดูแลดี');
     }
 
     public function test_too_few_reviews_never_calls_the_model(): void
@@ -205,20 +238,21 @@ class TripReviewSummaryTest extends TestCase
     public function test_review_text_is_trimmed_and_unsafe_shapes_are_cleaned(): void
     {
         $clean = app(ReviewSummaryService::class)->sanitize([
-            'headline' => ['th' => str_repeat('ก', 300), 'en' => '', 'zh' => ''],
+            'text' => ['th' => str_repeat('ก', 900), 'en' => '', 'zh' => ''],
             'praise' => [
                 ['th' => '', 'en' => 'no thai', 'zh' => '', 'mentions' => 9],
                 ['th' => "ไกด์\n  ดูแลดี", 'en' => 'x', 'zh' => 'y', 'mentions' => -4],
                 'not an object',
             ],
-            'critique' => 'oops',
+            'critique' => [['th' => 'ทางชัน', 'en' => '', 'zh' => '', 'mentions' => 3]],
         ]);
 
-        $this->assertLessThanOrEqual(141, mb_strlen($clean['headline']['th']));
+        $this->assertLessThanOrEqual(481, mb_strlen($clean['text']['th']));
+        $this->assertSame(ReviewSummaryService::CONTENT_VERSION, $clean['version']);
+        $this->assertArrayNotHasKey('critique', $clean);
         $this->assertCount(1, $clean['praise']);
         $this->assertSame('ไกด์ ดูแลดี', $clean['praise'][0]['th']);
         $this->assertSame(0, $clean['praise'][0]['mentions']);
-        $this->assertSame([], $clean['critique']);
     }
 
     public function test_admin_can_regenerate_and_hide(): void
