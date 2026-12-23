@@ -44,6 +44,11 @@ return [
         'api_key' => env('BEAM_API_KEY'),
         'webhook_secret' => env('BEAM_WEBHOOK_SECRET'),
 
+        // publishable key จาก Lighthouse — ใช้ "สร้าง card token" จากแอปตรงไป Beam
+        // (เลขบัตรไม่ผ่านเซิร์ฟเวอร์เรา) เป็นค่าสาธารณะ ส่งให้ client ได้ ไม่ใช่ api_key
+        // ว่าง = ปิด "บันทึกบัตร / จ่ายด้วยบัตรในแอป" ทั้งก้อน (PaymentGateway::cardTokens)
+        'publishable_key' => env('BEAM_PUBLISHABLE_KEY'),
+
         // QR มีอายุกี่นาที — ถูกตัดให้สั้นลงอัตโนมัติถ้าการจองเหลือเวลาน้อยกว่านี้
         'qr_ttl_minutes' => (int) (env('BEAM_QR_TTL_MINUTES') ?: 15),
 

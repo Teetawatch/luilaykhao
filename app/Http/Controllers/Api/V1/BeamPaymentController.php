@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingSplitShare;
 use App\Models\Payment;
+use App\Models\SavedCard;
 use App\Services\Beam\BeamException;
 use App\Services\BeamPaymentService;
 use App\Services\PaymentNotAvailableException;
@@ -43,6 +44,11 @@ class BeamPaymentController extends Controller
             'share_id' => ['nullable', 'integer'],
             'installment_id' => ['nullable', 'integer'],
             'device_type' => ['nullable', 'in:IOS,ANDROID,ios,android'],
+            // บัตรในแอป (CARD_TOKEN): บัตรที่บันทึกไว้ หรือ token ที่แอปเพิ่งได้จาก Beam
+            // (ลูกค้าไม่ได้ติ๊กบันทึก) อย่างใดอย่างหนึ่ง + CVV ที่กรอกทุกครั้ง
+            'saved_card_id' => ['nullable', 'integer'],
+            'card_token_id' => ['nullable', 'string', 'max:200'],
+            'security_code' => ['nullable', 'string', 'regex:/^\d{3,4}$/'],
         ]);
 
         if (! $this->beamPayments->enabled()) {
@@ -69,6 +75,14 @@ class BeamPaymentController extends Controller
             default => null,
         };
 
+        $card = null;
+        if (($validated['payment_method_type'] ?? null) === Payment::METHOD_CARD_TOKEN) {
+            $card = $this->resolveCard($request, $validated);
+            if (is_string($card)) {
+                return $this->error($card, 422);
+            }
+        }
+
         try {
             $payment = $this->beamPayments->startCharge(
                 $booking,
@@ -79,8 +93,12 @@ class BeamPaymentController extends Controller
                     'purpose_id' => $purposeId,
                     'device_type' => $validated['device_type'] ?? null,
                     'user_id' => $request->user()->id,
+                    'card_token_id' => $card['token'] ?? null,
+                    'security_code' => $validated['security_code'] ?? null,
                 ],
             );
+
+            ($card['saved'] ?? null)?->forceFill(['last_used_at' => now()])->save();
         } catch (PaymentNotAvailableException $e) {
             return $this->error($e->getMessage(), 422);
         } catch (BeamException $e) {
@@ -128,6 +146,41 @@ class BeamPaymentController extends Controller
         }
 
         return $this->success($payment->toClientArray());
+    }
+
+    /**
+     * บัตรที่จะตัด — คืนข้อความ error ถ้าใช้ไม่ได้
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{token: string, saved: SavedCard|null}|string
+     */
+    private function resolveCard(Request $request, array $validated): array|string
+    {
+        if (blank($validated['security_code'] ?? null)) {
+            return 'กรุณากรอกรหัส CVV 3–4 หลักหลังบัตร';
+        }
+
+        if (filled($validated['saved_card_id'] ?? null)) {
+            $saved = SavedCard::whereKey($validated['saved_card_id'])
+                ->where('user_id', $request->user()->id)
+                ->first();
+
+            if (! $saved) {
+                return 'ไม่พบบัตรที่เลือก';
+            }
+
+            if ($saved->isExpired()) {
+                return 'บัตรใบนี้หมดอายุแล้ว กรุณาใช้บัตรใบอื่น';
+            }
+
+            return ['token' => $saved->card_token, 'saved' => $saved];
+        }
+
+        if (filled($validated['card_token_id'] ?? null)) {
+            return ['token' => (string) $validated['card_token_id'], 'saved' => null];
+        }
+
+        return 'กรุณาเลือกบัตร';
     }
 
     private function canPayShare(Booking $booking, ?int $shareId): bool

@@ -16,6 +16,7 @@ use App\Services\SeatHandoverService;
 use App\Services\TransferBookingService;
 use App\Services\TravelDocumentService;
 use App\Services\TripActivityViewer;
+use App\Services\Wallet\WalletPasses;
 use App\Support\MediaDisk;
 use App\Support\PaymentGateway;
 use App\Support\PaymentQuote;
@@ -195,6 +196,11 @@ class BookingResource extends JsonResource
             'check_in_passes' => $this->when(
                 ! $this->forStaffList && $request->user() !== null && $this->relationLoaded('passengers'),
                 fn () => app(CheckInPassService::class)->passesFor($this->resource, $request->user()),
+            ),
+            // ปุ่ม "เพิ่มลง Apple Wallet / Google Wallet" — ฝั่งที่ยังไม่ได้ตั้งค่าเป็น false
+            'wallet_passes' => $this->when(
+                ! $this->forStaffList && $request->user() !== null && $this->relationLoaded('passengers'),
+                fn () => WalletPasses::availability(),
             ),
             // "รอตรงไหน" ของคนที่กำลังดู — เพื่อนที่ผูกที่นั่งเห็นจุดของที่นั่งตัวเอง
             // (ขึ้นคนละจุดกับเจ้าของใบได้) ส่งมากับใบจองให้เปิดได้ตอนไม่มีสัญญาณ

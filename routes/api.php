@@ -48,6 +48,8 @@ use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BeamPaymentController;
+use App\Http\Controllers\Api\V1\SavedCardController;
+use App\Http\Controllers\Api\V1\WalletPassController;
 use App\Http\Controllers\Api\V1\BeamWebhookController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\BookingDocumentController;
@@ -831,6 +833,10 @@ Route::prefix('v1')->group(function () {
         // ต้องประกาศก่อน payments/{booking_ref} ไม่งั้น 'beam' จะถูกอ่านเป็นเลขการจอง
         Route::post('payments/beam/charge', [BeamPaymentController::class, 'charge'])->middleware('throttle:beam-charge');
         Route::get('payments/beam/{payment}', [BeamPaymentController::class, 'status']);
+        // บัตรที่บันทึกไว้ (Beam card token) — แอปแลกเลขบัตรเป็น token กับ Beam เอง
+        Route::get('me/saved-cards', [SavedCardController::class, 'index']);
+        Route::post('me/saved-cards', [SavedCardController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('me/saved-cards/{id}', [SavedCardController::class, 'destroy'])->whereNumber('id');
 
         // QR พร้อมเพย์ของยอดที่ต้องโอน "ตอนนี้" — คิดยอดจาก PaymentQuote ที่เดียว
         // แล้วคืน QR มาให้เลย client จึงไม่ต้องประกอบ EMVCo payload เอง
@@ -948,6 +954,10 @@ Route::prefix('v1')->group(function () {
         Route::post('live-activities', [LiveActivityController::class, 'store']);
         Route::delete('live-activities', [LiveActivityController::class, 'destroy']);
         Route::get('bookings/{ref}/live-activity', [LiveActivityController::class, 'show']);
+
+        // บัตรขึ้นรถใน Apple Wallet / Google Wallet — คืนลิงก์ให้แอปเปิดนอกแอป
+        Route::post('bookings/{ref}/wallet-pass', [WalletPassController::class, 'link'])
+            ->middleware('throttle:20,1');
 
         // ตำแหน่งสดของเพื่อนร่วมทริป — เปิด/ปิดเองได้ตลอด และเปิดได้เฉพาะช่วงทริป
         Route::get('schedules/{id}/live-location', [TripMemberLocationController::class, 'index'])

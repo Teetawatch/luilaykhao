@@ -50,6 +50,10 @@ return [
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send_default_pii
     'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
 
+    // ตัด CVV / ข้อมูลบัตรออกจาก request body (จ่ายด้วยบัตรในแอป) — array callable
+    // ไม่ใช่ closure เพื่อให้ config:cache ได้
+    'before_send' => [App\Support\SentryScrubber::class, 'beforeSend'],
+
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],
 

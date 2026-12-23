@@ -33,7 +33,10 @@ class PaymentGateway
      * installment_min_amount = ยอดต่ำสุดที่หน้าชำระเงินของ Beam จะมีผ่อนบัตรให้เลือก
      * (null = ไม่เปิดผ่อนบัตร) ให้ client ไม่โชว์ "ผ่อนบัตร" กับยอดที่ผ่อนไม่ได้
      *
-     * @return array{provider: string, methods: list<string>, installment_min_amount: float|null}
+     * card_token = ที่ที่แอปส่งเลขบัตรไปแลก token กับ Beam ตรง (publishable key เป็นค่า
+     * สาธารณะโดยการออกแบบของ Beam) null = ไม่มีจ่ายบัตรในแอป / บันทึกบัตร
+     *
+     * @return array{provider: string, methods: list<string>, installment_min_amount: float|null, card_token: array{tokenize_url: string, merchant_id: string, publishable_key: string}|null}
      */
     public static function publicConfig(): array
     {
@@ -43,6 +46,27 @@ class PaymentGateway
                 ? array_values((array) config('payment.beam.methods'))
                 : [],
             'installment_min_amount' => self::isBeam() ? self::lowestInstallmentMinimum() : null,
+            'card_token' => self::cardTokenConfig(),
+        ];
+    }
+
+    /** จ่ายด้วยบัตรในแอป (CARD_TOKEN) ได้ไหม — ต้องเป็น Beam และมี publishable key. */
+    public static function cardTokens(): bool
+    {
+        return self::isBeam() && filled(config('payment.beam.publishable_key'));
+    }
+
+    /** @return array{tokenize_url: string, merchant_id: string, publishable_key: string}|null */
+    public static function cardTokenConfig(): ?array
+    {
+        if (! self::cardTokens()) {
+            return null;
+        }
+
+        return [
+            'tokenize_url' => rtrim((string) config('payment.beam.base_url'), '/').'/client/v1/card-tokens',
+            'merchant_id' => (string) config('payment.beam.merchant_id'),
+            'publishable_key' => (string) config('payment.beam.publishable_key'),
         ];
     }
 

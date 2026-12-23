@@ -1961,5 +1961,15 @@
     "ผู้ให้ยังชำระเงินไม่ครบ ของขวัญจะรับได้เมื่อชำระเงินเรียบร้อยแล้ว": "The giver hasn't finished paying yet. The gift can be redeemed once payment is complete.",
     "รอบเดินทางของของขวัญนี้ผ่านไปแล้ว": "The departure for this gift has already passed.",
     "ทริปนี้เป็นทริปสำหรับผู้หญิงเท่านั้น": "This trip is for women only.",
-    "รับของขวัญสำเร็จ": "Gift redeemed"
+    "รับของขวัญสำเร็จ": "Gift redeemed",
+    "บัตรขึ้นรถ": "Boarding pass",
+    "ชื่อทริป": "Trip",
+    "บัตรของทั้งกลุ่ม": "Group pass",
+    "เวลารถมารับ": "Pickup time",
+    "รหัสการจอง": "Booking ref",
+    "ทั้งกลุ่ม :count คน": "Whole group · :count people",
+    "ยื่น QR นี้ให้สตาฟสแกนตอนขึ้นรถ": "Show this QR to our staff when you board.",
+    "ใกล้จุดรับแล้ว เปิดบัตรขึ้นรถไว้ได้เลย": "You're near the pickup point — keep your boarding pass ready.",
+    "ยังเพิ่มบัตรลง Wallet ไม่ได้ในตอนนี้": "Adding the pass to Wallet isn't available right now.",
+    "ไม่พบบัตรขึ้นรถใบนี้ในบัญชีของคุณ": "This boarding pass isn't in your account."
 }

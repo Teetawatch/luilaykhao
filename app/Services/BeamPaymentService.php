@@ -74,17 +74,35 @@ class BeamPaymentService
     }
 
     /**
+     * ช่องทางที่ค่าทริปรับ — รายการใน config + บัตรในแอปเมื่อมี publishable key
+     * (ที่พัก/เหมารถตู้ยังไม่รับ CARD_TOKEN — ใช้หน้าชำระเงินของ Beam ตามเดิม)
+     */
+    private function acceptsMethod(string $methodType): bool
+    {
+        if ($methodType === Payment::METHOD_CARD_TOKEN) {
+            return PaymentGateway::cardTokens();
+        }
+
+        return in_array($methodType, (array) config('payment.beam.methods'), true);
+    }
+
+    /**
      * ออกใบชำระเงินหนึ่งใบ
      *
-     * @param  array{installment_count?: int|null, purpose_id?: int|null, device_type?: string|null, user_id?: int|null, back_url?: string|null}  $opts
+     * @param  array{installment_count?: int|null, purpose_id?: int|null, device_type?: string|null, user_id?: int|null, back_url?: string|null, card_token_id?: string|null, security_code?: string|null}  $opts
      *
      * @throws PaymentNotAvailableException รอบนี้จ่ายแบบนี้ไม่ได้ (422)
      * @throws BeamException Beam ล่ม/ตอบ error — ผู้เรียกควรตกกลับไปทางโอนเอง
      */
     public function startCharge(Booking $booking, string $purpose, string $methodType, array $opts = []): Payment
     {
-        if (! in_array($methodType, (array) config('payment.beam.methods'), true)) {
+        if (! $this->acceptsMethod($methodType)) {
             throw new PaymentNotAvailableException('ยังไม่รองรับช่องทางการชำระเงินนี้');
+        }
+
+        if ($methodType === Payment::METHOD_CARD_TOKEN
+            && (blank($opts['card_token_id'] ?? null) || blank($opts['security_code'] ?? null))) {
+            throw new PaymentNotAvailableException('กรุณาเลือกบัตรและกรอกรหัส CVV');
         }
 
         $amount = $this->amountFor($booking, $purpose, $opts);
@@ -952,7 +970,8 @@ class BeamPaymentService
      */
     private function expiryFor(Booking $booking, string $purpose, string $methodType): Carbon
     {
-        $ttl = max(1, (int) ($methodType === Payment::METHOD_CHECKOUT
+        // บัตรอาจต้องผ่าน 3DS ในหน้าธนาคาร — ให้เวลาเท่าหน้าชำระเงินของ Beam
+        $ttl = max(1, (int) (in_array($methodType, [Payment::METHOD_CHECKOUT, Payment::METHOD_CARD_TOKEN], true)
             ? config('payment.beam.checkout.ttl_minutes')
             : config('payment.beam.qr_ttl_minutes')));
         $expiry = now()->addMinutes($ttl);
@@ -1008,7 +1027,7 @@ class BeamPaymentService
     }
 
     /**
-     * @param  array{device_type?: string|null}  $opts
+     * @param  array{device_type?: string|null, card_token_id?: string|null, security_code?: string|null}  $opts
      * @return array<string, mixed>
      */
     private function chargePayload(Payment $payment, string $methodType, Carbon $expiresAt, array $opts): array
@@ -1022,6 +1041,12 @@ class BeamPaymentService
             'BANGKOK_BANK_APP' => ['bbl' => (object) []],
             'KPLUS' => ['kplus' => (object) []],
             'SCB_EASY' => ['scbEasy' => (object) []],
+            // CVV อยู่แค่ใน request นี้ — ไม่เขียนลง payments (raw_response คือคำตอบของ
+            // Beam ไม่ใช่สิ่งที่เราส่ง) และ BeamClient ไม่ log payload
+            Payment::METHOD_CARD_TOKEN => ['cardToken' => [
+                'cardTokenId' => (string) ($opts['card_token_id'] ?? ''),
+                'securityCode' => (string) ($opts['security_code'] ?? ''),
+            ]],
             default => [],
         };
 
@@ -1033,8 +1058,9 @@ class BeamPaymentService
             'paymentMethod' => $paymentMethod,
         ];
 
-        // ช่องทางที่เด้งออกไปแอปธนาคารต้องรู้ว่าเครื่องเป็น iOS หรือ Android
-        if ($methodType !== 'QR_PROMPT_PAY') {
+        // ช่องทางที่เด้งออกไปแอปธนาคารต้องรู้ว่าเครื่องเป็น iOS หรือ Android — บัตรไม่ได้
+        // เปิดแอปไหน (3DS เปิดในเบราว์เซอร์ในแอป) ปล่อยค่าตั้งต้นของ Beam
+        if (! in_array($methodType, ['QR_PROMPT_PAY', Payment::METHOD_CARD_TOKEN], true)) {
             $payload['deviceType'] = strtoupper($opts['device_type'] ?? 'ANDROID') === 'IOS' ? 'IOS' : 'ANDROID';
         }
 

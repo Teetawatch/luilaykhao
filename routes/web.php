@@ -191,6 +191,13 @@ Route::get('/staff/tax-certificate/{payout}', [StaffTaxCertificateController::cl
     ->middleware(['signed', 'throttle:60,1'])
     ->name('staff.tax-certificate');
 
+// ไฟล์ .pkpass ของบัตรขึ้นรถ (Apple Wallet) — เปิดได้เฉพาะลิงก์ลงนามอายุสั้นจาก
+// POST api/v1/bookings/{ref}/wallet-pass
+Route::get('/wallet/apple/{booking}/{passenger}/{user}', [\App\Http\Controllers\Api\V1\WalletPassController::class, 'download'])
+    ->whereNumber(['booking', 'passenger', 'user'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('wallet.apple-pass');
+
 // Gift reveal — หน้า "เปิดของขวัญ" สาธารณะจากลิงก์ที่ผู้ให้ส่งให้ผู้รับ
 Route::get('/gift/{code}', [PublicGiftController::class, 'show'])
     ->where('code', '[A-Za-z0-9]+')

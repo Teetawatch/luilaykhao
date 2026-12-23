@@ -57,6 +57,13 @@ class Payment extends Model
      */
     public const METHOD_CHECKOUT = 'CHECKOUT';
 
+    /**
+     * บัตรในแอป — token ของ Beam (บัตรที่บันทึกไว้ หรือบัตรที่เพิ่งกรอกครั้งเดียว) + CVV
+     * ที่ลูกค้ากรอกทุกครั้ง เป็น paymentMethodType ของ Beam จริง เปิดเมื่อ
+     * PaymentGateway::cardTokens() เท่านั้น (ไม่อยู่ใน payment.beam.methods)
+     */
+    public const METHOD_CARD_TOKEN = 'CARD_TOKEN';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_SUCCEEDED = 'succeeded';

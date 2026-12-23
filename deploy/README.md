@@ -199,6 +199,49 @@ event สดที่ล้มไปแล้วหมดความหมา�
 - โควตาฟรีเชิงพาณิชย์ 1M tile/เดือน **ใช้ร่วมกับแอป** — ดูยอดใน dashboard ของ CARTO
 - ต้องโชว์เครดิต "© OpenStreetMap contributors © CARTO" มุมแผนที่ (เงื่อนไขของ CARTO) — อย่าปิด `attributionControl`
 
+## จ่ายบัตรในแอป + บันทึกบัตร (Beam CARD_TOKEN)
+
+ฟอร์มบัตรในแอป (หน้าชำระเงิน → "บัตรเครดิต / เดบิต") และบัตรที่บันทึกไว้ (โปรไฟล์ → วิธีชำระเงิน)
+ขึ้นเมื่อ `PAYMENT_PROVIDER=beam` **และ** ตั้ง `BEAM_PUBLISHABLE_KEY` แล้วเท่านั้น
+
+1. Lighthouse → API keys → คัดลอก **Publishable key** ใส่ `BEAM_PUBLISHABLE_KEY=` แล้ว `php artisan config:cache`
+2. ทดสอบใน playground ก่อน (`BEAM_BASE_URL=https://playground.api.beamcheckout.com`) ด้วยบัตรทดสอบของ Beam
+   ทั้งจ่ายบัตรใหม่, บันทึกบัตร แล้วจ่ายซ้ำด้วย CVV, และบัตรที่ขอ 3-D Secure (เด้งไปหน้าธนาคารแล้วกลับเข้าแอป)
+3. ถาม Beam ให้ชัดว่าบัญชีเราใช้ `CARD_TOKEN` ได้ไหม (ถ้ายังไม่เปิด การตัดเงินจะได้ 4xx)
+
+กติกาความปลอดภัย: เลขบัตรเต็มส่งจากแอปไป Beam ตรง ๆ ไม่ผ่านเซิร์ฟเวอร์เรา — เราเก็บแค่ token
+(เข้ารหัส), แบรนด์, 4 ตัวท้าย, วันหมดอายุ ไม่เก็บ CVV เลย (ผ่านเซิร์ฟเวอร์ในหน่วยความจำตอนตัดเงินเท่านั้น
+และ Sentry กรองทิ้ง — `App\Support\SentryScrubber`)
+
+## บัตรขึ้นรถใน Apple Wallet / Google Wallet
+
+ปุ่ม "Add to Apple Wallet" (iPhone) / "Add to Google Wallet" (Android) ใต้บัตรขึ้นรถ ขึ้นเฉพาะฝั่งที่ตั้งค่าครบ
+(`BookingResource.wallet_passes`) — ไม่ตั้ง = ไม่มีปุ่ม ไม่พัง
+
+**Apple Wallet**
+1. developer.apple.com → Certificates, IDs & Profiles → Identifiers → **+** → *Pass Type IDs*
+   → ตั้งเช่น `pass.com.luilaykhao.boarding`
+2. เปิด Pass Type ID นั้น → *Create Certificate* → ใช้ CSR จาก Keychain Access (Certificate Assistant
+   → Request a Certificate From a Certificate Authority → Saved to disk) → ดาวน์โหลด `.cer` แล้วดับเบิลคลิกเข้า Keychain
+3. ใน Keychain Access เลือกใบรับรองนั้น (พร้อม private key) → Export เป็น `.p12` ตั้งรหัสผ่าน
+4. ดาวน์โหลด Apple WWDR intermediate **G4** (`AppleWWDRCAG4.cer`) จาก apple.com/certificateauthority
+5. วางทั้งสองไฟล์บนเซิร์ฟเวอร์นอก `public/` (เช่น `storage/app/wallet/`, ให้ www-data อ่านได้ แต่คนอื่นอ่านไม่ได้) แล้วตั้ง
+   `APPLE_WALLET_PASS_TYPE_ID`, `APPLE_WALLET_CERT_PATH`, `APPLE_WALLET_CERT_PASSWORD`, `APPLE_WALLET_WWDR_PATH`
+   (`APPLE_WALLET_TEAM_ID` เว้นได้ถ้าใช้ทีมเดียวกับ `APNS_TEAM_ID`) → `php artisan config:cache`
+6. ใบรับรอง Pass Type ID หมดอายุทุกปี — ต่ออายุแล้ว export `.p12` ใหม่ทับไฟล์เดิม
+
+**Google Wallet**
+1. pay.google.com/business/console → เปิด *Google Wallet API* → จด **Issuer ID**
+2. Google Cloud Console (โปรเจกต์ไหนก็ได้) → เปิด *Google Wallet API* → IAM → Service accounts → สร้าง
+   → Keys → Add key → JSON → ดาวน์โหลด
+3. กลับไปที่ Wallet Console → Users → เชิญอีเมลของ service account นั้นเป็น *Developer*
+4. วางไฟล์ JSON บนเซิร์ฟเวอร์นอก `public/` แล้วตั้ง `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_SERVICE_ACCOUNT` (path)
+5. ก่อนเปิดให้ลูกค้าทุกคน ต้องขอ *publishing access* ใน Wallet Console (ระหว่างรอ ใช้ได้เฉพาะบัญชีทดสอบที่เพิ่มไว้)
+
+รูปบนบัตร: Apple ใช้ `resources/wallet/*.png`, Google ใช้ `public/images/wallet/google-logo.png` — แทนไฟล์ได้เลย
+ปุ่มในแอปเป็นแบบทางการแล้ว: iPhone ใช้ปุ่มของระบบ `PKAddPassButton` (Apple ให้แอปใช้ปุ่มนี้ แปลภาษาเอง) แล้วเปิดหน้าเพิ่มบัตรในแอป, Android ใช้ป้าย SVG ของ Google (`luilaykhao-app/assets/images/wallet/`, th + enUS — Google ไม่มีจีนตัวย่อ) ห้ามแก้สี/รูปทรง/ข้อความของป้าย
+ป้ายรูปภาพของ Apple (ใช้บนเว็บ/อีเมล) ต้องกดยอมรับ Apple Wallet Marketing Artwork License Agreement เองก่อนดาวน์โหลด — ยังไม่ได้ใช้ที่ไหน
+
 ## Log
 
 `storage/logs/laravel.log` หมุนทุกวันด้วย logrotate เก็บ 14 ไฟล์ (บีบอัด)
