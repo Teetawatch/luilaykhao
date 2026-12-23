@@ -778,7 +778,39 @@
 
                 <div class="flex-1 space-y-2 min-w-0">
                   <input v-model="item.name" placeholder="ชื่ออุปกรณ์ (เช่น ถุงนอน, เต็นท์ 2 คน)" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 ring-sky-500/20" />
-                  <input v-model="item.description" placeholder="รายละเอียดสั้น ๆ (ไม่บังคับ เช่น กันหนาวถึง 0°C)" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 ring-sky-500/20 text-sm" />
+                  <textarea v-model="item.description" rows="2" maxlength="1000" placeholder="รายละเอียด (ไม่บังคับ เช่น เต็นท์โดม 2 ชั้น กางง่าย มีมุ้งกันแมลง)" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 ring-sky-500/20 text-sm resize-y"></textarea>
+
+                  <!-- สเปกที่ลูกค้าชอบถามก่อนเช่า — แสดงเป็นป้ายบนการ์ดและในหน้ารายละเอียด -->
+                  <div class="rounded-2xl bg-sky-50/70 border border-sky-100 p-3 space-y-2">
+                    <span class="text-xs font-bold text-sky-700">
+                      สเปกที่ลูกค้าเห็น <span class="text-gray-400 font-medium">(ไม่บังคับ ช่องไหนว่างไม่แสดง)</span>
+                    </span>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <label class="block">
+                        <span class="block text-[11px] font-bold text-gray-500 mb-1">นอนได้ (คน)</span>
+                        <input v-model.number="item.sleeps" type="number" min="0" max="99" placeholder="เช่น 2" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:ring-2 ring-sky-500/20" />
+                      </label>
+                      <label class="block">
+                        <span class="block text-[11px] font-bold text-gray-500 mb-1">น้ำหนัก</span>
+                        <input v-model="item.weight" maxlength="60" placeholder="เช่น 2.3 กก." class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:ring-2 ring-sky-500/20" />
+                      </label>
+                      <label class="block">
+                        <span class="block text-[11px] font-bold text-gray-500 mb-1">ขนาด</span>
+                        <input v-model="item.size" maxlength="120" placeholder="เช่น กาง 210×140×110 ซม." class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:ring-2 ring-sky-500/20" />
+                      </label>
+                    </div>
+
+                    <div v-for="(spec, sIdx) in item.specs || []" :key="`spec-${sIdx}`" class="flex items-center gap-2">
+                      <input v-model="spec.label" maxlength="40" placeholder="หัวข้อ (เช่น กันหนาว)" class="w-36 shrink-0 px-3 py-2 rounded-xl border border-gray-200 text-sm focus:ring-2 ring-sky-500/20" />
+                      <input v-model="spec.value" maxlength="120" placeholder="ค่า (เช่น ถึง 5°C)" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-200 text-sm focus:ring-2 ring-sky-500/20" />
+                      <button type="button" @click="removeRentalSpec(idx, sIdx)" class="text-red-300 hover:text-red-500 shrink-0">
+                        <span class="material-symbols-rounded" style="font-size:18px;">close</span>
+                      </button>
+                    </div>
+                    <button v-if="(item.specs || []).length < RENTAL_SPEC_MAX" type="button" @click="addRentalSpec(idx)" class="text-xs font-bold text-sky-600 hover:text-sky-700 flex items-center gap-1">
+                      <span class="material-symbols-rounded" style="font-size:16px;">add_circle</span> เพิ่มสเปกอื่น (อุณหภูมิ วัสดุ กันน้ำ …)
+                    </button>
+                  </div>
                   <div class="flex items-center gap-2">
                     <span class="text-gray-400 font-bold">฿</span>
                     <input v-model.number="item.price" type="number" min="0" placeholder="ราคาต่อชิ้น" class="w-32 px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 ring-sky-500/20" />
@@ -1985,6 +2017,13 @@ const buildTripPayload = () => {
         price: Number(item?.price || 0),
         description: String(item?.description || '').trim(),
         image_url: String(item?.image_url || '').trim(),
+        // สเปกที่ลูกค้าชอบถาม — ว่าง/0 = ไม่แสดง
+        sleeps: Number(item?.sleeps) > 0 ? Math.min(99, Math.round(Number(item.sleeps))) : null,
+        weight: String(item?.weight || '').trim(),
+        size: String(item?.size || '').trim(),
+        specs: normalizeArray(item?.specs)
+          .map((spec) => ({ label: String(spec?.label || '').trim(), value: String(spec?.value || '').trim() }))
+          .filter((spec) => spec.value),
         // ของที่อยู่ในชุด — ใช้แตกเป็นชิ้นในใบเตรียมของ ไม่มีผลกับราคา
         parts: normalizeArray(item?.parts)
           .map((part) => ({
@@ -2300,6 +2339,21 @@ const removeRentalPart = (idx, partIdx) => {
   form.rental_items[idx]?.parts?.splice(partIdx, 1);
 };
 
+// ─── สเปกอื่น ๆ ของอุปกรณ์เช่า (อุณหภูมิ วัสดุ กันน้ำ …) ───────────
+const RENTAL_SPEC_MAX = 8;
+
+const addRentalSpec = (idx) => {
+  const item = form.rental_items[idx];
+  if (!item) return;
+  if (!Array.isArray(item.specs)) item.specs = [];
+  if (item.specs.length >= RENTAL_SPEC_MAX) return;
+  item.specs.push({ label: '', value: '' });
+};
+
+const removeRentalSpec = (idx, specIdx) => {
+  form.rental_items[idx]?.specs?.splice(specIdx, 1);
+};
+
 // ─── Equipment rental images ───────────────────────────────
 // เดินตามรูปแบบเดียวกับ must-know ด้านบน (อัปโหลดใหม่ หรือหยิบจากคลังรูปเดิม)
 const rentalImageInput = ref(null);
@@ -2459,7 +2513,7 @@ const addItem = (field, extra = null) => {
     form.must_know.items.push({ name: '', price: 0, price_type: 'per_booking', image_url: '' });
   } else if (field === 'rental_items') {
     if (!form.rental_items) form.rental_items = [];
-    form.rental_items.push({ key: '', name: '', price: 0, description: '', image_url: '', parts: [] });
+    form.rental_items.push({ key: '', name: '', price: 0, description: '', image_url: '', sleeps: null, weight: '', size: '', specs: [], parts: [] });
   } else if (field === 'document_requirements') {
     if (!form.document_requirements) form.document_requirements = [];
     // key ปล่อยว่าง — backend เป็นคนตั้งให้ตอนบันทึก แล้วส่งกลับมาคาไว้ในฟอร์ม
@@ -2942,6 +2996,10 @@ const initData = async () => {
         price: Number(item?.price || 0),
         description: item?.description || '',
         image_url: item?.image_url || '',
+        sleeps: Number(item?.sleeps) > 0 ? Number(item.sleeps) : null,
+        weight: item?.weight || '',
+        size: item?.size || '',
+        specs: normalizeArray(item?.specs).map((spec) => ({ label: spec?.label || '', value: spec?.value || '' })),
         parts: normalizeArray(item?.parts).map((part) => ({
           name: part?.name || '',
           quantity: Number(part?.quantity || 1),

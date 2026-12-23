@@ -140,7 +140,13 @@ class StoreTripRequest extends FormRequest
             'rental_items.*.name' => ['required_with:rental_items', 'string', 'max:255'],
             'rental_items.*.price' => ['required_with:rental_items', 'numeric', 'min:0'],
             'rental_items.*.image_url' => ['nullable', 'string', 'max:2048'],
-            'rental_items.*.description' => ['nullable', 'string', 'max:500'],
+            'rental_items.*.description' => ['nullable', 'string', 'max:1000'],
+            'rental_items.*.sleeps' => ['nullable', 'integer', 'min:0', 'max:99'],
+            'rental_items.*.weight' => ['nullable', 'string', 'max:60'],
+            'rental_items.*.size' => ['nullable', 'string', 'max:120'],
+            'rental_items.*.specs' => ['nullable', 'array', 'max:8'],
+            'rental_items.*.specs.*.label' => ['nullable', 'string', 'max:40'],
+            'rental_items.*.specs.*.value' => ['nullable', 'string', 'max:120'],
             // ของที่อยู่ในชุด เช่น "ชุดเต็นท์" = เต็นท์ 1 + ถุงนอน 1 + แผ่นรองนอน 1
             // ใช้แตกเป็นชิ้นในใบเตรียมของ ไม่มีผลกับราคา (คิดตามราคาชุด)
             'rental_items.*.parts' => ['nullable', 'array', 'max:20'],

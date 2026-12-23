@@ -51,7 +51,7 @@ class CustomerRentalOrderTest extends TestCase
             'location' => 'Loei', 'difficulty' => 'easy', 'duration_days' => 2,
             'max_participants' => 10, 'price_per_person' => 3000, 'status' => 'active',
             'rental_items' => [
-                ['key' => 'tent', 'name' => 'เต็นท์ 2 คน', 'price' => 300, 'parts' => [['name' => 'เต็นท์', 'quantity' => 1]]],
+                ['key' => 'tent', 'name' => 'เต็นท์ 2 คน', 'price' => 300, 'sleeps' => 2, 'weight' => '2.3 กก.', 'parts' => [['name' => 'เต็นท์', 'quantity' => 1]]],
                 ['key' => 'bag', 'name' => 'ถุงนอน', 'price' => 150],
                 ['key' => 'free', 'name' => 'ไม้เท้า', 'price' => 0],
             ],
@@ -101,7 +101,10 @@ class CustomerRentalOrderTest extends TestCase
             ->assertJsonPath('data.last_day', '2026-10-28')
             ->assertJsonCount(2, 'data.catalog') // ของฟรีไม่ขายผ่านแอป
             ->assertJsonPath('data.catalog.0.key', 'tent')
-            ->assertJsonPath('data.catalog.0.parts.0.name', 'เต็นท์');
+            ->assertJsonPath('data.catalog.0.parts.0.name', 'เต็นท์')
+            // ลูกค้าถามบ่อย "นอนได้กี่คน" — หน้าเช่าเพิ่มต้องเห็นสเปกด้วย
+            ->assertJsonPath('data.catalog.0.sleeps', 2)
+            ->assertJsonPath('data.catalog.0.weight', '2.3 กก.');
     }
 
     public function test_ordering_adds_the_items_to_the_booking_as_extra_due(): void

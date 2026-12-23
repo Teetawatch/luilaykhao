@@ -52,10 +52,15 @@
           <img v-if="item.image_url" :src="item.image_url" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0" loading="lazy" />
           <div class="flex-1 min-w-0">
             <p class="font-bold text-gray-900">{{ item.name }}</p>
-            <p class="text-xs text-gray-500">
-              {{ $t('฿{amount} ต่อชิ้น', { amount: money(item.price) }) }}<template v-if="item.description"> · {{ item.description }}</template>
-            </p>
+            <RentalSpecChips :item="item" class="my-1" />
+            <p class="text-xs text-gray-500">{{ $t('฿{amount} ต่อชิ้น', { amount: money(item.price) }) }}</p>
+            <p v-if="item.description" class="text-xs text-gray-500 line-clamp-2">{{ item.description }}</p>
             <p v-if="partsOf(item)" class="text-xs text-sky-700 mt-0.5">{{ $t('ในชุดมี {parts}', { parts: partsOf(item) }) }}</p>
+            <button v-if="rentalHasDetails(item)" type="button" @click="detail = item" :data-rental-detail="item.key"
+              class="mt-0.5 inline-flex items-center gap-0.5 text-xs font-bold text-sky-700 underline underline-offset-2 hover:text-sky-800">
+              {{ $t('ดูรายละเอียด') }}
+              <span class="material-symbols-rounded" style="font-size:14px;" aria-hidden="true">chevron_right</span>
+            </button>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button type="button" class="w-8 h-8 rounded-full border border-sky-200 text-sky-700 disabled:opacity-30" data-step="-1"
@@ -93,6 +98,21 @@
         </div>
       </section>
     </div>
+
+    <!-- รายละเอียดอุปกรณ์: สเปก + ของในชุด + ปรับจำนวนได้ในตัว -->
+    <RentalItemDetailModal :item="detail" @close="detail = null"
+      :price-label="detail ? $t('฿{amount} ต่อชิ้น', { amount: money(detail.price) }) : ''">
+      <div v-if="detail && overview.open && !unpaid" class="flex items-center justify-between gap-3 pt-3 border-t border-gray-100">
+        <span class="text-sm font-bold text-gray-600">{{ $t('จำนวนที่เช่า') }}</span>
+        <div class="flex items-center gap-3">
+          <button type="button" class="w-9 h-9 rounded-full border border-sky-200 text-sky-700 disabled:opacity-30"
+            :disabled="(picks[detail.key] || 0) <= 0" :aria-label="$t('ลดจำนวน')" @click="step(detail, -1)">−</button>
+          <span class="w-6 text-center text-base font-black tabular-nums">{{ picks[detail.key] || 0 }}</span>
+          <button type="button" class="w-9 h-9 rounded-full border border-sky-200 text-sky-700 disabled:opacity-30"
+            :disabled="(picks[detail.key] || 0) >= MAX_QTY" :aria-label="$t('เพิ่มจำนวน')" @click="step(detail, 1)">+</button>
+        </div>
+      </div>
+    </RentalItemDetailModal>
   </div>
 </template>
 
@@ -104,6 +124,9 @@ import api from '../lib/axios';
 import { useSwal } from '../lib/swal';
 import { money } from '../lib/money';
 import { apiErrorMessage } from '../lib/apiError';
+import { rentalHasDetails } from '../lib/rentalSpecs';
+import RentalSpecChips from '../components/rentals/RentalSpecChips.vue';
+import RentalItemDetailModal from '../components/rentals/RentalItemDetailModal.vue';
 
 /**
  * เช่าอุปกรณ์เพิ่มหลังจอง (RentalOrderService) — เปิดถึงสิ้นวัน D-N
@@ -111,6 +134,8 @@ import { apiErrorMessage } from '../lib/apiError';
  * ราคา 0 ไม่ขายในหน้านี้ (ของฟรีเลือกได้ตอนจองเท่านั้น) — ตรงกับแอปและ LIFF
  */
 const MAX_QTY = 20;
+// อุปกรณ์ที่เปิดดูรายละเอียดอยู่ (null = ปิด)
+const detail = ref(null);
 
 const route = useRoute();
 const router = useRouter();

@@ -819,8 +819,15 @@
                   </div>
                   <div class="p-3 flex-1 flex flex-col" :class="rentalQty(item.index) > 0 ? 'bg-sky-50/60' : 'bg-white'">
                     <p class="font-bold text-gray-900 text-sm leading-tight line-clamp-2">{{ item.name }}</p>
+                    <RentalSpecChips :item="item" :limit="2" class="mt-1.5" />
                     <p v-if="item.description" class="text-[11px] text-gray-500 font-medium mt-1 line-clamp-2">{{ item.description }}</p>
                     <p class="text-[11px] font-bold text-sky-600 mt-1">{{ $t('฿{toLocaleString} ต่อชิ้น', { toLocaleString: item.price.toLocaleString() }) }}</p>
+                    <button v-if="rentalHasDetails(item)" type="button" @click="rentalDetail = item"
+                      class="self-start mt-1 inline-flex items-center gap-0.5 text-[11px] font-bold text-sky-700 underline underline-offset-2 hover:text-sky-800"
+                      :data-rental-detail="item.index">
+                      {{ $t('ดูรายละเอียด') }}
+                      <span class="material-symbols-rounded" style="font-size:14px;" aria-hidden="true">chevron_right</span>
+                    </button>
                     <div class="mt-auto pt-2.5 flex items-center justify-between gap-2">
                       <button type="button" @click="decRental(item)" :disabled="rentalQty(item.index) <= 0"
                         class="w-8 h-8 rounded-full border flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
@@ -837,6 +844,25 @@
                 </div>
               </div>
             </section>
+
+            <!-- รายละเอียดอุปกรณ์เช่า: สเปก + ของในชุด + ปรับจำนวนได้ในตัว -->
+            <RentalItemDetailModal :item="rentalDetail" @close="rentalDetail = null"
+              :price-label="rentalDetail ? $t('฿{toLocaleString} ต่อชิ้น', { toLocaleString: rentalDetail.price.toLocaleString() }) : ''">
+              <div v-if="rentalDetail" class="flex items-center justify-between gap-3 pt-3 border-t border-gray-100">
+                <span class="text-sm font-bold text-gray-600">{{ $t('จำนวนที่เช่า') }}</span>
+                <div class="flex items-center gap-3">
+                  <button type="button" @click="decRental(rentalDetail)" :disabled="rentalQty(rentalDetail.index) <= 0" :aria-label="$t('ลดจำนวน')"
+                    class="w-9 h-9 rounded-full border border-sky-300 text-sky-600 flex items-center justify-center hover:bg-sky-50 disabled:opacity-30 disabled:cursor-not-allowed">
+                    <span class="material-symbols-rounded" style="font-size:18px;">remove</span>
+                  </button>
+                  <span class="w-6 text-center text-base font-black tabular-nums text-sky-700">{{ rentalQty(rentalDetail.index) }}</span>
+                  <button type="button" @click="incRental(rentalDetail)" :disabled="rentalQty(rentalDetail.index) >= RENTAL_MAX_QTY" :aria-label="$t('เพิ่มจำนวน')"
+                    class="w-9 h-9 rounded-full border border-sky-300 text-sky-600 flex items-center justify-center hover:bg-sky-50 disabled:opacity-30 disabled:cursor-not-allowed">
+                    <span class="material-symbols-rounded" style="font-size:18px;">add</span>
+                  </button>
+                </div>
+              </div>
+            </RentalItemDetailModal>
 
             <!-- Add-on / rental image lightbox -->
             <div v-if="zoomImage" v-dialog="() => (zoomImage = null)" class="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" @click="zoomImage = null">
@@ -2049,6 +2075,9 @@ import LoadErrorState from '../components/LoadErrorState.vue';
 import { escapeHtml } from '../lib/html';
 import { bookingDraftKeys, createBookingDraftStore } from '../lib/bookingDraft';
 import { thaiShort as formatDate } from '../lib/thaiDate';
+import { rentalHasDetails } from '../lib/rentalSpecs';
+import RentalSpecChips from '../components/rentals/RentalSpecChips.vue';
+import RentalItemDetailModal from '../components/rentals/RentalItemDetailModal.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -2102,6 +2131,8 @@ const showInsuranceModal = ref(false);
 // index -> จำนวนที่เลือก (>0 = เลือกอยู่) เพื่อให้กด +/- ได้ทีละชิ้น
 const addonQuantities = ref({});
 const zoomImage = ref(null);
+// อุปกรณ์เช่าที่เปิดดูรายละเอียดอยู่ (null = ปิด)
+const rentalDetail = ref(null);
 
 // อุปกรณ์เช่า: index ใน trip.rental_items -> จำนวนชิ้น (เพดานเท่ากับที่ backend รับ)
 const RENTAL_MAX_QTY = 20;
@@ -2402,6 +2433,12 @@ const rentalOptions = computed(() => {
       price: Number(item?.price || 0),
       description: String(item?.description || '').trim(),
       image_url: String(item?.image_url || '').trim(),
+      // สเปก (นอนได้กี่คน น้ำหนัก ขนาด ฯลฯ) + ของในชุด — ไว้โชว์อย่างเดียว ไม่ส่งกลับ
+      sleeps: item?.sleeps ?? null,
+      weight: String(item?.weight || '').trim(),
+      size: String(item?.size || '').trim(),
+      specs: Array.isArray(item?.specs) ? item.specs : [],
+      parts: Array.isArray(item?.parts) ? item.parts : [],
     }))
     .filter((item) => item.name);
 });

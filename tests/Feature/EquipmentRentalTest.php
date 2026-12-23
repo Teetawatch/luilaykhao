@@ -259,4 +259,89 @@ class EquipmentRentalTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('rental_items.0.parts.0.quantity');
     }
+
+    public function test_admin_can_describe_rental_specs_and_customers_see_them(): void
+    {
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Category::firstOrCreate(['slug' => 'trekking'], ['name' => 'เดินป่า']);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $trip = Trip::create([
+            'title' => 'Spec Trip', 'slug' => 'spec-trip', 'type' => 'trekking',
+            'location' => 'Chiang Mai', 'region' => 'north', 'difficulty' => 'easy',
+            'duration_days' => 1, 'max_participants' => 8, 'price_per_person' => 1000,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/admin/trips/{$trip->id}", [
+                'title' => $trip->title,
+                'type' => 'trekking',
+                'location' => $trip->location,
+                'region' => $trip->region,
+                'difficulty' => 'easy',
+                'duration_days' => 1,
+                'max_participants' => 8,
+                'price_per_person' => 1000,
+                'rental_items' => [
+                    [
+                        'name' => 'เต็นท์', 'price' => 300, 'sleeps' => 2,
+                        'weight' => ' 2.3 กก. ', 'size' => 'กาง 210×140×110 ซม.',
+                        'specs' => [
+                            ['label' => 'กันน้ำ', 'value' => '3,000 มม.'],
+                            ['label' => 'ไม่มีค่า', 'value' => ''],
+                        ],
+                    ],
+                    ['name' => 'ไม้เท้า', 'price' => 50, 'sleeps' => 0],
+                ],
+            ])
+            ->assertOk();
+
+        $saved = $trip->fresh()->rental_items;
+        $this->assertSame(2, $saved[0]['sleeps']);
+        $this->assertSame('2.3 กก.', $saved[0]['weight']);
+        $this->assertSame([['label' => 'กันน้ำ', 'value' => '3,000 มม.']], $saved[0]['specs']);
+        // 0 = ไม่ใช่ของที่นอน ไม่ต้องขึ้น "นอนได้ 0 คน"
+        $this->assertNull($saved[1]['sleeps']);
+        $this->assertSame([], $saved[1]['specs']);
+
+        $this->getJson('/api/v1/trips/spec-trip')
+            ->assertOk()
+            ->assertJsonPath('data.rental_items.0.sleeps', 2)
+            ->assertJsonPath('data.rental_items.0.size', 'กาง 210×140×110 ซม.')
+            ->assertJsonPath('data.rental_items.0.specs.0.label', 'กันน้ำ');
+    }
+
+    public function test_rental_specs_are_length_checked(): void
+    {
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Category::firstOrCreate(['slug' => 'trekking'], ['name' => 'เดินป่า']);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $trip = Trip::create([
+            'title' => 'Spec Bad', 'slug' => 'spec-bad', 'type' => 'trekking',
+            'location' => 'Chiang Mai', 'region' => 'north', 'difficulty' => 'easy',
+            'duration_days' => 1, 'max_participants' => 8, 'price_per_person' => 1000,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/admin/trips/{$trip->id}", [
+                'title' => $trip->title,
+                'type' => 'trekking',
+                'location' => $trip->location,
+                'region' => $trip->region,
+                'difficulty' => 'easy',
+                'duration_days' => 1,
+                'max_participants' => 8,
+                'price_per_person' => 1000,
+                'rental_items' => [
+                    ['name' => 'เต็นท์', 'price' => 300, 'sleeps' => 500, 'weight' => str_repeat('ก', 61)],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['rental_items.0.sleeps', 'rental_items.0.weight']);
+    }
 }

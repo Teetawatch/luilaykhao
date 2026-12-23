@@ -3708,5 +3708,13 @@
   "ดูรีวิวทั้งหมด": "See all reviews",
   "ทริปที่คุณดูล่าสุด": "Recently viewed trips",
   "ล้างประวัติ": "Clear history",
-  "เริ่มต้น ฿{price}": "From ฿{price}"
+  "เริ่มต้น ฿{price}": "From ฿{price}",
+  "สเปกอุปกรณ์": "Equipment specs",
+  "นอนได้ {n} คน": "Sleeps {n}",
+  "สเปกเพิ่มเติม": "More specs",
+  "ในชุดมี": "The set includes",
+  "นอนได้": "Sleeps",
+  "น้ำหนัก": "Weight",
+  "ขนาด": "Size",
+  "จำนวนที่เช่า": "Quantity"
 }

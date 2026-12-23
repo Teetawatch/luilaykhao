@@ -177,6 +177,7 @@ const PART_LABELS = {
   parts: 'ของในชุด', days: 'วัน', intro: 'คำนำ', footnote: 'หมายเหตุท้ายหน้า', groups: 'หมวด',
   categories: 'หมวด', steps: 'ขั้นตอน', levels: 'ระดับ', factors: 'ปัจจัย', caveats: 'ข้อควรระวัง',
   trip_types: 'แบบทริป', seasons: 'ช่วงเวลา', nights: 'ระยะเวลา', faqs: 'คำถาม', problems: 'ปัญหา', breakfast: 'มื้อเช้า', lunch: 'มื้อกลางวัน', dinner: 'มื้อเย็น',
+  weight: 'น้ำหนัก', size: 'ขนาด', specs: 'สเปก', value: 'ค่า',
 };
 
 const counts = computed(() => ({

@@ -130,8 +130,12 @@ class RentalOrderService
                 'price' => $item['price'],
                 'description' => $item['description'],
                 'image_url' => $item['image_url'],
+                'sleeps' => $item['sleeps'],
+                'weight' => $item['weight'],
+                'size' => $item['size'],
+                'specs' => $item['specs'],
                 'parts' => $item['parts'],
-            ], $this->catalog($booking)),
+            ], $this->displayCatalog($booking)),
             'passenger_count' => $booking->passengers()->count(),
             'selected_rentals' => $booking->selected_rentals ?? [],
             'rentals_total' => (float) $booking->rentals_total,
@@ -335,6 +339,30 @@ class RentalOrderService
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             'cancel_reason' => $order->cancel_reason,
         ];
+    }
+
+    /**
+     * แคตตาล็อกที่ลูกค้าอ่าน — คำแปลของชื่อ/รายละเอียด/สเปกตามภาษาของคำขอ
+     *
+     * แยกจาก catalog() เพราะตัวนั้นใช้แช่ snapshot ลงใบจอง ซึ่งต้องเป็นภาษาไทยเสมอ
+     * (ใบเตรียมของ/ใบแจกของของทีมงานอ่านจาก snapshot) แปลทั้งรายการก่อนค่อยกรอง
+     * ของฟรีออก path ของคำแปลจะได้ตรงกับที่เก็บไว้
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function displayCatalog(Booking $booking): array
+    {
+        $trip = $booking->schedule?->trip;
+        if (! $trip) {
+            return [];
+        }
+
+        $items = $trip->tr('rental_items', $trip->rentalItems());
+
+        return array_values(array_filter(
+            is_array($items) ? $items : [],
+            fn (array $item) => (float) ($item['price'] ?? 0) > 0,
+        ));
     }
 
     /** @return array<int, array<string, mixed>> แคตตาล็อกที่มีราคา — ของฟรีให้แอดมินจัดเอง */

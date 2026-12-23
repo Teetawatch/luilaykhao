@@ -24,7 +24,13 @@ class TripRentalItems
      * — ทริปเก่าที่บันทึกไว้ก่อนมีระบบนี้ หรือแถวที่แอดมินเพิ่งเพิ่ม — จะได้ key
      * จากชื่อของมันเอง ครั้งแรกครั้งเดียว
      *
-     * @return array<int, array{key: string, name: string, price: float, description: string, image_url: string, parts: array<int, array{name: string, quantity: int}>}>
+     * สเปกที่ลูกค้าชอบถาม ("นอนได้กี่คน" "หนักเท่าไร" "ใหญ่แค่ไหน") แยกเป็นช่อง
+     * ของมันเอง: `sleeps` (จำนวนคน, null = ไม่ระบุ), `weight`, `size` เป็นข้อความ
+     * อิสระ (แอดมินพิมพ์หน่วยเอง เช่น "2.3 กก.") และ `specs` = [{label, value}]
+     * สำหรับเรื่องอื่น (อุณหภูมิ วัสดุ กันน้ำ) — ข้อความไทยทุกช่องผ่านการแปล
+     * อัตโนมัติเหมือนชื่อและรายละเอียด ส่วนตัวเลข sleeps ไม่ต้องแปล
+     *
+     * @return array<int, array{key: string, name: string, price: float, description: string, image_url: string, sleeps: ?int, weight: string, size: string, specs: array<int, array{label: string, value: string}>, parts: array<int, array{name: string, quantity: int}>}>
      */
     public static function normalize(mixed $raw): array
     {
@@ -58,11 +64,57 @@ class TripRentalItems
                 'price' => (float) ($row['price'] ?? 0),
                 'description' => trim((string) ($row['description'] ?? '')),
                 'image_url' => trim((string) ($row['image_url'] ?? '')),
+                'sleeps' => self::normalizeSleeps($row['sleeps'] ?? null),
+                'weight' => trim((string) ($row['weight'] ?? '')),
+                'size' => trim((string) ($row['size'] ?? '')),
+                'specs' => self::normalizeSpecs($row['specs'] ?? []),
                 'parts' => self::normalizeParts($row['parts'] ?? []),
             ];
         }
 
         return $result;
+    }
+
+    /** "นอนได้กี่คน" — 0 หรือว่าง = ไม่ระบุ (ของที่ไม่ใช่ที่นอน) */
+    public static function normalizeSleeps(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $sleeps = (int) $value;
+
+        return $sleeps > 0 ? min($sleeps, 99) : null;
+    }
+
+    /**
+     * สเปกเพิ่มเติม [{label, value}] — ตัดแถวที่ไม่มีค่าออก ป้ายว่างได้
+     * (แสดงแค่ค่า เช่น "กันน้ำ 3,000 มม.")
+     *
+     * @return array<int, array{label: string, value: string}>
+     */
+    public static function normalizeSpecs(mixed $specs): array
+    {
+        if (! is_array($specs)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($specs as $spec) {
+            if (! is_array($spec)) {
+                continue;
+            }
+
+            $value = trim((string) ($spec['value'] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+
+            $result[] = ['label' => trim((string) ($spec['label'] ?? '')), 'value' => $value];
+        }
+
+        return array_slice($result, 0, 8);
     }
 
     /** อุปกรณ์ที่ตรงกับ key นี้ หรือ null เมื่อทริปไม่มีรายการนี้แล้ว */
