@@ -42,6 +42,10 @@ php artisan line:check
 # Verify Laravel can publish to Reverb (realtime chat/seats/payments); explains the failure if not
 php artisan reverb:check
 
+# Find out why emails aren't going out: mailer config, Horizon/queue, failed mail jobs + real SMTP error, admin recipients, SMTP login
+# (--to=<email> sends a real test mail, --retry re-queues failed mail jobs only)
+php artisan mail:check
+
 # Verify the server Google Routes API key with one real request; explains the failure if not
 php artisan maps:check
 
