@@ -373,6 +373,55 @@ class MedalSocialTest extends TestCase
             ->assertJsonCount(2, 'data.places');
     }
 
+    public function test_year_review_carries_regions_countries_photos_badges_and_persona(): void
+    {
+        $user = User::factory()->create();
+        $this->finishRound($this->trip(['region' => 'north']), '2026-01-10', [$user]);
+        $this->finishRound($this->trip(['region' => 'south', 'difficulty' => 'easy']), '2026-07-05', [$user]);
+        $this->finishRound($this->trip([
+            'region' => null,
+            'destination_type' => 'international',
+            'country_code' => 'JP',
+            'difficulty' => 'easy',
+        ]), '2026-02-20', [$user]);
+        $this->finishRound($this->trip(['region' => 'east']), '2025-04-01', [$user]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/me/year-review?year=2026')
+            ->assertOk()
+            ->assertJsonPath('data.regions', ['north', 'south'])
+            ->assertJsonPath('data.regions_total', 7)
+            ->assertJsonPath('data.countries.0.code', 'JP')
+            ->assertJsonCount(1, 'data.countries')
+            ->assertJsonPath('data.seasons', ['winter' => 2, 'rainy' => 1, 'summer' => 0])
+            ->assertJsonPath('data.trips.2.earned_on', '2026-07-05')
+            ->assertJsonCount(3, 'data.trips')
+            ->assertJsonPath('data.trips.0.earned_on', '2026-01-10')
+            // ยากครึ่งไม่ถึง ต่างประเทศครึ่งไม่ถึง 3 ทริป 2 ภาค ไม่ซ้ำ → หน้าหนาวครึ่งหนึ่งขึ้นไป
+            ->assertJsonPath('data.persona', 'winter');
+
+        // ตราของปี 2025 (ทริปแรก) ไม่ปนมาในปี 2026
+        $keys = collect($response->json('data.badges'))->pluck('earned_at');
+        $this->assertTrue($keys->every(fn ($d) => str_starts_with($d, '2026')));
+    }
+
+    public function test_year_review_persona_prefers_hardcore_and_first_step(): void
+    {
+        [$hardcore, $newbie] = User::factory()->count(2)->create();
+        $this->finishRound($this->trip(), '2026-05-01', [$hardcore]);
+        $this->finishRound($this->trip(), '2026-06-01', [$hardcore]);
+        $this->finishRound($this->trip(['difficulty' => 'easy']), '2026-05-01', [$newbie]);
+
+        $this->actingAs($hardcore, 'sanctum')
+            ->getJson('/api/v1/me/year-review?year=2026')
+            ->assertJsonPath('data.persona', 'hardcore');
+
+        $this->actingAs($newbie, 'sanctum')
+            ->getJson('/api/v1/me/year-review?year=2026')
+            ->assertJsonPath('data.persona', 'first_step')
+            ->assertJsonPath('data.badges.0.key', 'first_summit');
+    }
+
     public function test_year_review_of_an_empty_year_is_zeroes_not_an_error(): void
     {
         $user = User::factory()->create();
@@ -383,7 +432,11 @@ class MedalSocialTest extends TestCase
             ->assertJsonPath('data.year', 2026)
             ->assertJsonPath('data.trips_count', 0)
             ->assertJsonPath('data.longest', null)
-            ->assertJsonPath('data.available_years', []);
+            ->assertJsonPath('data.available_years', [])
+            ->assertJsonPath('data.regions', [])
+            ->assertJsonPath('data.trips', [])
+            ->assertJsonPath('data.badges', [])
+            ->assertJsonPath('data.persona', null);
     }
 
     public function test_year_ready_push_goes_once_per_person_per_year(): void

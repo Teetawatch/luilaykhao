@@ -120,6 +120,18 @@ class PassportService
     }
 
     /**
+     * ตราที่ปลดล็อกแล้วทั้งหมดของผู้ใช้ (พร้อม earned_at) — สรุปทั้งปีใช้หาว่า
+     * ปีนั้นปลดตราอะไรไปบ้าง โดยไม่ต้องคำนวณเงื่อนไขตราซ้ำอีกที่
+     */
+    public function earnedBadgesFor(int $userId): array
+    {
+        return array_values(array_filter(
+            $this->badges($this->completedTrips($userId)),
+            fn (array $badge) => $badge['earned'],
+        ));
+    }
+
+    /**
      * ทริปที่จบแล้วของผู้ใช้ (ไม่ซ้ำรอบ) พร้อมข้อมูลที่ใช้คำนวณ badge.
      *
      * @return Collection<int, array{trip: Trip, departure: Carbon, month: int}>

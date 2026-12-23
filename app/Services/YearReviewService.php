@@ -7,11 +7,14 @@ use App\Models\MedalKudos;
 use App\Models\SmartNotification;
 use App\Models\TripMedal;
 use App\Models\User;
+use App\Support\Countries;
 use App\Support\MedalDesign;
 use App\Support\MedalFinish;
 use App\Support\MedalGeometry;
+use App\Support\MediaDisk;
 use App\Support\ThaiDate;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -19,6 +22,9 @@ use Illuminate\Support\Facades\Log;
  *
  * นับจากเหรียญพิชิต (ทริปที่เดินจบจริง) ตามวันพิชิต ใช้ตัวเลขชุดเดียวกับ
  * ชาเลนจ์ (MedalStatsService — GPS ก่อน ไม่มีค่อยใช้ของทริป)
+ *
+ * ภาค/ประเทศ/บุคลิกคืนเป็น key ให้แอปแปลเอง (ไทย/อังกฤษ/จีน) ส่วนตราที่ปลดล็อก
+ * ในปีนั้นมาจาก Passport ({@see PassportService::earnedBadgesFor}) ที่เดียว
  */
 class YearReviewService
 {
@@ -29,10 +35,18 @@ class YearReviewService
 
     public const NOTIFY_DAY = 28;
 
+    /** รูปทริปบนสไลด์ "ทุกที่ที่ไปปีนี้" — เกินนี้แอปบอกจำนวนที่เหลือแทน */
+    public const MAX_TRIPS_LISTED = 12;
+
+    private const RAINY_MONTHS = [6, 7, 8, 9, 10];
+
+    private const WINTER_MONTHS = [11, 12, 1, 2];
+
     public function __construct(
         private MedalStatsService $stats,
         private MedalService $medals,
         private ModerationService $moderation,
+        private PassportService $passport,
     ) {}
 
     /**
@@ -67,6 +81,12 @@ class YearReviewService
 
         $byMonth = $rows->groupBy(fn ($r) => (int) $r['medal']->earned_on->format('n'));
         $topMonth = $byMonth->sortByDesc(fn ($group) => $group->count())->keys()->first();
+
+        $regions = $rows
+            ->map(fn ($r) => $r['medal']->trip->isInternational() ? null : $r['medal']->trip->region)
+            ->filter(fn ($region) => is_string($region) && array_key_exists($region, ConquestMapService::REGIONS))
+            ->unique()
+            ->values();
 
         return [
             'year' => $year,
@@ -118,7 +138,88 @@ class YearReviewService
                 ])
                 ->values()
                 ->all(),
+            'regions' => $regions->all(),
+            'regions_total' => count(ConquestMapService::REGIONS),
+            'countries' => $rows
+                ->map(fn ($r) => $r['medal']->trip->isInternational() ? $r['medal']->trip->country_code : null)
+                ->filter()
+                ->unique()
+                ->map(fn (string $code) => [
+                    'code' => $code,
+                    'name' => Countries::name($code) ?? $code,
+                    'flag' => Countries::flag($code),
+                ])
+                ->values()
+                ->all(),
+            'seasons' => [
+                'winter' => $rows->filter(fn ($r) => $this->inMonths($r, self::WINTER_MONTHS))->count(),
+                'rainy' => $rows->filter(fn ($r) => $this->inMonths($r, self::RAINY_MONTHS))->count(),
+                'summer' => $rows->filter(fn ($r) => ! $this->inMonths($r, [...self::WINTER_MONTHS, ...self::RAINY_MONTHS]))->count(),
+            ],
+            'trips' => $rows
+                ->take(self::MAX_TRIPS_LISTED)
+                ->map(fn ($r) => [
+                    'trip_id' => $r['medal']->trip->id,
+                    'title' => $r['medal']->trip->tr('title'),
+                    'earned_on' => $r['medal']->earned_on->toDateString(),
+                    'thumbnail' => MediaDisk::url($r['medal']->trip->thumbnail_image ?: $r['medal']->trip->cover_image),
+                ])
+                ->values()
+                ->all(),
+            'badges' => $rows->isEmpty() ? [] : $this->badgesEarnedIn($user->id, $year),
+            'persona' => $rows->isEmpty() ? null : $this->persona($rows, $regions->count()),
         ];
+    }
+
+    private function inMonths(array $row, array $months): bool
+    {
+        return in_array((int) $row['medal']->earned_on->format('n'), $months, true);
+    }
+
+    /** ตราที่ปลดล็อกในปีนั้น — earned_at ของ Passport เป็นวันที่ Y-m-d */
+    private function badgesEarnedIn(int $userId, int $year): array
+    {
+        return collect($this->passport->earnedBadgesFor($userId))
+            ->filter(fn (array $b) => $b['earned_at'] && str_starts_with((string) $b['earned_at'], (string) $year))
+            ->sortBy('earned_at')
+            ->map(fn (array $b) => [
+                'key' => $b['key'],
+                'title' => $b['title'],
+                'emoji' => $b['emoji'],
+                'earned_at' => $b['earned_at'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * บุคลิกนักเดินทางของปี — คืนแค่ key ให้แอปแปลคำ
+     *
+     * ลำดับตั้งใจ: ข้อที่หายากกว่ามาก่อน คนที่ไปต่างประเทศครึ่งหนึ่งของปีควรได้
+     * "นักเดินทางโลก" ไม่ใช่ "ขาประจำ" ที่ใคร ๆ ก็ได้
+     */
+    private function persona(Collection $rows, int $regionsCount): string
+    {
+        $count = $rows->count();
+        $half = fn (int $n) => $n > 0 && $n * 2 >= $count;
+
+        $hard = $rows->filter(fn ($r) => $r['medal']->trip->difficulty === 'hard')->count();
+        $foreign = $rows->filter(fn ($r) => $r['medal']->trip->isInternational())->count();
+        $winter = $rows->filter(fn ($r) => $this->inMonths($r, self::WINTER_MONTHS))->count();
+        $rainy = $rows->filter(fn ($r) => $this->inMonths($r, self::RAINY_MONTHS))->count();
+        $repeat = $rows->countBy(fn ($r) => $r['medal']->trip->id)->max() ?? 0;
+
+        return match (true) {
+            $half($hard) => 'hardcore',
+            $half($foreign) => 'globetrotter',
+            $count === 1 => 'first_step',
+            $regionsCount >= 3 => 'explorer',
+            $repeat >= 2 => 'loyal',
+            $half($winter) => 'winter',
+            $half($rainy) => 'rainy',
+            $count >= 5 => 'regular',
+            default => 'easygoing',
+        };
     }
 
     /**
