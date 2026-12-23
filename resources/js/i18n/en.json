@@ -3716,5 +3716,10 @@
   "นอนได้": "Sleeps",
   "น้ำหนัก": "Weight",
   "ขนาด": "Size",
-  "จำนวนที่เช่า": "Quantity"
+  "จำนวนที่เช่า": "Quantity",
+  "AI สรุปเฉพาะเรื่องที่ลูกค้าพูดถึงตั้งแต่ 2 รีวิวขึ้นไป อาจคลาดเคลื่อนได้ อ่านรีวิวเต็มด้านล่าง": "AI only lists points raised in at least 2 reviews and may be imperfect. Read the full reviews below.",
+  "ลูกค้าชม": "Travellers liked",
+  "ลูกค้าติ": "Travellers noted",
+  "สรุปจาก {n} รีวิวจริงของผู้ร่วมทริป": "Summarised from {n} real traveller review || Summarised from {n} real traveller reviews",
+  "สรุปรีวิวด้วย AI": "AI review summary"
 }

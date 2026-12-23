@@ -10,6 +10,7 @@ use App\Services\ContentFilterService;
 use App\Services\ContentTranslationService;
 use App\Services\ModerationService;
 use App\Services\ReviewApprovalService;
+use App\Services\Reviews\ReviewSummaryService;
 use App\Support\ContentLocale;
 use App\Support\MediaDisk;
 use App\Support\ThaiDate;
@@ -191,6 +192,10 @@ class ReviewController extends Controller
             'with_media' => (clone $base)->withMedia()->count(),
             'with_reply' => (clone $base)->whereNotNull('admin_reply')->count(),
             'categories' => $categories,
+            // สรุปรีวิวด้วย AI ("ลูกค้าชม / ติ") — เฉพาะหน้าทริป null = ยังไม่มี/ซ่อน
+            'summary' => $request->filled('trip_id')
+                ? app(ReviewSummaryService::class)->forDisplay((int) $request->trip_id)
+                : null,
         ]);
     }
 

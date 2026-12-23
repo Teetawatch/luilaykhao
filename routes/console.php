@@ -250,3 +250,7 @@ Schedule::job(new SendDailyPicksJob('evening'))->dailyAt('19:30')->timezone('Asi
 // then dump — DB only (media is on R2, code is in git).
 Schedule::command('backup:clean')->dailyAt('03:45')->timezone('Asia/Bangkok')->withoutOverlapping();
 Schedule::command('backup:run --only-db')->dailyAt('04:00')->timezone('Asia/Bangkok')->withoutOverlapping();
+
+// สรุปรีวิวด้วย AI บนหน้าทริป — ส่งเข้าคิวเฉพาะทริปที่รีวิวเปลี่ยนและพ้นช่วงพัก 24 ชม.
+// (ReviewSummaryService::sweep) ไม่มี request ไหนรอโมเดล
+Schedule::command('reviews:summarize')->hourlyAt(25)->withoutOverlapping();

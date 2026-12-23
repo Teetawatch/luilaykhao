@@ -36,10 +36,17 @@
       <button type="button" role="tab" :aria-selected="contentTab === 'english'" :class="['content-tab', { on: contentTab === 'english' }]" @click="contentTab = 'english'">
         <span class="material-symbols-rounded">translate</span> English
       </button>
+      <button type="button" role="tab" :aria-selected="contentTab === 'reviews'" :class="['content-tab', { on: contentTab === 'reviews' }]" @click="contentTab = 'reviews'">
+        <span class="material-symbols-rounded">auto_awesome</span> สรุปรีวิว AI
+      </button>
     </div>
 
     <div v-if="isEdit && !loading && contentTab === 'english'" class="card section-card">
       <AdminContentTranslationPanel type="trip" :id="Number(route.params.id)" />
+    </div>
+
+    <div v-if="isEdit && !loading && contentTab === 'reviews'" class="card section-card">
+      <AdminReviewSummaryPanel :trip-id="Number(route.params.id)" />
     </div>
 
     <div class="edit-grid" v-if="!loading" v-show="contentTab === 'thai'">
@@ -1530,6 +1537,7 @@ import { uploadMedia } from '../../lib/mediaUpload';
 import MedalArt from '../../components/MedalArt.vue';
 import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
+import AdminReviewSummaryPanel from '../../components/AdminReviewSummaryPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { apiErrorMessage } from '../../lib/apiError';
@@ -1541,7 +1549,7 @@ const categoriesStore = useCategoriesStore();
 
 const isEdit = computed(() => !!route.params.id);
 // แท็บ English โหลดคำแปลล่าสุดทุกครั้งที่เปิด (บันทึกไทยแล้วงานแปลวิ่งในคิว)
-const contentTab = ref(route.query.tab === 'english' ? 'english' : 'thai');
+const contentTab = ref(['english', 'reviews'].includes(route.query.tab) ? route.query.tab : 'thai');
 const backRouteName = 'admin-trips';
 const loading = ref(false);
 const submitting = ref(false);

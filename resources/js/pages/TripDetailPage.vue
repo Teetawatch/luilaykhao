@@ -865,6 +865,12 @@
                     {{ $t('จองแล้ว {booked_passengers_count} คน', { booked_passengers_count: trip.booked_passengers_count }) }}
                   </span>
                 </div>
+                <ReviewAiSummary
+                  v-if="reviewSummary?.praise?.length"
+                  compact
+                  :summary="reviewSummary"
+                  @open="scrollToPageSection('reviews')"
+                />
 
                 <!-- Starting price -->
                 <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-1">{{ $t('เริ่มต้น / ท่าน') }}</p>
@@ -1330,6 +1336,9 @@
               </div>
             </div>
           </div>
+
+          <!-- สรุปรีวิวด้วย AI — อ่านก่อนตัดสินใจจอง ไม่ต้องไล่อ่านทีละรีวิว -->
+          <ReviewAiSummary v-if="reviewSummary" v-reveal :summary="reviewSummary" class="mb-8 sm:mb-12" />
 
           <!-- Photo Album — every image from every review, in one gallery -->
           <div
@@ -2199,6 +2208,7 @@ import GroupPlanCreateCard from '../components/GroupPlanCreateCard.vue';
 import PrivateTourCard from '../components/PrivateTourCard.vue';
 import HalfDayOptionsSheet from '../components/HalfDayOptionsSheet.vue';
 import ReviewMediaLightbox from '../components/ReviewMediaLightbox.vue';
+import ReviewAiSummary from '../components/ReviewAiSummary.vue';
 import { reviewMedia } from '../lib/reviewMedia';
 import { useReviewTranslation } from '../composables/useReviewTranslation';
 import { useWishlistStore } from '../stores/wishlist';
@@ -2400,6 +2410,8 @@ const reviewRating = ref(0);
 const reviewSort = ref('newest');
 const reviewsTotal = ref(0);
 const reviewDistribution = ref({});
+// สรุปรีวิวด้วย AI ("ลูกค้าชม / ติ") จาก /reviews/stats — null = ยังไม่มี/แอดมินซ่อน
+const reviewSummary = ref(null);
 const albumPhotos = ref([]);
 const albumTotal = ref(0);
 const albumPage = ref(1);
@@ -3465,8 +3477,10 @@ async function fetchReviewDistribution() {
   try {
     const res = await api.get('/reviews/stats', { params: { trip_id: trip.value.id } });
     reviewDistribution.value = res.data.data?.distribution || {};
+    reviewSummary.value = res.data.data?.summary || null;
   } catch {
     reviewDistribution.value = {};
+    reviewSummary.value = null;
   }
 }
 

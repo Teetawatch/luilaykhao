@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\AdminCharterRequestController;
 use App\Http\Controllers\Api\V1\AdminCompensationController;
 use App\Http\Controllers\Api\V1\AdminContentTranslationController;
 use App\Http\Controllers\Api\V1\AdminController;
+use App\Http\Controllers\Api\V1\AdminReviewSummaryController;
 use App\Http\Controllers\Api\V1\AdminExtendedController;
 use App\Http\Controllers\Api\V1\AdminFinanceController;
 use App\Http\Controllers\Api\V1\AdminForceMajeureController;
@@ -1715,6 +1716,10 @@ Route::prefix('v1')->group(function () {
 
         // Admin Reviews management
         Route::get('reviews', [AdminExtendedController::class, 'adminReviews']);
+        // สรุปรีวิวด้วย AI ของทริป (ReviewSummaryService)
+        Route::get('trips/{id}/review-summary', [AdminReviewSummaryController::class, 'show'])->whereNumber('id');
+        Route::post('trips/{id}/review-summary/regenerate', [AdminReviewSummaryController::class, 'regenerate'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::put('trips/{id}/review-summary', [AdminReviewSummaryController::class, 'update'])->whereNumber('id');
         Route::get('reviews/summary', [AdminExtendedController::class, 'adminReviewSummary']);
         Route::post('reviews/approve-pending', [AdminExtendedController::class, 'adminApprovePendingReviews']);
         Route::post('reviews/{id}/reply', [AdminExtendedController::class, 'adminReplyReview']);
