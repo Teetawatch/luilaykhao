@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -36,7 +37,11 @@ class CheckMailCommand extends Command
 
     protected $description = 'Find out why emails are not going out: mailer config, queue, failed mail jobs, admin recipients, SMTP login.';
 
+    /** ตอนนี้ยังส่งเมลไม่ได้ (ตั้งค่า/คิว/SMTP/ผู้รับ) */
     private bool $broken = false;
+
+    /** มีเมลเก่าที่ล้มค้างอยู่ — ส่งซ้ำได้เมื่อขั้นอื่นผ่านแล้ว */
+    private bool $pendingMail = false;
 
     public function handle(): int
     {
@@ -59,6 +64,12 @@ class CheckMailCommand extends Command
 
         if ($this->broken) {
             $this->error('พบปัญหา — แก้ตามบรรทัด ✗ ด้านบน แล้วรัน php artisan mail:check --retry เพื่อส่งเมลที่ตกค้าง');
+
+            return self::FAILURE;
+        }
+
+        if ($this->pendingMail) {
+            $this->warn('ส่งเมลได้แล้ว แต่ยังมีเมลเก่าที่ล้มค้างอยู่ — รัน php artisan mail:check --retry เพื่อส่งซ้ำ');
 
             return self::FAILURE;
         }
@@ -188,11 +199,19 @@ class CheckMailCommand extends Command
         // เมลของแถวที่ถูกลบไปแล้ว (เช่นใบจองที่แอดมินลบก่อนคิวหยิบไปส่ง) ไม่มีอะไร
         // ให้ส่งแล้ว — ส่งซ้ำก็ล้มซ้ำ จึงไม่นับเป็นปัญหาและไม่ส่งซ้ำ
         [$gone, $retryable] = $rows->partition(
-            fn ($row) => str_contains((string) $row->exception, 'ModelNotFoundException'),
+            fn ($row) => str_contains((string) $row->exception, 'ModelNotFoundException')
+                // ล้มด้วยเหตุอื่น (เช่น SMTP) แต่ใบจองถูกลบไปทีหลัง — ส่งซ้ำไม่ได้แล้วเหมือนกัน
+                || $this->modelIsGone((string) $row->payload),
         );
 
         $summary = "เมลส่งล้มเหลว {$rows->count()} ฉบับใน {$days} วัน (ล่าสุด {$rows->first()->failed_at})";
-        $retryable->isEmpty() ? $this->warn('  ! '.$summary) : $this->fail_($summary);
+        if ($retryable->isEmpty()) {
+            $this->warn('  ! '.$summary);
+        } else {
+            // ของเก่าที่ล้มไปแล้ว ไม่ได้แปลว่าตอนนี้ยังส่งไม่ได้ — ขั้น SMTP ด้านล่างเป็นคนตัดสิน
+            $this->pendingMail = true;
+            $this->error('  ✗ '.$summary);
+        }
 
         // ฉบับไหนพังบ้าง และพังด้วยอะไร — สาเหตุเดียวกันมักซ้ำทุกฉบับ จึงรวมกลุ่ม
         $rows->groupBy(fn ($row) => $this->firstLine((string) $row->exception))
@@ -298,8 +317,68 @@ class CheckMailCommand extends Command
             return;
         }
 
-        Artisan::call('queue:retry', ['id' => $uuids]);
-        $this->ok_('ส่ง '.count($uuids).' ฉบับกลับเข้าคิวแล้ว');
+        $sent = 0;
+        $gone = 0;
+        $errors = [];
+
+        // ทีละฉบับ: queue:retry คลี่ตัวงานออกมาก่อนส่งกลับเข้าคิว ซึ่งโหลดใบจองจาก
+        // ฐานข้อมูลด้วย — ฉบับของใบจองที่ถูกลบไปหลังเมลล้ม จะโยน
+        // ModelNotFoundException และเคยทำให้ฉบับที่เหลือทั้งชุดไม่ถูกส่ง
+        foreach ($uuids as $uuid) {
+            $payload = (string) DB::table(config('queue.failed.table', 'failed_jobs'))->where('uuid', $uuid)->value('payload');
+
+            if ($this->modelIsGone($payload)) {
+                $gone++;
+
+                continue;
+            }
+
+            try {
+                Artisan::call('queue:retry', ['id' => [$uuid]]);
+                $sent++;
+            } catch (\Throwable $e) {
+                $errors[] = $this->firstLine($e->getMessage());
+            }
+        }
+
+        if ($sent > 0) {
+            $this->ok_("ส่ง {$sent} ฉบับกลับเข้าคิวแล้ว");
+        }
+
+        if ($gone > 0) {
+            $this->line("      ข้าม {$gone} ฉบับ — ใบจอง/ข้อมูลของเมลนั้นถูกลบไปแล้ว ไม่มีอะไรให้ส่ง");
+        }
+
+        if ($errors !== []) {
+            $this->error('  ✗ ส่งซ้ำไม่ได้ '.count($errors).' ฉบับ: '.implode(' · ', array_unique($errors)));
+
+            return;
+        }
+
+        $this->pendingMail = false;
+    }
+
+    /**
+     * ข้อมูลที่เมลฉบับนี้ใช้ ถูกลบไปแล้วหรือยัง — คลี่ตัวงานแบบเดียวกับ queue:retry
+     * (SerializesModels โหลดแถวกลับมา) แล้วดูว่าโยน ModelNotFoundException ไหม
+     */
+    private function modelIsGone(string $payload): bool
+    {
+        $command = json_decode($payload, true)['data']['command'] ?? null;
+
+        if (! is_string($command)) {
+            return false;
+        }
+
+        try {
+            unserialize(str_starts_with($command, 'O:') ? $command : decrypt($command));
+        } catch (ModelNotFoundException) {
+            return true;
+        } catch (\Throwable) {
+            // คลี่ไม่ออกด้วยเหตุอื่น — ให้ queue:retry ลองเองแล้วรายงานผล
+        }
+
+        return false;
     }
 
     private function smtpHint(string $message): string

@@ -2,8 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\BookingCreatedMail;
+use App\Models\Booking;
+use App\Models\Trip;
+use App\Models\TripSchedule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\SendQueuedMailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -118,5 +123,79 @@ class CheckMailCommandTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(1, DB::table('failed_jobs')->count());
+    }
+
+    /**
+     * เหตุจริง 2026-12-23: เมลล้มเพราะ DNS แล้วใบจองหนึ่งถูกลบทีหลัง — queue:retry
+     * คลี่งานของใบนั้นไม่ออก และเคยทำให้ฉบับที่เหลือทั้งชุดไม่ถูกส่ง
+     */
+    public function test_retry_skips_mail_whose_booking_was_deleted_and_sends_the_rest(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->admin();
+
+        $kept = $this->booking('keep-trip');
+        $deleted = $this->booking('gone-trip');
+
+        $keptId = $this->failedMail($kept);
+        $deletedId = $this->failedMail($deleted);
+        $deleted->delete();
+
+        $this->artisan('mail:check', ['--retry' => true])
+            ->expectsOutputToContain('ส่ง 1 ฉบับกลับเข้าคิวแล้ว')
+            ->expectsOutputToContain('ถูกลบไปแล้ว')
+            ->assertSuccessful();
+
+        $this->assertFalse(DB::table('failed_jobs')->where('uuid', $keptId)->exists());
+        $this->assertTrue(DB::table('failed_jobs')->where('uuid', $deletedId)->exists());
+    }
+
+    private function booking(string $slug): Booking
+    {
+        $trip = Trip::create([
+            'title' => $slug, 'slug' => $slug, 'type' => 'trekking', 'location' => 'Khao Yai',
+            'difficulty' => 'easy', 'duration_days' => 2, 'max_participants' => 10,
+            'price_per_person' => 1500, 'status' => 'active',
+        ]);
+
+        $schedule = TripSchedule::create([
+            'trip_id' => $trip->id,
+            'departure_date' => now()->addMonth()->toDateString(),
+            'return_date' => now()->addMonth()->addDay()->toDateString(),
+            'total_seats' => 10, 'booked_seats' => 0, 'transport_type' => 'van', 'status' => 'open',
+        ]);
+
+        return Booking::create([
+            'booking_ref' => Booking::generateRef(),
+            'user_id' => User::factory()->create()->id,
+            'schedule_id' => $schedule->id,
+            'qr_code' => Booking::generateQrCode(),
+            'status' => 'pending',
+            'total_amount' => 1500,
+        ]);
+    }
+
+    /** แถว failed_jobs หน้าตาเดียวกับที่ Horizon เขียนเมื่อ SMTP หา host ไม่เจอ */
+    private function failedMail(Booking $booking): string
+    {
+        $uuid = (string) Str::uuid();
+        $job = new SendQueuedMailable(new BookingCreatedMail($booking));
+
+        DB::table('failed_jobs')->insert([
+            'uuid' => $uuid,
+            'connection' => 'sync',
+            'queue' => 'default',
+            'payload' => json_encode([
+                'uuid' => $uuid,
+                'displayName' => BookingCreatedMail::class,
+                'job' => 'Illuminate\\Queue\\CallQueuedHandler@call',
+                'attempts' => 3,
+                'data' => ['commandName' => SendQueuedMailable::class, 'command' => serialize($job)],
+            ]),
+            'exception' => 'Symfony\\Component\\Mailer\\Exception\\TransportException: Connection could not be established with host "smtp-relay.brevo.com:587": getaddrinfo failed',
+            'failed_at' => now()->subHour(),
+        ]);
+
+        return $uuid;
     }
 }
