@@ -10,7 +10,7 @@
         v-for="e in entries"
         :key="e.id"
         class="p-4 rounded-[16px] border bg-white flex items-center gap-3"
-        :class="e.status === 'offered' ? 'border-accent/40 bg-accent-tint/40' : 'border-[#E8EEEF]'">
+        :class="e.status === 'offered' ? 'border-accent/40 bg-accent-tint/40' : 'border-[var(--color-sand-dark)]'">
         <img
           v-if="e.schedule?.trip?.cover_image || e.schedule?.trip?.thumbnail_image"
           :src="e.schedule.trip.cover_image || e.schedule.trip.thumbnail_image"
@@ -36,7 +36,7 @@
           </router-link>
           <router-link
             :to="`/trips/${e.schedule?.trip?.slug}`"
-            class="text-center px-3 py-1.5 rounded-full border border-[#E8EEEF] text-[#505E5E] text-xs font-bold hover:bg-[#F9FAFA] transition">
+            class="text-center px-3 py-1.5 rounded-full border border-[var(--color-sand-dark)] text-[var(--color-text-muted)] text-xs font-bold hover:bg-[#F9FAFA] transition">
             {{ $t('ดูทริป') }}
           </router-link>
           <button @click="leave(e)" :disabled="busyId === e.id" class="text-[11px] font-bold text-gray-400 hover:text-red-500 transition">

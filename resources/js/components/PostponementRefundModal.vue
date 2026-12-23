@@ -3,15 +3,15 @@
     <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-md rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
+        <div class="px-5 py-4 border-b border-[var(--color-sand-dark)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0">
             <h3 class="text-lg font-bold text-[#1a1c1c]">{{ amount > 0 ? $t('ขอรับเงินคืนเต็มจำนวน') : $t('ยกเลิกการจอง') }}</h3>
-            <p class="text-xs text-[#505E5E] mt-0.5 truncate">
+            <p class="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
               {{ booking.schedule?.trip?.title || $t('ทริป') }} · {{ booking.booking_ref }}
             </p>
           </div>
           <button @click="close" :disabled="submitting"
-            class="w-8 h-8 rounded-lg border border-[#E8EEEF] hover:bg-[#F4F7F6] inline-flex items-center justify-center shrink-0"
+            class="w-8 h-8 rounded-lg border border-[var(--color-sand-dark)] hover:bg-[var(--color-sand)] inline-flex items-center justify-center shrink-0"
             :aria-label="$t('ปิด')">
             <span class="material-symbols-rounded text-[18px]">close</span>
           </button>
@@ -56,7 +56,7 @@
 
           <div class="flex gap-2 pt-1">
             <button type="button" @click="close" :disabled="submitting"
-              class="px-4 py-3 rounded-[14px] border border-[#E8EEEF] text-sm font-bold text-[#505E5E] hover:bg-[#F4F7F6]">
+              class="px-4 py-3 rounded-[14px] border border-[var(--color-sand-dark)] text-sm font-bold text-[var(--color-text-muted)] hover:bg-[var(--color-sand)]">
               {{ $t('ปิด') }}
             </button>
             <button type="submit" :disabled="!canSubmit"

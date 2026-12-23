@@ -4,7 +4,7 @@
     <div v-if="loading" aria-hidden="true">
       <div class="h-[52vh] min-h-[380px] shimmer"></div>
       <div class="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 -mt-12 relative">
-        <div class="h-28 rounded-3xl bg-white border border-[var(--color-sand-dark)]"></div>
+        <div class="h-28 rounded-[0.875rem] bg-white border border-[var(--color-sand-dark)]"></div>
       </div>
     </div>
 
@@ -90,9 +90,9 @@
               </ul>
             </section>
 
-            <section v-if="place.know_before?.length" v-reveal class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
-              <p class="flex items-center gap-2 text-[15px] font-extrabold text-amber-800">
-                <span class="material-symbols-rounded icon-20">info</span> {{ $t('ต้องรู้ก่อนไป') }} </p>
+            <section v-if="place.know_before?.length" v-reveal class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-6">
+              <p class="flex items-center gap-2 text-[15px] font-extrabold text-[var(--color-text-dark)]">
+                <span class="material-symbols-rounded icon-20 text-amber-600">info</span> {{ $t('ต้องรู้ก่อนไป') }} </p>
               <ul class="mt-4 space-y-3">
                 <li v-for="(item, i) in place.know_before" :key="i" class="flex gap-3 text-[15px] leading-relaxed text-[var(--color-text-dark)]">
                   <span class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span>

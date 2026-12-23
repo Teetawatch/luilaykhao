@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-sand/20">
+  <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-8 sm:py-12 bg-[var(--color-sand)]">
     <div class="w-full" :class="panel?.wide ? 'max-w-3xl' : 'max-w-md'">
-      <!-- หน้าเต็มสำหรับคนที่เปิดลิงก์ /login ตรง ๆ (อีเมล, LINE, รีเฟรช)
+      <!-- หน้าเต็มสำหรับคนที่เปิดลิงก์ /login หรือ /register ตรง ๆ (อีเมล, LINE, รีเฟรช)
            กดจากในเว็บจะได้หน้าต่างเด้งทับแทน (components/auth/AuthModal.vue) — ใช้ฟอร์มเดียวกัน -->
-      <div class="bg-white rounded-3xl p-6 sm:p-8 border border-sand-dark/30">
+      <div class="bg-white rounded-[0.875rem] p-6 sm:p-8 border border-[var(--color-sand-dark)]">
         <div class="flex justify-center mb-4">
           <img src="/images/logo.png?v=2" alt="Luilaykhao" class="w-16 h-16 object-contain" />
         </div>

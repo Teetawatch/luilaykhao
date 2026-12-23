@@ -21,7 +21,7 @@
 
       <!-- แท็บสถานะ (แบบแอปจองท่องเที่ยว) — จอแคบเลื่อนแนวนอนได้ -->
       <div class="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto no-scrollbar mb-3">
-        <div class="flex gap-1.5 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-max border border-[#E8EEEF]" role="tablist">
+        <div class="flex gap-1.5 bg-white/70 backdrop-blur-sm p-1.5 rounded-[16px] w-max border border-[var(--color-sand-dark)]" role="tablist">
           <button
             v-for="tab in tabs"
             :key="tab.key"
@@ -31,11 +31,11 @@
             class="px-4 sm:px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2 whitespace-nowrap"
             :class="activeTab === tab.key
               ? 'bg-[var(--color-accent)] text-white'
-              : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-[#F4F7F6]'">
+              : 'text-[var(--color-text-muted)] hover:text-[var(--color-accent)] hover:bg-[var(--color-sand)]'">
             <span class="material-symbols-rounded text-[20px]" :style="activeTab === tab.key ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">{{ tab.icon }}</span>
             {{ tab.label }}
             <span class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center"
-              :class="activeTab === tab.key ? 'bg-white/25 text-white' : 'bg-[#E8EEEF] text-[#505E5E]'">{{ counts[tab.key] ?? 0 }}</span>
+              :class="activeTab === tab.key ? 'bg-white/25 text-white' : 'bg-[#E8EEEF] text-[var(--color-text-muted)]'">{{ counts[tab.key] ?? 0 }}</span>
           </button>
         </div>
       </div>
@@ -51,7 +51,7 @@
             class="px-3.5 py-2 rounded-full text-[13px] font-bold border transition-all flex items-center gap-1.5 whitespace-nowrap"
             :class="activeKind === k.key
               ? 'bg-[#F0FAFA] text-[var(--color-accent)] border-[var(--color-accent)]/45'
-              : 'bg-white text-[#505E5E] border-[#E8EEEF] hover:border-[#BCDFDF]'">
+              : 'bg-white text-[var(--color-text-muted)] border-[var(--color-sand-dark)] hover:border-[#BCDFDF]'">
             <span class="material-symbols-rounded text-[17px]">{{ k.icon }}</span>
             {{ k.label }}
           </button>
@@ -61,7 +61,7 @@
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูลการจอง...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูลการจอง...') }}</p>
       </div>
 
       <!-- โหลดไม่สำเร็จ — เดิมขึ้น "ยังไม่มีการจอง" + ปุ่มจองทริป ทั้งที่ลูกค้ามีการจองอยู่ -->
@@ -72,13 +72,13 @@
       />
 
       <!-- Empty State -->
-      <div v-else-if="entries.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[#E8EEEF] relative overflow-hidden">
+      <div v-else-if="entries.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[28px] border border-[var(--color-sand-dark)] relative overflow-hidden">
         <div class="relative z-10 flex flex-col items-center px-4">
-          <div class="w-24 h-24 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5 border border-[#E8EEEF]">
+          <div class="w-24 h-24 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5 border border-[var(--color-sand-dark)]">
             <span class="material-symbols-rounded text-[44px] text-[#8FA5A5]">{{ emptyState.icon }}</span>
           </div>
           <h3 class="text-lg font-bold text-[#1a1c1c] mb-2">{{ emptyState.title }}</h3>
-          <p class="text-[#505E5E] text-sm mb-6 max-w-sm mx-auto">{{ emptyState.body }}</p>
+          <p class="text-[var(--color-text-muted)] text-sm mb-6 max-w-sm mx-auto">{{ emptyState.body }}</p>
           <router-link :to="emptyState.to"
              class="inline-flex items-center gap-2 bg-[var(--color-accent)] text-white px-6 py-3 rounded-full font-bold text-sm hover:bg-[var(--color-accent-mid)] transition-all">
             <span class="material-symbols-rounded text-[20px]">{{ emptyState.ctaIcon }}</span>
@@ -95,7 +95,7 @@
         <VanHireRow v-else-if="type === 'van'" :booking="b" />
         <article
           v-else
-          class="bg-white rounded-[24px] overflow-hidden flex flex-col md:flex-row group border border-[#E8EEEF] transition-all duration-300 hover:border-[var(--color-accent)]/25 hover:-translate-y-0.5 relative"
+          class="bg-white rounded-[0.875rem] overflow-hidden flex flex-col md:flex-row group border border-[var(--color-sand-dark)] transition-all duration-300 hover:border-[var(--color-accent)]/25 hover:-translate-y-0.5 relative"
           :class="{ 'opacity-80': b.status === 'cancelled' || b.status === 'refunded' }">
 
           <div class="absolute top-0 left-0 w-1.5 h-full bg-[var(--color-accent)] z-20" v-if="b.status === 'confirmed'"></div>
@@ -142,10 +142,10 @@
               </div>
             </div>
 
-            <div class="space-y-3 mb-5 bg-[#F9FAFA] p-3.5 rounded-[16px] border border-[#E8EEEF]">
-              <div class="flex items-center justify-between text-[13px] text-[#505E5E]">
+            <div class="space-y-3 mb-5 bg-[var(--color-sand)] p-3.5 rounded-[16px] border border-[var(--color-sand-dark)]">
+              <div class="flex items-center justify-between text-[13px] text-[var(--color-text-muted)]">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-[#E8EEEF] shrink-0">
+                  <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-[var(--color-sand-dark)] shrink-0">
                     <span class="material-symbols-rounded text-[16px] text-[var(--color-accent)]">calendar_month</span>
                   </div>
                   <span class="font-medium text-[#1a1c1c]" :class="{ 'line-through text-[#889696]': awaitsNewRound(b) }">{{ formatDate(b.schedule?.departure_date) }}</span>
@@ -273,7 +273,7 @@
               <router-link
                 v-if="b.status === 'pending'"
                 :to="`/confirmation/${b.booking_ref}`"
-                class="flex-1 text-center bg-white text-[#505E5E] border border-[#E8EEEF] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
+                class="flex-1 text-center bg-white text-[var(--color-text-muted)] border border-[var(--color-sand-dark)] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">info</span>
                 {{ $t('รายละเอียด') }}
               </router-link>
@@ -349,7 +349,7 @@
               <button
                 v-if="b.status === 'confirmed' && !awaitsNewRound(b)"
                 @click="addToCalendar(b)"
-                class="flex-1 sm:flex-none bg-white text-[#505E5E] border border-[#E8EEEF] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
+                class="flex-1 sm:flex-none bg-white text-[var(--color-text-muted)] border border-[var(--color-sand-dark)] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">event</span>
                 {{ $t('เพิ่มลงปฏิทิน') }}
               </button>
@@ -357,7 +357,7 @@
               <button
                 v-if="canShareTracking(b)"
                 @click="openShareTracking(b)"
-                class="flex-1 sm:flex-none bg-white text-[#505E5E] border border-[#E8EEEF] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
+                class="flex-1 sm:flex-none bg-white text-[var(--color-text-muted)] border border-[var(--color-sand-dark)] hover:bg-[#F9FAFA] py-2.5 px-4 rounded-[12px] font-bold text-sm transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-rounded text-[18px]">share_location</span>
                 {{ $t('แชร์ให้ที่บ้านติดตาม') }}
               </button>
@@ -379,7 +379,7 @@
           <button
             :disabled="currentPage === 1"
             @click="load(currentPage - 1)"
-            class="w-9 h-9 rounded-[10px] bg-white border border-[#E8EEEF] text-[#505E5E] hover:bg-[#F9FAFA] disabled:opacity-40 disabled:hover:bg-white flex items-center justify-center"
+            class="w-9 h-9 rounded-[10px] bg-white border border-[var(--color-sand-dark)] text-[var(--color-text-muted)] hover:bg-[#F9FAFA] disabled:opacity-40 disabled:hover:bg-white flex items-center justify-center"
             :aria-label="$t('หน้าก่อนหน้า')">
             <span class="material-symbols-rounded text-[18px]">chevron_left</span>
           </button>
@@ -393,7 +393,7 @@
               class="w-9 h-9 rounded-[10px] text-sm font-bold transition-all"
               :class="page === currentPage
                 ? 'bg-[var(--color-accent)] text-white'
-                : 'bg-white border border-[#E8EEEF] text-[#505E5E] hover:bg-[#F9FAFA]'">
+                : 'bg-white border border-[var(--color-sand-dark)] text-[var(--color-text-muted)] hover:bg-[#F9FAFA]'">
               {{ page }}
             </button>
           </template>
@@ -401,7 +401,7 @@
           <button
             :disabled="currentPage === lastPage"
             @click="load(currentPage + 1)"
-            class="w-9 h-9 rounded-[10px] bg-white border border-[#E8EEEF] text-[#505E5E] hover:bg-[#F9FAFA] disabled:opacity-40 disabled:hover:bg-white flex items-center justify-center"
+            class="w-9 h-9 rounded-[10px] bg-white border border-[var(--color-sand-dark)] text-[var(--color-text-muted)] hover:bg-[#F9FAFA] disabled:opacity-40 disabled:hover:bg-white flex items-center justify-center"
             :aria-label="$t('หน้าถัดไป')">
             <span class="material-symbols-rounded text-[18px]">chevron_right</span>
           </button>
@@ -410,8 +410,8 @@
 
       <!-- Staff Review Modal -->
       <div v-if="showStaffReviewModal" v-dialog="() => (showStaffReviewModal = false)" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="showStaffReviewModal = false">
-        <div class="bg-white w-full max-w-lg rounded-2xl border border-[#E8EEEF] overflow-hidden">
-          <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-center justify-between">
+        <div class="bg-white w-full max-w-lg rounded-2xl border border-[var(--color-sand-dark)] overflow-hidden">
+          <div class="px-5 py-4 border-b border-[var(--color-sand-dark)] flex items-center justify-between">
             <div>
               <h3 class="text-lg font-bold text-[#1a1c1c]">{{ $t('รีวิวสตาฟประจำทริป') }}</h3>
               <p class="text-xs text-[#6b7280] mt-0.5">{{ reviewingBooking?.schedule?.trip?.title || '-' }}</p>
@@ -463,7 +463,7 @@
             </div>
           </div>
 
-          <div class="px-5 py-4 border-t border-[#E8EEEF] flex justify-end gap-2">
+          <div class="px-5 py-4 border-t border-[var(--color-sand-dark)] flex justify-end gap-2">
             <button @click="showStaffReviewModal = false" class="px-4 py-2.5 rounded-xl border border-[#D7E0E1] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC]">{{ $t('ยกเลิก') }}</button>
             <button
               @click="submitStaffReview"
@@ -497,7 +497,7 @@
           </div>
 
           <div class="p-5 space-y-4">
-            <p class="text-sm text-[#505E5E]">{{ $t('เลือกข้อความที่ต้องการส่งให้สตาฟและผู้ร่วมทริป') }}</p>
+            <p class="text-sm text-[var(--color-text-muted)]">{{ $t('เลือกข้อความที่ต้องการส่งให้สตาฟและผู้ร่วมทริป') }}</p>
 
             <!-- Predefined options -->
             <div class="grid grid-cols-2 gap-2">
@@ -508,7 +508,7 @@
                 class="py-3 px-4 rounded-[14px] text-sm font-bold border-2 transition-all active:scale-95 text-left"
                 :class="sosSelectedOption === opt.value
                   ? 'bg-red-50 border-red-500 text-red-700'
-                  : 'bg-[#F4F7F6] border-[#E8EEEF] text-[#1a1c1c] hover:border-red-300 hover:bg-red-50/50'">
+                  : 'bg-[var(--color-sand)] border-[var(--color-sand-dark)] text-[#1a1c1c] hover:border-red-300 hover:bg-red-50/50'">
                 <span class="block text-lg mb-0.5">{{ opt.emoji }}</span>
                 {{ opt.label }}
               </button>
@@ -516,24 +516,24 @@
 
             <!-- Custom message (shown when "อื่น ๆ" selected) -->
             <div v-if="sosSelectedOption === 'other'" class="space-y-1.5">
-              <label class="text-xs font-bold text-[#505E5E] uppercase tracking-wide">{{ $t('ระบุเพิ่มเติม') }}</label>
+              <label class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide">{{ $t('ระบุเพิ่มเติม') }}</label>
               <textarea
                 v-model="sosCustomMessage"
                 rows="3"
                 maxlength="255"
                 :placeholder="$t('อธิบายสถานการณ์โดยย่อ...')"
-                class="w-full rounded-[14px] border-2 border-[#E8EEEF] focus:border-red-400 focus:outline-none px-3.5 py-2.5 text-sm resize-none"
+                class="w-full rounded-[14px] border-2 border-[var(--color-sand-dark)] focus:border-red-400 focus:outline-none px-3.5 py-2.5 text-sm resize-none"
               ></textarea>
             </div>
 
-            <p class="text-xs text-[#889696] bg-[#F4F7F6] p-3 rounded-[12px]">
+            <p class="text-xs text-[#889696] bg-[var(--color-sand)] p-3 rounded-[12px]">
               <span class="material-symbols-rounded text-[14px] align-middle mr-1" style="font-variation-settings:'FILL' 1">info</span>
               {{ $t('สตาฟและผู้โดยสารในทริปจะได้รับการแจ้งเตือนทันที') }}
             </p>
           </div>
 
           <div class="px-5 pb-5 flex gap-2">
-            <button @click="showSosModal = false" class="flex-1 py-3 rounded-[14px] border-2 border-[#E8EEEF] text-sm font-bold text-[#505E5E] hover:bg-[#F4F7F6] transition-all">{{ $t('ยกเลิก') }}</button>
+            <button @click="showSosModal = false" class="flex-1 py-3 rounded-[14px] border-2 border-[var(--color-sand-dark)] text-sm font-bold text-[var(--color-text-muted)] hover:bg-[var(--color-sand)] transition-all">{{ $t('ยกเลิก') }}</button>
             <button
               @click="submitSos"
               :disabled="!sosSelectedOption || sosSubmitting || (sosSelectedOption === 'other' && !sosCustomMessage.trim())"
@@ -839,11 +839,11 @@ function statusClass(s) {
   const map = {
     pending:   'bg-[#FFFAF0] text-[#D97706] border border-[#FDE68A]',
     confirmed: 'bg-[#F0FAFA] text-[var(--color-accent)] border border-[#BCDFDF]',
-    cancelled: 'bg-[#F4F7F6] text-[#505E5E] border border-[#E8EEEF]',
-    refunded:  'bg-[#F4F7F6] text-[#505E5E] border border-[#E8EEEF]',
+    cancelled: 'bg-[var(--color-sand)] text-[var(--color-text-muted)] border border-[var(--color-sand-dark)]',
+    refunded:  'bg-[var(--color-sand)] text-[var(--color-text-muted)] border border-[var(--color-sand-dark)]',
     completed: 'bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]',
   };
-  return map[s] || 'bg-[#F4F7F6] text-[#505E5E] border border-[#E8EEEF]';
+  return map[s] || 'bg-[var(--color-sand)] text-[var(--color-text-muted)] border border-[var(--color-sand-dark)]';
 }
 
 function statusDotClass(s) {

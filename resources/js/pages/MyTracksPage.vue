@@ -10,13 +10,13 @@
 
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดบันทึก...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดบันทึก...') }}</p>
       </div>
 
-      <div v-else-if="!tracks.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="!tracks.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">route</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีบันทึกการเดิน') }}</p>
-        <p class="text-[#505E5E] text-sm"> {{ $t('เปิดแอปลุยเลเขาแล้วกดบันทึกระหว่างเดิน เส้นทางกับสถิติจะมาโผล่ที่นี่') }} </p>
+        <p class="text-[var(--color-text-muted)] text-sm"> {{ $t('เปิดแอปลุยเลเขาแล้วกดบันทึกระหว่างเดิน เส้นทางกับสถิติจะมาโผล่ที่นี่') }} </p>
       </div>
 
       <template v-else>
@@ -43,7 +43,7 @@
           <li v-for="track in tracks" :key="track.id">
             <button
               type="button"
-              class="w-full text-left bg-white rounded-[20px] border border-[#E8EEEF] p-4 sm:p-5"
+              class="w-full text-left bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-4 sm:p-5"
               :class="{ 'border-[var(--color-accent)]': openRef === track.booking_ref }"
               :disabled="!track.booking_ref"
               @click="toggle(track)"
@@ -74,7 +74,7 @@
             </button>
 
             <!-- รายละเอียด: เส้นทาง + กราฟความชัน -->
-            <div v-if="openRef === track.booking_ref" class="mt-2 bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
+            <div v-if="openRef === track.booking_ref" class="mt-2 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden">
               <div v-if="detailLoading" class="py-8 sm:py-12 flex justify-center">
                 <div class="w-8 h-8 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
               </div>
@@ -85,7 +85,7 @@
                 <div class="p-5">
                   <!-- กราฟความชัน -->
                   <template v-if="profile.points.length > 1">
-                    <h3 class="text-[13px] font-bold text-[#505E5E] mb-3">{{ $t('โปรไฟล์ความสูง') }}</h3>
+                    <h3 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-3">{{ $t('โปรไฟล์ความสูง') }}</h3>
                     <svg :viewBox="`0 0 ${PROFILE_W} ${PROFILE_H}`" class="w-full h-32" preserveAspectRatio="none">
                       <polygon :points="profile.area" fill="#047857" fill-opacity="0.12" />
                       <polyline :points="profile.line" fill="none" stroke="#047857" stroke-width="2" vector-effect="non-scaling-stroke" />

@@ -45,16 +45,45 @@
     --color-gold-dark:     #A87830;   /* Deep Trail   — Gold hover           */
 
     /* ── Neutral / Surface ─────────────────────────────────── */
-    --color-sand:          #F5F5F5;   /* Light Grey   — Page bg, light text  */
-    --color-sand-dark:     #EEEEEE;   /* Mid Grey     — Borders, dividers    */
-    --color-white:         #FAFAFA;   /* Off white    — Card surfaces        */
+    --color-sand:          #F5F6F2;   /* ขาวนวล       — Page bg (= app bgLight) */
+    --color-sand-dark:     #E8EAE5;   /* เทาอมเขียวอ่อน — Borders, dividers   */
+    --color-white:         #FCFCFA;   /* Off white    — Card surfaces        */
 
     /* ── Typography ────────────────────────────────────────── */
     --color-text-dark:     #0D2B1E;   /* Deep Forest  — Headings             */
     --color-text-mid:      #2C4A3A;   /* Forest body  — Body text            */
-    --color-text-muted:    #6B8F7A;   /* Caption      — Muted / captions     */
+    --color-text-muted:    #5F7366;   /* Caption      — Muted / captions (5.3:1 บนขาว; เดิม #6B8F7A แค่ 3.9:1) */
 
     /* ── Dark mode surfaces ─────────────────────────────────── */
+    /* ── เทาอมเขียว (2026-12-23 "สบายตา") ─────────────────────
+       เทาของ Tailwind (gray/slate อมฟ้า) ถูกแทนด้วยเทาอมเขียวชุดเดียวกับแอป
+       (lib/theme/app_theme.dart: textMain/textSecondary/bgLight/outline) ทุก
+       class text-gray, bg-gray, border-slate เปลี่ยนตามทั้งเว็บโดยไม่ต้องไล่แก้
+       เว็บไม่มีโหมดมืด — ถ้าจะทำโหมดมืดอย่าใช้ชุดนี้ (เจ้าของไม่เอาโหมดมืดอมเขียว)
+       500 ขึ้นไปยังผ่าน WCAG AA บนพื้นขาว */
+    --color-gray-50:  #F5F6F2;
+    --color-gray-100: #EFF1EC;
+    --color-gray-200: #E3E6E1;
+    --color-gray-300: #CDD2CB;
+    --color-gray-400: #9AA39D;
+    --color-gray-500: #67706A;
+    --color-gray-600: #59625C;
+    --color-gray-700: #3A453F;
+    --color-gray-800: #2A342E;
+    --color-gray-900: #1F2A24;
+    --color-gray-950: #141B17;
+    --color-slate-50:  #F5F6F2;
+    --color-slate-100: #EFF1EC;
+    --color-slate-200: #E3E6E1;
+    --color-slate-300: #CDD2CB;
+    --color-slate-400: #9AA39D;
+    --color-slate-500: #67706A;
+    --color-slate-600: #59625C;
+    --color-slate-700: #3A453F;
+    --color-slate-800: #2A342E;
+    --color-slate-900: #1F2A24;
+    --color-slate-950: #141B17;
+
     --color-dm-bg:      #0D2B1E;
     --color-dm-surface: #1A3A2E;
     --color-dm-text:    #F0F7F4;

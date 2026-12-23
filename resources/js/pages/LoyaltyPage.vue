@@ -11,7 +11,7 @@
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <template v-else>
@@ -70,8 +70,8 @@
 
         <!-- สิทธิ์ที่ได้ตอนนี้ + บันไดระดับ — ทั้งชื่อและเกณฑ์มาจาก API ทั้งหมด
              เพื่อให้เว็บกับแอปพูดตรงกันเสมอ -->
-        <section v-if="account?.perks?.length" class="mb-6 sm:mb-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-4">{{ $t('สิทธิ์ที่คุณได้ตอนนี้') }}</h2>
+        <section v-if="account?.perks?.length" class="mb-6 sm:mb-8 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-4">{{ $t('สิทธิ์ที่คุณได้ตอนนี้') }}</h2>
           <ul class="grid sm:grid-cols-2 gap-2.5">
             <li v-for="perk in account.perks" :key="perk.key" class="flex items-start gap-2.5 text-sm font-medium text-[#1a1c1c]">
               <span class="material-symbols-rounded text-[18px] text-[#0F6B5C] mt-0.5 shrink-0" style="font-variation-settings:'FILL' 1">check_circle</span>
@@ -80,11 +80,11 @@
           </ul>
         </section>
 
-        <section v-if="account?.tiers?.length" class="mb-6 sm:mb-8 bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
-          <h2 class="text-[13px] font-bold text-[#505E5E] px-5 sm:px-6 pt-5 pb-3">{{ $t('ระดับสมาชิกทั้งหมด') }}</h2>
+        <section v-if="account?.tiers?.length" class="mb-6 sm:mb-8 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] px-5 sm:px-6 pt-5 pb-3">{{ $t('ระดับสมาชิกทั้งหมด') }}</h2>
           <div v-for="step in account.tiers" :key="step.code"
             class="px-5 sm:px-6 py-4 border-t border-[#F0F4F4]"
-            :class="step.code === account.tier ? 'bg-[#F4F7F6]' : ''">
+            :class="step.code === account.tier ? 'bg-[var(--color-sand)]' : ''">
             <div class="flex items-center justify-between gap-3 mb-1">
               <div class="flex items-center gap-2 min-w-0">
                 <span v-if="step.level" class="w-6 h-6 shrink-0 rounded-full text-[11px] font-bold text-white flex items-center justify-center"
@@ -96,8 +96,8 @@
                 {{ step.min_trips === 0 ? $t('เริ่มต้น') : $t('{min_trips} ทริป', { min_trips: step.min_trips.toLocaleString() }) }}
               </span>
             </div>
-            <p class="text-xs text-[#505E5E] mb-2">{{ step.tagline }}</p>
-            <p v-if="step.perks.length" class="text-xs text-[#505E5E]">
+            <p class="text-xs text-[var(--color-text-muted)] mb-2">{{ step.tagline }}</p>
+            <p v-if="step.perks.length" class="text-xs text-[var(--color-text-muted)]">
               {{ step.perks.map(p => p.label).join(' · ') }}
             </p>
             <p v-else class="text-xs text-[#889696]">{{ $t('เริ่มสะสมแต้มจากทริปแรกได้เลย') }}</p>
@@ -111,7 +111,7 @@
             :key="tab.key"
             @click="activeTab = tab.key"
             class="px-4 sm:px-5 py-2.5 text-sm font-bold rounded-[12px] transition-all duration-300 flex items-center gap-2 shrink-0 whitespace-nowrap"
-            :class="activeTab === tab.key ? 'bg-white text-[var(--color-accent)]' : 'text-[#505E5E] hover:text-[var(--color-accent)] hover:bg-white/40'"
+            :class="activeTab === tab.key ? 'bg-white text-[var(--color-accent)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-accent)] hover:bg-white/40'"
             style="font-family:'DB Heavent', sans-serif;">
             <span class="material-symbols-rounded text-[20px]" :style="activeTab === tab.key ? 'font-variation-settings:\'FILL\' 1' : 'font-variation-settings:\'FILL\' 0'">
               {{ tab.icon }}
@@ -122,29 +122,29 @@
 
         <!-- Rewards Tab -->
         <div v-if="activeTab === 'rewards'">
-          <div v-if="rewards.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
-            <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
+          <div v-if="rewards.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] flex flex-col items-center">
+            <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">card_giftcard</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีของรางวัลในขณะนี้') }}</p>
+            <p class="text-[var(--color-text-muted)] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีของรางวัลในขณะนี้') }}</p>
           </div>
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div
               v-for="r in rewards"
               :key="r.id"
-              class="bg-white rounded-[20px] p-5 md:p-6 flex flex-col border border-[#E8EEEF] hover:border-[var(--color-accent)]/30 transition-all group">
-              <div v-if="r.image" class="-mx-5 -mt-5 md:-mx-6 md:-mt-6 mb-4 overflow-hidden rounded-t-[20px] aspect-[16/9] bg-[#F4F7F6]">
+              class="bg-white rounded-[0.875rem] p-5 md:p-6 flex flex-col border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/30 transition-all group">
+              <div v-if="r.image" class="-mx-5 -mt-5 md:-mx-6 md:-mt-6 mb-4 overflow-hidden rounded-t-[20px] aspect-[16/9] bg-[var(--color-sand)]">
                 <img :src="r.image" :alt="r.name" loading="lazy" class="w-full h-full object-cover" />
               </div>
               <div class="flex justify-between items-start mb-4">
-                <div v-if="!r.image" class="w-12 h-12 bg-[#F9FAFA] rounded-[12px] flex items-center justify-center border border-[#E8EEEF] group-hover:scale-105 transition-transform">
+                <div v-if="!r.image" class="w-12 h-12 bg-[var(--color-sand)] rounded-[12px] flex items-center justify-center border border-[var(--color-sand-dark)] group-hover:scale-105 transition-transform">
                   <span class="material-symbols-rounded text-[28px] text-[var(--color-accent)]">{{ rewardIcon(r.type) }}</span>
                 </div>
                 <span class="ml-auto text-[12px] font-bold bg-[#E3F2F2] text-[var(--color-accent)] rounded-[8px] px-3 py-1.5"
                   style="font-family:'DB Heavent', sans-serif;"> {{ $t('ใช้ {points_required} แต้ม', { points_required: r.points_required.toLocaleString() }) }} </span>
               </div>
               <h3 class="text-[16px] font-bold text-[#1a1c1c] mb-1.5" style="font-family:'DB Heavent', sans-serif;">{{ r.name }}</h3>
-              <p class="text-[14px] text-[#505E5E] flex-1 mb-5 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">{{ r.description }}</p>
+              <p class="text-[14px] text-[var(--color-text-muted)] flex-1 mb-5 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">{{ r.description }}</p>
               <div class="flex justify-between items-center pt-4 border-t border-[#F4F7F6]">
                 <span class="text-[14px] font-bold text-[var(--color-accent)]" style="font-family:'DB Heavent', sans-serif;">
                   {{ rewardValue(r) }}
@@ -164,19 +164,19 @@
 
         <!-- Coupons Tab -->
         <div v-else-if="activeTab === 'coupons'">
-          <div v-if="coupons.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
-            <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
+          <div v-if="coupons.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] flex flex-col items-center">
+            <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">local_activity</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีคูปอง') }}</p>
+            <p class="text-[var(--color-text-muted)] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีคูปอง') }}</p>
           </div>
           <div v-else class="space-y-4">
             <div
               v-for="c in coupons"
               :key="c.id"
-              class="bg-white rounded-[20px] p-5 flex items-center gap-4 border border-[#E8EEEF]"
+              class="bg-white rounded-[0.875rem] p-5 flex items-center gap-4 border border-[var(--color-sand-dark)]"
               :class="{ 'opacity-60 grayscale-[0.5]': c.is_used || isExpired(c.expires_at) }">
-              <div class="w-14 h-14 bg-[#F9FAFA] rounded-[16px] flex items-center justify-center border border-[#E8EEEF] shrink-0">
+              <div class="w-14 h-14 bg-[var(--color-sand)] rounded-[16px] flex items-center justify-center border border-[var(--color-sand-dark)] shrink-0">
                  <span class="material-symbols-rounded text-[32px] text-[var(--color-accent)]">{{ rewardIcon(c.reward_type) }}</span>
               </div>
               <div class="flex-1 min-w-0 pr-4">
@@ -190,7 +190,7 @@
               </div>
               <span
                 class="shrink-0 text-[11px] font-bold rounded-[8px] px-3 py-1.5 flex items-center gap-1 border"
-                :class="c.is_used ? 'bg-[#F4F7F6] text-[#A0B0B0] border-[#E8EEEF]' : isExpired(c.expires_at) ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FCA5A5]' : 'bg-[#E3F2F2] text-[var(--color-accent)] border-[#BCDFDF]'"
+                :class="c.is_used ? 'bg-[var(--color-sand)] text-[#A0B0B0] border-[var(--color-sand-dark)]' : isExpired(c.expires_at) ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FCA5A5]' : 'bg-[#E3F2F2] text-[var(--color-accent)] border-[#BCDFDF]'"
                 style="font-family:'DB Heavent', sans-serif;">
                 <span v-if="c.is_used" class="material-symbols-rounded text-[14px]">check_circle</span>
                 <span v-else-if="isExpired(c.expires_at)" class="material-symbols-rounded text-[14px]">error</span>
@@ -206,17 +206,17 @@
 
         <!-- History Tab -->
         <div v-else-if="activeTab === 'history'">
-          <div v-if="!account?.transactions?.length" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center">
-            <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
+          <div v-if="!account?.transactions?.length" class="text-center py-12 sm:py-20 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] flex flex-col items-center">
+            <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5">
               <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">history</span>
             </div>
-            <p class="text-[#505E5E] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีประวัติแต้ม') }}</p>
+            <p class="text-[var(--color-text-muted)] font-bold text-lg" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีประวัติแต้ม') }}</p>
           </div>
           <div v-else class="space-y-3">
             <div
               v-for="t in account?.transactions"
               :key="t.id"
-              class="bg-white rounded-[16px] p-4 flex items-center gap-4 border border-[#E8EEEF]">
+              class="bg-white rounded-[16px] p-4 flex items-center gap-4 border border-[var(--color-sand-dark)]">
               <div
                 class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 border"
                 :class="t.type === 'earn' ? 'bg-[#F0FAFA] border-[#BCDFDF] text-[var(--color-accent)]' : 'bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]'">
@@ -251,16 +251,16 @@
             <span class="material-symbols-rounded text-[40px] text-[var(--color-accent)]">check_circle</span>
           </div>
           <h2 class="text-2xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('แลกรับสำเร็จ!') }}</h2>
-          <p class="text-[#505E5E] mb-5 text-[15px]" style="font-family:'DB Heavent', sans-serif;">{{ redeemResult.reward?.name }}</p>
+          <p class="text-[var(--color-text-muted)] mb-5 text-[15px]" style="font-family:'DB Heavent', sans-serif;">{{ redeemResult.reward?.name }}</p>
           
-          <div class="bg-[#F9FAFA] border border-[#E8EEEF] rounded-[16px] px-4 py-4 mb-5 relative overflow-hidden">
+          <div class="bg-[var(--color-sand)] border border-[var(--color-sand-dark)] rounded-[16px] px-4 py-4 mb-5 relative overflow-hidden">
              <p class="text-[12px] text-[#889696] font-bold uppercase tracking-wider mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('รหัสคูปองของคุณ') }}</p>
              <p class="text-3xl font-mono font-bold text-[var(--color-accent)] tracking-widest">
                {{ redeemResult.coupon_code }}
              </p>
           </div>
           
-          <p class="text-[14px] text-[#505E5E] mb-6 font-medium" style="font-family:'DB Heavent', sans-serif;"> {{ $t('แต้มคงเหลือ') }} <span class="font-bold text-[#1a1c1c]">{{ redeemResult.points_remaining?.toLocaleString() }}</span> {{ $t('แต้ม') }} </p>
+          <p class="text-[14px] text-[var(--color-text-muted)] mb-6 font-medium" style="font-family:'DB Heavent', sans-serif;"> {{ $t('แต้มคงเหลือ') }} <span class="font-bold text-[#1a1c1c]">{{ redeemResult.points_remaining?.toLocaleString() }}</span> {{ $t('แต้ม') }} </p>
           <button
             @click="redeemResult = null"
             class="w-full bg-[var(--color-accent)] text-white py-3.5 rounded-[16px] font-bold hover:bg-[var(--color-accent-mid)] transition-all"

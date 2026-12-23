@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
+  <div class="min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <!-- Loading -->
@@ -8,10 +8,10 @@
       </div>
 
       <!-- คำเชิญใช้ไม่ได้ (หมดอายุ/ถูกใช้แล้ว/ลิงก์ผิด) -->
-      <div v-else-if="error" class="bg-white rounded-[24px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="error" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-4xl text-[#E11D48]">link_off</span>
         <h1 class="text-xl font-black text-[#1a1c1c] mt-3 mb-2">{{ $t('ใช้คำเชิญนี้ไม่ได้') }}</h1>
-        <p class="text-sm text-[#505E5E] leading-relaxed mb-6">{{ error }}</p>
+        <p class="text-sm text-[var(--color-text-muted)] leading-relaxed mb-6">{{ error }}</p>
         <p class="text-xs text-[#889696] leading-relaxed mb-6"> {{ $t('ลองขอลิงก์ใหม่จากเพื่อนที่เป็นเจ้าของการจอง — ลิงก์หนึ่งอันใช้ได้กับหนึ่งคนเท่านั้น') }} </p>
         <router-link
           to="/"
@@ -28,19 +28,19 @@
         </section>
 
         <!-- ทริปที่ถูกชวน -->
-        <div class="bg-white rounded-[24px] border border-[#E8EEEF] p-6 mb-5">
+        <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 mb-5">
           <h2 class="text-lg font-black text-[#1a1c1c] leading-snug mb-3">{{ preview.trip_title || $t('ทริป') }}</h2>
           <div class="space-y-2">
-            <p v-if="departureText" class="flex items-center gap-2 text-sm font-bold text-[#505E5E]">
+            <p v-if="departureText" class="flex items-center gap-2 text-sm font-bold text-[var(--color-text-muted)]">
               <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">event</span> {{ $t('เดินทาง {departureText}', { departureText }) }}
             </p>
-            <p v-if="preview.booking_ref" class="flex items-center gap-2 text-sm font-bold text-[#505E5E]">
+            <p v-if="preview.booking_ref" class="flex items-center gap-2 text-sm font-bold text-[var(--color-text-muted)]">
               <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">confirmation_number</span>
               {{ preview.booking_ref }}
             </p>
           </div>
 
-          <div class="border-t border-[#E8EEEF] mt-5 pt-5 space-y-3">
+          <div class="border-t border-[var(--color-sand-dark)] mt-5 pt-5 space-y-3">
             <p class="text-xs font-black text-[#889696] tracking-wide">{{ $t('เข้าร่วมแล้วคุณจะได้') }}</p>
             <div v-for="item in benefits" :key="item.icon" class="flex items-start gap-3">
               <span class="material-symbols-rounded text-[20px] text-[var(--color-accent)] shrink-0">{{ item.icon }}</span>
@@ -55,7 +55,7 @@
         </div>
 
         <!-- เข้าร่วมแล้ว -->
-        <div v-if="preview.already_member" class="bg-green-50 border border-green-200 rounded-[20px] p-5 text-center">
+        <div v-if="preview.already_member" class="bg-green-50 border border-green-200 rounded-[0.875rem] p-5 text-center">
           <p class="text-sm font-bold text-green-700 mb-3">{{ $t('คุณเข้าร่วมการจองนี้อยู่แล้ว') }}</p>
           <router-link
             to="/my-bookings"

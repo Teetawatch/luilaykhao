@@ -11,15 +11,15 @@
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
       <template v-else>
         <!-- ยังไม่มีทริปที่จบ -->
-        <div v-if="!stats?.trips_count" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+        <div v-if="!stats?.trips_count" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">hiking</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('สมุดยังว่างอยู่') }}</p>
-          <p class="text-[#505E5E] text-sm mb-5"> {{ $t('พอคุณเดินจบทริปแรก ตัวเลขและตราสะสมจะเริ่มบันทึกลงที่นี่เอง') }} </p>
+          <p class="text-[var(--color-text-muted)] text-sm mb-5"> {{ $t('พอคุณเดินจบทริปแรก ตัวเลขและตราสะสมจะเริ่มบันทึกลงที่นี่เอง') }} </p>
           <router-link
             to="/trips"
             class="inline-flex items-center gap-1.5 rounded-[14px] bg-[var(--color-accent)] text-white text-sm font-bold px-5 py-3"
@@ -61,27 +61,27 @@
           </div>
 
           <!-- สถิติจาก GPS ที่บันทึกเอง -->
-          <section v-if="recorded?.tracks_count" class="mb-6 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
+          <section v-if="recorded?.tracks_count" class="mb-6 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
             <div class="flex items-baseline justify-between mb-4">
-              <h2 class="text-[13px] font-bold text-[#505E5E]">{{ $t('ที่คุณบันทึกด้วย GPS เอง') }}</h2>
+              <h2 class="text-[13px] font-bold text-[var(--color-text-muted)]">{{ $t('ที่คุณบันทึกด้วย GPS เอง') }}</h2>
               <span class="text-[12px] font-bold text-[#8A9A9A]">{{ $t('{tracks_count} ครั้ง', { tracks_count: recorded.tracks_count }) }}</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-y-4 gap-x-4">
               <div>
                 <p class="text-xl font-extrabold text-[#1a1c1c]">{{ fmt(recorded.distance_km) }}</p>
-                <p class="text-[#505E5E] text-[12px] font-bold">{{ $t('กม. ที่เดินจริง') }}</p>
+                <p class="text-[var(--color-text-muted)] text-[12px] font-bold">{{ $t('กม. ที่เดินจริง') }}</p>
               </div>
               <div>
                 <p class="text-xl font-extrabold text-[#1a1c1c]">{{ fmt(recorded.elevation_gain_m) }}</p>
-                <p class="text-[#505E5E] text-[12px] font-bold">{{ $t('เมตรที่ไต่จริง') }}</p>
+                <p class="text-[var(--color-text-muted)] text-[12px] font-bold">{{ $t('เมตรที่ไต่จริง') }}</p>
               </div>
               <div v-if="recorded.average_pace_kmh">
                 <p class="text-xl font-extrabold text-[#1a1c1c]">{{ recorded.average_pace_kmh }}</p>
-                <p class="text-[#505E5E] text-[12px] font-bold">{{ $t('กม./ชม. เฉลี่ย') }}</p>
+                <p class="text-[var(--color-text-muted)] text-[12px] font-bold">{{ $t('กม./ชม. เฉลี่ย') }}</p>
               </div>
               <div v-if="recorded.highest_point_m">
                 <p class="text-xl font-extrabold text-[#1a1c1c]">{{ fmt(recorded.highest_point_m) }}</p>
-                <p class="text-[#505E5E] text-[12px] font-bold">{{ $t('จุดสูงสุดที่เคยยืน (ม.)') }}</p>
+                <p class="text-[var(--color-text-muted)] text-[12px] font-bold">{{ $t('จุดสูงสุดที่เคยยืน (ม.)') }}</p>
               </div>
             </div>
             <router-link to="/my-tracks" class="mt-4 inline-flex items-center gap-1 text-[13px] font-bold text-[var(--color-accent)]"> {{ $t('ดูบันทึกการเดินทั้งหมด') }} <span class="material-symbols-rounded text-[16px]">chevron_right</span>
@@ -89,16 +89,16 @@
           </section>
 
           <!-- แผนที่พิชิต -->
-          <section v-if="pins.length" class="mb-6 bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
+          <section v-if="pins.length" class="mb-6 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden">
             <div class="p-5 sm:p-6 pb-4">
-              <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('แผนที่พิชิต') }}</h2>
+              <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('แผนที่พิชิต') }}</h2>
               <p class="text-sm text-[#1a1c1c] font-medium">
                 {{ $t('{trips_visited} ที่ที่คุณเคยไป จาก {departures_count} ครั้งการเดินทาง', { trips_visited: mapSummary.trips_visited, departures_count: mapSummary.departures_count }) }} </p>
             </div>
             <div ref="mapEl" class="h-[340px] w-full bg-[#EDF2F2]"></div>
 
             <!-- หมุดที่เลือก -->
-            <div v-if="selectedPin" class="p-4 sm:p-5 border-t border-[#E8EEEF] flex gap-3">
+            <div v-if="selectedPin" class="p-4 sm:p-5 border-t border-[var(--color-sand-dark)] flex gap-3">
               <img
                 v-if="selectedPin.thumbnail"
                 :src="selectedPin.thumbnail"
@@ -107,16 +107,16 @@
               />
               <div class="min-w-0">
                 <p class="font-bold text-[#1a1c1c] text-sm truncate">{{ selectedPin.title }}</p>
-                <p class="text-[12px] text-[#505E5E] mt-0.5"> {{ $t('ไปมา {visits} ครั้ง · ครั้งแรก {first_visit_label}', { visits: selectedPin.visits, first_visit_label: selectedPin.first_visit_label }) }}
+                <p class="text-[12px] text-[var(--color-text-muted)] mt-0.5"> {{ $t('ไปมา {visits} ครั้ง · ครั้งแรก {first_visit_label}', { visits: selectedPin.visits, first_visit_label: selectedPin.first_visit_label }) }}
                 </p>
-                <p v-if="selectedPin.elevation_gain_m" class="text-[12px] text-[#505E5E]"> {{ $t('ไต่ {fmt} ม. · {fmt2} กม.', { fmt: fmt(selectedPin.elevation_gain_m), fmt2: fmt(selectedPin.distance_km) }) }} </p>
+                <p v-if="selectedPin.elevation_gain_m" class="text-[12px] text-[var(--color-text-muted)]"> {{ $t('ไต่ {fmt} ม. · {fmt2} กม.', { fmt: fmt(selectedPin.elevation_gain_m), fmt2: fmt(selectedPin.distance_km) }) }} </p>
               </div>
             </div>
           </section>
 
           <!-- ความลึกรายภาค -->
-          <section v-if="visitedRegions.length" class="mb-6 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
-            <h2 class="text-[13px] font-bold text-[#505E5E] mb-4">{{ $t('ภาคที่คุณไปแล้ว') }}</h2>
+          <section v-if="visitedRegions.length" class="mb-6 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
+            <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-4">{{ $t('ภาคที่คุณไปแล้ว') }}</h2>
             <ul class="space-y-3">
               <li
                 v-for="region in visitedRegions"
@@ -125,24 +125,24 @@
               >
                 <div class="min-w-0">
                   <p class="font-bold text-[#1a1c1c] text-sm">{{ region.label }}</p>
-                  <p class="text-[12px] text-[#505E5E] mt-0.5">
+                  <p class="text-[12px] text-[var(--color-text-muted)] mt-0.5">
                     {{ $t('{trips_count} ที่ · {departures_count} ครั้ง · {first_visit_label} ถึง {last_visit_label}', { trips_count: region.trips_count, departures_count: region.departures_count, first_visit_label: region.first_visit_label, last_visit_label: region.last_visit_label }) }}
                   </p>
-                  <p v-if="region.highest_trip" class="text-[12px] text-[#505E5E]"> {{ $t('หนักสุด: {title}', { title: region.highest_trip.title }) }}
+                  <p v-if="region.highest_trip" class="text-[12px] text-[var(--color-text-muted)]"> {{ $t('หนักสุด: {title}', { title: region.highest_trip.title }) }}
                   </p>
                 </div>
                 <div class="text-right shrink-0">
                   <p class="text-sm font-extrabold text-[#1a1c1c]">{{ $t('{fmt} กม.', { fmt: fmt(region.distance_km) }) }}</p>
-                  <p class="text-[12px] text-[#505E5E]">{{ $t('{fmt} ม.', { fmt: fmt(region.elevation_gain_m) }) }}</p>
+                  <p class="text-[12px] text-[var(--color-text-muted)]">{{ $t('{fmt} ม.', { fmt: fmt(region.elevation_gain_m) }) }}</p>
                 </div>
               </li>
             </ul>
           </section>
 
           <!-- ตราสะสม -->
-          <section class="mb-6 bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
+          <section class="mb-6 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
             <div class="flex items-baseline justify-between mb-4">
-              <h2 class="text-[13px] font-bold text-[#505E5E]">{{ $t('ตราสะสม') }}</h2>
+              <h2 class="text-[13px] font-bold text-[var(--color-text-muted)]">{{ $t('ตราสะสม') }}</h2>
               <span class="text-[12px] font-bold text-[#8A9A9A]">
                 {{ badgesEarned }} / {{ badgesTotal }}
               </span>
@@ -185,14 +185,14 @@
           </section>
 
           <!-- ภาคที่ยังไม่เคยไป -->
-          <section v-if="frontier.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
-            <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('ยังไม่เคยไป') }}</h2>
+          <section v-if="frontier.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
+            <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('ยังไม่เคยไป') }}</h2>
             <p class="text-[12px] text-[#8A9A9A] mb-4">{{ $t('เหลืออีก {frontierCount} ภาคที่สมุดเล่มนี้ยังว่าง', { frontierCount: frontier.length }) }}</p>
             <div class="flex flex-wrap gap-2">
               <span
                 v-for="region in frontier"
                 :key="region.key"
-                class="rounded-full border border-[#E8EEEF] bg-[#FAFBFB] px-3.5 py-1.5 text-[13px] font-bold text-[#505E5E]"
+                class="rounded-full border border-[var(--color-sand-dark)] bg-[#FAFBFB] px-3.5 py-1.5 text-[13px] font-bold text-[var(--color-text-muted)]"
               >
                 {{ region.label }}
                 <span v-if="region.open_trips_count" class="text-[#8A9A9A] font-medium"> {{ $t('· {open_trips_count} ทริป', { open_trips_count: region.open_trips_count }) }} </span>

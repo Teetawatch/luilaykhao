@@ -10,13 +10,13 @@
 
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
       </div>
 
-      <div v-else-if="!plans.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="!plans.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">group</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีกลุ่ม') }}</p>
-        <p class="text-[#505E5E] text-sm mb-5"> {{ $t('เปิดหน้าทริปที่อยากไป แล้วกด "ชวนเพื่อนไปด้วยกัน" เพื่อตั้งกลุ่มแรกของคุณ') }} </p>
+        <p class="text-[var(--color-text-muted)] text-sm mb-5"> {{ $t('เปิดหน้าทริปที่อยากไป แล้วกด "ชวนเพื่อนไปด้วยกัน" เพื่อตั้งกลุ่มแรกของคุณ') }} </p>
         <router-link
           to="/trips"
           class="inline-flex items-center gap-1.5 rounded-[14px] bg-[var(--color-accent)] text-white text-sm font-bold px-5 py-3"
@@ -28,7 +28,7 @@
         <li v-for="plan in plans" :key="plan.id">
           <router-link
             :to="`/group/${plan.invite_code}`"
-            class="block bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden"
+            class="block bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden"
           >
             <div class="flex gap-4 p-4">
               <img
@@ -46,13 +46,13 @@
                     class="rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0"
                     :class="plan.booking_ref
                       ? 'bg-[var(--color-accent)]/10 text-[var(--color-accent)]'
-                      : plan.is_open ? 'bg-accent-tint text-accent' : 'bg-[#F4F7F6] text-[#8A9A9A]'"
+                      : plan.is_open ? 'bg-accent-tint text-accent' : 'bg-[var(--color-sand)] text-[#8A9A9A]'"
                   >
                     {{ plan.booking_ref ? $t('จองแล้ว') : plan.is_open ? $t('กำลังรวมกลุ่ม') : $t('ปิดรับแล้ว') }}
                   </span>
                 </div>
 
-                <p v-if="plan.name && plan.trip?.title" class="text-[12px] text-[#505E5E] mt-0.5 truncate">
+                <p v-if="plan.name && plan.trip?.title" class="text-[12px] text-[var(--color-text-muted)] mt-0.5 truncate">
                   {{ plan.trip.title }}
                 </p>
 
@@ -70,12 +70,12 @@
                     />
                     <span
                       v-else
-                      class="w-7 h-7 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[11px] font-bold flex items-center justify-center border-2 border-white"
+                      class="w-7 h-7 rounded-full bg-[#E8EEEF] text-[var(--color-text-muted)] text-[11px] font-bold flex items-center justify-center border-2 border-white"
                     >{{ (member.display_name || '?').charAt(0) }}</span>
                   </template>
                   <span
                     v-if="plan.members.length > 5"
-                    class="w-7 h-7 rounded-full bg-[#F4F7F6] text-[#8A9A9A] text-[11px] font-bold flex items-center justify-center border-2 border-white"
+                    class="w-7 h-7 rounded-full bg-[var(--color-sand)] text-[#8A9A9A] text-[11px] font-bold flex items-center justify-center border-2 border-white"
                   >+{{ plan.members.length - 5 }}</span>
                 </div>
               </div>

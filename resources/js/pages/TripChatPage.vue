@@ -1,10 +1,10 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] font-heavent flex flex-col" style="height: 100dvh;">
+  <div class="min-h-screen bg-[var(--color-sand)] font-heavent flex flex-col" style="height: 100dvh;">
 
     <!-- Header -->
-    <div class="bg-white border-b border-[#E8EEEF] px-4 py-3 flex items-center gap-3 shrink-0">
-      <button @click="$router.back()" class="w-9 h-9 rounded-[10px] border border-[#E8EEEF] flex items-center justify-center hover:bg-[#F4F7F6] transition-all">
-        <span class="material-symbols-rounded text-[20px] text-[#505E5E]">arrow_back</span>
+    <div class="bg-white border-b border-[var(--color-sand-dark)] px-4 py-3 flex items-center gap-3 shrink-0">
+      <button @click="$router.back()" class="w-9 h-9 rounded-[10px] border border-[var(--color-sand-dark)] flex items-center justify-center hover:bg-[var(--color-sand)] transition-all">
+        <span class="material-symbols-rounded text-[20px] text-[var(--color-text-muted)]">arrow_back</span>
       </button>
       <div class="flex-1 min-w-0">
         <h1 class="text-base font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">
@@ -27,7 +27,7 @@
         <span class="material-symbols-rounded text-3xl text-red-400">lock</span>
       </div>
       <p class="text-[#1a1c1c] font-bold mb-1" style="font-family:'DB Heavent', sans-serif;">{{ $t('ไม่สามารถเข้าถึงได้') }}</p>
-      <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', sans-serif;">{{ errorMsg }}</p>
+      <p class="text-sm text-[var(--color-text-muted)]" style="font-family:'DB Heavent', sans-serif;">{{ errorMsg }}</p>
       <button @click="$router.push('/my-bookings')" class="mt-5 px-5 py-2.5 bg-[var(--color-accent)] text-white rounded-full text-sm font-bold" style="font-family:'DB Heavent', sans-serif;"> {{ $t('กลับหน้าการจอง') }} </button>
     </div>
 
@@ -50,7 +50,7 @@
             <div class="w-16 h-16 rounded-full bg-[#E8EEEF] flex items-center justify-center mb-4">
               <span class="material-symbols-rounded text-3xl text-[#A0B0B0]">chat_bubble</span>
             </div>
-            <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีข้อความ เริ่มสนทนากับสตาฟได้เลย!') }}</p>
+            <p class="text-[var(--color-text-muted)] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ยังไม่มีข้อความ เริ่มสนทนากับสตาฟได้เลย!') }}</p>
           </div>
 
           <!-- ข้อความอัตโนมัติจากระบบ (ไทม์ไลน์ทริป) — การ์ดเต็มความกว้าง อ่านเป็นย่อหน้า -->
@@ -115,7 +115,7 @@
               </div>
 
               <!-- โพล — การ์ดโหวตแทนบับเบิลข้อความ -->
-              <div v-if="m.poll" class="w-full bg-white border border-[#E8EEEF] rounded-2xl px-3.5 py-3"
+              <div v-if="m.poll" class="w-full bg-white border border-[var(--color-sand-dark)] rounded-2xl px-3.5 py-3"
                 style="font-family:'DB Heavent', sans-serif;">
                 <div class="flex items-start gap-1.5 mb-1">
                   <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)] shrink-0">bar_chart</span>
@@ -129,7 +129,7 @@
                   @click="votePoll(m, opt)"
                   :disabled="m.poll.is_closed || votingPollId === m.poll.id"
                   class="relative w-full mb-1.5 overflow-hidden rounded-xl border text-left transition-all disabled:cursor-default"
-                  :class="opt.voted_by_me ? 'border-[var(--color-accent)]' : 'border-[#E8EEEF] hover:border-[var(--color-accent)]/40'"
+                  :class="opt.voted_by_me ? 'border-[var(--color-accent)]' : 'border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/40'"
                 >
                   <span class="absolute inset-y-0 left-0 bg-[var(--color-accent)]/10"
                     :style="{ width: pollPercent(m.poll, opt) + '%' }"></span>
@@ -155,7 +155,7 @@
               <div v-else class="px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed whitespace-pre-line"
                 :class="m.is_mine
                   ? 'bg-[var(--color-accent)] text-white rounded-tr-sm'
-                  : 'bg-white text-[#1a1c1c] border border-[#E8EEEF] rounded-tl-sm'"
+                  : 'bg-white text-[#1a1c1c] border border-[var(--color-sand-dark)] rounded-tl-sm'"
                 style="font-family:'DB Heavent', sans-serif; word-break: break-word;">
                 <!-- Image -->
                 <img v-if="m.image_url" :src="m.image_url" :alt="$t('รูปภาพ')"
@@ -188,12 +188,12 @@
       </div>
 
       <!-- ทางลัดข้อมูลทริป — ชุดเดียวกับที่แอปมีเหนือช่องพิมพ์ -->
-      <div class="shrink-0 bg-white border-t border-[#E8EEEF] px-4 pt-2.5 flex items-center gap-2 overflow-x-auto">
+      <div class="shrink-0 bg-white border-t border-[var(--color-sand-dark)] px-4 pt-2.5 flex items-center gap-2 overflow-x-auto">
         <button
           v-for="s in infoShortcuts"
           :key="s.key"
           @click="openInfo(s.key)"
-          class="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border border-[#E8EEEF] text-[12.5px] font-bold text-[#505E5E] hover:border-[var(--color-accent)]/40 hover:text-[var(--color-accent)] transition-all"
+          class="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border border-[var(--color-sand-dark)] text-[12.5px] font-bold text-[var(--color-text-muted)] hover:border-[var(--color-accent)]/40 hover:text-[var(--color-accent)] transition-all"
           style="font-family:'DB Heavent', sans-serif;"
         >
           <span class="material-symbols-rounded info-chip-icon">{{ s.icon }}</span>
@@ -204,23 +204,23 @@
       <!-- Input -->
       <div class="shrink-0 bg-white px-4 py-3 flex items-end gap-2 safe-area-pb">
         <!-- Image preview -->
-        <div v-if="imagePreview" class="absolute bottom-20 left-4 right-4 bg-white border border-[#E8EEEF] rounded-2xl p-3 flex items-center gap-3">
+        <div v-if="imagePreview" class="absolute bottom-20 left-4 right-4 bg-white border border-[var(--color-sand-dark)] rounded-2xl p-3 flex items-center gap-3">
           <img :src="imagePreview" class="w-16 h-16 rounded-xl object-cover" />
           <div class="flex-1 min-w-0">
             <p class="text-sm font-bold text-[#1a1c1c] truncate" style="font-family:'DB Heavent', sans-serif;">{{ imageFile?.name }}</p>
             <p class="text-xs text-[#889696]" style="font-family:'DB Heavent', sans-serif;">{{ $t('แนบรูปภาพ') }}</p>
           </div>
-          <button @click="clearImage" class="w-7 h-7 rounded-full bg-[#F4F7F6] flex items-center justify-center">
-            <span class="material-symbols-rounded text-[16px] text-[#505E5E]">close</span>
+          <button @click="clearImage" class="w-7 h-7 rounded-full bg-[var(--color-sand)] flex items-center justify-center">
+            <span class="material-symbols-rounded text-[16px] text-[var(--color-text-muted)]">close</span>
           </button>
         </div>
 
-        <label class="w-9 h-9 rounded-[10px] border border-[#E8EEEF] flex items-center justify-center cursor-pointer hover:bg-[#F4F7F6] transition-all shrink-0">
-          <span class="material-symbols-rounded text-[20px] text-[#505E5E]">image</span>
+        <label class="w-9 h-9 rounded-[10px] border border-[var(--color-sand-dark)] flex items-center justify-center cursor-pointer hover:bg-[var(--color-sand)] transition-all shrink-0">
+          <span class="material-symbols-rounded text-[20px] text-[var(--color-text-muted)]">image</span>
           <input type="file" accept="image/*" class="hidden" ref="fileInputEl" @change="onFileChange" />
         </label>
 
-        <div class="flex-1 bg-[#F4F7F6] rounded-[16px] px-3.5 py-2 flex items-center">
+        <div class="flex-1 bg-[var(--color-sand)] rounded-[16px] px-3.5 py-2 flex items-center">
           <textarea
             v-model="draft"
             rows="1"

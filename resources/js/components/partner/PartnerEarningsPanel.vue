@@ -11,7 +11,7 @@
           v-for="d in [7, 30, 90]"
           :key="d"
           class="rounded-full px-3 py-1 text-xs font-bold transition"
-          :class="days === d ? 'bg-white text-[var(--color-accent)] shadow-sm' : 'text-[#505E5E]'"
+          :class="days === d ? 'bg-white text-[var(--color-accent)] shadow-sm' : 'text-[var(--color-text-muted)]'"
           @click="setDays(d)"
         >{{ d }} วัน</button>
       </div>
@@ -20,7 +20,7 @@
     <!-- เงินเดินทางยังไง: รอตรวจ → รอเดินทาง → ถอนได้ → โอนแล้ว -->
     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
       <div v-for="s in pipeline" :key="s.key" class="rounded-2xl p-3" :class="s.bg">
-        <p class="text-[11px] font-bold text-[#505E5E]">{{ s.label }}</p>
+        <p class="text-[11px] font-bold text-[var(--color-text-muted)]">{{ s.label }}</p>
         <p class="mt-0.5 text-lg font-black" :class="s.color">฿{{ money(s.value) }}</p>
         <p class="text-[10px] leading-snug text-[#889696]">{{ s.hint }}</p>
       </div>
@@ -51,10 +51,10 @@
       <!-- กราฟรายวัน: ค่าคลิก (ม่วงอ่อน) + คอมจากการจอง (ม่วงเข้ม) ซ้อนกัน -->
       <div class="mt-4">
         <div class="flex items-baseline justify-between">
-          <p class="text-xs font-bold text-[#505E5E]">รายได้รายวัน</p>
+          <p class="text-xs font-bold text-[var(--color-text-muted)]">รายได้รายวัน</p>
           <p class="h-4 text-[11px] text-[#889696]">{{ hover ? hoverText(hover) : '' }}</p>
         </div>
-        <div class="mt-2 flex h-24 items-end gap-[2px] border-b border-[#E8EEEF]" @mouseleave="hover = null">
+        <div class="mt-2 flex h-24 items-end gap-[2px] border-b border-[var(--color-sand-dark)]" @mouseleave="hover = null">
           <div
             v-for="d in earnings.daily"
             :key="d.date"
@@ -78,7 +78,7 @@
       </div>
 
       <!-- ค่าคลิกวันนี้ เทียบเพดาน -->
-      <div v-if="rewards?.click_enabled" class="mt-4 rounded-2xl bg-[#F4F7F5] p-3 text-xs text-[#505E5E]">
+      <div v-if="rewards?.click_enabled" class="mt-4 rounded-2xl bg-[#F4F7F5] p-3 text-xs text-[var(--color-text-muted)]">
         <p class="font-bold text-[#1a1c1c]">ค่าคลิกวันนี้ {{ rewards.today.clicks }}/{{ rewards.today.max_clicks }} คลิก · ฿{{ money(rewards.today.amount) }}</p>
         <div class="mt-1.5 h-1.5 rounded-full bg-white">
           <div class="h-1.5 rounded-full bg-[var(--color-accent)]" :style="{ width: `${Math.min(100, (rewards.today.clicks / Math.max(1, rewards.today.max_clicks)) * 100)}%` }"></div>
@@ -88,7 +88,7 @@
           <template v-if="rewards.budget_exhausted"> · <b class="text-amber-700">งบค่าคลิกเดือนนี้หมดแล้ว คลิกใหม่ยังนับสถิติแต่ไม่ได้เงิน</b></template>
         </p>
       </div>
-      <p v-else-if="rewards" class="mt-4 rounded-2xl bg-[#F1F4F4] p-3 text-xs text-[#505E5E]">ตอนนี้ยังไม่เปิดจ่ายค่าคลิกสำหรับบัญชีนี้ — คอมมิชชันจากการจองได้ตามปกติ</p>
+      <p v-else-if="rewards" class="mt-4 rounded-2xl bg-[#F1F4F4] p-3 text-xs text-[var(--color-text-muted)]">ตอนนี้ยังไม่เปิดจ่ายค่าคลิกสำหรับบัญชีนี้ — คอมมิชชันจากการจองได้ตามปกติ</p>
 
       <!-- ยอดสะสม -->
       <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
@@ -100,7 +100,7 @@
 
       <!-- ค่าคลิกทีละรายการ -->
       <div v-if="activity.length" class="mt-5">
-        <p class="mb-1 text-xs font-bold text-[#505E5E]">ค่าคลิกล่าสุด</p>
+        <p class="mb-1 text-xs font-bold text-[var(--color-text-muted)]">ค่าคลิกล่าสุด</p>
         <div v-for="a in activity" :key="a.id" class="flex items-center justify-between gap-3 border-b border-[#F1F4F4] py-2 last:border-0">
           <div class="min-w-0">
             <p class="truncate text-[13px] font-bold text-[#1a1c1c]">{{ a.trip_title || 'หน้าเว็บ' }}</p>
@@ -111,7 +111,7 @@
             <span class="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold" :class="stateClass(a.state)">{{ stateLabel(a) }}</span>
           </div>
         </div>
-        <button v-if="activityPage < activityLast" :disabled="activityLoading" class="mt-2 w-full rounded-xl border border-[#E8EEEF] py-2 text-xs font-bold text-[#505E5E]" @click="loadActivity(activityPage + 1)">
+        <button v-if="activityPage < activityLast" :disabled="activityLoading" class="mt-2 w-full rounded-xl border border-[var(--color-sand-dark)] py-2 text-xs font-bold text-[var(--color-text-muted)]" @click="loadActivity(activityPage + 1)">
           {{ activityLoading ? 'กำลังโหลด...' : 'ดูเพิ่ม' }}
         </button>
       </div>

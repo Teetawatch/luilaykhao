@@ -10,7 +10,7 @@
       <div v-else-if="error" class="bg-white rounded-[20px] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">sentiment_dissatisfied</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังดูสรุปทริปนี้ไม่ได้') }}</p>
-        <p class="text-[#505E5E] text-sm mb-5">{{ error }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm mb-5">{{ error }}</p>
         <router-link to="/my-bookings" class="inline-flex rounded-[14px] bg-[var(--color-accent)] text-white text-sm font-bold px-5 py-3"> {{ $t('กลับไปการจองของฉัน') }} </router-link>
       </div>
 
@@ -19,7 +19,7 @@
         <div v-if="!recap.trip_completed" class="bg-white rounded-[20px] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">hourglass_top</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ทริปนี้ยังไม่จบ') }}</p>
-          <p class="text-[#505E5E] text-sm mb-5"> {{ $t('สรุปการเดินทางจะขึ้นให้ดูหลังกลับจาก {title} แล้ว', { title: recap.trip.title }) }} </p>
+          <p class="text-[var(--color-text-muted)] text-sm mb-5"> {{ $t('สรุปการเดินทางจะขึ้นให้ดูหลังกลับจาก {title} แล้ว', { title: recap.trip.title }) }} </p>
           <router-link to="/my-bookings" class="inline-flex rounded-[14px] bg-[var(--color-accent)] text-white text-sm font-bold px-5 py-3"> {{ $t('กลับไปการจองของฉัน') }} </router-link>
         </div>
 
@@ -36,7 +36,7 @@
             <div
               v-for="stat in statSlides"
               :key="stat.key"
-              class="rounded-[20px] bg-white/[0.07] border border-white/10 p-6"
+              class="rounded-[0.875rem] bg-white/[0.07] border border-white/10 p-6"
             >
               <p class="text-white/60 text-[13px] font-bold mb-1">{{ stat.caption }}</p>
               <p class="text-4xl font-extrabold text-white tracking-tight">
@@ -62,7 +62,7 @@
           </section>
 
           <!-- การ์ดแชร์ -->
-          <section class="rounded-[20px] bg-white/[0.07] border border-white/10 p-6 mb-6">
+          <section class="rounded-[0.875rem] bg-white/[0.07] border border-white/10 p-6 mb-6">
             <p class="text-white font-bold mb-1">{{ $t('เก็บไว้เป็นภาพ') }}</p>
             <p class="text-white/60 text-[13px] mb-4 leading-relaxed"> {{ $t('บันทึกการ์ดสรุปทริปเป็นรูป เอาไปลงสตอรี่หรือส่งให้เพื่อนร่วมทริปได้') }} </p>
             <div class="flex gap-2.5">
@@ -85,7 +85,7 @@
           </section>
 
           <!-- ชวนรีวิว -->
-          <section v-if="!recap.has_reviewed" class="rounded-[20px] bg-white/[0.07] border border-white/10 p-6 mb-6">
+          <section v-if="!recap.has_reviewed" class="rounded-[0.875rem] bg-white/[0.07] border border-white/10 p-6 mb-6">
             <p class="text-white font-bold mb-1">{{ $t('เล่าให้คนที่กำลังลังเลฟังหน่อย') }}</p>
             <p class="text-white/60 text-[13px] mb-4 leading-relaxed"> {{ $t('รีวิวของคุณคือสิ่งที่คนกำลังตัดสินใจอ่านก่อนเป็นอันดับแรก') }} </p>
             <router-link

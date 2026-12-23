@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
+  <div class="min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-8 pb-16 sm:pb-32 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <div v-if="loading" class="flex justify-center py-14 sm:py-24">
@@ -7,10 +7,10 @@
       </div>
 
       <!-- ลิงก์ไม่มีอยู่ -->
-      <div v-else-if="notFound" class="bg-white rounded-[24px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="notFound" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-4xl text-[#E11D48]">link_off</span>
         <h1 class="text-xl font-black text-[#1a1c1c] mt-3 mb-2">{{ $t('ใช้ลิงก์นี้ไม่ได้') }}</h1>
-        <p class="text-sm text-[#505E5E] leading-relaxed mb-6">{{ notFound }}</p>
+        <p class="text-sm text-[var(--color-text-muted)] leading-relaxed mb-6">{{ notFound }}</p>
         <router-link to="/"
           class="inline-flex items-center gap-1.5 bg-[var(--color-accent)] text-white px-5 py-2.5 rounded-full text-sm font-extrabold">
           <span class="material-symbols-rounded text-[18px]">home</span> {{ $t('กลับหน้าแรก') }} </router-link>
@@ -24,12 +24,12 @@
         </section>
 
         <!-- ทริปที่ได้รับ -->
-        <div class="bg-white rounded-[24px] border border-[#E8EEEF] overflow-hidden mb-5">
+        <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden mb-5">
           <img v-if="preview.trip?.cover_image" :src="preview.trip.cover_image" alt=""
             class="w-full h-40 object-cover" />
           <div class="p-6">
             <h2 class="text-lg font-black text-[#1a1c1c] leading-snug mb-3">{{ preview.trip?.title || $t('ทริป') }}</h2>
-            <div class="space-y-2 text-sm font-bold text-[#505E5E]">
+            <div class="space-y-2 text-sm font-bold text-[var(--color-text-muted)]">
               <p class="flex items-start gap-2">
                 <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">event</span>
                 <span>
@@ -61,14 +61,14 @@
         </div>
 
         <!-- รับไม่ได้ -->
-        <div v-if="!preview.claimable" class="bg-white rounded-[20px] border border-[#FDE68A] p-5 text-center">
+        <div v-if="!preview.claimable" class="bg-white rounded-[0.875rem] border border-[#FDE68A] p-5 text-center">
           <p class="text-sm font-bold text-[#B45309]">{{ preview.blocked_reason }}</p>
           <router-link v-if="preview.claimed_by_viewer" to="/my-bookings"
             class="inline-flex items-center gap-1.5 mt-4 bg-[var(--color-accent)] text-white px-5 py-2.5 rounded-full text-sm font-extrabold"> {{ $t('ไปที่การจองของฉัน') }} </router-link>
         </div>
 
         <!-- ฟอร์มข้อมูลผู้เดินทาง -->
-        <form v-else class="bg-white rounded-[24px] border border-[#E8EEEF] p-6 space-y-4" @submit.prevent="submit" novalidate>
+        <form v-else class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 space-y-4" @submit.prevent="submit" novalidate>
           <div>
             <h2 class="text-lg font-black text-[#1a1c1c]">{{ $t('ข้อมูลของคุณ') }}</h2>
             <p class="text-xs text-[#889696] mt-1">{{ $t('ใช้ทำประกันการเดินทางและให้ทีมงานติดต่อ — กรอกตามบัตรประชาชน') }}</p>
@@ -202,7 +202,7 @@
               <button v-for="opt in [{ v: false, t: $t('ไม่ต้องการ') }, { v: true, t: $t('ต้องการ') }]" :key="opt.t" type="button"
                 @click="form.halal_food = opt.v"
                 class="flex-1 py-2.5 rounded-[12px] border text-sm font-bold"
-                :class="form.halal_food === opt.v ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[#D5DEDE] text-[#505E5E]'">
+                :class="form.halal_food === opt.v ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[#D5DEDE] text-[var(--color-text-muted)]'">
                 {{ opt.t }}
               </button>
             </div>

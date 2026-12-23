@@ -11,17 +11,17 @@
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="failed" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 text-center">
+      <div v-else-if="failed" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 text-center">
         <p class="font-bold text-[#1a1c1c]">{{ $t('โหลดข้อมูลไม่สำเร็จ ลองอีกครั้ง') }}</p>
         <button class="mt-4 rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-sm font-bold text-white" @click="load">{{ $t('ลองอีกครั้ง') }}</button>
       </div>
 
       <!-- ── ยังไม่สมัคร ── -->
       <template v-else-if="!data.joined">
-        <section class="rounded-[24px] border border-[#F3E3BF] bg-gradient-to-b from-[#FFF7E6] to-white p-6 sm:p-8">
+        <section class="rounded-[0.875rem] border border-[#F3E3BF] bg-gradient-to-b from-[#FFF7E6] to-white p-6 sm:p-8">
           <span class="material-symbols-rounded text-[36px] text-[#B45309]">edit_note</span>
           <h2 class="mt-2 text-[24px] sm:text-[28px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }}</h2>
-          <p class="mt-1 text-[14px] leading-relaxed text-[#505E5E]">{{ $t('รูปและเรื่องเล่าของคุณช่วยให้คนอื่นตัดสินใจไปเที่ยว เราจึงแบ่งรายได้ให้คุณ') }}</p>
+          <p class="mt-1 text-[14px] leading-relaxed text-[var(--color-text-muted)]">{{ $t('รูปและเรื่องเล่าของคุณช่วยให้คนอื่นตัดสินใจไปเที่ยว เราจึงแบ่งรายได้ให้คุณ') }}</p>
           <ul class="mt-5 divide-y divide-[#F1E7D3]">
             <li v-for="way in ways" :key="way.label" class="flex items-center gap-3 py-3">
               <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)]">{{ way.icon }}</span>
@@ -39,14 +39,14 @@
           {{ $t('มี {count} โพสต์ของคุณที่ทีมงานคัดเลือกแล้ว สมัครตอนนี้รับโบนัสย้อนหลัง', { count: data.unclaimed_featured }) }}
         </p>
 
-        <ul class="rounded-[20px] border border-[#E8EEEF] bg-white p-5 space-y-2 text-[13px] text-[#505E5E]">
+        <ul class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5 space-y-2 text-[13px] text-[var(--color-text-muted)]">
           <li v-for="rule in rules" :key="rule" class="flex gap-2">
             <span class="material-symbols-rounded text-[16px] text-[#889696]">check_circle</span>{{ rule }}
           </li>
         </ul>
 
-        <p v-if="!terms.enabled" class="rounded-2xl bg-[#EEF1F1] p-4 text-[13px] font-bold text-[#505E5E]">{{ $t('ตอนนี้ยังไม่เปิดรับสมัครครีเอเตอร์') }}</p>
-        <p v-else-if="!isLoggedIn" class="rounded-2xl bg-white border border-[#E8EEEF] p-4 text-[13px] text-[#505E5E]">
+        <p v-if="!terms.enabled" class="rounded-2xl bg-[#EEF1F1] p-4 text-[13px] font-bold text-[var(--color-text-muted)]">{{ $t('ตอนนี้ยังไม่เปิดรับสมัครครีเอเตอร์') }}</p>
+        <p v-else-if="!isLoggedIn" class="rounded-2xl bg-white border border-[var(--color-sand-dark)] p-4 text-[13px] text-[var(--color-text-muted)]">
           <router-link :to="{ path: '/login', query: { redirect: '/creator' } }" class="font-bold text-[var(--color-accent)]">{{ $t('เข้าสู่ระบบ') }}</router-link>
           {{ $t('เพื่อสมัครเป็นครีเอเตอร์') }}
         </p>
@@ -73,7 +73,7 @@
         </p>
 
         <!-- ยอดรอโอน เทียบขั้นต่ำ -->
-        <section class="rounded-[24px] border border-[#E8EEEF] bg-white p-6">
+        <section class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-6">
           <p class="text-[13px] font-bold text-[#889696]">{{ $t('ยอดรอโอน') }}</p>
           <p class="mt-1 text-[34px] font-bold text-[#1a1c1c] leading-none">{{ money(summary.approved) }}</p>
           <template v-if="minPayout > 0">
@@ -100,7 +100,7 @@
         />
 
         <!-- ลิงก์ติดตาม + รายได้จากคลิก อยู่หน้าพาร์ทเนอร์ (ภาษาไทย) -->
-        <router-link to="/partner/dashboard" class="flex items-center gap-3 rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+        <router-link to="/partner/dashboard" class="flex items-center gap-3 rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5">
           <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)]">add_link</span>
           <span class="min-w-0 flex-1">
             <span class="block text-[14px] font-bold text-[#1a1c1c]">{{ $t('ลิงก์ติดตามและรายได้จากคลิก') }}</span>
@@ -110,15 +110,15 @@
         </router-link>
 
         <!-- บัญชีรับเงิน + โค้ด -->
-        <section class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+        <section class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5">
           <div class="flex items-start gap-3">
             <span class="material-symbols-rounded text-[22px]" :class="data.payout_account ? 'text-[var(--color-accent)]' : 'text-[#B45309]'">account_balance</span>
             <div class="flex-1 min-w-0">
               <p class="text-[14px] font-bold text-[#1a1c1c]">{{ $t('บัญชีรับเงิน') }}</p>
-              <p v-if="data.payout_account" class="text-[13px] text-[#505E5E]">
+              <p v-if="data.payout_account" class="text-[13px] text-[var(--color-text-muted)]">
                 {{ data.payout_account.bank }} {{ data.payout_account.number_masked }} · {{ data.payout_account.name }}
               </p>
-              <p v-else class="text-[13px] text-[#505E5E]">{{ $t('ยังไม่มีบัญชีรับเงิน — เพิ่มไว้เพื่อให้ทีมงานโอนได้') }}</p>
+              <p v-else class="text-[13px] text-[var(--color-text-muted)]">{{ $t('ยังไม่มีบัญชีรับเงิน — เพิ่มไว้เพื่อให้ทีมงานโอนได้') }}</p>
             </div>
             <button v-if="!editingAccount" class="text-[13px] font-bold text-[var(--color-accent)]" @click="editingAccount = true">
               {{ data.payout_account ? $t('แก้ไข') : $t('เพิ่มบัญชี') }}
@@ -130,7 +130,7 @@
             <input v-model.trim="account.name" required maxlength="100" class="creator-input" :placeholder="$t('ชื่อบัญชี')" />
             <div class="flex gap-2">
               <button type="submit" class="flex-1 rounded-full bg-[var(--color-accent)] py-2.5 text-[14px] font-bold text-white disabled:opacity-50" :disabled="savingAccount">{{ $t('บันทึก') }}</button>
-              <button type="button" class="rounded-full border border-[#E8EEEF] px-5 text-[14px] font-bold text-[#505E5E]" @click="editingAccount = false">{{ $t('ยกเลิก') }}</button>
+              <button type="button" class="rounded-full border border-[var(--color-sand-dark)] px-5 text-[14px] font-bold text-[var(--color-text-muted)]" @click="editingAccount = false">{{ $t('ยกเลิก') }}</button>
             </div>
           </form>
           <div class="mt-4 flex items-center gap-3 border-t border-[#F1F4F4] pt-4">
@@ -146,7 +146,7 @@
       </template>
 
       <!-- ── สถิติรายโพสต์ (ทั้งคนที่สมัครแล้วและยังไม่สมัคร ถ้ามีโพสต์) ── -->
-      <section v-if="!loading && !failed && stats.posts.length" class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+      <section v-if="!loading && !failed && stats.posts.length" class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5">
         <h3 class="text-[16px] font-bold text-[#1a1c1c]">{{ $t('สถิติโพสต์ของคุณ') }}</h3>
         <div class="mt-3 grid grid-cols-4 gap-2 text-center">
           <div v-for="t in statTotals" :key="t.label" class="rounded-xl bg-[#F6F8F8] py-2.5">
@@ -176,7 +176,7 @@
 
       <!-- ── รายได้ + ประวัติการโอน ── -->
       <template v-if="!loading && !failed && data.joined">
-        <section class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+        <section class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5">
           <h3 class="text-[16px] font-bold text-[#1a1c1c]">{{ $t('รายได้ล่าสุด') }}</h3>
           <p v-if="!earnings.length" class="py-5 text-center text-[13px] text-[#889696]">{{ $t('ยังไม่มีรายได้ — เล่าทริปแรกของคุณในฟีด แล้วรอทีมงานคัดเลือก') }}</p>
           <ul v-else class="mt-2 divide-y divide-[#F1F4F4]">
@@ -197,12 +197,12 @@
               </div>
             </li>
           </ul>
-          <button v-if="hasMore" :disabled="rowsLoading" class="mt-3 w-full rounded-xl border border-[#E8EEEF] py-2.5 text-[13px] font-bold text-[#505E5E]" @click="loadEarnings(page + 1)">
+          <button v-if="hasMore" :disabled="rowsLoading" class="mt-3 w-full rounded-xl border border-[var(--color-sand-dark)] py-2.5 text-[13px] font-bold text-[var(--color-text-muted)]" @click="loadEarnings(page + 1)">
             {{ rowsLoading ? $t('กำลังโหลด...') : $t('ดูเพิ่ม') }}
           </button>
         </section>
 
-        <section v-if="payouts.length" class="rounded-[20px] border border-[#E8EEEF] bg-white p-5">
+        <section v-if="payouts.length" class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5">
           <h3 class="text-[16px] font-bold text-[#1a1c1c]">{{ $t('ประวัติการโอน') }}</h3>
           <ul class="mt-2 divide-y divide-[#F1F4F4]">
             <li v-for="p in payouts" :key="p.id" class="flex items-center justify-between py-3 text-[13px]">
@@ -215,7 +215,7 @@
           </ul>
         </section>
 
-        <ul class="rounded-[20px] border border-[#E8EEEF] bg-white p-5 space-y-2 text-[13px] text-[#505E5E]">
+        <ul class="rounded-[0.875rem] border border-[var(--color-sand-dark)] bg-white p-5 space-y-2 text-[13px] text-[var(--color-text-muted)]">
           <li v-for="rule in rules" :key="rule" class="flex gap-2">
             <span class="material-symbols-rounded text-[16px] text-[#889696]">check_circle</span>{{ rule }}
           </li>

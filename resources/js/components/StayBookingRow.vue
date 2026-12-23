@@ -13,7 +13,7 @@
         <span class="status" :class="'status--' + tone">{{ booking.status_label }}</span>
       </div>
       <p class="mt-1.5 truncate text-base sm:text-lg font-bold text-[#1a1c1c]">{{ booking.stay?.name }}</p>
-      <p class="text-[13px] font-semibold text-[#505E5E]">{{ $t('{range} · {guests} คน', { range, guests: booking.guests }) }}</p>
+      <p class="text-[13px] font-semibold text-[var(--color-text-muted)]">{{ $t('{range} · {guests} คน', { range, guests: booking.guests }) }}</p>
       <p v-if="booking.can_pay" class="text-[13px] font-bold text-amber-700">{{ $t('รอชำระ ฿{Number}', { Number: Number(booking.total_amount).toLocaleString(DATE_LOCALE) }) }}</p>
       <p v-else-if="booking.can_review" class="text-[13px] font-bold text-[var(--color-accent)]">{{ $t('รีวิวที่พักนี้') }}</p>
       <p v-else-if="booking.refund_status" class="text-[13px] font-bold text-[#0F3D3E]">

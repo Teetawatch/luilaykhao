@@ -1,6 +1,6 @@
 <!-- คนขับ/สตาฟหนึ่งแถวในชีตข้อมูลทริป — ชื่อ รูป และปุ่มโทรเมื่อมีเบอร์ -->
 <template>
-  <div class="flex items-center gap-3 p-3 rounded-[14px] bg-[#F4F7F6]" style="font-family:'DB Heavent', sans-serif;">
+  <div class="flex items-center gap-3 p-3 rounded-[14px] bg-[var(--color-sand)]" style="font-family:'DB Heavent', sans-serif;">
     <img v-if="photo" :src="photo" :alt="name" class="w-10 h-10 rounded-full object-cover shrink-0" />
     <div v-else class="w-10 h-10 rounded-full bg-[#E8EEEF] flex items-center justify-center shrink-0">
       <span class="material-symbols-rounded pr-icon pr-icon-avatar text-[#A0B0B0]">person</span>

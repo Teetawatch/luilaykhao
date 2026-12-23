@@ -4,19 +4,18 @@
     <!-- ══════════════════════════════════════════
          PROFILE HEADER
     ══════════════════════════════════════════ -->
-    <section class="relative">
-      <div class="absolute inset-x-0 top-0 h-36 md:h-44 overflow-hidden bg-[var(--color-primary)]">
-        <img src="/images/khaochangphueak.webp" alt="" class="w-full h-full object-cover opacity-30" />
-      </div>
+    <!-- หัวหน้าแบบเดียวกับหน้าบัญชีอื่น (PageHeader) — การ์ดตัวตนวางใต้หัว ไม่ลอยทับภาพ -->
+    <PageHeader :title="$t('บัญชีของฉัน')" container="max-w-6xl px-4 sm:px-6 lg:px-8" />
 
-      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-16 md:pt-24">
-        <div class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 sm:p-6 md:p-8">
+    <section>
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+        <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 md:p-8">
           <div class="flex flex-col md:flex-row md:items-center gap-6">
 
             <!-- Avatar -->
-            <div class="flex flex-col items-center md:items-start gap-3 shrink-0 -mt-14 md:-mt-20">
+            <div class="flex flex-col items-center md:items-start gap-3 shrink-0">
               <div class="relative">
-                <div class="w-28 h-28 md:w-32 md:h-32 rounded-full ring-4 ring-white overflow-hidden bg-[var(--color-sand)] flex items-center justify-center">
+                <div class="w-24 h-24 md:w-28 md:h-28 rounded-full border border-[var(--color-sand-dark)] overflow-hidden bg-[var(--color-sand)] flex items-center justify-center">
                   <img
                     v-if="avatarPreview || auth.user?.avatar_url"
                     :src="avatarPreview || auth.user.avatar_url"
@@ -31,7 +30,7 @@
                 </div>
                 <label
                   for="avatar-upload"
-                  class="absolute bottom-0.5 right-0.5 w-10 h-10 rounded-full ring-4 ring-white bg-[var(--color-accent)] hover:bg-[var(--color-accent-mid)] text-white flex items-center justify-center cursor-pointer transition-colors"
+                  class="absolute -bottom-0.5 -right-0.5 w-9 h-9 rounded-full ring-4 ring-white bg-[var(--color-accent)] hover:bg-[var(--color-accent-mid)] text-white flex items-center justify-center cursor-pointer transition-colors"
                   :title="avatarFile ? $t('เลือกรูปอื่น') : $t('เปลี่ยนรูปโปรไฟล์')"
                 >
                   <span class="material-symbols-rounded text-[20px]">photo_camera</span>
@@ -157,7 +156,7 @@
         <!-- Sidebar (desktop) -->
         <aside class="hidden lg:block lg:col-span-3">
           <div class="sticky top-24 space-y-4">
-            <nav class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-2" role="tablist" :aria-label="$t('หมวดการตั้งค่า')">
+            <nav class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-2" role="tablist" :aria-label="$t('หมวดการตั้งค่า')">
               <button
                 v-for="tab in tabs"
                 :key="tab.key"
@@ -176,7 +175,7 @@
               </button>
             </nav>
 
-            <div class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-2">
+            <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-2">
               <router-link v-for="link in quickLinks" :key="link.to" :to="link.to" class="side-link">
                 <span class="material-symbols-rounded text-[20px] text-[var(--color-text-muted)]">{{ link.icon }}</span>
                 <span class="flex-1">{{ link.label }}</span>
@@ -198,7 +197,7 @@
           <template v-if="activeTab === 'info'">
 
             <!-- Completion -->
-            <div v-if="missingFields.length" class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 md:p-6">
+            <div v-if="missingFields.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 md:p-6">
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <p class="font-bold text-[var(--color-text-dark)]">{{ $t('กรอกโปรไฟล์ให้ครบ {profileCompletion}%', { profileCompletion }) }}</p>
@@ -227,7 +226,7 @@
             <section
               v-for="section in infoSections"
               :key="section.key"
-              class="bg-white rounded-3xl border border-[var(--color-sand-dark)]"
+              class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)]"
             >
               <header class="flex items-center justify-between gap-4 px-5 md:px-7 pt-5 md:pt-6">
                 <div class="flex items-center gap-3 min-w-0">
@@ -339,7 +338,7 @@
             <router-link
               v-if="!editMode"
               to="/loyalty"
-              class="group block rounded-3xl bg-[var(--color-primary)] p-6 md:p-7 text-white"
+              class="group block rounded-[0.875rem] bg-[var(--color-primary)] p-6 md:p-7 text-white"
             >
               <div class="flex flex-col sm:flex-row sm:items-center gap-5">
                 <div class="flex items-center gap-4 shrink-0">
@@ -371,7 +370,7 @@
           </template>
 
           <!-- ─── TAB: โปรไฟล์สาธารณะ ─── -->
-          <section v-if="activeTab === 'public'" class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 md:p-7">
+          <section v-if="activeTab === 'public'" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 md:p-7">
             <div class="flex items-start gap-3 pb-5 border-b border-[var(--color-sand-dark)]">
               <span class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center text-[var(--color-primary)] shrink-0">
                 <span class="material-symbols-rounded text-[22px]">public</span>
@@ -440,7 +439,7 @@
 
           <!-- ─── TAB: ความปลอดภัย ─── -->
           <template v-if="activeTab === 'security'">
-            <section class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 md:p-7">
+            <section class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 md:p-7">
               <h2 class="text-lg font-extrabold text-[var(--color-text-dark)]">{{ $t('การเข้าสู่ระบบ') }}</h2>
               <dl class="mt-3 divide-y divide-[var(--color-sand-dark)]">
                 <div class="py-3.5 flex items-center justify-between gap-4">
@@ -463,7 +462,7 @@
               </dl>
             </section>
 
-            <section class="bg-white rounded-3xl border border-[var(--color-sand-dark)] p-5 md:p-7">
+            <section class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 md:p-7">
               <h2 class="text-lg font-extrabold text-[var(--color-text-dark)]">{{ hasPassword ? $t('เปลี่ยนรหัสผ่าน') : $t('ตั้งรหัสผ่าน') }}</h2>
               <p class="text-[13px] text-[var(--color-text-muted)] mt-1 leading-relaxed">
                 {{ hasPassword
@@ -554,6 +553,7 @@
 
 <script setup>
 import { $t } from '@/i18n';
+import PageHeader from '../components/PageHeader.vue';
 import { DATE_LOCALE } from '@/i18n';
 import { ref, computed, onMounted, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

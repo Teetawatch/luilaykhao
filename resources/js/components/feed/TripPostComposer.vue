@@ -27,7 +27,7 @@
                 {{ step === 'pick' ? $t('เล่าทริปไหนดี') : (story ? $t('เขียนเรื่องเล่า') : $t('โพสต์รูปจากทริป')) }}
               </h2>
               <p v-if="step === 'compose' && trip" class="text-[13px] font-bold text-[var(--color-accent)] truncate">{{ trip.title }}</p>
-              <p v-else class="text-[13px] text-[#505E5E]">{{ $t('เลือกทริปที่อยากเล่า แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย') }}</p>
+              <p v-else class="text-[13px] text-[var(--color-text-muted)]">{{ $t('เลือกทริปที่อยากเล่า แล้วโพสต์รูปหรือเขียนเรื่องเล่าได้เลย') }}</p>
             </div>
             <button type="button" class="tpc-icon-btn" :aria-label="$t('ปิด')" :disabled="posting" @click="requestClose">
               <span class="material-symbols-rounded text-[26px]">close</span>
@@ -40,14 +40,14 @@
               <div class="w-8 h-8 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin mx-auto"></div>
             </div>
             <div v-else-if="tripsFailed" class="py-8 text-center">
-              <p class="text-[#505E5E] text-sm mb-3">{{ $t('โหลดรายการทริปไม่ได้') }}</p>
+              <p class="text-[var(--color-text-muted)] text-sm mb-3">{{ $t('โหลดรายการทริปไม่ได้') }}</p>
               <button type="button" class="tpc-secondary" @click="loadTrips">{{ $t('ลองอีกครั้ง') }}</button>
             </div>
             <div v-else-if="!trips.length" class="py-8 text-center">
               <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">photo_camera_back</span>
               <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีทริปให้เล่า') }}</p>
-              <p class="text-[#505E5E] text-sm max-w-sm mx-auto">{{ $t('โพสต์ได้หลังกลับจากทริปที่ไปกับเรา แล้วกด + ตรงนี้เพื่อลงรูปหรือเล่าเรื่องได้เลย') }}</p>
-              <p class="text-[#505E5E] text-sm max-w-sm mx-auto mt-3">{{ $t('ยังไม่เคยไปกับเรา? สมัครครีเอเตอร์ แล้วเล่าทริปที่เปิดขายได้ทุกทริป') }}</p>
+              <p class="text-[var(--color-text-muted)] text-sm max-w-sm mx-auto">{{ $t('โพสต์ได้หลังกลับจากทริปที่ไปกับเรา แล้วกด + ตรงนี้เพื่อลงรูปหรือเล่าเรื่องได้เลย') }}</p>
+              <p class="text-[var(--color-text-muted)] text-sm max-w-sm mx-auto mt-3">{{ $t('ยังไม่เคยไปกับเรา? สมัครครีเอเตอร์ แล้วเล่าทริปที่เปิดขายได้ทุกทริป') }}</p>
               <div class="mt-4 flex flex-wrap justify-center gap-2">
                 <router-link to="/creator" class="tpc-secondary inline-flex" @click="close">{{ $t('สมัครเป็นครีเอเตอร์') }}</router-link>
                 <router-link to="/trips" class="tpc-secondary inline-flex" @click="close">{{ $t('ดูทริปที่เปิดจอง') }}</router-link>
@@ -58,7 +58,7 @@
                 v-for="item in trips"
                 :key="item.slug"
                 type="button"
-                class="w-full flex items-center gap-3 rounded-[16px] border border-[#E8EEEF] bg-white p-2.5 text-left hover:border-[var(--color-accent)] transition-colors"
+                class="w-full flex items-center gap-3 rounded-[16px] border border-[var(--color-sand-dark)] bg-white p-2.5 text-left hover:border-[var(--color-accent)] transition-colors"
                 @click="pickTrip(item)"
               >
                 <img
@@ -73,7 +73,7 @@
                 </span>
                 <span class="flex-1 min-w-0">
                   <span class="block font-bold text-[14px] text-[#1a1c1c] leading-snug line-clamp-2">{{ item.title }}</span>
-                  <span class="block text-[12px] text-[#505E5E] truncate">{{ tripSubtitle(item) }}</span>
+                  <span class="block text-[12px] text-[var(--color-text-muted)] truncate">{{ tripSubtitle(item) }}</span>
                 </span>
                 <span class="material-symbols-rounded text-[24px] text-[var(--color-accent)] shrink-0">add_circle</span>
               </button>
@@ -90,7 +90,7 @@
                   :key="opt.value"
                   type="button"
                   class="flex items-center justify-center gap-1.5 rounded-[11px] py-2.5 text-[13px] font-bold transition-colors"
-                  :class="story === opt.story ? 'bg-white text-[#1a1c1c] shadow-sm' : 'text-[#505E5E]'"
+                  :class="story === opt.story ? 'bg-white text-[#1a1c1c] shadow-sm' : 'text-[var(--color-text-muted)]'"
                   :disabled="posting"
                   @click="story = opt.story"
                 >
@@ -115,7 +115,7 @@
                     <button
                       v-if="images.length < MAX_PHOTOS"
                       type="button"
-                      class="aspect-square rounded-[12px] border-2 border-dashed border-[#CFDADA] text-[#505E5E] flex flex-col items-center justify-center gap-1 hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
+                      class="aspect-square rounded-[12px] border-2 border-dashed border-[#CFDADA] text-[var(--color-text-muted)] flex flex-col items-center justify-center gap-1 hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
                       :disabled="posting || preparing"
                       @click="pickFiles('moment')"
                     >
@@ -171,7 +171,7 @@
                       :placeholder="i === 0 ? $t('เล่าตั้งแต่ต้นเลย ไปกับใคร เจออะไร ประทับใจตรงไหน…') : $t('เขียนต่อ…')"
                       :disabled="posting"
                     ></textarea>
-                    <div v-else class="rounded-[14px] border border-[#E8EEEF] overflow-hidden">
+                    <div v-else class="rounded-[14px] border border-[var(--color-sand-dark)] overflow-hidden">
                       <div class="relative bg-[#EDF1F1]">
                         <img :src="block.url" alt="" class="w-full max-h-[320px] object-cover" />
                         <span

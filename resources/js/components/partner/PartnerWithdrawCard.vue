@@ -23,7 +23,7 @@
         {{ $t('ขอถอน {amount} แล้ว รอทีมงานโอน', { amount: money(state.pending.amount) }) }}
       </p>
       <p class="mt-1 text-[12px] text-green-700">{{ $t('ส่งคำขอเมื่อ {date} · ทีมงานจะแจ้งเมื่อโอนแล้ว', { date: dateTime(state.pending.requested_at) }) }}</p>
-      <button class="mt-3 text-[13px] font-bold text-[#505E5E] underline disabled:opacity-50" :disabled="busy" @click="cancel">{{ $t('ยกเลิกคำขอ') }}</button>
+      <button class="mt-3 text-[13px] font-bold text-[var(--color-text-muted)] underline disabled:opacity-50" :disabled="busy" @click="cancel">{{ $t('ยกเลิกคำขอ') }}</button>
     </div>
 
     <!-- ครั้งก่อนทีมงานโอนไม่ได้ -->
@@ -34,7 +34,7 @@
 
     <template v-if="!state.pending">
       <div v-if="confirming" class="mt-4 space-y-3 border-t border-[#F1F4F4] pt-4">
-        <p class="text-[13px] text-[#505E5E]">
+        <p class="text-[13px] text-[var(--color-text-muted)]">
           {{ $t('โอนเข้า') }} <b class="text-[#1a1c1c]">{{ account ? `${account.bank} ${account.number_masked} · ${account.name}` : '-' }}</b>
         </p>
         <input v-model.trim="note" maxlength="300" class="w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]" :placeholder="$t('ข้อความถึงทีมงาน (ไม่บังคับ)')" />
@@ -42,7 +42,7 @@
           <button class="flex-1 rounded-full bg-[var(--color-accent)] py-2.5 text-[14px] font-bold text-white disabled:opacity-50" :disabled="busy" @click="submit">
             {{ busy ? $t('กำลังส่ง...') : $t('ยืนยันขอถอน {amount}', { amount: money(state.available) }) }}
           </button>
-          <button class="rounded-full border border-[#E8EEEF] px-5 text-[14px] font-bold text-[#505E5E]" @click="confirming = false">{{ $t('ยกเลิก') }}</button>
+          <button class="rounded-full border border-[var(--color-sand-dark)] px-5 text-[14px] font-bold text-[var(--color-text-muted)]" @click="confirming = false">{{ $t('ยกเลิก') }}</button>
         </div>
       </div>
       <button

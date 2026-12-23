@@ -1,5 +1,5 @@
 <template>
-  <div class="cf-page min-h-screen bg-[#F4F7F6] flex flex-col pt-4 sm:pt-8 pb-14 sm:pb-24 font-heavent">
+  <div class="cf-page min-h-screen bg-[var(--color-sand)] flex flex-col pt-4 sm:pt-8 pb-14 sm:pb-24 font-heavent">
 
     <!-- Loading -->
     <div v-if="loading" class="grow flex items-center justify-center">

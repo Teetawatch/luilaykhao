@@ -17,62 +17,62 @@
       </div>
 
       <!-- ยังไม่ล็อกอิน -->
-      <div v-if="!state.signed_in" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 text-center">
+      <div v-if="!state.signed_in" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 text-center">
         <p class="font-bold text-[#1a1c1c]">เข้าสู่ระบบเพื่อสมัคร</p>
-        <p class="mt-1 text-sm text-[#505E5E]">ใช้บัญชีเดียวกับที่จองทริป ฟรี ไม่มีค่าสมัคร</p>
+        <p class="mt-1 text-sm text-[var(--color-text-muted)]">ใช้บัญชีเดียวกับที่จองทริป ฟรี ไม่มีค่าสมัคร</p>
         <button class="mt-4 inline-flex rounded-full bg-[var(--color-accent)] px-6 py-2.5 text-sm font-bold text-white" @click="signIn">เข้าสู่ระบบ / สมัครสมาชิก</button>
       </div>
 
       <!-- ส่งแล้ว / ผลการสมัคร -->
-      <div v-else-if="app && !editing" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 mb-5">
+      <div v-else-if="app && !editing" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 mb-5">
         <div class="flex items-center gap-2">
           <span class="rounded-full px-3 py-1 text-xs font-bold" :class="statusClass">{{ statusLabel }}</span>
           <span v-if="app.submitted_at" class="text-xs text-[#889696]">ส่งเมื่อ {{ dateTime(app.submitted_at) }}</span>
         </div>
         <p class="mt-3 font-bold text-[#1a1c1c]">{{ app.display_name }}</p>
-        <p class="text-sm text-[#505E5E]">{{ channelText(app.channels) }}</p>
+        <p class="text-sm text-[var(--color-text-muted)]">{{ channelText(app.channels) }}</p>
 
-        <p v-if="app.status === 'pending'" class="mt-3 text-sm text-[#505E5E]">ทีมงานกำลังดูใบสมัคร จะแจ้งผลทางแจ้งเตือน (และ LINE ถ้าเข้าสู่ระบบด้วย LINE) ภายใน 2–3 วันทำการ</p>
-        <div v-if="app.review_message && app.status !== 'approved'" class="mt-3 rounded-2xl p-3 text-sm" :class="app.status === 'needs_info' ? 'bg-amber-50 text-amber-800' : 'bg-[#F1F4F4] text-[#505E5E]'">
+        <p v-if="app.status === 'pending'" class="mt-3 text-sm text-[var(--color-text-muted)]">ทีมงานกำลังดูใบสมัคร จะแจ้งผลทางแจ้งเตือน (และ LINE ถ้าเข้าสู่ระบบด้วย LINE) ภายใน 2–3 วันทำการ</p>
+        <div v-if="app.review_message && app.status !== 'approved'" class="mt-3 rounded-2xl p-3 text-sm" :class="app.status === 'needs_info' ? 'bg-amber-50 text-amber-800' : 'bg-[#F1F4F4] text-[var(--color-text-muted)]'">
           <p class="font-bold">ข้อความจากทีมงาน</p>
           <p class="mt-0.5 whitespace-pre-line">{{ app.review_message }}</p>
         </div>
-        <p v-if="state.block_reason === 'wait'" class="mt-3 text-sm text-[#505E5E]">{{ state.block_message }}</p>
+        <p v-if="state.block_reason === 'wait'" class="mt-3 text-sm text-[var(--color-text-muted)]">{{ state.block_message }}</p>
 
         <div class="mt-4 flex flex-wrap gap-2">
           <button v-if="app.status === 'needs_info'" class="rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-sm font-bold text-white" @click="startEdit">แก้ใบสมัครแล้วส่งอีกครั้ง</button>
-          <button v-if="app.status === 'pending' || app.status === 'needs_info'" :disabled="busy" class="rounded-full border border-[#E8EEEF] px-5 py-2.5 text-sm font-bold text-[#505E5E]" @click="withdraw">ถอนใบสมัคร</button>
+          <button v-if="app.status === 'pending' || app.status === 'needs_info'" :disabled="busy" class="rounded-full border border-[var(--color-sand-dark)] px-5 py-2.5 text-sm font-bold text-[var(--color-text-muted)]" @click="withdraw">ถอนใบสมัคร</button>
           <button v-if="state.can_apply && !['pending', 'needs_info'].includes(app.status)" class="rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-sm font-bold text-white" @click="startEdit">สมัครอีกครั้ง</button>
         </div>
       </div>
 
       <!-- สมัครไม่ได้ (ครีเอเตอร์ ฯลฯ) -->
-      <div v-else-if="!state.can_apply" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 text-center text-sm text-[#505E5E]">
+      <div v-else-if="!state.can_apply" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 text-center text-sm text-[var(--color-text-muted)]">
         {{ state.block_message }}
         <div class="mt-3"><router-link to="/contact" class="font-bold text-[var(--color-accent)]">ติดต่อทีมงาน</router-link></div>
       </div>
 
       <!-- ฟอร์ม -->
-      <form v-else class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5 space-y-4" @submit.prevent="submit">
+      <form v-else class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5 space-y-4" @submit.prevent="submit">
         <p class="font-bold text-[#1a1c1c]">สมัครพาร์ทเนอร์ช่วยขาย</p>
 
         <label class="block">
-          <span class="text-xs font-bold text-[#505E5E]">ชื่อเพจหรือชื่อที่ลูกค้าจะเห็น *</span>
+          <span class="text-xs font-bold text-[var(--color-text-muted)]">ชื่อเพจหรือชื่อที่ลูกค้าจะเห็น *</span>
           <input v-model="form.display_name" required maxlength="100" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]" />
         </label>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="text-xs font-bold text-[#505E5E]">เบอร์โทร *</span>
+            <span class="text-xs font-bold text-[var(--color-text-muted)]">เบอร์โทร *</span>
             <input v-model="form.phone" required type="tel" maxlength="30" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]" />
           </label>
           <label class="block">
-            <span class="text-xs font-bold text-[#505E5E]">โค้ดที่อยากได้ (ไม่บังคับ)</span>
+            <span class="text-xs font-bold text-[var(--color-text-muted)]">โค้ดที่อยากได้ (ไม่บังคับ)</span>
             <input v-model="form.desired_code" maxlength="20" placeholder="เช่น PALUI" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm uppercase tracking-wider outline-none focus:border-[var(--color-accent)]" />
           </label>
         </div>
 
         <div>
-          <span class="text-xs font-bold text-[#505E5E]">จะเอาลิงก์ไปแชร์ที่ไหน *</span>
+          <span class="text-xs font-bold text-[var(--color-text-muted)]">จะเอาลิงก์ไปแชร์ที่ไหน *</span>
           <div v-for="(c, i) in form.channels" :key="i" class="mt-2 grid gap-2 rounded-2xl bg-[#F4F7F5] p-3 sm:grid-cols-[180px_1fr_120px_auto]">
             <select v-model="c.type" class="rounded-xl border-2 border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]">
               <option v-for="t in state.options.channel_types" :key="t.key" :value="t.key">{{ t.label }}</option>
@@ -87,21 +87,21 @@
         </div>
 
         <label class="block">
-          <span class="text-xs font-bold text-[#505E5E]">จะขายให้ใคร ขายยังไง *</span>
+          <span class="text-xs font-bold text-[var(--color-text-muted)]">จะขายให้ใคร ขายยังไง *</span>
           <textarea v-model="form.plan" required minlength="10" maxlength="2000" rows="3" placeholder="เช่น โพสต์รีวิวทริปในเพจเดินป่าทุกสัปดาห์ แชร์ในกลุ่มบริษัท ชวนชมรมวิ่ง" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]"></textarea>
         </label>
         <label class="block">
-          <span class="text-xs font-bold text-[#505E5E]">เคยขายทัวร์หรือเป็นนายหน้ามาก่อนไหม (ไม่บังคับ)</span>
+          <span class="text-xs font-bold text-[var(--color-text-muted)]">เคยขายทัวร์หรือเป็นนายหน้ามาก่อนไหม (ไม่บังคับ)</span>
           <textarea v-model="form.experience" maxlength="2000" rows="2" class="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[var(--color-accent)]"></textarea>
         </label>
 
         <!-- บัญชีรับค่าคอม + เอกสาร (บังคับ — เจ้าของสั่ง 2026-12-14) -->
-        <div class="rounded-2xl border border-[#E8EEEF] p-4 space-y-3">
+        <div class="rounded-2xl border border-[var(--color-sand-dark)] p-4 space-y-3">
           <div>
             <p class="text-sm font-bold text-[#1a1c1c]">บัญชีรับค่าคอมมิชชันและเอกสารยืนยันตัวตน *</p>
-            <p class="mt-0.5 text-xs text-[#505E5E]">โอนเข้าบัญชีชื่อเดียวกับบัตรประชาชนของคุณเท่านั้น · รูปเก็บแบบส่วนตัว ทีมงานใช้ตรวจตัวตนและโอนเงินเท่านั้น</p>
+            <p class="mt-0.5 text-xs text-[var(--color-text-muted)]">โอนเข้าบัญชีชื่อเดียวกับบัตรประชาชนของคุณเท่านั้น · รูปเก็บแบบส่วนตัว ทีมงานใช้ตรวจตัวตนและโอนเงินเท่านั้น</p>
           </div>
-          <p v-if="keepsAccount" class="rounded-xl bg-[#F4F7F5] px-3 py-2 text-xs text-[#505E5E]">
+          <p v-if="keepsAccount" class="rounded-xl bg-[#F4F7F5] px-3 py-2 text-xs text-[var(--color-text-muted)]">
             บัญชีเดิม: {{ app.payout_account.bank }} {{ app.payout_account.number_masked }} {{ app.payout_account.name }} — เว้นว่างไว้ถ้าไม่เปลี่ยน
           </p>
           <div class="grid gap-2 sm:grid-cols-3">
@@ -119,7 +119,7 @@
 
         <div class="rounded-2xl bg-[#F1F4F4] p-4">
           <p class="text-sm font-bold text-[#1a1c1c]">กติกาพาร์ทเนอร์</p>
-          <ul class="mt-2 space-y-1.5 text-xs text-[#505E5E]">
+          <ul class="mt-2 space-y-1.5 text-xs text-[var(--color-text-muted)]">
             <li v-for="t in state.options.terms" :key="t" class="flex gap-2"><span class="text-[var(--color-accent)]">•</span>{{ t }}</li>
           </ul>
           <label class="mt-3 flex items-start gap-2 text-sm text-[#1a1c1c]">
@@ -131,7 +131,7 @@
 
         <div class="flex gap-2">
           <button type="submit" :disabled="busy || !form.accept_terms" class="flex-1 rounded-xl bg-[var(--color-accent)] py-3 text-sm font-bold text-white disabled:opacity-40">{{ busy ? 'กำลังส่ง...' : 'ส่งใบสมัคร' }}</button>
-          <button v-if="app" type="button" class="rounded-xl border border-[#E8EEEF] px-4 text-sm font-bold text-[#505E5E]" @click="editing = false">ยกเลิก</button>
+          <button v-if="app" type="button" class="rounded-xl border border-[var(--color-sand-dark)] px-4 text-sm font-bold text-[var(--color-text-muted)]" @click="editing = false">ยกเลิก</button>
         </div>
       </form>
     </template>

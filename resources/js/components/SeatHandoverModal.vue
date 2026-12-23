@@ -3,15 +3,15 @@
     <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-lg rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
+        <div class="px-5 py-4 border-b border-[var(--color-sand-dark)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0">
             <h3 class="text-lg font-bold text-[#1a1c1c]">{{ $t('ส่งต่อที่นั่ง') }}</h3>
-            <p class="text-xs text-[#505E5E] mt-0.5 truncate">
+            <p class="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
               {{ booking.schedule?.trip?.title || $t('ทริป') }} · {{ booking.booking_ref }}
             </p>
           </div>
           <button @click="close"
-            class="w-8 h-8 rounded-lg border border-[#E8EEEF] hover:bg-[#F4F7F6] inline-flex items-center justify-center shrink-0"
+            class="w-8 h-8 rounded-lg border border-[var(--color-sand-dark)] hover:bg-[var(--color-sand)] inline-flex items-center justify-center shrink-0"
             :aria-label="$t('ปิด')">
             <span class="material-symbols-rounded text-[18px]">close</span>
           </button>
@@ -29,7 +29,7 @@
               <p class="font-bold text-sm">{{ $t('ไปไม่ได้? ส่งที่นั่งให้คนอื่นไปแทนได้') }}</p>
               <p>{{ $t('สร้างลิงก์แล้วส่งให้คนที่จะไปแทน เขากรอกข้อมูลของตัวเอง แล้วที่นั่งเป็นของเขาทันที ได้เข้าแชทกลุ่มและดูกำหนดการในบัญชีของเขาเอง') }}</p>
               <p v-if="data.deadline_label" class="font-bold">{{ $t('ส่งต่อได้ถึง {deadline_label}', { deadline_label: data.deadline_label }) }}</p>
-              <p class="text-[12px] text-[#505E5E]">{{ $t('ค่าที่นั่งตกลงกันเองระหว่างคุณกับคนรับ ทางเราไม่คืนเงินและไม่เก็บเพิ่ม') }}</p>
+              <p class="text-[12px] text-[var(--color-text-muted)]">{{ $t('ค่าที่นั่งตกลงกันเองระหว่างคุณกับคนรับ ทางเราไม่คืนเงินและไม่เก็บเพิ่ม') }}</p>
             </div>
 
             <p v-if="!data.available" class="text-sm text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-[12px] p-3">
@@ -38,11 +38,11 @@
 
             <!-- ที่นั่งทีละคน -->
             <div v-for="seat in data.seats" :key="seat.passenger_id"
-              class="rounded-[16px] border border-[#E8EEEF] p-4">
+              class="rounded-[16px] border border-[var(--color-sand-dark)] p-4">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <p class="text-sm font-bold text-[#1a1c1c] truncate">
-                    {{ seat.name || $t('ผู้เดินทาง') }}<span v-if="seat.nickname" class="font-normal text-[#505E5E]"> ({{ seat.nickname }})</span>
+                    {{ seat.name || $t('ผู้เดินทาง') }}<span v-if="seat.nickname" class="font-normal text-[var(--color-text-muted)]"> ({{ seat.nickname }})</span>
                   </p>
                   <p class="text-xs text-[#889696] mt-0.5">
                     <template v-if="seat.seat_label">{{ $t('ที่นั่ง {seat_label}', { seat_label: seat.seat_label }) }}</template>
@@ -61,7 +61,7 @@
                 <p v-if="seat.open_handover.transfers_ownership" class="text-xs text-[#0F3D3E] bg-[#F0FAFA] rounded-[10px] px-3 py-2">
                   {{ $t('คนรับจะได้ดูแลการจองนี้แทนคุณด้วย') }}
                 </p>
-                <div class="flex items-center gap-2 bg-[#F4F7F6] rounded-[12px] px-3 py-2">
+                <div class="flex items-center gap-2 bg-[var(--color-sand)] rounded-[12px] px-3 py-2">
                   <code class="text-xs text-[#1a1c1c] break-all flex-1">{{ seat.open_handover.url }}</code>
                 </div>
                 <p class="text-[11px] text-[#889696]">{{ $t('ลิงก์ใช้ได้ถึง {formatDateTime} · ใช้ได้คนเดียว', { formatDateTime: formatDateTime(seat.open_handover.expires_at) }) }}</p>
@@ -86,13 +86,13 @@
               <template v-else-if="seat.can_hand_over">
                 <div v-if="draftFor === seat.passenger_id" class="mt-3 space-y-3">
                   <label v-if="data.viewer_role === 'owner'"
-                    class="flex items-start gap-3 rounded-[12px] border border-[#E8EEEF] p-3"
+                    class="flex items-start gap-3 rounded-[12px] border border-[var(--color-sand-dark)] p-3"
                     :class="ownershipDisabled(seat) ? 'opacity-60' : 'cursor-pointer'">
                     <input type="checkbox" v-model="draft.transfers_ownership" :disabled="ownershipDisabled(seat)"
                       class="mt-0.5 w-4 h-4 accent-[var(--color-accent)]" />
                     <span class="text-[13px] text-[#1a1c1c]">
                       <span class="font-bold block">{{ $t('นี่คือที่นั่งของฉันเอง') }}</span>
-                      <span class="text-[#505E5E]">{{ $t('คนรับจะได้ดูแลการจองนี้แทนคุณ (แชท วันเดินทาง การชำระเงิน) และการจองจะออกจากบัญชีของคุณ') }}</span>
+                      <span class="text-[var(--color-text-muted)]">{{ $t('คนรับจะได้ดูแลการจองนี้แทนคุณ (แชท วันเดินทาง การชำระเงิน) และการจองจะออกจากบัญชีของคุณ') }}</span>
                       <span v-if="ownershipDisabled(seat)" class="block text-[#B45309] mt-1">{{ data.ownership_blocked_reason }}</span>
                     </span>
                   </label>
@@ -103,7 +103,7 @@
                   </label>
                   <div class="flex gap-2">
                     <button @click="draftFor = null"
-                      class="px-4 py-2.5 rounded-[12px] border border-[#E8EEEF] text-sm font-bold text-[#505E5E] hover:bg-[#F4F7F6]">
+                      class="px-4 py-2.5 rounded-[12px] border border-[var(--color-sand-dark)] text-sm font-bold text-[var(--color-text-muted)] hover:bg-[var(--color-sand)]">
                       {{ $t('ยกเลิก') }}
                     </button>
                     <button @click="create(seat)" :disabled="busy === seat.passenger_id"
@@ -125,7 +125,7 @@
             <div v-if="data.history?.length" class="pt-1">
               <p class="text-xs font-black text-[#889696] tracking-wide mb-2">{{ $t('ประวัติการส่งต่อ') }}</p>
               <ul class="space-y-1.5">
-                <li v-for="h in data.history" :key="h.id" class="text-[13px] text-[#505E5E] flex items-start gap-2">
+                <li v-for="h in data.history" :key="h.id" class="text-[13px] text-[var(--color-text-muted)] flex items-start gap-2">
                   <span class="material-symbols-rounded text-[16px] mt-0.5"
                     :class="h.status === 'claimed' ? 'text-[#16A34A]' : 'text-[#A0B0B0]'">
                     {{ h.status === 'claimed' ? 'check_circle' : 'link_off' }}

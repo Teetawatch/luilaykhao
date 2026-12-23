@@ -20,9 +20,9 @@
             <button class="shrink-0 rounded-full bg-[var(--color-accent)] px-3 py-1 text-xs font-bold text-white" @click="copy">{{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button class="rounded-full border border-[#E8EEEF] bg-white px-3 py-1 text-xs font-bold text-[#06C755]" @click="shareTo('line')">LINE</button>
-            <button class="rounded-full border border-[#E8EEEF] bg-white px-3 py-1 text-xs font-bold text-[#1877F2]" @click="shareTo('facebook')">Facebook</button>
-            <button v-if="qr" class="rounded-full border border-[#E8EEEF] bg-white px-3 py-1 text-xs font-bold text-[#1a1c1c]" @click="downloadQr">บันทึก QR</button>
+            <button class="rounded-full border border-[var(--color-sand-dark)] bg-white px-3 py-1 text-xs font-bold text-[#06C755]" @click="shareTo('line')">LINE</button>
+            <button class="rounded-full border border-[var(--color-sand-dark)] bg-white px-3 py-1 text-xs font-bold text-[#1877F2]" @click="shareTo('facebook')">Facebook</button>
+            <button v-if="qr" class="rounded-full border border-[var(--color-sand-dark)] bg-white px-3 py-1 text-xs font-bold text-[#1a1c1c]" @click="downloadQr">บันทึก QR</button>
           </div>
           <p class="text-[11px] text-[#889696]">ลิงก์สั้นนี้เปิดหน้าทริปในเว็บ (มีแอปก็เปิดในแอป) และนับผลแยกให้ลิงก์นี้</p>
         </div>
@@ -30,13 +30,13 @@
     </div>
 
     <!-- 1. ไปหน้าไหน -->
-    <p class="mb-1.5 text-xs font-bold text-[#505E5E]">1. ลิงก์ไปหน้าไหน</p>
+    <p class="mb-1.5 text-xs font-bold text-[var(--color-text-muted)]">1. ลิงก์ไปหน้าไหน</p>
     <div class="mb-2 flex gap-1.5">
       <button
         v-for="d in destinations"
         :key="d.key"
         class="rounded-full border px-3.5 py-1.5 text-xs font-bold"
-        :class="destination === d.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'"
+        :class="destination === d.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[var(--color-sand-dark)] text-[var(--color-text-muted)]'"
         @click="destination = d.key"
       >{{ d.label }}</button>
     </div>
@@ -81,13 +81,13 @@
     <div v-else class="mb-4"></div>
 
     <!-- 2. โพสต์ที่ไหน -->
-    <p class="mb-1.5 text-xs font-bold text-[#505E5E]">2. จะโพสต์ที่ไหน</p>
+    <p class="mb-1.5 text-xs font-bold text-[var(--color-text-muted)]">2. จะโพสต์ที่ไหน</p>
     <div class="mb-3 flex flex-wrap gap-1.5">
       <button
         v-for="c in channels"
         :key="c.key"
         class="rounded-full border px-3 py-1.5 text-xs font-bold"
-        :class="channel === c.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'"
+        :class="channel === c.key ? 'border-[var(--color-accent)] bg-[var(--color-accent-tint)] text-[var(--color-accent)]' : 'border-[var(--color-sand-dark)] text-[var(--color-text-muted)]'"
         @click="channel = channel === c.key ? null : c.key"
       >{{ c.label }}</button>
     </div>

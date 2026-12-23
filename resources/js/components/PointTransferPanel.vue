@@ -6,9 +6,9 @@
 
     <template v-else-if="info">
       <!-- รหัสสมาชิกของฉัน — ให้เพื่อนเอาไปกรอกตอนจะโอนแต้มมาให้ -->
-      <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 flex items-center gap-4">
+      <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 flex items-center gap-4">
         <div class="flex-1 min-w-0">
-          <p class="text-[13px] font-bold text-[#505E5E]">{{ $t('รหัสสมาชิกของคุณ') }}</p>
+          <p class="text-[13px] font-bold text-[var(--color-text-muted)]">{{ $t('รหัสสมาชิกของคุณ') }}</p>
           <p class="font-mono text-2xl font-bold text-[var(--color-accent)] tracking-widest mt-0.5">{{ info.member_code }}</p>
           <p class="text-[12px] text-[#889696] mt-1">{{ $t('ส่งรหัสนี้ให้เพื่อน เพื่อให้เพื่อนโอนแต้มมาให้คุณได้') }}</p>
         </div>
@@ -20,14 +20,14 @@
       </div>
 
       <!-- ฟอร์มโอน -->
-      <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6">
+      <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6">
         <h2 class="text-lg font-bold text-[#1a1c1c] mb-1">{{ $t('โอนแต้มให้เพื่อน') }}</h2>
-        <p class="text-[13px] text-[#505E5E] mb-5"> {{ $t('ขั้นต่ำครั้งละ {fmt} แต้ม · วันนี้โอนได้อีก {fmt2} แต้ม ({sent_today_count}/{daily_max_count} ครั้ง)', { fmt: fmt(info.limits.min_points), fmt2: fmt(info.limits.remaining_today_points), sent_today_count: info.limits.sent_today_count, daily_max_count: info.limits.daily_max_count }) }} </p>
+        <p class="text-[13px] text-[var(--color-text-muted)] mb-5"> {{ $t('ขั้นต่ำครั้งละ {fmt} แต้ม · วันนี้โอนได้อีก {fmt2} แต้ม ({sent_today_count}/{daily_max_count} ครั้ง)', { fmt: fmt(info.limits.min_points), fmt2: fmt(info.limits.remaining_today_points), sent_today_count: info.limits.sent_today_count, daily_max_count: info.limits.daily_max_count }) }} </p>
 
         <p v-if="!info.limits.enabled" class="text-sm font-bold text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-[12px] px-4 py-3"> {{ $t('ระบบโอนแต้มปิดให้บริการชั่วคราว') }} </p>
 
         <template v-else>
-          <label class="block text-[13px] font-bold text-[#505E5E] mb-1.5" for="pt-recipient">{{ $t('ผู้รับ') }}</label>
+          <label class="block text-[13px] font-bold text-[var(--color-text-muted)] mb-1.5" for="pt-recipient">{{ $t('ผู้รับ') }}</label>
           <div class="flex gap-2">
             <input id="pt-recipient" v-model.trim="recipientInput" @input="recipient = null" @keyup.enter="lookup"
               type="text" autocomplete="off" :placeholder="$t('เบอร์โทร อีเมล หรือรหัสสมาชิกของเพื่อน')"
@@ -43,27 +43,27 @@
             <img v-if="recipient.avatar_url" :src="recipient.avatar_url" alt="" class="w-10 h-10 rounded-full object-cover" />
             <div v-else class="w-10 h-10 rounded-full bg-[var(--color-accent)] text-white font-bold flex items-center justify-center">{{ recipient.initial }}</div>
             <div class="min-w-0">
-              <p class="text-[12px] text-[#505E5E]">{{ $t('โอนให้') }}</p>
+              <p class="text-[12px] text-[var(--color-text-muted)]">{{ $t('โอนให้') }}</p>
               <p class="font-bold text-[#1a1c1c] truncate">{{ recipient.display_name }}</p>
             </div>
             <span class="material-symbols-rounded text-[#0F6B5C] ml-auto" style="font-variation-settings:'FILL' 1">verified</span>
           </div>
 
           <template v-if="recipient">
-            <label class="block text-[13px] font-bold text-[#505E5E] mt-5 mb-1.5" for="pt-points">{{ $t('จำนวนแต้ม') }}</label>
+            <label class="block text-[13px] font-bold text-[var(--color-text-muted)] mt-5 mb-1.5" for="pt-points">{{ $t('จำนวนแต้ม') }}</label>
             <input id="pt-points" v-model.number="points" type="number" inputmode="numeric"
               :min="info.limits.min_points" :max="maxSendable"
               class="w-full rounded-[12px] border border-[#D5DEDE] px-4 py-3 text-xl font-bold focus:outline-none focus:border-[var(--color-accent)]" />
             <div class="flex flex-wrap gap-2 mt-2">
               <button v-for="q in quickAmounts" :key="q" @click="points = q"
                 class="px-3 py-1.5 rounded-full border text-[13px] font-bold transition-colors"
-                :class="points === q ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white' : 'border-[#D5DEDE] text-[#505E5E] hover:border-[var(--color-accent)]'">
+                :class="points === q ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white' : 'border-[#D5DEDE] text-[var(--color-text-muted)] hover:border-[var(--color-accent)]'">
                 {{ fmt(q) }}
               </button>
             </div>
             <p class="text-[12px] text-[#889696] mt-2">{{ $t('คุณมี {fmt} แต้ม · โอนได้สูงสุด {fmt2} แต้ม', { fmt: fmt(info.points), fmt2: fmt(maxSendable) }) }}</p>
 
-            <label class="block text-[13px] font-bold text-[#505E5E] mt-5 mb-1.5" for="pt-message">{{ $t('ข้อความถึงเพื่อน (ไม่บังคับ)') }}</label>
+            <label class="block text-[13px] font-bold text-[var(--color-text-muted)] mt-5 mb-1.5" for="pt-message">{{ $t('ข้อความถึงเพื่อน (ไม่บังคับ)') }}</label>
             <input id="pt-message" v-model="message" type="text" maxlength="120" :placeholder="$t('เช่น ขอบคุณที่ชวนไปเที่ยวนะ')"
               class="w-full rounded-[12px] border border-[#D5DEDE] px-4 py-3 text-[15px] focus:outline-none focus:border-[var(--color-accent)]" />
 
@@ -78,8 +78,8 @@
       </div>
 
       <!-- ประวัติโอนเข้า-ออก -->
-      <div v-if="info.history.length" class="bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden">
-        <h3 class="text-[13px] font-bold text-[#505E5E] px-5 pt-5 pb-3">{{ $t('ประวัติการโอนแต้ม') }}</h3>
+      <div v-if="info.history.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden">
+        <h3 class="text-[13px] font-bold text-[var(--color-text-muted)] px-5 pt-5 pb-3">{{ $t('ประวัติการโอนแต้ม') }}</h3>
         <div v-for="h in info.history" :key="h.id" class="flex items-center gap-3 px-5 py-3.5 border-t border-[#F0F4F4]">
           <span class="material-symbols-rounded text-[22px]" :class="h.direction === 'in' ? 'text-[var(--color-accent)]' : 'text-[#D97706]'">
             {{ h.direction === 'in' ? 'call_received' : 'call_made' }}
@@ -88,7 +88,7 @@
             <p class="text-[14px] font-bold text-[#1a1c1c] truncate">
               {{ h.direction === 'in' ? $t('ได้รับจาก') : $t('โอนให้') }} {{ h.counterpart_name }}
             </p>
-            <p v-if="h.message" class="text-[12px] text-[#505E5E] truncate">"{{ h.message }}"</p>
+            <p v-if="h.message" class="text-[12px] text-[var(--color-text-muted)] truncate">"{{ h.message }}"</p>
             <p class="text-[12px] text-[#A0B0B0]">{{ thaiShort(h.created_at) }}</p>
           </div>
           <p class="font-bold text-lg shrink-0" :class="h.direction === 'in' ? 'text-[var(--color-accent)]' : 'text-[#D97706]'">

@@ -3,13 +3,13 @@
     <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
       <div>
         <h2 class="text-xl font-bold text-[#1a1c1c]">งานที่เปิดรับ</h2>
-        <p class="text-sm text-[#505E5E]">กดขอรับงานได้เลย ทีมงานยืนยันแล้วชื่อคุณจะเข้าทีมของรอบนั้นทันที</p>
+        <p class="text-sm text-[var(--color-text-muted)]">กดขอรับงานได้เลย ทีมงานยืนยันแล้วชื่อคุณจะเข้าทีมของรอบนั้นทันที</p>
       </div>
       <span v-if="pendingCount" class="text-xs font-bold px-3 py-1 rounded-full bg-[#FFF7ED] text-[#9A3412]">รอทีมงานยืนยัน {{ pendingCount }} งาน</span>
     </div>
 
     <!-- สถานะขาประจำ / ใบเตือน -->
-    <div v-if="standing" class="bg-white rounded-2xl border p-4 mb-3 flex flex-wrap items-start gap-3" :class="standing.suspended ? 'border-[#FECACA]' : standing.active_points ? 'border-[#FDE68A]' : 'border-[#E8EEEF]'">
+    <div v-if="standing" class="bg-white rounded-2xl border p-4 mb-3 flex flex-wrap items-start gap-3" :class="standing.suspended ? 'border-[#FECACA]' : standing.active_points ? 'border-[#FDE68A]' : 'border-[var(--color-sand-dark)]'">
       <span class="material-symbols-rounded text-[26px]" :class="standing.trusted ? 'text-[#F59E0B]' : 'text-[#A0B0B0]'">{{ standing.trusted ? 'star' : 'star_outline' }}</span>
       <div class="flex-1 min-w-[200px]">
         <div class="font-bold text-[#1a1c1c]">
@@ -19,20 +19,20 @@
           <template v-else-if="standing.jobs_needed > 0">อีก {{ standing.jobs_needed }} งานจะเป็นขาประจำ</template>
           <template v-else>ยังไม่เป็นขาประจำ</template>
         </div>
-        <p class="text-sm text-[#505E5E]">
+        <p class="text-sm text-[var(--color-text-muted)]">
           ทำงานจบแล้ว {{ standing.completed_jobs }} รอบ<template v-if="standing.rating_avg"> · รีวิวเฉลี่ย {{ standing.rating_avg }} ({{ standing.rating_count }})</template>
           <template v-if="!standing.trusted && !standing.active_points && standing.jobs_needed === 0 && standing.rating_count >= standing.min_reviews"> · ต้องได้รีวิวเฉลี่ย {{ standing.min_rating }} ขึ้นไป</template>
         </p>
       </div>
     </div>
 
-    <div v-if="loading" class="bg-white rounded-2xl border border-[#E8EEEF] p-6 text-center text-sm text-[#889696]">กำลังโหลดงาน...</div>
-    <div v-else-if="!jobs.length" class="bg-white rounded-2xl border border-[#E8EEEF] p-6 text-center text-sm text-[#505E5E]">
+    <div v-if="loading" class="bg-white rounded-2xl border border-[var(--color-sand-dark)] p-6 text-center text-sm text-[#889696]">กำลังโหลดงาน...</div>
+    <div v-else-if="!jobs.length" class="bg-white rounded-2xl border border-[var(--color-sand-dark)] p-6 text-center text-sm text-[var(--color-text-muted)]">
       ตอนนี้ยังไม่มีงานเปิดรับ — มีงานใหม่ที่ตรงกับตำแหน่งและภาคของคุณ เราจะแจ้งเตือนทันที
     </div>
 
     <div v-else class="grid sm:grid-cols-2 gap-3">
-      <article v-for="job in jobs" :key="job.id" class="bg-white border rounded-2xl overflow-hidden flex flex-col" :class="job.my_request?.status === 'confirmed' ? 'border-[#A7F3D0]' : 'border-[#E8EEEF]'">
+      <article v-for="job in jobs" :key="job.id" class="bg-white border rounded-2xl overflow-hidden flex flex-col" :class="job.my_request?.status === 'confirmed' ? 'border-[#A7F3D0]' : 'border-[var(--color-sand-dark)]'">
         <div class="flex gap-3 p-4">
           <img v-if="job.trip?.image_url" :src="job.trip.image_url" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0" loading="lazy" />
           <div class="min-w-0 flex-1">

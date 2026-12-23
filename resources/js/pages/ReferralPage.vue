@@ -39,7 +39,7 @@
         </div>
 
         <!-- Reward explainer -->
-        <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 mb-5">
+        <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 mb-5">
           <div class="flex items-center gap-4">
             <div class="flex-1 text-center">
               <p class="text-2xl font-black text-[var(--color-accent)]">+{{ data.referrer_points }}</p>
@@ -56,26 +56,26 @@
 
         <!-- Summary stats -->
         <div class="grid grid-cols-3 gap-3 mb-5">
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
+          <div class="bg-white rounded-[16px] border border-[var(--color-sand-dark)] p-4 text-center">
             <p class="text-xl font-black text-[#1a1c1c]">{{ data.summary.invited }}</p>
             <p class="text-[11px] font-bold text-[#889696] mt-0.5">{{ $t('ชวนแล้ว') }}</p>
           </div>
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
+          <div class="bg-white rounded-[16px] border border-[var(--color-sand-dark)] p-4 text-center">
             <p class="text-xl font-black text-green-600">{{ data.summary.rewarded }}</p>
             <p class="text-[11px] font-bold text-[#889696] mt-0.5">{{ $t('สำเร็จ') }}</p>
           </div>
-          <div class="bg-white rounded-[16px] border border-[#E8EEEF] p-4 text-center">
+          <div class="bg-white rounded-[16px] border border-[var(--color-sand-dark)] p-4 text-center">
             <p class="text-xl font-black text-[var(--color-accent)]">{{ data.summary.points_earned }}</p>
             <p class="text-[11px] font-bold text-[#889696] mt-0.5">{{ $t('แต้มที่ได้') }}</p>
           </div>
         </div>
 
         <!-- Friends list -->
-        <div v-if="data.friends.length > 0" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5">
+        <div v-if="data.friends.length > 0" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5">
           <h2 class="text-sm font-black text-[#1a1c1c] mb-3">{{ $t('เพื่อนที่คุณชวน') }}</h2>
           <div class="space-y-2.5">
             <div v-for="(f, i) in data.friends" :key="i" class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-full bg-[#F4F7F6] flex items-center justify-center text-[var(--color-accent)] font-black text-sm shrink-0">
+              <div class="w-9 h-9 rounded-full bg-[var(--color-sand)] flex items-center justify-center text-[var(--color-accent)] font-black text-sm shrink-0">
                 {{ (f.name || '?').charAt(0) }}
               </div>
               <div class="flex-1 min-w-0">
@@ -90,9 +90,9 @@
             </div>
           </div>
         </div>
-        <div v-else class="bg-white rounded-[20px] border border-dashed border-[#E8EEEF] p-6 sm:p-8 text-center">
+        <div v-else class="bg-white rounded-[0.875rem] border border-dashed border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-4xl text-[#A0B0B0] mb-2">group_add</span>
-          <p class="text-sm font-bold text-[#505E5E]">{{ $t('ยังไม่มีเพื่อนที่ชวน — แชร์โค้ดด้านบนได้เลย!') }}</p>
+          <p class="text-sm font-bold text-[var(--color-text-muted)]">{{ $t('ยังไม่มีเพื่อนที่ชวน — แชร์โค้ดด้านบนได้เลย!') }}</p>
         </div>
       </template>
 

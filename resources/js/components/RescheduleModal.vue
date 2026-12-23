@@ -3,17 +3,17 @@
     <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-lg rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[92vh]">
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
+        <div class="px-5 py-4 border-b border-[var(--color-sand-dark)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0">
             <h3 class="text-lg font-bold text-[#1a1c1c]">
               {{ isForceMajeure ? $t('เลือกรอบเดินทางใหม่') : $t('เปลี่ยนวันเดินทาง') }}
             </h3>
-            <p class="text-xs text-[#505E5E] mt-0.5 truncate">
+            <p class="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
               {{ booking.schedule?.trip?.title || $t('ทริป') }} · {{ booking.booking_ref }}
             </p>
           </div>
           <button @click="close" :disabled="submitting"
-            class="w-8 h-8 rounded-lg border border-[#E8EEEF] hover:bg-[#F4F7F6] inline-flex items-center justify-center shrink-0"
+            class="w-8 h-8 rounded-lg border border-[var(--color-sand-dark)] hover:bg-[var(--color-sand)] inline-flex items-center justify-center shrink-0"
             :aria-label="$t('ปิด')">
             <span class="material-symbols-rounded text-[18px]">close</span>
           </button>
@@ -59,7 +59,7 @@
               <button class="underline font-bold ml-1" @click="loadSchedules">{{ $t('ลองใหม่') }}</button>
             </p>
 
-            <div v-else-if="!options.length" class="text-center text-sm text-[#505E5E] bg-[#F4F7F6] rounded-[16px] px-4 py-6">
+            <div v-else-if="!options.length" class="text-center text-sm text-[var(--color-text-muted)] bg-[var(--color-sand)] rounded-[16px] px-4 py-6">
               <template v-if="isForceMajeure">
                 {{ $t('ตอนนี้ยังไม่มีรอบที่เปิดในช่วงนี้') }}<br />
                 {{ $t('เปิดรอบใหม่เมื่อไหร่ เราจะแจ้งให้ทราบทันทีครับ') }}
@@ -77,7 +77,7 @@
                 class="w-full text-left rounded-[14px] border-2 px-4 py-3 flex items-center gap-3 transition"
                 :class="selected?.id === s.id
                   ? 'border-[var(--color-accent)] bg-[#F0FAFA]'
-                  : s.fits ? 'border-[#E8EEEF] hover:border-[var(--color-accent)]/40 bg-white' : 'border-[#E8EEEF] bg-[#F9FAFA] opacity-60 cursor-not-allowed'">
+                  : s.fits ? 'border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/40 bg-white' : 'border-[var(--color-sand-dark)] bg-[var(--color-sand)] opacity-60 cursor-not-allowed'">
                 <span class="material-symbols-rounded text-[20px]"
                   :class="selected?.id === s.id ? 'text-[var(--color-accent)]' : 'text-[#A0B0B0]'"
                   :style="selected?.id === s.id ? 'font-variation-settings:\'FILL\' 1' : ''">
@@ -86,7 +86,7 @@
                 <span class="flex-1 min-w-0">
                   <span class="block font-bold text-[#1a1c1c] text-sm">{{ formatDate(s.departure_date) }}</span>
                   <span v-if="s.early_departure_label" class="block text-[11px] text-[#B45309] font-semibold">{{ s.early_departure_label }}</span>
-                  <span class="block text-xs text-[#505E5E]">{{ s.nightsLabel }}</span>
+                  <span class="block text-xs text-[var(--color-text-muted)]">{{ s.nightsLabel }}</span>
                   <span v-if="s.hold" class="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-full px-2 py-0.5">
                     <span class="material-symbols-rounded text-[13px]">lock_clock</span>
                     {{ $t('กันที่ไว้ให้คุณ {seat_count} ที่ ถึง {expires_label}', { seat_count: s.hold.seat_count, expires_label: s.hold.expires_label }) }}
@@ -105,12 +105,12 @@
             <div class="grid grid-cols-2 gap-2 mb-3">
               <button type="button" @click="pickSeats = false"
                 class="rounded-[12px] border-2 px-3 py-2.5 text-sm font-bold transition"
-                :class="!pickSeats ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'">
+                :class="!pickSeats ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[var(--color-sand-dark)] text-[var(--color-text-muted)]'">
                 {{ $t('จัดที่นั่งให้อัตโนมัติ') }}
               </button>
               <button type="button" @click="enableSeatPicking"
                 class="rounded-[12px] border-2 px-3 py-2.5 text-sm font-bold transition"
-                :class="pickSeats ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[#E8EEEF] text-[#505E5E]'">
+                :class="pickSeats ? 'border-[var(--color-accent)] bg-[#F0FAFA] text-[var(--color-accent)]' : 'border-[var(--color-sand-dark)] text-[var(--color-text-muted)]'">
                 {{ $t('เลือกที่นั่งเอง') }}
               </button>
             </div>
@@ -119,11 +119,11 @@
               <div v-if="seatsLoading" class="py-6 flex justify-center">
                 <div class="w-7 h-7 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
               </div>
-              <p v-else-if="!seatMap?.has_seat_map" class="text-xs text-[#505E5E]">
+              <p v-else-if="!seatMap?.has_seat_map" class="text-xs text-[var(--color-text-muted)]">
                 {{ $t('รอบนี้ไม่มีผังที่นั่งให้เลือก ทีมงานจะจัดที่นั่งให้ครับ') }}
               </p>
               <template v-else>
-                <p class="text-xs text-[#505E5E] mb-2">{{ $t('เลือก {length}/{passengerCount} ที่นั่ง', { length: selectedSeats.length, passengerCount }) }}</p>
+                <p class="text-xs text-[var(--color-text-muted)] mb-2">{{ $t('เลือก {length}/{passengerCount} ที่นั่ง', { length: selectedSeats.length, passengerCount }) }}</p>
                 <div class="grid grid-cols-5 sm:grid-cols-6 gap-2">
                   <button
                     v-for="seat in seatMap.seats"
@@ -134,22 +134,22 @@
                     class="h-10 rounded-[10px] border-2 text-xs font-bold transition"
                     :class="selectedSeats.includes(seat.id)
                       ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
-                      : isSeatFree(seat) ? 'bg-accent-tint border-accent/40 text-[#1a1c1c] hover:border-[var(--color-accent)]' : 'bg-[#F4F7F6] border-[#E8EEEF] text-[#A0B0B0] cursor-not-allowed line-through'">
+                      : isSeatFree(seat) ? 'bg-accent-tint border-accent/40 text-[#1a1c1c] hover:border-[var(--color-accent)]' : 'bg-[var(--color-sand)] border-[var(--color-sand-dark)] text-[#A0B0B0] cursor-not-allowed line-through'">
                     {{ seat.label || seat.id }}
                   </button>
                 </div>
               </template>
             </template>
-            <p v-else class="text-xs text-[#505E5E]">{{ $t('ระบบจะเลือกที่นั่งที่ว่างให้ {passengerCount} ที่ ดู/เปลี่ยนได้ภายหลังกับทีมงาน', { passengerCount }) }}</p>
+            <p v-else class="text-xs text-[var(--color-text-muted)]">{{ $t('ระบบจะเลือกที่นั่งที่ว่างให้ {passengerCount} ที่ ดู/เปลี่ยนได้ภายหลังกับทีมงาน', { passengerCount }) }}</p>
           </section>
 
           <p v-if="submitError" class="text-sm text-[#DC2626] bg-[#FEF2F2] border border-[#FECACA] rounded-[12px] p-3">{{ submitError }}</p>
         </div>
 
         <!-- Footer -->
-        <div class="px-5 py-4 border-t border-[#E8EEEF] flex gap-2 shrink-0">
+        <div class="px-5 py-4 border-t border-[var(--color-sand-dark)] flex gap-2 shrink-0">
           <button @click="close" :disabled="submitting"
-            class="px-4 py-3 rounded-[14px] border border-[#E8EEEF] text-sm font-bold text-[#505E5E] hover:bg-[#F4F7F6]">
+            class="px-4 py-3 rounded-[14px] border border-[var(--color-sand-dark)] text-sm font-bold text-[var(--color-text-muted)] hover:bg-[var(--color-sand)]">
             {{ $t('ปิด') }}
           </button>
           <button @click="submit" :disabled="!canSubmit"

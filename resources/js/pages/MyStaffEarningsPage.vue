@@ -1,11 +1,11 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-14 sm:pb-24 earn-page">
+  <div class="min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-8 pb-14 sm:pb-24 earn-page">
     <div class="max-w-3xl mx-auto px-4 sm:px-6">
-      <router-link to="/my-staff-trips" class="inline-flex items-center gap-1 text-sm text-[#505E5E] mb-3 hover:text-[var(--color-accent)]">
+      <router-link to="/my-staff-trips" class="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] mb-3 hover:text-[var(--color-accent)]">
         <span class="material-symbols-rounded text-[18px]">arrow_back</span> ตารางงานสตาฟ
       </router-link>
       <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2">รายได้ของฉัน</h1>
-      <p class="text-sm text-[#505E5E] mb-6">
+      <p class="text-sm text-[var(--color-text-muted)] mb-6">
         ทริปจบแล้วทีมงานตรวจยอดและอนุมัติ แล้วโอนเข้าบัญชีที่คุณกรอกไว้
         <template v-if="data">· จ่าย{{ data.payout_mode === 'semi_monthly' ? 'รวมเดือนละ 2 ครั้ง (วันที่ 15 และสิ้นเดือน)' : 'ทีละทริปหลังทริปจบ' }}</template>
       </p>
@@ -14,10 +14,10 @@
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="error" class="bg-white border border-[#E8EEEF] rounded-2xl p-6 text-center text-[#505E5E]">{{ error }}</div>
+      <div v-else-if="error" class="bg-white border border-[var(--color-sand-dark)] rounded-2xl p-6 text-center text-[var(--color-text-muted)]">{{ error }}</div>
 
       <template v-else-if="data">
-        <div v-if="data.paid_outside" class="card mb-4 text-sm text-[#505E5E]">
+        <div v-if="data.paid_outside" class="card mb-4 text-sm text-[var(--color-text-muted)]">
           คุณเป็นทีมงานประจำที่รับเงินเดือน — ค่าตอบแทนไม่ได้จ่ายผ่านหน้านี้ สอบถามได้ที่ทีมงาน
         </div>
 
@@ -50,7 +50,7 @@
             <div v-if="data.account" class="text-sm text-[#1a1c1c] space-y-1">
               <div v-if="data.account.number_masked">{{ data.account.bank || 'บัญชีธนาคาร' }} · <span class="tabular-nums">{{ data.account.number_masked }}</span></div>
               <div v-if="data.account.promptpay_masked">พร้อมเพย์ · <span class="tabular-nums">{{ data.account.promptpay_masked }}</span></div>
-              <div class="text-[#505E5E]">ชื่อบัญชี {{ data.account.name }}</div>
+              <div class="text-[var(--color-text-muted)]">ชื่อบัญชี {{ data.account.name }}</div>
               <div v-if="!data.account.has_address && Number(data.withholding_percent) > 0" class="text-xs text-[#B45309]">ยังไม่มีที่อยู่ — ใช้พิมพ์บนหนังสือรับรองการหักภาษี (50 ทวิ)</div>
             </div>
             <p v-else class="text-sm text-[#B45309]">ยังไม่ได้กรอก — กรอกไว้เพื่อให้ทีมงานโอนค่าตอบแทนได้</p>

@@ -30,7 +30,7 @@
 
       <!-- กำลังโหลด -->
       <div v-if="loading" class="space-y-3">
-        <div v-for="i in 4" :key="i" class="bg-white rounded-[20px] border border-[#E8EEEF] p-4 animate-pulse">
+        <div v-for="i in 4" :key="i" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-4 animate-pulse">
           <div class="h-3 w-24 bg-[#EDF1F1] rounded mb-3"></div>
           <div class="h-4 w-2/3 bg-[#EDF1F1] rounded mb-2"></div>
           <div class="h-3 w-1/3 bg-[#EDF1F1] rounded"></div>
@@ -42,16 +42,16 @@
         <section v-if="data.hot?.length" class="mb-6 sm:mb-8">
           <div class="flex items-baseline gap-2 mb-1">
             <h2 class="text-lg font-bold text-[#1a1c1c]">{{ $t('🔥 ทริปไฟไหม้') }}</h2>
-            <span class="text-xs text-[#505E5E]">{{ $t('ออกเดินทางใน {hot_days} วัน · ยังมีที่ว่าง', { hot_days: data.hot_days }) }}</span>
+            <span class="text-xs text-[var(--color-text-muted)]">{{ $t('ออกเดินทางใน {hot_days} วัน · ยังมีที่ว่าง', { hot_days: data.hot_days }) }}</span>
           </div>
-          <p class="text-[#505E5E] text-xs mb-3">{{ $t('ที่นั่งเหลือน้อยและใกล้วันเดินทาง ตัดสินใจไวได้เปรียบครับ') }}</p>
+          <p class="text-[var(--color-text-muted)] text-xs mb-3">{{ $t('ที่นั่งเหลือน้อยและใกล้วันเดินทาง ตัดสินใจไวได้เปรียบครับ') }}</p>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <router-link
               v-for="round in data.hot"
               :key="`hot-${round.id}`"
               :to="round.url"
-              class="bg-white rounded-[20px] border border-[#FFD9A8] overflow-hidden flex"
+              class="bg-white rounded-[0.875rem] border border-[#FFD9A8] overflow-hidden flex"
             >
               <div class="w-[92px] shrink-0 bg-[#EDF1F1]">
                 <img
@@ -68,7 +68,7 @@
                   <span v-if="round.on_flash_sale" class="cal-flag cal-flag--sale">{{ $t('ลดพิเศษ') }}</span>
                 </div>
                 <p class="font-bold text-[#1a1c1c] text-sm leading-snug truncate">{{ round.trip.title }}</p>
-                <p class="text-[11.5px] text-[#505E5E] mt-0.5 truncate">{{ round.date_label }}</p>
+                <p class="text-[11.5px] text-[var(--color-text-muted)] mt-0.5 truncate">{{ round.date_label }}</p>
                 <p class="mt-1.5 text-sm">
                   <span class="font-extrabold text-[var(--color-accent)]">{{ baht(round.price) }}</span>
                   <span v-if="round.original_price" class="text-[11.5px] text-[#96A5A5] line-through ml-1.5">
@@ -82,10 +82,10 @@
         </section>
 
         <!-- ไม่มีรอบในเดือนนี้ -->
-        <div v-if="!data.days?.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+        <div v-if="!data.days?.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
           <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">calendar_month</span>
           <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('เดือนนี้ยังไม่มีรอบเปิดจอง') }}</p>
-          <p class="text-[#505E5E] text-sm mb-4">{{ $t('ลองดูเดือนถัดไป หรือทักทีมงานให้ช่วยจัดรอบให้ได้เลยครับ') }}</p>
+          <p class="text-[var(--color-text-muted)] text-sm mb-4">{{ $t('ลองดูเดือนถัดไป หรือทักทีมงานให้ช่วยจัดรอบให้ได้เลยครับ') }}</p>
           <router-link to="/trips" class="cal-action cal-action--solid inline-flex">{{ $t('ดูทริปทั้งหมด') }}</router-link>
         </div>
 
@@ -93,7 +93,7 @@
         <section v-else>
           <div class="flex items-baseline justify-between mb-3">
             <h2 class="text-lg font-bold text-[#1a1c1c]">{{ $t('รอบเดินทางเดือน{month_label}', { month_label: data.month_label }) }}</h2>
-            <span class="text-xs text-[#505E5E]">
+            <span class="text-xs text-[var(--color-text-muted)]">
               {{ $t('{trip_count} ทริป · {round_count} รอบ', { trip_count: data.summary.trip_count, round_count: data.summary.round_count }) }} </span>
           </div>
 
@@ -101,7 +101,7 @@
             <div
               v-for="day in data.days"
               :key="day.date"
-              class="bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden"
+              class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden"
             >
               <div class="flex items-center gap-2 px-4 pt-3.5 pb-1">
                 <span class="text-[13px] font-extrabold text-[var(--color-accent)]">{{ day.date_label }}</span>
@@ -126,7 +126,7 @@
 
                 <div class="min-w-0 flex-1">
                   <p class="font-bold text-[#1a1c1c] text-sm leading-snug truncate">{{ round.trip.title }}</p>
-                  <p class="text-[11.5px] text-[#505E5E] mt-0.5 truncate">
+                  <p class="text-[11.5px] text-[var(--color-text-muted)] mt-0.5 truncate">
                     {{ round.date_label }}
                     <template v-if="round.trip.duration_days"> {{ $t('· {duration_days} วัน', { duration_days: round.trip.duration_days }) }}</template>
                     <template v-if="round.trip.location"> · {{ round.trip.location }}</template>
@@ -147,16 +147,16 @@
             </div>
           </div>
 
-          <p v-if="data.summary.min_price" class="text-center text-[#505E5E] text-xs mt-5 leading-relaxed"> {{ $t('เดือนนี้ราคาเริ่มต้น {baht} · ยังว่างรวม {seats_left} ที่', { baht: baht(data.summary.min_price), seats_left: data.summary.seats_left }) }}<br>
+          <p v-if="data.summary.min_price" class="text-center text-[var(--color-text-muted)] text-xs mt-5 leading-relaxed"> {{ $t('เดือนนี้ราคาเริ่มต้น {baht} · ยังว่างรวม {seats_left} ที่', { baht: baht(data.summary.min_price), seats_left: data.summary.seats_left }) }}<br>
             <!-- ราคาจุดขึ้นรถเป็นราคาเต็มของจุดนั้น ไม่ใช่ส่วนต่าง จึงต่างจากราคารอบได้ -->
             <span class="text-[#96A5A5]">{{ $t('ราคาที่แสดงเป็นราคาของรอบ อาจต่างกันตามจุดขึ้นรถที่เลือก') }}</span>
           </p>
         </section>
       </template>
 
-      <div class="mt-6 sm:mt-8 bg-white rounded-[20px] border border-[#E8EEEF] p-5 text-center">
+      <div class="mt-6 sm:mt-8 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 text-center">
         <p class="text-[#1a1c1c] font-bold mb-1">{{ $t('ไม่เจอวันที่สะดวก?') }}</p>
-        <p class="text-[#505E5E] text-sm mb-4">{{ $t('บอกวันที่ไหวกับจำนวนคน เดี๋ยวทีมงานช่วยจัดรอบให้ครับ') }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm mb-4">{{ $t('บอกวันที่ไหวกับจำนวนคน เดี๋ยวทีมงานช่วยจัดรอบให้ครับ') }}</p>
         <div class="flex flex-wrap gap-2 justify-center">
           <router-link to="/trips" class="cal-action">{{ $t('ดูทริปทั้งหมด') }}</router-link>
           <router-link to="/contact" class="cal-action cal-action--solid">{{ $t('ทักทีมงาน') }}</router-link>

@@ -60,7 +60,7 @@
       <p v-if="error" class="text-sm text-[#DC2626] bg-[#FEF2F2] border border-[#FECACA] rounded-[12px] p-3">{{ error }}</p>
       <div class="flex gap-2">
         <button type="button" @click="editing = false" :disabled="saving"
-          class="px-4 py-2.5 rounded-[12px] border border-[#D5DEDE] bg-white text-sm font-bold text-[#505E5E]">{{ $t('ยกเลิก') }}</button>
+          class="px-4 py-2.5 rounded-[12px] border border-[#D5DEDE] bg-white text-sm font-bold text-[var(--color-text-muted)]">{{ $t('ยกเลิก') }}</button>
         <button type="submit" :disabled="saving"
           class="flex-1 py-2.5 rounded-[12px] bg-[#0F766E] text-white text-sm font-bold disabled:opacity-50 inline-flex items-center justify-center gap-2">
           <span v-if="saving" class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>

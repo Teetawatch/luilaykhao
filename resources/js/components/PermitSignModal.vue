@@ -3,22 +3,22 @@
     <div v-dialog="close" class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:px-4" @click.self="close">
       <div class="bg-white w-full sm:max-w-2xl rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[94vh]">
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-[#E8EEEF] flex items-start justify-between gap-3 shrink-0">
+        <div class="px-5 py-4 border-b border-[var(--color-sand-dark)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0 flex items-start gap-2">
             <button v-if="current" @click="current = null"
-              class="w-8 h-8 rounded-lg border border-[#E8EEEF] hover:bg-[#F4F7F6] inline-flex items-center justify-center shrink-0"
+              class="w-8 h-8 rounded-lg border border-[var(--color-sand-dark)] hover:bg-[var(--color-sand)] inline-flex items-center justify-center shrink-0"
               :aria-label="$t('กลับ')">
               <span class="material-symbols-rounded text-[18px]">arrow_back</span>
             </button>
             <div class="min-w-0">
               <h3 class="text-lg font-bold text-[#1a1c1c]">{{ current ? $t('เซ็นแบบฟอร์ม · {name}', { name: current.passenger.name }) : $t('เซ็นแบบฟอร์มอุทยาน') }}</h3>
-              <p class="text-xs text-[#505E5E] mt-0.5 truncate">
+              <p class="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
                 {{ booking.schedule?.trip?.title || $t('ทริป') }} · {{ booking.booking_ref }}
               </p>
             </div>
           </div>
           <button @click="close"
-            class="w-8 h-8 rounded-lg border border-[#E8EEEF] hover:bg-[#F4F7F6] inline-flex items-center justify-center shrink-0"
+            class="w-8 h-8 rounded-lg border border-[var(--color-sand-dark)] hover:bg-[var(--color-sand)] inline-flex items-center justify-center shrink-0"
             :aria-label="$t('ปิด')">
             <span class="material-symbols-rounded text-[18px]">close</span>
           </button>
@@ -43,7 +43,7 @@
 
             <p class="text-sm font-bold text-[#1a1c1c]">{{ $t('เซ็นแล้ว {signed_count} จาก {total} คน', { signed_count: summary.signed_count, total: summary.total }) }}</p>
 
-            <div v-for="p in summary.passengers" :key="p.id" class="rounded-[16px] border border-[#E8EEEF] p-4">
+            <div v-for="p in summary.passengers" :key="p.id" class="rounded-[16px] border border-[var(--color-sand-dark)] p-4">
               <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <p class="text-sm font-bold text-[#1a1c1c] truncate">{{ p.name }}</p>
@@ -72,10 +72,10 @@
 
           <!-- ─── แบบฟอร์มของคนหนึ่ง ─── -->
           <template v-else-if="current">
-            <p class="text-[13px] text-[#505E5E]">{{ $t('อ่านข้อความในแบบฟอร์มให้ครบ — ช่องที่ยังว่าง ทีมงานจะกรอกให้หรือสอบถามเพิ่มเติม') }}</p>
+            <p class="text-[13px] text-[var(--color-text-muted)]">{{ $t('อ่านข้อความในแบบฟอร์มให้ครบ — ช่องที่ยังว่าง ทีมงานจะกรอกให้หรือสอบถามเพิ่มเติม') }}</p>
 
             <div v-for="(page, pi) in current.pages" :key="pi" ref="pageEls"
-              class="relative w-full border border-[#E8EEEF] rounded-[8px] overflow-hidden bg-white">
+              class="relative w-full border border-[var(--color-sand-dark)] rounded-[8px] overflow-hidden bg-white">
               <img :src="page.url" alt="" class="block w-full h-auto" @load="measure" />
               <div v-for="(f, fi) in current.fields.filter((x) => x.page === pi)" :key="fi"
                 class="absolute whitespace-nowrap"
@@ -95,14 +95,14 @@
 
             <div v-if="current.signed && !resigning" class="rounded-[16px] bg-[var(--color-accent-tint)] border border-accent/20 p-4 text-sm text-[#065F46] flex items-center justify-between gap-3">
               <span>{{ $t('✓ เซ็นแล้ว') }}</span>
-              <button v-if="current.open" @click="startResign" class="text-xs underline text-[#505E5E]">{{ $t('เซ็นใหม่') }}</button>
+              <button v-if="current.open" @click="startResign" class="text-xs underline text-[var(--color-text-muted)]">{{ $t('เซ็นใหม่') }}</button>
             </div>
 
             <div v-else-if="current.open" class="space-y-3">
               <!-- ภูมิลำเนา/โทรศัพท์บ้าน/คำถามที่แอดมินตั้ง — อุทยานบังคับ แต่เราไม่เก็บในการจอง จึงถามตอนเซ็น -->
               <div v-if="current.ask?.length" class="space-y-3">
                 <p class="text-sm font-bold text-[#1a1c1c]">{{ $t('ข้อมูลที่อุทยานต้องการ') }}</p>
-                <p class="text-xs text-[#505E5E]">{{ $t('อุทยานบังคับกรอกทุกช่อง — ใช้เฉพาะในแบบฟอร์มฉบับนี้ ไม่เก็บไว้ในการจอง และลบทิ้งหลังจบทริป') }}</p>
+                <p class="text-xs text-[var(--color-text-muted)]">{{ $t('อุทยานบังคับกรอกทุกช่อง — ใช้เฉพาะในแบบฟอร์มฉบับนี้ ไม่เก็บไว้ในการจอง และลบทิ้งหลังจบทริป') }}</p>
                 <div v-if="current.address_suggestions?.length" class="flex flex-wrap gap-2">
                   <button v-for="(sug, si) in current.address_suggestions" :key="si" @click="applyExtra(sug.extra)"
                     class="text-xs font-bold text-[var(--color-accent)] border border-[#BCDFDF] rounded-full px-3 py-1 hover:bg-[#F0FAFA]">
@@ -111,10 +111,10 @@
                 </div>
                 <template v-for="item in askInputs" :key="item.key">
                   <div v-if="item.key === 'address'" class="relative">
-                    <label class="block text-xs font-bold text-[#505E5E] mb-1">{{ $t('แขวง/ตำบล · เขต/อำเภอ · จังหวัด') }}</label>
+                    <label class="block text-xs font-bold text-[var(--color-text-muted)] mb-1">{{ $t('แขวง/ตำบล · เขต/อำเภอ · จังหวัด') }}</label>
                     <input v-model="addrQuery" @focus="loadAddresses" type="search" :placeholder="$t('พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์')"
                       class="w-full border border-[#CBD5E1] rounded-[12px] px-3 py-2.5 text-sm" />
-                    <ul v-if="addrMatches.length" class="mt-1 border border-[#E8EEEF] rounded-[12px] max-h-56 overflow-y-auto bg-white">
+                    <ul v-if="addrMatches.length" class="mt-1 border border-[var(--color-sand-dark)] rounded-[12px] max-h-56 overflow-y-auto bg-white">
                       <li v-for="(r, ri) in addrMatches" :key="ri" @click="chooseAddress(r)"
                         class="px-3 py-2 text-sm border-t first:border-t-0 border-[#F1F5F9] cursor-pointer hover:bg-[#F0FAFA]">{{ addressLabel(r) }}</li>
                     </ul>
@@ -122,7 +122,7 @@
                     <p v-if="askValues.province" class="mt-1 text-sm font-bold text-[var(--color-accent)]">✓ {{ addressLabel([askValues.sub_district, askValues.district, askValues.province, '']) }}</p>
                   </div>
                   <div v-else>
-                    <label class="block text-xs font-bold text-[#505E5E] mb-1">{{ item.label }}</label>
+                    <label class="block text-xs font-bold text-[var(--color-text-muted)] mb-1">{{ item.label }}</label>
                     <div class="flex items-center gap-3">
                       <input v-model="askValues[item.key]" :readonly="askValues[item.key] === '-' && item.allow_none" :maxlength="item.max_length || 100"
                         :type="item.key === 'home_phone' ? 'tel' : 'text'" :placeholder="item.hint || ''"
@@ -134,7 +134,7 @@
                     </div>
                   </div>
                 </template>
-                <label class="flex items-start gap-2 text-xs text-[#505E5E]">
+                <label class="flex items-start gap-2 text-xs text-[var(--color-text-muted)]">
                   <input type="checkbox" v-model="rememberAddress" class="mt-0.5 w-4 h-4 shrink-0" />
                   <span>{{ $t('จำ{some}นี้ไว้ในเบราว์เซอร์นี้ (ไม่ส่งขึ้นเซิร์ฟเวอร์ ใช้กรอกให้ครั้งหน้า)', { some: askInputs.some((x) => x.key === 'address') ? $t('ที่อยู่') : $t('ข้อมูล') }) }}</span>
                 </label>
@@ -148,7 +148,7 @@
                 <div v-if="!drawn" class="absolute inset-x-0 bottom-[18px] text-center text-xs text-[#94A3B8] pointer-events-none">{{ $t('ใช้นิ้วหรือเมาส์วาดลายเซ็นตรงนี้') }}</div>
               </div>
               <div class="flex justify-end">
-                <button @click="clearPad" class="text-xs underline text-[#505E5E]">{{ $t('ล้างแล้วเซ็นใหม่') }}</button>
+                <button @click="clearPad" class="text-xs underline text-[var(--color-text-muted)]">{{ $t('ล้างแล้วเซ็นใหม่') }}</button>
               </div>
               <label class="flex items-start gap-2 text-sm text-[#334155]">
                 <input type="checkbox" v-model="accepted" class="mt-1 w-4 h-4 shrink-0" />

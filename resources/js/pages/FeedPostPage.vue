@@ -7,10 +7,10 @@
     </div>
 
     <div v-else-if="!post" class="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
-      <div class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">hide_image</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ไม่พบโพสต์นี้') }}</p>
-        <p class="text-[#505E5E] text-sm">{{ $t('โพสต์อาจถูกลบหรือซ่อนไปแล้ว') }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm">{{ $t('โพสต์อาจถูกลบหรือซ่อนไปแล้ว') }}</p>
         <router-link to="/feed" class="inline-block mt-4 font-bold text-[var(--color-accent)] text-sm">{{ $t('กลับไปที่ฟีด') }}</router-link>
       </div>
     </div>
@@ -63,7 +63,7 @@
         />
         <span
           v-else
-          class="w-10 h-10 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[14px] font-bold flex items-center justify-center"
+          class="w-10 h-10 rounded-full bg-[#E8EEEF] text-[var(--color-text-muted)] text-[14px] font-bold flex items-center justify-center"
         >{{ (post.user?.name || $t('น'))[0] }}</span>
         <div class="min-w-0 flex-1">
           <p class="font-bold text-[14px] text-[#1a1c1c] truncate">
@@ -99,7 +99,7 @@
         v-if="post.trip?.slug"
         :to="`/trips/${post.trip.slug}`"
         @click="rememberCreator"
-        class="mt-8 flex items-center gap-3 bg-white rounded-[16px] border border-[#E8EEEF] p-4 hover:border-[var(--color-accent)] transition-colors"
+        class="mt-8 flex items-center gap-3 bg-white rounded-[16px] border border-[var(--color-sand-dark)] p-4 hover:border-[var(--color-accent)] transition-colors"
       >
         <span class="material-symbols-rounded text-[26px] text-[var(--color-accent)]">hiking</span>
         <div class="min-w-0 flex-1">
@@ -110,21 +110,21 @@
       </router-link>
 
       <!-- ถูกใจ / แชร์ -->
-      <div class="flex items-center gap-5 mt-6 pb-5 border-b border-[#E8EEEF]">
+      <div class="flex items-center gap-5 mt-6 pb-5 border-b border-[var(--color-sand-dark)]">
         <button
           type="button"
           class="flex items-center gap-1.5 text-[13px] font-bold"
-          :class="post.liked_by_me ? 'text-rose-500' : 'text-[#505E5E]'"
+          :class="post.liked_by_me ? 'text-rose-500' : 'text-[var(--color-text-muted)]'"
           @click="toggleLike"
         >
           <span class="material-symbols-rounded text-[22px]" :style="post.liked_by_me ? { fontVariationSettings: `'FILL' 1` } : null">favorite</span>
           {{ post.likes_count }}
         </button>
-        <span class="flex items-center gap-1.5 text-[13px] font-bold text-[#505E5E]">
+        <span class="flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-text-muted)]">
           <span class="material-symbols-rounded text-[20px]">chat_bubble</span>
           {{ post.comments_count }}
         </span>
-        <button type="button" class="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-[#505E5E]" @click="share">
+        <button type="button" class="ml-auto flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-text-muted)]" @click="share">
           <span class="material-symbols-rounded text-[20px]">ios_share</span>
           {{ $t('แชร์') }}
         </button>
@@ -147,7 +147,7 @@
             />
             <span
               v-else
-              class="w-8 h-8 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[12px] font-bold flex items-center justify-center shrink-0"
+              class="w-8 h-8 rounded-full bg-[#E8EEEF] text-[var(--color-text-muted)] text-[12px] font-bold flex items-center justify-center shrink-0"
             >{{ (comment.user?.name || $t('น'))[0] }}</span>
             <div class="min-w-0">
               <p class="text-[13px] text-[#1a1c1c]">
@@ -165,7 +165,7 @@
             v-model.trim="commentBody"
             maxlength="500"
             :placeholder="$t('เขียนความเห็น...')"
-            class="flex-1 min-w-0 rounded-[12px] border border-[#E8EEEF] bg-white px-3.5 py-2.5 text-sm"
+            class="flex-1 min-w-0 rounded-[12px] border border-[var(--color-sand-dark)] bg-white px-3.5 py-2.5 text-sm"
           />
           <button
             type="submit"
@@ -186,7 +186,7 @@
             v-for="item in more"
             :key="item.id"
             :to="`/feed/${item.id}`"
-            class="bg-white rounded-[16px] border border-[#E8EEEF] overflow-hidden"
+            class="bg-white rounded-[16px] border border-[var(--color-sand-dark)] overflow-hidden"
           >
             <img :src="item.cover?.url" :alt="item.title || item.excerpt || ''" loading="lazy" class="w-full aspect-square object-cover" />
             <p class="p-2.5 text-[12px] font-bold text-[#1a1c1c] line-clamp-2">{{ item.title || item.excerpt || item.user?.name }}</p>

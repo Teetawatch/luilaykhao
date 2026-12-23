@@ -12,7 +12,7 @@
         class="mb-5 flex items-center gap-3 rounded-[18px] border border-[#F3E3BF] bg-[#FFF7E6] px-4 py-3 hover:border-[#B45309] transition-colors"
       >
         <span class="material-symbols-rounded text-[24px] text-[#B45309]">edit_note</span>
-        <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[#505E5E]">· {{ $t('เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง') }}</span></span>
+        <span class="flex-1 text-[13px] sm:text-[14px] font-bold text-[#1a1c1c]">{{ $t('เล่าทริป ได้เงินจริง') }} <span class="font-normal text-[var(--color-text-muted)]">· {{ $t('เล่าทริปที่อยากแนะนำ ได้โบนัสและค่าคอมมิชชันจริง') }}</span></span>
         <span class="material-symbols-rounded text-[20px] text-[#B45309]">chevron_right</span>
       </router-link>
       <!-- ทั้งหมด / เรื่องเล่า / รูปจากทริป + ปุ่มเขียนโพสต์ -->
@@ -25,7 +25,7 @@
           class="shrink-0 rounded-full px-4 py-2 text-[13px] font-bold border transition-colors"
           :class="kind === tab.value
             ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
-            : 'bg-white border-[#E8EEEF] text-[#505E5E]'"
+            : 'bg-white border-[var(--color-sand-dark)] text-[var(--color-text-muted)]'"
           @click="setKind(tab.value)"
         >{{ tab.label }}</button>
       </div>
@@ -42,7 +42,7 @@
         <div
           v-for="i in 6"
           :key="i"
-          class="mb-3 sm:mb-4 break-inside-avoid bg-white rounded-[18px] border border-[#E8EEEF] overflow-hidden animate-pulse"
+          class="mb-3 sm:mb-4 break-inside-avoid bg-white rounded-[18px] border border-[var(--color-sand-dark)] overflow-hidden animate-pulse"
         >
           <div class="bg-[#EDF1F1]" :class="i % 2 ? 'aspect-[3/4]' : 'aspect-square'"></div>
           <div class="p-3 space-y-2">
@@ -52,10 +52,10 @@
         </div>
       </div>
 
-      <div v-else-if="!posts.length" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="!posts.length" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">photo_library</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ยังไม่มีโพสต์ในฟีด') }}</p>
-        <p class="text-[#505E5E] text-sm">{{ $t('พอมีคนกลับจากทริปและแชร์รูป จะขึ้นที่นี่') }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm">{{ $t('พอมีคนกลับจากทริปและแชร์รูป จะขึ้นที่นี่') }}</p>
         <button
           type="button"
           class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-[13px] font-bold text-white"
@@ -72,7 +72,7 @@
             v-for="post in posts"
             :key="post.id"
             :to="`/feed/${post.id}`"
-            class="mb-3 sm:mb-4 break-inside-avoid block bg-white rounded-[18px] border border-[#E8EEEF] overflow-hidden hover:border-[var(--color-accent)] transition-colors"
+            class="mb-3 sm:mb-4 break-inside-avoid block bg-white rounded-[18px] border border-[var(--color-sand-dark)] overflow-hidden hover:border-[var(--color-accent)] transition-colors"
           >
             <div class="relative">
               <img
@@ -113,9 +113,9 @@
                 />
                 <span
                   v-else
-                  class="w-5 h-5 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[10px] font-bold flex items-center justify-center"
+                  class="w-5 h-5 rounded-full bg-[#E8EEEF] text-[var(--color-text-muted)] text-[10px] font-bold flex items-center justify-center"
                 >{{ (post.user?.name || $t('น'))[0] }}</span>
-                <span class="text-[11px] text-[#505E5E] truncate flex-1">{{ post.user?.name || $t('นักเดินทาง') }}</span>
+                <span class="text-[11px] text-[var(--color-text-muted)] truncate flex-1">{{ post.user?.name || $t('นักเดินทาง') }}</span>
                 <span
                   v-if="post.user?.is_creator"
                   class="material-symbols-rounded text-[14px] text-[#B45309] shrink-0"
@@ -137,7 +137,7 @@
           <button
             type="button"
             :disabled="loadingMore"
-            class="inline-flex items-center gap-2 rounded-[14px] border border-[#E8EEEF] bg-white px-6 py-3 text-sm font-bold text-[var(--color-accent)] disabled:opacity-50"
+            class="inline-flex items-center gap-2 rounded-[14px] border border-[var(--color-sand-dark)] bg-white px-6 py-3 text-sm font-bold text-[var(--color-accent)] disabled:opacity-50"
             @click="loadMore"
           >
             {{ loadingMore ? $t('กำลังโหลด...') : $t('ดูเพิ่มเติม') }}

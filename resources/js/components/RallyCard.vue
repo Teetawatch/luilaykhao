@@ -21,7 +21,7 @@
       >{{ $t('เหลือ {days_left} วัน', { days_left: data.days_left }) }}</span>
     </div>
 
-    <p class="text-[14px] text-[#505E5E] leading-relaxed mb-5">{{ data.headline }}</p>
+    <p class="text-[14px] text-[var(--color-text-muted)] leading-relaxed mb-5">{{ data.headline }}</p>
 
     <div class="mb-5">
       <div class="h-2 rounded-full bg-white overflow-hidden border border-amber-100">

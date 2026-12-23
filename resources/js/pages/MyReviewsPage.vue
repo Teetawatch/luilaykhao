@@ -14,12 +14,12 @@
           <h2 class="text-xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">
             {{ editingReview ? $t('แก้ไขรีวิว') : $t('เขียนรีวิว') }}
           </h2>
-          <p class="text-[15px] text-[#505E5E] mb-6 line-clamp-2" style="font-family:'DB Heavent', sans-serif;">
+          <p class="text-[15px] text-[var(--color-text-muted)] mb-6 line-clamp-2" style="font-family:'DB Heavent', sans-serif;">
             {{ editingReview ? editingReview.trip_title : pendingBooking?.schedule?.trip?.title }}
           </p>
 
           <!-- Star Rating -->
-          <div class="mb-6 bg-[#F9FAFA] p-4 rounded-[16px] border border-[#E8EEEF] flex flex-col items-center">
+          <div class="mb-6 bg-[var(--color-sand)] p-4 rounded-[16px] border border-[var(--color-sand-dark)] flex flex-col items-center">
             <p class="text-sm font-bold text-[#1a1c1c] mb-3" style="font-family:'DB Heavent', sans-serif;">{{ $t('ให้คะแนนประสบการณ์ของคุณ') }}</p>
             <div class="flex gap-2">
               <button
@@ -43,7 +43,7 @@
               v-model="form.comment"
               rows="4"
               :placeholder="$t('เล่าประสบการณ์การเดินทางของคุณ...')"
-              class="w-full border border-[#E8EEEF] bg-[#F9FAFA] rounded-[16px] px-4 py-3 text-[15px] text-[#1a1c1c] resize-none focus:outline-none focus:bg-white focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent)]/10 transition-all font-heavent"
+              class="w-full border border-[var(--color-sand-dark)] bg-[var(--color-sand)] rounded-[16px] px-4 py-3 text-[15px] text-[#1a1c1c] resize-none focus:outline-none focus:bg-white focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent)]/10 transition-all font-heavent"
               style="font-family:'DB Heavent', sans-serif;"></textarea>
           </div>
 
@@ -57,7 +57,7 @@
               <div
                 v-for="(img, i) in form.images"
                 :key="i"
-                class="relative w-[72px] h-[72px] rounded-[12px] overflow-hidden border border-[#E8EEEF] group z-0">
+                class="relative w-[72px] h-[72px] rounded-[12px] overflow-hidden border border-[var(--color-sand-dark)] group z-0">
                 <img :src="img" class="w-full h-full object-cover transition-transform group-hover:scale-105" />
                 <button
                   @click="form.images.splice(i, 1)"
@@ -67,7 +67,7 @@
               </div>
               <label
                 v-if="form.images.length < 5"
-                class="w-[72px] h-[72px] border-2 border-dashed border-[#A0B0B0] bg-[#F9FAFA] rounded-[12px] flex items-center justify-center cursor-pointer hover:border-[var(--color-accent)] hover:bg-[#E3F2F2] transition-colors group">
+                class="w-[72px] h-[72px] border-2 border-dashed border-[#A0B0B0] bg-[var(--color-sand)] rounded-[12px] flex items-center justify-center cursor-pointer hover:border-[var(--color-accent)] hover:bg-[#E3F2F2] transition-colors group">
                 <span class="material-symbols-rounded text-[#A0B0B0] group-hover:text-[var(--color-accent)] text-[28px]">add_photo_alternate</span>
                 <input type="file" accept="image/*" class="hidden" @change="handleImageUpload" :disabled="uploading" />
               </label>
@@ -79,7 +79,7 @@
           <div class="flex gap-3">
             <button
               @click="closeModal"
-              class="flex-1 bg-white text-[#505E5E] border border-[#E8EEEF] py-3.5 rounded-[16px] font-bold text-[15px] hover:bg-[#F9FAFA] transition-all"
+              class="flex-1 bg-white text-[var(--color-text-muted)] border border-[var(--color-sand-dark)] py-3.5 rounded-[16px] font-bold text-[15px] hover:bg-[#F9FAFA] transition-all"
               style="font-family:'DB Heavent', sans-serif;"> {{ $t('ยกเลิก') }} </button>
             <button
               @click="submitReview"
@@ -96,7 +96,7 @@
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูลรีวิว...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm" style="font-family: 'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูลรีวิว...') }}</p>
       </div>
 
       <template v-else>
@@ -108,20 +108,20 @@
             <div
               v-for="b in pendingBookings"
               :key="b.id"
-              class="bg-white rounded-[20px] p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 border border-[#E8EEEF] transition-all">
+              class="bg-white rounded-[0.875rem] p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 border border-[var(--color-sand-dark)] transition-all">
               <div class="flex items-center gap-4 w-full sm:w-auto flex-1 min-w-0">
                 <img
                   v-if="b.schedule?.trip?.thumbnail_image || b.schedule?.trip?.cover_image"
                   :src="b.schedule.trip.thumbnail_image || b.schedule.trip.cover_image"
-                  class="w-[72px] h-[72px] rounded-[16px] object-cover shrink-0 border border-[#E8EEEF]" />
-                <div v-else class="w-[72px] h-[72px] rounded-[16px] bg-[#F4F7F6] flex justify-center items-center shrink-0 border border-[#E8EEEF]">
+                  class="w-[72px] h-[72px] rounded-[16px] object-cover shrink-0 border border-[var(--color-sand-dark)]" />
+                <div v-else class="w-[72px] h-[72px] rounded-[16px] bg-[var(--color-sand)] flex justify-center items-center shrink-0 border border-[var(--color-sand-dark)]">
                    <span class="material-symbols-rounded text-[#A0B0B0] text-3xl">image_not_supported</span>
                 </div>
                 <div class="flex-1 min-w-0 pr-4">
                   <p class="font-bold text-[15px] text-[#1a1c1c] line-clamp-2" style="font-family:'DB Heavent', sans-serif;">
                     {{ b.schedule?.trip?.title }}
                   </p>
-                  <p class="text-[13px] text-[#505E5E] mt-1 flex items-center gap-1.5" style="font-family:'DB Heavent', sans-serif;">
+                  <p class="text-[13px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1.5" style="font-family:'DB Heavent', sans-serif;">
                     <span class="material-symbols-rounded text-[16px] text-[#A0B0B0]">calendar_month</span>
                     {{ formatDate(b.schedule?.departure_date) }}
                   </p>
@@ -141,12 +141,12 @@
           <h2 class="text-xl font-bold text-[#1a1c1c] mb-4 flex items-center gap-2" style="font-family:'DB Heavent', sans-serif;">
             <span class="material-symbols-rounded text-[var(--color-accent)]">reviews</span> {{ $t('รีวิวที่เขียนแล้ว ({myReviewsCount})', { myReviewsCount: myReviews.length }) }} </h2>
 
-           <div v-if="myReviews.length === 0 && pendingBookings.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
-             <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
+           <div v-if="myReviews.length === 0 && pendingBookings.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] flex flex-col items-center justify-center">
+             <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5">
                <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">rate_review</span>
              </div>
              <h3 class="text-lg font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('คุณยังไม่ได้เขียนรีวิว') }}</h3>
-             <p class="text-[#505E5E] text-sm mb-6 max-w-sm mx-auto" style="font-family:'DB Heavent', sans-serif;"> {{ $t('เมื่อคุณเดินทางร่วมกับเราเสร็จสิ้น คุณจะสามารถเขียนรีวิวบอกเล่าเรื่องราวความประทับใจได้ที่นี่') }} </p>
+             <p class="text-[var(--color-text-muted)] text-sm mb-6 max-w-sm mx-auto" style="font-family:'DB Heavent', sans-serif;"> {{ $t('เมื่อคุณเดินทางร่วมกับเราเสร็จสิ้น คุณจะสามารถเขียนรีวิวบอกเล่าเรื่องราวความประทับใจได้ที่นี่') }} </p>
              <router-link to="/my-bookings"
                 class="inline-flex items-center gap-2 bg-[var(--color-accent)] text-white px-6 py-3 rounded-full font-bold text-sm hover:bg-[var(--color-accent-mid)] transition-all"
                 style="font-family:'DB Heavent', sans-serif;"> {{ $t('ไปดูการจองของฉัน') }} <span class="material-symbols-rounded text-[20px]">arrow_forward</span>
@@ -157,7 +157,7 @@
             <div
               v-for="r in myReviews"
               :key="r.id"
-              class="bg-white rounded-[20px] p-5 md:p-6 border border-[#E8EEEF] hover:border-[var(--color-accent)]/30 transition-all">
+              class="bg-white rounded-[0.875rem] p-5 md:p-6 border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/30 transition-all">
               
               <div class="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">
                 <div class="flex-1 min-w-0">
@@ -173,7 +173,7 @@
                     {{ $t('รอทีมงานตรวจก่อนแสดงบนหน้าทริป') }}
                   </span>
                 </div>
-                <div class="flex gap-2 shrink-0 bg-[#F4F7F6] p-1 rounded-[12px] border border-[#E8EEEF]">
+                <div class="flex gap-2 shrink-0 bg-[var(--color-sand)] p-1 rounded-[12px] border border-[var(--color-sand-dark)]">
                   <button @click="openEditReview(r)" class="flex items-center justify-center p-1.5 text-[var(--color-accent)] hover:bg-white rounded-[8px] transition-colors" :title="$t('แก้ไข')">
                     <span class="material-symbols-rounded text-[20px]">edit</span>
                   </button>
@@ -183,16 +183,16 @@
                 </div>
               </div>
 
-              <p v-if="r.comment" class="text-[15px] text-[#505E5E] mb-4 leading-relaxed whitespace-pre-wrap" style="font-family:'DB Heavent', sans-serif;">{{ r.comment }}</p>
+              <p v-if="r.comment" class="text-[15px] text-[var(--color-text-muted)] mb-4 leading-relaxed whitespace-pre-wrap" style="font-family:'DB Heavent', sans-serif;">{{ r.comment }}</p>
 
               <!-- Review Images -->
               <div v-if="r.images?.length" class="flex gap-2.5 mb-4 flex-wrap">
                 <img v-for="(img, i) in r.images" :key="i" :src="img"
-                  class="w-[84px] h-[84px] rounded-[16px] object-cover border border-[#E8EEEF] cursor-pointer hover:opacity-90 transition-opacity" />
+                  class="w-[84px] h-[84px] rounded-[16px] object-cover border border-[var(--color-sand-dark)] cursor-pointer hover:opacity-90 transition-opacity" />
               </div>
 
               <!-- Admin Reply -->
-              <div v-if="r.admin_reply" class="bg-[#F9FAFA] rounded-[16px] p-4 border border-[#E8EEEF] mt-2 relative overflow-hidden">
+              <div v-if="r.admin_reply" class="bg-[var(--color-sand)] rounded-[16px] p-4 border border-[var(--color-sand-dark)] mt-2 relative overflow-hidden">
                 <div class="absolute left-0 top-0 bottom-0 w-1 bg-[var(--color-accent)]"></div>
                 <div class="flex items-center gap-1.5 mb-1.5">
                   <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">forum</span>

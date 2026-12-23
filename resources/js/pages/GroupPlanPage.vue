@@ -1,24 +1,24 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-16 sm:pb-32">
+  <div class="min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-8 pb-16 sm:pb-32">
     <div class="max-w-2xl mx-auto px-4 sm:px-6">
 
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm">{{ $t('กำลังโหลดกลุ่ม...') }}</p>
       </div>
 
       <!-- ไม่พบกลุ่ม -->
-      <div v-else-if="notFound" class="bg-white rounded-[20px] border border-[#E8EEEF] p-6 sm:p-8 text-center">
+      <div v-else-if="notFound" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-6 sm:p-8 text-center">
         <span class="material-symbols-rounded text-[44px] text-[#B4C4C4]">link_off</span>
         <p class="text-[#1a1c1c] font-bold mt-3 mb-1">{{ $t('ไม่พบกลุ่มนี้') }}</p>
-        <p class="text-[#505E5E] text-sm mb-5">{{ $t('ลิงก์อาจหมดอายุ หรือหัวหน้ากลุ่มยกเลิกไปแล้ว') }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm mb-5">{{ $t('ลิงก์อาจหมดอายุ หรือหัวหน้ากลุ่มยกเลิกไปแล้ว') }}</p>
         <router-link to="/trips" class="inline-flex items-center gap-1.5 rounded-[14px] bg-[var(--color-accent)] text-white text-sm font-bold px-5 py-3"> {{ $t('ดูทริปที่เปิดอยู่') }} </router-link>
       </div>
 
       <template v-else-if="plan">
         <!-- หัวเรื่อง + ทริป -->
-        <section class="bg-white rounded-[20px] border border-[#E8EEEF] overflow-hidden mb-5">
+        <section class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] overflow-hidden mb-5">
           <img
             v-if="tripImage"
             :src="tripImage"
@@ -39,7 +39,7 @@
               {{ plan.trip.title }}
             </router-link>
 
-            <div class="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#505E5E] mt-3">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--color-text-muted)] mt-3">
               <span v-if="plan.schedule?.departure_date" class="inline-flex items-center gap-1">
                 <span class="material-symbols-rounded text-[16px]">event</span>
                 {{ dateRange }}
@@ -54,7 +54,7 @@
                 class="rounded-full px-3 py-1 text-[12px] font-bold"
                 :class="statusChipClass"
               >{{ statusLabel }}</span>
-              <span class="rounded-full bg-[#F4F7F6] border border-[#E8EEEF] px-3 py-1 text-[12px] font-bold text-[#505E5E]">
+              <span class="rounded-full bg-[var(--color-sand)] border border-[var(--color-sand-dark)] px-3 py-1 text-[12px] font-bold text-[var(--color-text-muted)]">
                 {{ $t('{claimedCount} / {seat_count} ที่นั่งเลือกแล้ว', { claimedCount, seat_count: plan.seat_count }) }} </span>
               <span v-if="expiryLabel" class="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-[12px] font-bold text-amber-700">
                 {{ expiryLabel }}
@@ -64,14 +64,14 @@
         </section>
 
         <!-- แชร์ลิงก์ -->
-        <section v-if="plan.is_open" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('ชวนเพื่อนเข้ากลุ่ม') }}</h2>
+        <section v-if="plan.is_open" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('ชวนเพื่อนเข้ากลุ่ม') }}</h2>
           <p class="text-[12px] text-[#8A9A9A] mb-3"> {{ $t('ส่งลิงก์นี้ให้เพื่อน แต่ละคนเลือกที่นั่งและกรอกข้อมูลของตัวเองได้เลย') }} </p>
           <div class="flex gap-2">
             <input
               :value="shareUrl"
               readonly
-              class="flex-1 min-w-0 rounded-[12px] border border-[#E8EEEF] bg-[#FAFBFB] px-3.5 py-2.5 text-[13px] text-[#505E5E]"
+              class="flex-1 min-w-0 rounded-[12px] border border-[var(--color-sand-dark)] bg-[#FAFBFB] px-3.5 py-2.5 text-[13px] text-[var(--color-text-muted)]"
             />
             <button
               type="button"
@@ -84,9 +84,9 @@
         </section>
 
         <!-- ยังไม่ได้เข้าร่วม -->
-        <section v-if="!isMember" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5 text-center">
+        <section v-if="!isMember" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5 text-center">
           <p class="text-[#1a1c1c] font-bold mb-1">{{ $t('เพื่อนชวนคุณมาทริปนี้') }}</p>
-          <p class="text-[#505E5E] text-sm mb-5"> {{ $t('เข้าร่วมกลุ่มเพื่อเลือกที่นั่งของตัวเอง — ยังไม่ต้องจ่ายตอนนี้') }} </p>
+          <p class="text-[var(--color-text-muted)] text-sm mb-5"> {{ $t('เข้าร่วมกลุ่มเพื่อเลือกที่นั่งของตัวเอง — ยังไม่ต้องจ่ายตอนนี้') }} </p>
           <button
             type="button"
             :disabled="!plan.is_open || busy"
@@ -98,8 +98,8 @@
         </section>
 
         <!-- ผังที่นั่ง -->
-        <section v-if="isMember" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('เลือกที่นั่งของคุณ') }}</h2>
+        <section v-if="isMember" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('เลือกที่นั่งของคุณ') }}</h2>
           <p class="text-[12px] text-[#8A9A9A] mb-4"> {{ $t('เลือกได้คนละ 1 ที่ ที่นั่งที่เพื่อนเลือกแล้วจะขึ้นชื่อไว้') }} </p>
 
           <div v-if="seatsLoading" class="py-7 sm:py-10 flex justify-center">
@@ -134,8 +134,8 @@
         </section>
 
         <!-- สมาชิก -->
-        <section v-if="isMember" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-4">{{ $t('สมาชิกในกลุ่ม ({membersCount})', { membersCount: plan.members.length }) }}</h2>
+        <section v-if="isMember" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-4">{{ $t('สมาชิกในกลุ่ม ({membersCount})', { membersCount: plan.members.length }) }}</h2>
           <ul class="space-y-3">
             <li v-for="member in plan.members" :key="member.id" class="flex items-center gap-3">
               <img
@@ -146,7 +146,7 @@
               />
               <span
                 v-else
-                class="w-9 h-9 rounded-full bg-[#E8EEEF] text-[#505E5E] text-[13px] font-bold flex items-center justify-center shrink-0"
+                class="w-9 h-9 rounded-full bg-[#E8EEEF] text-[var(--color-text-muted)] text-[13px] font-bold flex items-center justify-center shrink-0"
               >{{ initial(member.display_name) }}</span>
 
               <div class="min-w-0 flex-1">
@@ -165,15 +165,15 @@
         </section>
 
         <!-- หัวหน้ากลุ่ม: จุดรับ + จองรวม -->
-        <section v-if="plan.is_host && plan.is_open" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('ปิดกลุ่มแล้วจองรวมทีเดียว') }}</h2>
+        <section v-if="plan.is_host && plan.is_open" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('ปิดกลุ่มแล้วจองรวมทีเดียว') }}</h2>
           <p class="text-[12px] text-[#8A9A9A] mb-4"> {{ $t('ระบบจะสร้างการจองเดียวจากทุกคนที่เลือกที่นั่งแล้ว แล้วพาคุณไปหน้าชำระเงิน') }} </p>
 
           <label v-if="pickupPoints.length" class="block mb-4">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('จุดรับ') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('จุดรับ') }}</span>
             <select
               v-model="pickupPointId"
-              class="w-full rounded-[12px] border border-[#E8EEEF] bg-white px-3.5 py-2.5 text-sm text-[#1a1c1c]"
+              class="w-full rounded-[12px] border border-[var(--color-sand-dark)] bg-white px-3.5 py-2.5 text-sm text-[#1a1c1c]"
             >
               <option :value="null">{{ $t('ไม่ระบุจุดรับ') }}</option>
               <option v-for="point in pickupPoints" :key="point.id" :value="point.id">
@@ -193,8 +193,8 @@
         </section>
 
         <!-- จองแล้ว -->
-        <section v-if="plan.booking_ref" class="bg-white rounded-[20px] border border-[#E8EEEF] p-5 sm:p-6 mb-5">
-          <h2 class="text-[13px] font-bold text-[#505E5E] mb-1">{{ $t('กลุ่มนี้จองแล้ว') }}</h2>
+        <section v-if="plan.booking_ref" class="bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] p-5 sm:p-6 mb-5">
+          <h2 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-1">{{ $t('กลุ่มนี้จองแล้ว') }}</h2>
           <p class="text-sm text-[#1a1c1c] font-bold mb-4">{{ $t('หมายเลขการจอง {booking_ref}', { booking_ref: plan.booking_ref }) }}</p>
           <router-link
             :to="`/payment/${plan.booking_ref}`"
@@ -232,34 +232,34 @@
       <div class="bg-white w-full sm:max-w-md rounded-t-[24px] sm:rounded-[20px] p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
         <h2 class="text-lg font-extrabold text-[#1a1c1c] mb-1"> {{ $t('ที่นั่ง {id}', { id: claimSeat.label || claimSeat.id }) }}
         </h2>
-        <p class="text-[13px] text-[#505E5E] mb-5">{{ $t('กรอกข้อมูลผู้เดินทางสำหรับที่นั่งนี้') }}</p>
+        <p class="text-[13px] text-[var(--color-text-muted)] mb-5">{{ $t('กรอกข้อมูลผู้เดินทางสำหรับที่นั่งนี้') }}</p>
 
         <form class="space-y-3.5" @submit.prevent="submitClaim">
           <label class="block">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('ชื่อ-นามสกุล *') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('ชื่อ-นามสกุล *') }}</span>
             <input v-model.trim="claimForm.name" required maxlength="120" class="field" />
           </label>
           <label class="block">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('เบอร์โทร') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('เบอร์โทร') }}</span>
             <input v-model.trim="claimForm.phone" maxlength="32" inputmode="tel" class="field" />
           </label>
           <label class="block">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('อีเมล') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('อีเมล') }}</span>
             <input v-model.trim="claimForm.email" type="email" maxlength="120" class="field" />
           </label>
           <label class="block">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('อาหารที่แพ้ / ข้อจำกัดอาหาร') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('อาหารที่แพ้ / ข้อจำกัดอาหาร') }}</span>
             <input v-model.trim="claimForm.allergies" maxlength="500" class="field" />
           </label>
           <label class="block">
-            <span class="text-[12px] font-bold text-[#505E5E] block mb-1.5">{{ $t('โรคประจำตัว / เรื่องสุขภาพที่ทีมควรรู้') }}</span>
+            <span class="text-[12px] font-bold text-[var(--color-text-muted)] block mb-1.5">{{ $t('โรคประจำตัว / เรื่องสุขภาพที่ทีมควรรู้') }}</span>
             <input v-model.trim="claimForm.health_notes" maxlength="500" class="field" />
           </label>
 
           <div class="flex gap-2.5 pt-2">
             <button
               type="button"
-              class="flex-1 rounded-[14px] border border-[#E8EEEF] text-[#505E5E] text-sm font-bold py-3"
+              class="flex-1 rounded-[14px] border border-[var(--color-sand-dark)] text-[var(--color-text-muted)] text-sm font-bold py-3"
               @click="claimSeat = null"
             > {{ $t('ยกเลิก') }} </button>
             <button
@@ -347,7 +347,7 @@ const statusChipClass = computed(() => {
   if (plan.value?.booking_ref) return 'bg-[var(--color-accent)]/10 text-[var(--color-accent)]';
   return plan.value?.is_open
     ? 'bg-accent-tint text-accent'
-    : 'bg-[#F4F7F6] text-[#8A9A9A]';
+    : 'bg-[var(--color-sand)] text-[#8A9A9A]';
 });
 
 /** เตือนเวลาหมดอายุแบบหยาบ ๆ พอให้รู้ว่าต้องรีบ ไม่ต้องนับถอยหลังวินาที */
@@ -387,8 +387,8 @@ function seatClass(seat) {
   const claimer = memberBySeat.value[seat.id];
   if (claimer?.is_me) return 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white';
   if (claimer) return 'border-[var(--color-accent)]/30 bg-[var(--color-accent)]/[0.06] text-[#0F3D3E]';
-  if (seatTaken(seat)) return 'border-[#EDF1F1] bg-[#F4F7F6] text-[#B4C4C4]';
-  return 'border-[#E8EEEF] bg-white text-[#1a1c1c] hover:border-[var(--color-accent)]';
+  if (seatTaken(seat)) return 'border-[#EDF1F1] bg-[var(--color-sand)] text-[#B4C4C4]';
+  return 'border-[var(--color-sand-dark)] bg-white text-[#1a1c1c] hover:border-[var(--color-accent)]';
 }
 
 function seatCaption(seat) {

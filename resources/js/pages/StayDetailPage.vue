@@ -895,8 +895,8 @@ watch(() => route.params.slug, (slug) => slug && load(slug), { immediate: true }
 .avatar { display: inline-flex; height: 2.25rem; width: 2.25rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-primary); color: #fff; font-size: 14px; font-weight: 700; }
 .reply { padding-left: 0.9rem; border-left: 2px solid var(--line); font-size: 14px; line-height: 1.6; color: var(--color-text-mid); }
 
-/* กล่องจอง — ลอยเบา ๆ ด้วยเงานุ่ม */
-.book-card { padding: 1.25rem; border-radius: 1rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 16px rgb(13 43 30 / 0.06), 0 24px 48px -24px rgb(13 43 30 / 0.18); }
+/* กล่องจอง — การ์ดเรียบขอบบาง ไม่มีเงา (แบบเดียวกับการ์ดหน้าแรก) */
+.book-card { padding: 1.25rem; border-radius: 0.875rem; background: #fff; border: 1px solid var(--line); }
 .stay-page .contact-plain { border-color: var(--line); border-radius: 1rem; }
 /* วันที่ + ผู้เข้าพัก ในกรอบเดียว */
 .dg { border-radius: 0.85rem; border: 1px solid #c9d1cc; overflow: hidden; }

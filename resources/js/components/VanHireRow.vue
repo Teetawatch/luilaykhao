@@ -13,7 +13,7 @@
         <span class="status" :class="'status--' + tone">{{ vanHireStatusLabel(booking.status) }}</span>
       </div>
       <p class="mt-1.5 truncate text-base sm:text-lg font-bold text-[#1a1c1c]">{{ booking.package_title }}</p>
-      <p class="text-[13px] font-semibold text-[#505E5E]">{{ $t('{range} · {count} วัน · {people} คน', { range, count: booking.days, people: booking.passengers }) }}</p>
+      <p class="text-[13px] font-semibold text-[var(--color-text-muted)]">{{ $t('{range} · {count} วัน · {people} คน', { range, count: booking.days, people: booking.passengers }) }}</p>
       <p v-if="booking.can_pay" class="text-[13px] font-bold text-amber-700">{{ $t('รอชำระ ฿{Number}', { Number: Number(booking.total_amount).toLocaleString(DATE_LOCALE) }) }}</p>
       <p v-else-if="booking.status === 'requested'" class="text-[13px] font-bold text-sky-800">{{ $t('รอทีมงานยืนยันรถและราคา') }}</p>
       <p v-else-if="booking.refund_status" class="text-[13px] font-bold text-[#0F3D3E]">

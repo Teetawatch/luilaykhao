@@ -15,15 +15,15 @@
 
       <div v-if="loading" class="flex flex-col items-center justify-center py-14 sm:py-24 space-y-4">
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
-        <p class="text-[#505E5E] font-medium animate-pulse text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
+        <p class="text-[var(--color-text-muted)] font-medium animate-pulse text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('กำลังโหลดข้อมูล...') }}</p>
       </div>
 
-      <div v-else-if="notifications.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[24px] border border-[#E8EEEF] flex flex-col items-center justify-center">
-        <div class="w-20 h-20 bg-[#F4F7F6] rounded-full flex items-center justify-center mb-5">
+      <div v-else-if="notifications.length === 0" class="text-center py-12 sm:py-20 bg-white rounded-[0.875rem] border border-[var(--color-sand-dark)] flex flex-col items-center justify-center">
+        <div class="w-20 h-20 bg-[var(--color-sand)] rounded-full flex items-center justify-center mb-5">
           <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">notifications_off</span>
         </div>
         <h3 class="text-lg font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">{{ $t('ไม่มีการแจ้งเตือนใหม่') }}</h3>
-        <p class="text-[#505E5E] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ขณะนี้คุณยังไม่มีข้อความแจ้งเตือนใดๆ') }}</p>
+        <p class="text-[var(--color-text-muted)] text-sm" style="font-family:'DB Heavent', sans-serif;">{{ $t('ขณะนี้คุณยังไม่มีข้อความแจ้งเตือนใดๆ') }}</p>
       </div>
 
       <div v-else class="space-y-3">
@@ -31,7 +31,7 @@
           v-for="n in notifications"
           :key="n.id"
           @click="handleNotificationClick(n)"
-          class="group relative bg-white rounded-[20px] p-5 flex gap-4 cursor-pointer transition-all duration-300 border border-[#E8EEEF] hover:border-[var(--color-accent)]/30 overflow-hidden"
+          class="group relative bg-white rounded-[0.875rem] p-5 flex gap-4 cursor-pointer transition-all duration-300 border border-[var(--color-sand-dark)] hover:border-[var(--color-accent)]/30 overflow-hidden"
           :class="{ 'opacity-80': n.is_read }">
           
           <!-- Unread Indicator Line -->
@@ -54,7 +54,7 @@
                 {{ timeAgo(n.created_at) }}
               </p>
             </div>
-            <p class="text-[14px] text-[#505E5E] line-clamp-2 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">
+            <p class="text-[14px] text-[var(--color-text-muted)] line-clamp-2 leading-relaxed" style="font-family:'DB Heavent', sans-serif;">
               {{ n.body }}
             </p>
           </div>
@@ -138,7 +138,7 @@ function notifStyle(type) {
     seat_alert: { bg: 'bg-[#FEF2F2]', text: 'text-[#DC2626]' },
     booking_reminder: { bg: 'bg-[#EFF6FF]', text: 'text-[#2563EB]' },
     promo: { bg: 'bg-[#FFFBEB]', text: 'text-[#D97706]' },
-    system: { bg: 'bg-[#F4F7F6]', text: 'text-[#505E5E]' },
+    system: { bg: 'bg-[var(--color-sand)]', text: 'text-[var(--color-text-muted)]' },
     loyalty: { bg: 'bg-[#FFF7ED]', text: 'text-[#EA580C]' },
     loyalty_points_received: { bg: 'bg-[#FFF7ED]', text: 'text-[#EA580C]' },
   };

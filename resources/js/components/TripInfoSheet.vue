@@ -11,7 +11,7 @@
 
     <div class="relative w-full max-w-lg bg-white rounded-t-[24px] max-h-[85dvh] flex flex-col shadow-xl">
       <!-- Handle + tabs -->
-      <div class="shrink-0 px-4 pt-3 pb-2 border-b border-[#E8EEEF]">
+      <div class="shrink-0 px-4 pt-3 pb-2 border-b border-[var(--color-sand-dark)]">
         <div class="w-10 h-1 rounded-full bg-[#E8EEEF] mx-auto mb-3"></div>
         <div class="flex items-center gap-2">
           <button
@@ -19,7 +19,7 @@
             :key="t.key"
             @click="active = t.key"
             class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-1.5 py-2 rounded-[12px] text-[13px] font-bold whitespace-nowrap transition-all"
-            :class="active === t.key ? 'bg-[var(--color-accent)] text-white' : 'bg-[#F4F7F6] text-[#505E5E] hover:bg-[#E8EEEF]'"
+            :class="active === t.key ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-sand)] text-[var(--color-text-muted)] hover:bg-[#E8EEEF]'"
             style="font-family:'DB Heavent', sans-serif;"
           >
             <span class="material-symbols-rounded ti-icon ti-icon-tab">{{ t.icon }}</span>
@@ -27,10 +27,10 @@
           </button>
           <button
             @click="$emit('close')"
-            class="w-9 h-9 shrink-0 rounded-[10px] border border-[#E8EEEF] flex items-center justify-center hover:bg-[#F4F7F6]"
+            class="w-9 h-9 shrink-0 rounded-[10px] border border-[var(--color-sand-dark)] flex items-center justify-center hover:bg-[var(--color-sand)]"
             :aria-label="$t('ปิด')"
           >
-            <span class="material-symbols-rounded ti-icon ti-icon-close text-[#505E5E]">close</span>
+            <span class="material-symbols-rounded ti-icon ti-icon-close text-[var(--color-text-muted)]">close</span>
           </button>
         </div>
       </div>
@@ -40,17 +40,17 @@
           <div class="w-7 h-7 border-[3px] border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
         </div>
 
-        <p v-else-if="errorMsg" class="text-sm text-[#505E5E] text-center py-7 sm:py-10">{{ errorMsg }}</p>
+        <p v-else-if="errorMsg" class="text-sm text-[var(--color-text-muted)] text-center py-7 sm:py-10">{{ errorMsg }}</p>
 
         <!-- ── กำหนดการ ───────────────────────────────────────────────── -->
         <template v-else-if="active === 'itinerary'">
-          <p v-if="itineraryItems.length === 0" class="text-sm text-[#505E5E] text-center py-7 sm:py-10"> {{ $t('ทีมงานจะลงกำหนดการให้ก่อนเดินทางครับ') }} </p>
+          <p v-if="itineraryItems.length === 0" class="text-sm text-[var(--color-text-muted)] text-center py-7 sm:py-10"> {{ $t('ทีมงานจะลงกำหนดการให้ก่อนเดินทางครับ') }} </p>
 
           <template v-else>
             <!-- หมายเหตุเดียวกับหน้ากำหนดการในแอป: แผนนี้เป็นของทริป ไม่ใช่ของรอบ -->
-            <div v-if="itinerarySource === 'trip'" class="flex gap-2.5 p-3.5 rounded-[14px] bg-[#F4F7F6] mb-4">
+            <div v-if="itinerarySource === 'trip'" class="flex gap-2.5 p-3.5 rounded-[14px] bg-[var(--color-sand)] mb-4">
               <span class="material-symbols-rounded ti-icon ti-icon-note text-[#889696] shrink-0">map</span>
-              <p class="text-[13px] leading-relaxed text-[#505E5E]"> {{ $t('นี่คือแผนการเดินทางของทริปนี้ ทีมงานยังไม่ได้ลงกำหนดการเฉพาะรอบ เวลาจริงหน้างานอาจขยับได้ตามสภาพอากาศและการจราจร') }} </p>
+              <p class="text-[13px] leading-relaxed text-[var(--color-text-muted)]"> {{ $t('นี่คือแผนการเดินทางของทริปนี้ ทีมงานยังไม่ได้ลงกำหนดการเฉพาะรอบ เวลาจริงหน้างานอาจขยับได้ตามสภาพอากาศและการจราจร') }} </p>
             </div>
 
             <div v-for="(group, gi) in itineraryGroups" :key="gi" :class="gi > 0 ? 'mt-5' : ''">
@@ -80,7 +80,7 @@
           <div v-if="info.pickup" class="p-4 rounded-[16px] border border-[var(--color-accent)]/25 bg-[var(--color-accent)]/[0.04] mb-4">
             <p class="text-[11px] font-bold text-[var(--color-accent)] mb-1">{{ $t('จุดรับของคุณ') }}</p>
             <p class="text-[15px] font-bold text-[#1a1c1c] leading-snug">{{ info.pickup.location }}</p>
-            <p v-if="info.pickup.time" class="text-[13px] text-[#505E5E] mt-1"> {{ $t('พร้อมกันเวลา {time} น.', { time: info.pickup.time }) }} </p>
+            <p v-if="info.pickup.time" class="text-[13px] text-[var(--color-text-muted)] mt-1"> {{ $t('พร้อมกันเวลา {time} น.', { time: info.pickup.time }) }} </p>
             <TransitStops v-if="info.pickup.transit?.length" :stops="info.pickup.transit" dense class="mt-2" />
             <p v-if="info.pickup.notes" class="text-[12.5px] text-[#889696] mt-1.5 leading-relaxed whitespace-pre-line">{{ info.pickup.notes }}</p>
             <a
@@ -93,12 +93,12 @@
               <span class="material-symbols-rounded ti-icon ti-icon-map">location_on</span> {{ $t('เปิดแผนที่') }} </a>
           </div>
 
-          <p v-else class="text-sm text-[#505E5E] mb-4">{{ pendingCopy('pickup') }}</p>
+          <p v-else class="text-sm text-[var(--color-text-muted)] mb-4">{{ pendingCopy('pickup') }}</p>
 
           <template v-if="otherPickupPoints.length > 0">
             <h3 class="text-[13px] font-bold text-[#1a1c1c] mb-2">{{ $t('จุดรับอื่นของรอบนี้') }}</h3>
             <div class="space-y-2">
-              <div v-for="(p, i) in otherPickupPoints" :key="i" class="p-3 rounded-[12px] bg-[#F4F7F6]">
+              <div v-for="(p, i) in otherPickupPoints" :key="i" class="p-3 rounded-[12px] bg-[var(--color-sand)]">
                 <p class="text-[13.5px] font-medium text-[#1a1c1c]">{{ p.location }}</p>
                 <p v-if="p.time" class="text-[12px] text-[#889696] mt-0.5">{{ $t('{time} น.', { time: p.time }) }}</p>
                 <TransitStops v-if="p.transit?.length" :stops="p.transit" dense class="mt-1.5" />
@@ -109,32 +109,32 @@
 
         <!-- ── อาหาร (คำและตัวเลขมาจาก TripMealPlan ฝั่งเซิร์ฟเวอร์) ───────── -->
         <template v-else-if="active === 'meals'">
-          <p v-if="!info.meals" class="text-sm text-[#505E5E] text-center py-7 sm:py-10">{{ pendingCopy('meals') }}</p>
+          <p v-if="!info.meals" class="text-sm text-[var(--color-text-muted)] text-center py-7 sm:py-10">{{ pendingCopy('meals') }}</p>
 
           <template v-else>
             <div class="p-4 rounded-[16px] border border-[var(--color-accent)]/25 bg-[var(--color-accent)]/[0.04] mb-4">
               <p class="text-[15px] font-bold text-[#1a1c1c] leading-snug">{{ info.meals.summary }}</p>
-              <p v-if="info.meals.self_count > 0" class="text-[12.5px] text-[#505E5E] mt-1"> {{ $t('มื้อที่จ่ายเองมีแวะให้ แต่ค่าอาหารไม่รวมในราคาทริป') }} </p>
+              <p v-if="info.meals.self_count > 0" class="text-[12.5px] text-[var(--color-text-muted)] mt-1"> {{ $t('มื้อที่จ่ายเองมีแวะให้ แต่ค่าอาหารไม่รวมในราคาทริป') }} </p>
             </div>
 
             <div v-for="day in info.meals.days" :key="day.day" class="mb-4">
               <h3 class="text-[13px] font-bold text-[#1a1c1c] mb-1.5">
                 {{ day.label }}<span v-if="day.date_label && info.meals.days.length > 1" class="font-medium text-[#889696]"> · {{ day.date_label }}</span>
               </h3>
-              <div class="rounded-[14px] bg-[#F4F7F6] divide-y divide-[#E8EEEF]">
+              <div class="rounded-[14px] bg-[var(--color-sand)] divide-y divide-[#E8EEEF]">
                 <div v-for="meal in day.meals" :key="meal.key" class="flex items-start gap-3 px-3.5 py-2.5">
-                  <span class="shrink-0 w-[52px] text-[12.5px] font-bold text-[#505E5E]">{{ meal.label }}</span>
+                  <span class="shrink-0 w-[52px] text-[12.5px] font-bold text-[var(--color-text-muted)]">{{ meal.label }}</span>
                   <div class="min-w-0 flex-1">
                     <p class="text-[13.5px] font-bold" :class="mealTone(meal.status)">{{ meal.status_label }}</p>
-                    <p v-if="meal.note" class="text-[12.5px] text-[#505E5E] mt-0.5 break-words">{{ meal.note }}</p>
+                    <p v-if="meal.note" class="text-[12.5px] text-[var(--color-text-muted)] mt-0.5 break-words">{{ meal.note }}</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div v-if="info.meals.note" class="flex gap-2.5 p-3.5 rounded-[14px] bg-[#F4F7F6]">
+            <div v-if="info.meals.note" class="flex gap-2.5 p-3.5 rounded-[14px] bg-[var(--color-sand)]">
               <span class="material-symbols-rounded ti-icon ti-icon-note text-[#889696] shrink-0">info</span>
-              <p class="text-[13px] leading-relaxed text-[#505E5E]">{{ info.meals.note }}</p>
+              <p class="text-[13px] leading-relaxed text-[var(--color-text-muted)]">{{ info.meals.note }}</p>
             </div>
           </template>
         </template>
@@ -142,9 +142,9 @@
         <!-- ── รถและทีมงาน ─────────────────────────────────────────────── -->
         <template v-else>
           <h3 class="text-[13px] font-bold text-[#1a1c1c] mb-2">{{ $t('รถ') }}</h3>
-          <div v-if="info.vehicle" class="p-3.5 rounded-[14px] bg-[#F4F7F6] mb-5">
+          <div v-if="info.vehicle" class="p-3.5 rounded-[14px] bg-[var(--color-sand)] mb-5">
             <p class="text-[14px] font-bold text-[#1a1c1c]">{{ info.vehicle.name }}</p>
-            <p class="text-[12.5px] text-[#505E5E] mt-0.5">
+            <p class="text-[12.5px] text-[var(--color-text-muted)] mt-0.5">
               <template v-if="info.vehicle.license_plate">{{ $t('ทะเบียน {license_plate}', { license_plate: info.vehicle.license_plate }) }}</template>
               <template v-if="info.vehicle.license_plate && info.vehicle.color"> · </template>
               <template v-if="info.vehicle.color">{{ $t('สี{color}', { color: info.vehicle.color }) }}</template>

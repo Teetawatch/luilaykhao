@@ -1,5 +1,5 @@
 <template>
-  <div class="gift-claim min-h-screen bg-[#F4F7F6] pt-6 sm:pt-10 pb-16 sm:pb-28 font-heavent">
+  <div class="gift-claim min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-10 pb-16 sm:pb-28 font-heavent">
     <div class="max-w-lg mx-auto px-4 sm:px-6">
 
       <header class="mb-5">
@@ -47,7 +47,7 @@
             </p>
             <h2 class="text-lg sm:text-xl font-black text-[#1a1c1c] leading-snug mt-1">{{ preview.trip?.title || $t('ทริปเดินทาง') }}</h2>
 
-            <ul class="mt-3 space-y-1.5 text-[13px] font-semibold text-[#505E5E]">
+            <ul class="mt-3 space-y-1.5 text-[13px] font-semibold text-[var(--color-text-muted)]">
               <li v-if="departureText" class="flex items-center gap-2">
                 <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)]">event</span>{{ departureText }}
               </li>
@@ -69,7 +69,7 @@
         <section v-if="preview.claimable" class="gc-card p-5 sm:p-6">
           <h3 class="text-[15px] font-extrabold text-[#1a1c1c]">{{ $t('รับแล้วจะเกิดอะไรขึ้น') }}</h3>
           <ol class="mt-3 space-y-2.5">
-            <li v-for="(step, i) in claimSteps" :key="i" class="flex gap-3 text-[13px] text-[#505E5E] leading-relaxed">
+            <li v-for="(step, i) in claimSteps" :key="i" class="flex gap-3 text-[13px] text-[var(--color-text-muted)] leading-relaxed">
               <span class="gc-step">{{ i + 1 }}</span><span>{{ step }}</span>
             </li>
           </ol>

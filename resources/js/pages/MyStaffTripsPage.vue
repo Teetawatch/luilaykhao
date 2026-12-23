@@ -1,10 +1,10 @@
 <template>
-  <div class="min-h-screen bg-[#F4F7F6] pt-6 sm:pt-8 pb-14 sm:pb-24">
+  <div class="min-h-screen bg-[var(--color-sand)] pt-6 sm:pt-8 pb-14 sm:pb-24">
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
       <section class="mb-6 sm:mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 class="text-3xl font-bold text-[#1a1c1c] mb-2" style="font-family:'DB Heavent', sans-serif;">ตารางงานสตาฟของฉัน</h1>
-          <p class="text-sm text-[#505E5E]" style="font-family:'DB Heavent', sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
+          <p class="text-sm text-[var(--color-text-muted)]" style="font-family:'DB Heavent', sans-serif;">ดูว่าคุณได้รับมอบหมายให้ดูแลทริปไหน วันไหนบ้าง</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <router-link v-if="isStaff" to="/my-staff-earnings" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-accent)] text-white font-semibold text-sm hover:opacity-90" style="font-family:'DB Heavent', sans-serif;">
@@ -19,7 +19,7 @@
       </section>
 
       <div class="grid sm:grid-cols-2 gap-4 mb-6">
-        <div class="bg-white border border-[#E8EEEF] rounded-2xl p-4">
+        <div class="bg-white border border-[var(--color-sand-dark)] rounded-2xl p-4">
           <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', sans-serif;">คะแนนเฉลี่ยความพึงพอใจ</div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-rounded text-[#F59E0B]">star</span>
@@ -27,7 +27,7 @@
           </div>
         </div>
 
-        <div class="bg-white border border-[#E8EEEF] rounded-2xl p-4">
+        <div class="bg-white border border-[var(--color-sand-dark)] rounded-2xl p-4">
           <div class="text-xs text-[#889696] font-bold uppercase mb-1" style="font-family:'DB Heavent', sans-serif;">จำนวนรีวิวที่ได้รับ</div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-rounded text-[var(--color-accent)]">reviews</span>
@@ -44,18 +44,18 @@
         <div class="w-10 h-10 border-4 border-[var(--color-accent)]/20 border-t-[var(--color-accent)] rounded-full animate-spin"></div>
       </div>
 
-      <div v-else-if="!isStaff" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
+      <div v-else-if="!isStaff" class="bg-white rounded-2xl border border-[var(--color-sand-dark)] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">lock</span>
-        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', sans-serif;">หน้านี้สำหรับผู้ใช้ที่มีสิทธิ์สตาฟเท่านั้น</p>
+        <p class="mt-3 text-[var(--color-text-muted)] font-medium" style="font-family:'DB Heavent', sans-serif;">หน้านี้สำหรับผู้ใช้ที่มีสิทธิ์สตาฟเท่านั้น</p>
       </div>
 
-      <div v-else-if="!schedules.length" class="bg-white rounded-2xl border border-[#E8EEEF] p-7 sm:p-10 text-center">
+      <div v-else-if="!schedules.length" class="bg-white rounded-2xl border border-[var(--color-sand-dark)] p-7 sm:p-10 text-center">
         <span class="material-symbols-rounded text-4xl text-[#A0B0B0]">event_busy</span>
-        <p class="mt-3 text-[#505E5E] font-medium" style="font-family:'DB Heavent', sans-serif;">ยังไม่มีงานที่ได้รับมอบหมายในตอนนี้</p>
+        <p class="mt-3 text-[var(--color-text-muted)] font-medium" style="font-family:'DB Heavent', sans-serif;">ยังไม่มีงานที่ได้รับมอบหมายในตอนนี้</p>
       </div>
 
       <div v-else class="space-y-4">
-        <article v-for="sch in schedules" :key="sch.id" class="bg-white border border-[#E8EEEF] rounded-2xl p-4 sm:p-5">
+        <article v-for="sch in schedules" :key="sch.id" class="bg-white border border-[var(--color-sand-dark)] rounded-2xl p-4 sm:p-5">
           <div class="flex flex-wrap justify-between gap-3 mb-3">
             <div>
               <h2 class="text-lg font-bold text-[#1a1c1c]" style="font-family:'DB Heavent', sans-serif;">{{ sch.trip?.title || 'ไม่ระบุทริป' }}</h2>
