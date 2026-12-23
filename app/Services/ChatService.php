@@ -55,6 +55,54 @@ class ChatService
         ScheduleRoomService::CHAT_KEY_PREFIX => 'rooms',
     ];
 
+    /**
+     * หมวดของข้อความระบบตามคำนำหน้า system_key — แอปเลือกไอคอน/รูปแบบจากหมวด
+     * (people = คนเข้าห้อง วาดเป็นแถวเหตุการณ์กลางจอ, alert = โทนเตือน) ส่งหมวด
+     * ออกไปแทน key ดิบ เพราะ key มีเลขการจอง/ผู้ใช้ติดอยู่ เรียงจากเจาะจงไปกว้าง
+     * (คำนำหน้าแรกที่ตรงชนะ)
+     */
+    public const SYSTEM_KIND_BY_PREFIX = [
+        'member_joined:' => 'people',
+        'member_replaced:' => 'people',
+        'seat_handover:' => 'people',
+        'staff_joined:' => 'team',
+        'crew_contacts' => 'team',
+        'sos:' => 'alert',
+        'incident:' => 'alert',
+        'force_majeure_resumed:' => 'status',
+        'force_majeure:' => 'alert',
+        'underfilled_notice' => 'status',
+        'guaranteed' => 'status',
+        'departure_confirmed:' => 'status',
+        'sold_out' => 'status',
+        TripDepartureService::CHAT_KEY => 'vehicle',
+        'vehicle_ready:' => 'vehicle',
+        'all_departed' => 'vehicle',
+        'departure_soon' => 'vehicle',
+        'pickup_arrived_' => 'vehicle',
+        'stop_all:' => 'vehicle',
+        'pickup_eve' => 'pickup',
+        'pickup_mates_' => 'pickup',
+        'itinerary_2d' => 'itinerary',
+        TripChatTimelineService::DAY_BRIEF_PREFIX => 'itinerary',
+        'weather_2d' => 'weather',
+        'countdown_7d' => 'countdown',
+        'prepare_3d' => 'prepare',
+        'intro_3d' => 'people',
+        'trip_faq' => 'help',
+        'auto_answer_' => 'help',
+        'permit_' => 'document',
+        'vote_result:' => 'poll',
+        'birthday:' => 'celebration',
+        'photos_expiring' => 'photos',
+        'trip_end' => 'review',
+        'contacts_end' => 'people',
+        ScheduleRoomService::CHAT_KEY_PREFIX => 'rooms',
+    ];
+
+    /** ข้อความต้อนรับของห้อง (ensureWelcome) — แถวเก่าไม่มี system_key จึงจำจากต้นข้อความ */
+    private const WELCOME_PREFIX = 'ยินดีต้อนรับเข้าสู่ห้องแชท';
+
     /** อีโมจิที่อนุญาตให้รีแอกชันได้ */
     public const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -696,6 +744,8 @@ class ChatService
             'intro' => app(ChatIntroService::class)->forMessage($message),
             // ปุ่มบนข้อความระบบบางตัว (แนะนำตัว, ดูตำแหน่งรถ, กำหนดการ, รีวิว …)
             'cta' => self::ctaFor($message->system_key),
+            // หมวดของข้อความระบบ (null = ไม่ใช่ข้อความระบบ) — ดู SYSTEM_KIND_BY_PREFIX
+            'system_kind' => self::systemKindFor($message),
             // "รับทราบ" ใต้ประกาศ — null = ไม่ได้ขอ
             'ack' => app(ChatAckService::class)->present($message, $currentUserId),
             'is_pinned' => $message->pinned_at !== null,
@@ -704,6 +754,27 @@ class ChatService
             'translations' => app(ChatTranslationService::class)->presentTranslations($message),
             'created_at' => $message->created_at?->toISOString(),
         ];
+    }
+
+    /** หมวดของข้อความระบบ — null = ไม่ใช่ข้อความระบบ, general = ไม่รู้จัก key */
+    public static function systemKindFor(ChatMessage $message): ?string
+    {
+        if ($message->sender_role !== 'system') {
+            return null;
+        }
+
+        $key = (string) $message->system_key;
+        if ($key === '') {
+            return str_starts_with((string) $message->body, self::WELCOME_PREFIX) ? 'welcome' : 'general';
+        }
+
+        foreach (self::SYSTEM_KIND_BY_PREFIX as $prefix => $kind) {
+            if (str_starts_with($key, $prefix)) {
+                return $kind;
+            }
+        }
+
+        return 'general';
     }
 
     /** ปุ่มของข้อความระบบตาม system_key — null = ไม่มีปุ่ม */
