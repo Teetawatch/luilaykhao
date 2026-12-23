@@ -5,6 +5,9 @@ namespace App\Jobs;
 use App\Events\SosTriggered;
 use App\Models\SmartNotification;
 use App\Models\SosAlert;
+use App\Models\User;
+use App\Services\ConvoyService;
+use App\Services\SosParticipantService;
 use App\Support\Countries;
 use App\Support\MediaDisk;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -51,6 +54,16 @@ class DeliverSosAlert implements ShouldQueue
 
         $title = '🆘 ขอความช่วยเหลือ SOS';
         $body = $sender->name.' ขอความช่วยเหลือในทริป '.$tripTitle;
+
+        // ทีมงานคันอื่นในขบวน — บอกให้รู้ว่าเหตุอยู่คันไหน ไม่ใช่คันของตัวเอง
+        if (! app(SosParticipantService::class)->includes($alert->schedule, $this->recipientUserId)
+            && ! User::find($this->recipientUserId)?->hasAnyRole(['admin', 'operator'])) {
+            $convoys = app(ConvoyService::class);
+            $position = $convoys->positionOf($convoys->vans($alert->schedule), (int) $alert->schedule_id);
+            if ($position !== null) {
+                $title = "🆘 SOS ขบวน · คัน {$position}";
+            }
+        }
         if ($alert->message) {
             $body .= ' — '.$alert->message;
         }

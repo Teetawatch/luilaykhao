@@ -127,11 +127,59 @@
         </div>
       </form>
     </div>
+
+    <!-- ห้องสตาฟของขบวน (ทุกคันคุยกันที่นี่) + ประกาศถึงลูกค้าทุกคัน — ออฟฟิศเข้าได้ -->
+    <div class="convoy-stops">
+      <div class="stops-head">
+        <span class="material-symbols-rounded">forum</span>
+        <strong>ห้องสตาฟของขบวน</strong>
+        <button type="button" class="convoy-btn ghost" @click="toggleRoom">
+          {{ room.open ? 'ซ่อน' : 'เปิดดู' }}
+        </button>
+      </div>
+
+      <template v-if="room.open">
+        <ul class="room-list">
+          <li v-if="!room.messages.length" class="stops-empty">ยังไม่มีข้อความ</li>
+          <li
+            v-for="msg in room.messages"
+            :key="msg.id"
+            class="room-msg"
+            :class="{ system: msg.kind === 'system', urgent: msg.urgent, broadcast: msg.kind === 'broadcast' }"
+          >
+            <span class="room-time">{{ clock(msg.created_at) }}</span>
+            <span v-if="msg.kind !== 'system'" class="room-who">{{ who(msg) }}</span>
+            <span class="room-body">
+              <template v-if="msg.kind === 'status'">{{ msg.status_emoji }} {{ msg.status_label }}</template>
+              <template v-else-if="msg.kind === 'voice'">
+                <audio :src="msg.audio_url" controls preload="none" />
+              </template>
+              <template v-else-if="msg.kind === 'broadcast'">ประกาศถึงลูกค้า: {{ msg.body }}</template>
+              <template v-else>{{ msg.body }}</template>
+            </span>
+          </li>
+        </ul>
+        <form class="room-form" @submit.prevent="sendRoom">
+          <input v-model="room.text" maxlength="1000" placeholder="พิมพ์ถึงสตาฟทุกคัน (ขึ้นป้าย ออฟฟิศ)" />
+          <button type="submit" class="convoy-btn" :disabled="busy || !room.text.trim()">ส่ง</button>
+        </form>
+
+        <form v-if="card.can_edit" class="stop-form" @submit.prevent="sendBroadcast">
+          <input v-model="broadcast.title" maxlength="120" placeholder="ประกาศถึงลูกค้าทุกคัน — หัวข้อ" />
+          <input v-model="broadcast.body" maxlength="2000" placeholder="ข้อความ (ลูกค้าทุกคันได้แจ้งเตือนคนละครั้ง)" />
+          <div class="stop-form-actions">
+            <button type="submit" class="convoy-btn" :disabled="busy || !broadcast.title.trim() || !broadcast.body.trim()">
+              ประกาศทุกคัน
+            </button>
+          </div>
+        </form>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import api from '../lib/axios';
 import { apiErrorMessage } from '../lib/apiError';
 
@@ -221,9 +269,88 @@ async function copyShareText() {
   }
 }
 
+const room = reactive({ open: false, messages: [], text: '' });
+const broadcast = reactive({ title: '', body: '' });
+let roomTimer = null;
+
+async function loadRoom() {
+  if (!props.scheduleId || !room.open) return;
+  try {
+    const res = await api.get(`/schedules/${props.scheduleId}/convoy/room`);
+    room.messages = res.data.data.messages || [];
+  } catch {
+    // รอบหน้าลองใหม่
+  }
+}
+
+function toggleRoom() {
+  room.open = !room.open;
+  clearInterval(roomTimer);
+  roomTimer = null;
+  if (room.open) {
+    loadRoom();
+    // ออฟฟิศดูอยู่หน้าเดียว — ดึงทุก 20 วินาทีพอ ไม่ต้องต่อช่องสด
+    roomTimer = setInterval(() => {
+      if (!document.hidden) loadRoom();
+    }, 20000);
+  }
+}
+
+async function sendRoom() {
+  const body = room.text.trim();
+  if (!body) return;
+  busy.value = true;
+  try {
+    await api.post(`/schedules/${props.scheduleId}/convoy/room`, { body });
+    room.text = '';
+    await loadRoom();
+  } catch (e) {
+    alert(apiErrorMessage(e, 'ส่งไม่สำเร็จ'));
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function sendBroadcast() {
+  if (!confirm(`ประกาศถึงลูกค้าทั้ง ${card.value.van_count} คัน?`)) return;
+  busy.value = true;
+  try {
+    const res = await api.post(`/schedules/${props.scheduleId}/convoy/broadcast`, {
+      title: broadcast.title.trim(),
+      body: broadcast.body.trim(),
+    });
+    alert(res.data.message || 'ประกาศแล้ว');
+    broadcast.title = '';
+    broadcast.body = '';
+    await loadRoom();
+  } catch (e) {
+    alert(apiErrorMessage(e, 'ประกาศไม่สำเร็จ'));
+  } finally {
+    busy.value = false;
+  }
+}
+
+function who(msg) {
+  const name = msg.user?.nickname || msg.user?.name || 'ทีมงาน';
+  if (msg.is_office) return `ออฟฟิศ · ${name}`;
+  return msg.position ? `คัน ${msg.position} · ${name}` : name;
+}
+
+// เวลาไทยจาก ISO (UTC) — ไม่พึ่งโซนเวลาของเครื่องแอดมิน
+function clock(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const thai = new Date(date.getTime() + 7 * 3600 * 1000);
+  return `${String(thai.getUTCHours()).padStart(2, '0')}:${String(thai.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+onBeforeUnmount(() => clearInterval(roomTimer));
+
 watch(() => [props.scheduleId, props.refreshKey], () => {
   form.value = null;
   load();
+  loadRoom();
 }, { immediate: true });
 </script>
 
@@ -363,6 +490,17 @@ watch(() => [props.scheduleId, props.refreshKey], () => {
 }
 .stop-form input:first-child, .stop-form input[type='url'], .stop-form-actions { grid-column: 1 / -1; }
 .stop-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.room-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.room-msg { display: flex; gap: 8px; align-items: baseline; font-size: 13px; flex-wrap: wrap; }
+.room-msg.system { color: #1d4ed8; }
+.room-msg.urgent { color: #b91c1c; font-weight: 700; }
+.room-msg.broadcast { color: #0f172a; font-weight: 600; }
+.room-time { font-size: 11px; color: #94a3b8; min-width: 36px; }
+.room-who { font-weight: 700; color: #334155; }
+.room-body { flex: 1; min-width: 160px; white-space: pre-wrap; }
+.room-body audio { height: 32px; max-width: 100%; }
+.room-form { display: flex; gap: 8px; margin-top: 10px; }
+.room-form input { flex: 1; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 13px; }
 @media (max-width: 640px) {
   .convoy-van { flex-wrap: wrap; }
   .van-actions { width: 100%; justify-content: flex-start; }

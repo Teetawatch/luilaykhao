@@ -379,6 +379,28 @@
                   <p class="sf-help" v-else-if="!form.departs_time">เว้นว่างได้ ระบบจะนับถอยหลังเป็นวันแทนชั่วโมง</p>
                 </div>
 
+                <!-- วันรับตรงช่วงหยุดยาว — สถิติรถถึงจุดรับจริงของทริปนี้ (PickupArrivalStatsService) -->
+                <div class="form-group full-width" v-if="formRush?.rush">
+                  <p class="sf-preview sf-preview--warn">
+                    <span class="material-symbols-rounded">traffic</span>
+                    <span>
+                      วันรถรับตรงกับช่วงหยุดยาว<strong v-if="formRush.rush.name"> {{ formRush.rush.name }}</strong>
+                      <template v-if="formRush.enough_data">
+                        — {{ formRush.source === 'trip' ? 'ทริปนี้' : 'ทุกทริปรวมกัน' }}ช่วงหยุดยาวรถถึงจุดรับช้ากว่านัดเฉลี่ย
+                        <strong>{{ Math.round(formRush.holiday.avg_late) }} นาที</strong>
+                        (วันปกติ {{ Math.round(formRush.normal.avg_late) }} นาที · จาก {{ formRush.holiday.rounds }} รอบ)
+                        <template v-if="formRush.suggest_shift_minutes">
+                          แนะนำนัดทุกจุดเร็วขึ้น <strong>{{ formRush.suggest_shift_minutes }} นาที</strong>
+                          — บันทึกรอบแล้วกด "เลื่อนเวลานัด" ในหน้าจุดรับ
+                        </template>
+                      </template>
+                      <template v-else>
+                        — ถนนออกจากเมืองมักติด รถอาจถึงจุดรับช้ากว่านัด 15–40 นาที ลองนัดให้เร็วขึ้น
+                      </template>
+                    </span>
+                  </p>
+                </div>
+
                 <!-- ทัวร์ครึ่งวัน: ลูกค้าเห็นช่วงเวลา "05:30–13:30" และแยกรอบเช้า/บ่ายในวันเดียวกันได้ -->
                 <div class="form-group" v-if="form.departs_time">
                   <label>เวลากลับถึง (โดยประมาณ) <span class="sf-optional">ไม่บังคับ</span></label>
@@ -827,6 +849,36 @@
               เวลาขึ้นรถกรอกที่ช่องนาฬิกาช่องเดียว — แอปกับเว็บอ่านจากช่องนี้เพื่อคิด ETA
               และเรียงลำดับการรับ ส่วน "หมายเหตุ" เป็นข้อความอิสระที่ไม่ถูกนำไปคำนวณ
             </p>
+
+            <!-- รอบนี้รถรับช่วงหยุดยาว — สถิติจริง + เลื่อนเวลานัดทุกจุดในคลิกเดียว -->
+            <div v-if="pickupRush?.rush" class="rush-card">
+              <span class="material-symbols-rounded rush-card__icon">traffic</span>
+              <div class="rush-card__body">
+                <strong>รอบนี้รถรับช่วงหยุดยาว{{ pickupRush.rush.name ? ' · ' + pickupRush.rush.name : '' }}</strong>
+                <p v-if="pickupRush.enough_data">
+                  {{ pickupRush.source === 'trip' ? 'ทริปนี้' : 'ทุกทริปรวมกัน' }}ช่วงหยุดยาวรถถึงจุดรับช้ากว่านัดเฉลี่ย
+                  {{ Math.round(pickupRush.holiday.avg_late) }} นาที
+                  ({{ pickupRush.holiday.late_share }}% ของจุดช้าเกิน 10 นาที) วันปกติเฉลี่ย {{ Math.round(pickupRush.normal.avg_late) }} นาที
+                </p>
+                <p v-else>ยังมีสถิติไม่พอ — ปกติช่วงหยุดยาวรถถึงจุดรับช้ากว่านัด 15–40 นาที</p>
+                <ul v-if="pickupRush.points?.length" class="rush-card__points">
+                  <li v-for="pt in pickupRush.points.slice(0, 4)" :key="pt.name">
+                    {{ pt.name }} · ช้าเฉลี่ย {{ Math.round(pt.avg_late) }} นาที ({{ pt.rounds }} รอบ)
+                  </li>
+                </ul>
+                <div class="rush-card__actions">
+                  <label>
+                    เลื่อนเวลานัดทุกจุดเร็วขึ้น
+                    <input v-model.number="shiftMinutes" type="number" min="5" max="120" step="5" class="rush-card__input" />
+                    นาที (รวมเวลารถออก)
+                  </label>
+                  <button class="btn-sm btn-primary" @click="shiftPickupTimes()"
+                    :disabled="shiftingPickups || !pickupPointsWithTime || !(shiftMinutes > 0)">
+                    <span class="material-symbols-rounded">history</span> เลื่อนเวลานัด
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <!-- Region sections -->
             <div v-for="r in REGIONS" :key="r.value" class="pickup-region-section">
@@ -3994,8 +4046,70 @@ const openPickupManager = async (sch) => {
   showPullDropdown.value = false;
   pullSources.value = [];
   showPickupManager.value = true;
+  loadPickupRush(sch);
   await loadPickupPoints(sch.id);
 };
+
+// ── รถมารับช้าช่วงหยุดยาว (PickupArrivalStatsService) ──
+// วันที่ถามคือวันที่รถออกไปรับจริง — รอบที่ออกคืนก่อนวันทริปคือวันก่อนหน้า
+const pickupRush = ref(null);
+const shiftMinutes = ref(15);
+const shiftingPickups = ref(false);
+
+const loadPickupRush = async (sch) => {
+  pickupRush.value = null;
+  if (!sch?.trip_id) return;
+  const date = sch.departs_at ? sch.departs_at.slice(0, 10) : sch.departure_date;
+  try {
+    const res = await api.get('/admin/pickup-rush', { params: { trip_id: sch.trip_id, date } });
+    if (pickupSchedule.value?.id !== sch.id) return;
+    pickupRush.value = res.data.data;
+    shiftMinutes.value = res.data.data?.suggest_shift_minutes || 15;
+  } catch {
+    // เตือนไม่ได้ก็จัดการจุดรับต่อได้ตามปกติ
+  }
+};
+
+const shiftPickupTimes = async () => {
+  const sch = pickupSchedule.value;
+  const minutes = Number(shiftMinutes.value);
+  if (!sch || !(minutes > 0)) return;
+  if (!confirm(`เลื่อนเวลานัดทุกจุดของรอบนี้ให้เร็วขึ้น ${minutes} นาที (รวมเวลารถออก) ใช่หรือไม่?`)) return;
+
+  shiftingPickups.value = true;
+  try {
+    const res = await api.post(`/admin/schedules/${sch.id}/pickup-points/shift`, { minutes: -minutes });
+    const data = res.data.data || {};
+    toast.success(data.bookings
+      ? `${res.data.message} — มีลูกค้าจองแล้ว ${data.bookings} ใบ ส่งประกาศแจ้งเวลาใหม่ด้วย`
+      : res.data.message);
+    await loadPickupPoints(sch.id);
+    fetchData();
+  } catch (e) {
+    toast.error(apiErrorMessage(e, 'เลื่อนเวลานัดไม่สำเร็จ'));
+  } finally {
+    shiftingPickups.value = false;
+  }
+};
+
+// ฟอร์มเปิด/แก้รอบ — เตือนเมื่อวันรถรับตรงช่วงหยุดยาว
+const formRush = ref(null);
+let formRushSeq = 0;
+watch(
+  () => [form.trip_id, form.departure_date, form.departs_night_before, form.departs_time],
+  async ([tripId, date, nightBefore, time]) => {
+    const seq = ++formRushSeq;
+    formRush.value = null;
+    if (!tripId || !date) return;
+    const pickupDay = nightBefore && time ? shiftDateStr(date, -1) : date;
+    try {
+      const res = await api.get('/admin/pickup-rush', { params: { trip_id: tripId, date: pickupDay } });
+      if (seq === formRushSeq) formRush.value = res.data.data;
+    } catch {
+      // ไม่มีคำเตือนก็บันทึกรอบได้ตามปกติ
+    }
+  },
+);
 
 const loadPickupPoints = async (scheduleId) => {
   pickupLoading.value = true;
@@ -5895,6 +6009,15 @@ onMounted(async () => {
 .sf-preview--warn { align-items: flex-start; background: #fffbeb; color: #92400e; }
 .sf-preview--warn .material-symbols-rounded { color: #d97706; }
 .sf-preview--warn strong { color: #78350f; }
+.rush-card { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--color-border, #E3E6E1); border-radius: 12px; background: #fff; color: var(--color-text, #1F2A24); }
+.rush-card__icon { color: #d97706; font-size: 22px; }
+.rush-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.rush-card__body > strong { font-size: 14px; }
+.rush-card__body p { margin: 0; color: var(--color-text-muted, #5F7366); line-height: 1.5; }
+.rush-card__points { margin: 0; padding-left: 18px; color: var(--color-text-muted, #5F7366); }
+.rush-card__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 4px; }
+.rush-card__actions label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.rush-card__input { width: 72px; padding: 4px 8px; border: 1px solid var(--color-border, #CDD2CB); border-radius: 8px; background: #fff; font: inherit; }
 
 /* ── Segmented control (radio) ── */
 .sf-seg {

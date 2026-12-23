@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Models\Incident;
 use App\Models\SmartNotification;
 use App\Models\User;
+use App\Services\ConvoyRoomService;
+use App\Services\ConvoyService;
 use App\Support\MediaDisk;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -40,7 +42,12 @@ class BroadcastIncidentReport implements ShouldQueue
             ->pluck('id');
         $staffIds = $schedule->staff()->pluck('users.id');
 
+        // ทีมงานคันอื่นในขบวนเดียวกัน (รวมหัวหน้าทริป) — ลูกค้าคันอื่นไม่รวม
+        $convoys = app(ConvoyService::class);
+        $convoyIds = $convoys->otherVansCrewIds($schedule);
+
         $recipientIds = $opsIds->merge($staffIds)
+            ->merge($convoyIds)
             ->unique()
             ->reject(fn ($id) => (int) $id === (int) ($reporter?->id))
             ->values();
@@ -66,6 +73,21 @@ class BroadcastIncidentReport implements ShouldQueue
 
         foreach ($recipientIds as $recipientId) {
             SmartNotification::send((int) $recipientId, 'incident_report', $title, $body, $data);
+        }
+
+        if ($convoyIds->isNotEmpty()) {
+            try {
+                $position = $convoys->positionOf($convoys->vans($schedule), (int) $schedule->id);
+                app(ConvoyRoomService::class)->postSystem(
+                    $schedule,
+                    'incident:'.$incident->id,
+                    '⚠️ แจ้งเหตุคัน '.($position ?? '?').' ('.$severityLabel.'): '.$who.' — '.Str::limit($incident->description, 120),
+                    ['incident_id' => $incident->id, 'urgent' => in_array($incident->severity, ['severe', 'critical'], true)],
+                    push: false,
+                );
+            } catch (\Throwable $e) {
+                Log::warning('BroadcastIncidentReport: post to convoy room failed', ['incident_id' => $incident->id, 'error' => $e->getMessage()]);
+            }
         }
     }
 

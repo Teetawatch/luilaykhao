@@ -437,7 +437,7 @@ class ConvoyTest extends TestCase
         $rows = collect($this->actingAs($staff)->getJson('/api/v1/staff/schedules/my')->assertOk()->json('data.schedules'))
             ->keyBy('id');
 
-        $this->assertSame(['position' => 2, 'total' => 2, 'role' => 'sweep'], $rows[$mine->id]['convoy']);
+        $this->assertSame(['position' => 2, 'total' => 2, 'role' => 'sweep', 'unread' => 0], $rows[$mine->id]['convoy']);
         $this->assertNull($rows[$solo->id]['convoy']);
     }
 

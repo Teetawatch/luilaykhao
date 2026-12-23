@@ -160,12 +160,17 @@ Schedule::command('pickups:last-call')->everyMinute()->withoutOverlapping();
 // การ์ด "วันเดินทาง" บนหน้าจอล็อก / Dynamic Island — เปิดเอง อัปเดต ETA แล้วปิดเอง
 // ทุกนาที เพราะตัวเลข "อีก 8 นาที" ที่ช้าไป 5 นาทีคือตัวเลขที่ผิด
 Schedule::command('trip-activity:sync')->everyMinute()->withoutOverlapping();
+
+// ขบวนรถ: ถึงจุดรวมจาก GPS + "ทุกคันออกแล้ว" ลงห้องสตาฟขบวน (ConvoyBoardService::watch)
+Schedule::command('convoy:watch')->everyMinute()->withoutOverlapping();
 // ลบข้อมูลลูกค้าที่กรอกผ่านลิงก์แล้วไม่ได้ถูกใช้ต่อ — ตารางนี้เก็บเลขบัตรประชาชน
 // ของคนที่ยังไม่ได้เป็นลูกค้าเราด้วยซ้ำ เก็บเกินจำเป็นคือความเสี่ยงล้วน ๆ
 Schedule::job(new PurgeStaleCustomerIntakesJob)->dailyAt('03:45')->timezone('Asia/Bangkok')->withoutOverlapping();
 // สำเนาบัตรประชาชนของ Border Pass — ลบเมื่อยกเลิก หรือพ้น 7 วันหลังจบทริป
 Schedule::job(new PurgeBorderPassDocumentsJob)->dailyAt('03:50')->timezone('Asia/Bangkok')->withoutOverlapping();
 Schedule::job(new PurgePermitSignaturesJob)->dailyAt('03:55')->timezone('Asia/Bangkok')->withoutOverlapping();
+// เวลารถถึงจุดรับจริงเทียบนัดของรอบที่จบแล้ว — สถิติวันปกติ/หยุดยาวที่หน้าเปิดรอบใช้เตือน
+Schedule::command('pickup-arrivals:record')->dailyAt('03:35')->timezone('Asia/Bangkok')->withoutOverlapping();
 
 // กลุ่มที่กรอกค้างแล้วเงียบไป — บอกทีมงานตอนเช้าให้ไปตามในแชท ไม่ใช่ตอนตีสาม
 Schedule::job(new NotifyStalledIntakesJob)->dailyAt('09:00')->timezone('Asia/Bangkok')->withoutOverlapping();

@@ -25,6 +25,7 @@ use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
 use App\Services\ChatCollectionService;
 use App\Services\ChatPrivateService;
+use App\Services\ConvoyRoomService;
 use App\Services\OnsiteMoneyService;
 use App\Support\MediaDisk;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -76,6 +77,9 @@ class PurgeEndedTripChatsJob implements ShouldQueue
         // เธรดถามทีมงานแบบส่วนตัวหายไปพร้อมห้อง — เก็บเรื่องสุขภาพ/เงินไว้นานกว่าทริปไม่ได้
         // (ไล่จากรอบที่จบแล้วทั้งหมด ไม่ใช่เฉพาะรอบที่ยังมีข้อความในห้องรวม)
         $privateFiles = app(ChatPrivateService::class)->purge($endedScheduleIds->all());
+
+        // ห้องสตาฟของขบวน (ข้อความ + เสียง) หายไปพร้อมห้องแชทของคันนั้น
+        $privateFiles += app(ConvoyRoomService::class)->purge($endedScheduleIds->all());
 
         // Only the ones that still have a chat to purge.
         $scheduleIds = ChatMessage::whereIn('schedule_id', $endedScheduleIds)

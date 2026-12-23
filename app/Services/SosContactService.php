@@ -130,7 +130,13 @@ class SosContactService
 
         $senderPhone = $this->msisdn((string) ($alert->contact_phone ?? $alert->user?->phone ?? ''));
 
+        // หัวหน้าทริปของขบวน (ถ้าอยู่คันอื่น) — คนที่ต้องตัดสินใจให้ทั้งขบวนจอดรอหรือวนกลับ
+        $convoys = app(ConvoyService::class);
+        $vans = $convoys->vans($schedule);
+        $leadPhone = $vans->count() >= 2 ? $convoys->leadAssignment($vans)?->user?->phone : null;
+
         return $phones->merge($opsPhones)
+            ->merge(array_filter([$leadPhone]))
             ->map(fn ($phone) => $this->msisdn((string) $phone))
             ->filter()
             // คนกด SOS ไม่ต้องได้รับ SMS แจ้ง SOS ของตัวเอง

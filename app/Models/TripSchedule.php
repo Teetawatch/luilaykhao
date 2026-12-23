@@ -143,6 +143,7 @@ class TripSchedule extends Model
             'finance_budget' => 'decimal:2',
             'photo_views_count' => 'integer',
             'convoy_order' => 'integer',
+            'convoy_covered' => 'boolean',
             'shopping_seeded_at' => 'datetime',
             'force_majeure_at' => 'datetime',
             'departure_confirmed_at' => 'datetime',
@@ -493,7 +494,9 @@ class TripSchedule extends Model
         return $query->whereRaw(
             $query->qualifyColumn('booked_seats').' < COALESCE('.$query->qualifyColumn('min_seats').', ?)',
             [self::underfilledMinSeats()],
-        );
+        )
+            // คันท้ายของขบวนที่คนรวมทั้งขบวนถึงขั้นต่ำแล้ว ไม่ใช่รอบคนไม่ครบ (ConvoyService::syncCoverage)
+            ->where($query->qualifyColumn('convoy_covered'), false);
     }
 
     /** Scope: รอบที่ที่นั่งยังไม่ถึงเกณฑ์การันตีของตัวเอง (min_seats หรือค่ากลาง) */
@@ -508,10 +511,10 @@ class TripSchedule extends Model
     /** Scope: รอบที่ที่นั่งถึงขั้นต่ำของตัวเองแล้ว */
     public function scopeMeetsUnderfilledMinimum(Builder $query): Builder
     {
-        return $query->whereRaw(
-            $query->qualifyColumn('booked_seats').' >= COALESCE('.$query->qualifyColumn('min_seats').', ?)',
+        return $query->where(fn (Builder $q) => $q->whereRaw(
+            $q->qualifyColumn('booked_seats').' >= COALESCE('.$q->qualifyColumn('min_seats').', ?)',
             [self::underfilledMinSeats()],
-        );
+        )->orWhere($q->qualifyColumn('convoy_covered'), true));
     }
 
     /** เวลาออก "05:30" — null เมื่อไม่ได้ตั้ง departs_at (อย่าพิมพ์เที่ยงคืนที่ระบบเติมให้) */
@@ -543,6 +546,7 @@ class TripSchedule extends Model
     {
         return ! $this->is_charter
             && $this->departure_confirmed_at === null
+            && ! $this->convoy_covered
             && (int) $this->booked_seats < $this->underfilledThreshold();
     }
 

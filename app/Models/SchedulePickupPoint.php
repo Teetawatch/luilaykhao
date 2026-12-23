@@ -52,6 +52,11 @@ class SchedulePickupPoint extends Model
             'completed_at' => 'datetime',
             'arrived_at' => 'datetime',
             'departed_at' => 'datetime',
+            // สถิติรถถึงจริงเทียบนัด (PickupArrivalStatsService) — บันทึกหลังรอบจบ
+            'actual_arrived_at' => 'datetime',
+            'arrival_recorded_at' => 'datetime',
+            'late_minutes' => 'integer',
+            'holiday_rush' => 'boolean',
         ];
     }
 

@@ -170,7 +170,11 @@ class SosController extends Controller
     {
         $user = $request->user();
 
-        $scheduleIds = $this->participants->scheduleIdsFor((int) $user->id);
+        // + คันอื่นในขบวนเดียวกับรอบที่เป็นสตาฟ/คนขับอยู่ (SOS ข้ามคัน)
+        $scheduleIds = $this->participants->scheduleIdsFor((int) $user->id)
+            ->merge($this->participants->convoyScheduleIdsFor((int) $user->id))
+            ->unique()
+            ->values();
 
         $alerts = SosAlert::with(['user', 'schedule.trip'])
             ->whereIn('schedule_id', $scheduleIds)
@@ -192,7 +196,7 @@ class SosController extends Controller
 
         $alert = SosAlert::with('schedule.vehicle')->findOrFail($id);
 
-        if (! $alert->schedule || ! $this->participants->includes($alert->schedule, (int) $user->id)) {
+        if (! $alert->schedule || ! $this->participants->canRespond($alert->schedule, (int) $user->id)) {
             return $this->error('คุณไม่มีสิทธิ์ปิดเคสนี้', 403);
         }
 
@@ -222,7 +226,7 @@ class SosController extends Controller
         $user = $request->user();
         $alert = SosAlert::with('schedule.vehicle')->find($id);
 
-        if (! $alert || ! $alert->schedule || ! $this->participants->includes($alert->schedule, (int) $user->id)) {
+        if (! $alert || ! $alert->schedule || ! $this->participants->canRespond($alert->schedule, (int) $user->id)) {
             return $this->error('ไม่พบเคส SOS นี้', 404);
         }
 

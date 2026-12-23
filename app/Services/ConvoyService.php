@@ -169,6 +169,113 @@ class ConvoyService
         });
     }
 
+    /**
+     * คันของคนนี้ในขบวน — สตาฟ/คนขับคันไหน (null = ไม่ได้อยู่ในทีมของคันไหนเลย เช่น ออฟฟิศ)
+     */
+    public function vanFor(Collection $vans, User $user): ?TripSchedule
+    {
+        return $vans->first(fn (TripSchedule $van) => $this->isCrewOf($van, $user));
+    }
+
+    /**
+     * ทีมงานทุกคันที่มีบัญชี (สตาฟที่ยังไม่ถูกปลด + คนขับที่ผูกบัญชีกับรถ) — user id => คันของเขา
+     * คนที่อยู่หลายคัน (ไม่ควรมี) นับคันแรกตามลำดับขบวน
+     *
+     * @return Collection<int, int>
+     */
+    public function crewMap(Collection $vans): Collection
+    {
+        $map = collect();
+
+        foreach ($vans as $van) {
+            foreach ($van->activeStaff as $staff) {
+                if (! $map->has((int) $staff->id)) {
+                    $map->put((int) $staff->id, (int) $van->id);
+                }
+            }
+
+            $driverId = $van->vehicle?->driver_user_id;
+            if ($driverId && ! $map->has((int) $driverId)) {
+                $map->put((int) $driverId, (int) $van->id);
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * ทีมงานของ "คันอื่น" ในขบวนเดียวกับรอบนี้ — ใช้ส่ง SOS/แจ้งเหตุข้ามคัน
+     * (ลูกค้าคันอื่นไม่รวม: เหตุของคันนี้เป็นงานของทีมงาน ไม่ใช่เรื่องที่ลูกค้าคันอื่นต้องตกใจ)
+     *
+     * @return Collection<int, int>
+     */
+    public function otherVansCrewIds(TripSchedule $schedule): Collection
+    {
+        $vans = $this->vans($schedule);
+        if ($vans->count() < 2) {
+            return collect();
+        }
+
+        $own = $this->crewMap($vans->where('id', $schedule->id));
+
+        return $this->crewMap($vans)
+            ->filter(fn (int $vanId, int $userId) => $vanId !== (int) $schedule->id && ! $own->has($userId))
+            ->keys()
+            ->values();
+    }
+
+    /** ตำแหน่งของรอบนี้ในขบวน (1 = คันนำ) — null เมื่อไม่ได้อยู่ในขบวน */
+    public function positionOf(Collection $vans, int $scheduleId): ?int
+    {
+        if ($vans->count() < 2) {
+            return null;
+        }
+
+        $index = $vans->search(fn (TripSchedule $van) => (int) $van->id === $scheduleId);
+
+        return $index === false ? null : $index + 1;
+    }
+
+    /**
+     * คันท้ายของขบวนที่คนน้อยไม่ใช่ "รอบคนไม่ครบ" — ถ้าคนทั้งขบวนรวมกันถึงขั้นต่ำ
+     * ของคันนั้นแล้ว ทริปออกแน่ ลูกค้าคันนั้นต้องได้ข้อความเตรียมตัวตามปกติ
+     * ไม่ใช่ "คนยังไม่ครบ อาจไม่ได้ไป" (ทีมงานจะย้ายเขาไปคันอื่นหรือวิ่งคันเล็กก็ได้)
+     *
+     * เก็บเป็นธง trip_schedules.convoy_covered เพราะเกณฑ์คนไม่ครบถูกถามใน query
+     * ของงานเตือนสิบกว่าตัว ซึ่งคำนวณขบวน (ช่วงเวลาออก) ใน SQL ไม่ได้
+     * เรียกจาก TripScheduleObserver ทุกครั้งที่ที่นั่ง/วัน/สถานะของรอบเปลี่ยน
+     */
+    public function syncCoverage(int $tripId, ?string $date): void
+    {
+        if (! $date) {
+            return;
+        }
+
+        $rounds = TripSchedule::query()
+            ->where('trip_id', $tripId)
+            ->whereDate('departure_date', $date)
+            ->get(['id', 'trip_id', 'departure_date', 'departs_at', 'status', 'is_charter', 'booked_seats', 'min_seats', 'convoy_covered']);
+
+        $eligible = $rounds
+            ->filter(fn (TripSchedule $s) => ! $s->is_charter && ! in_array($s->status, self::EXCLUDED_STATUSES, true))
+            ->values();
+
+        foreach ($rounds as $round) {
+            $covered = false;
+
+            if ($eligible->contains('id', $round->id)) {
+                $vans = $this->sameTimeSlot($round, $eligible);
+                $covered = $vans->count() >= 2
+                    && (int) $vans->sum('booked_seats') >= $round->underfilledThreshold();
+            }
+
+            if ((bool) $round->convoy_covered !== $covered) {
+                // query builder ตรง ๆ — ไม่ยิง event ของโมเดล (กันวนกลับเข้า observer)
+                TripSchedule::whereKey($round->id)->update(['convoy_covered' => $covered]);
+            }
+        }
+    }
+
     /** @return Collection<int, ConvoyStop> */
     public function stops(TripSchedule $schedule): Collection
     {
@@ -340,7 +447,7 @@ class ConvoyService
     }
 
     /** สตาฟที่ยังรับผิดชอบคันนี้ หรือคนขับของรถคันนี้ (ผูกบัญชี หรือเบอร์ตรงกับรถ) */
-    private function isCrewOf(TripSchedule $van, User $user): bool
+    public function isCrewOf(TripSchedule $van, User $user): bool
     {
         if ($van->activeStaff->contains('id', $user->id)) {
             return true;
@@ -384,7 +491,7 @@ class ConvoyService
      *
      * @return array<int, array{passengers: int, checked_in: int}>
      */
-    private function passengerCounts(Collection $vans): array
+    public function passengerCounts(Collection $vans): array
     {
         $rows = BookingPassenger::query()
             ->join('bookings', 'bookings.id', '=', 'booking_passengers.booking_id')
@@ -409,7 +516,7 @@ class ConvoyService
     }
 
     /** 'lead' = คันนำ, 'sweep' = คันปิดท้าย — ขบวนที่มีคันเดียวไม่มีบทบาท */
-    private function roleFor(int $position, int $total): ?string
+    public function roleFor(int $position, int $total): ?string
     {
         if ($total < 2) {
             return null;

@@ -137,8 +137,9 @@ class HalfDayTourTest extends TestCase
 
     public function test_round_minimum_overrides_the_global_setting(): void
     {
-        $small = $this->round(['min_seats' => 4, 'booked_seats' => 4]);
-        $global = $this->round(['booked_seats' => 4]);
+        // คนละช่วงเวลา — ไม่ใช่ขบวนเดียวกัน (ขบวนเดียวกันนับที่นั่งรวม)
+        $small = $this->round(['min_seats' => 4, 'booked_seats' => 4, 'departs_at' => $this->date.' 05:30:00']);
+        $global = $this->round(['booked_seats' => 4, 'departs_at' => $this->date.' 12:30:00']);
 
         $this->assertSame(TripSchedule::STATUS_GUARANTEED, $small->departureStatus());
         $this->assertSame(0, $small->seatsToGuarantee());
@@ -158,7 +159,7 @@ class HalfDayTourTest extends TestCase
 
     public function test_at_risk_radar_uses_each_round_minimum(): void
     {
-        $met = $this->round(['min_seats' => 4, 'booked_seats' => 4]);
+        $met = $this->round(['min_seats' => 4, 'booked_seats' => 4, 'departs_at' => $this->date.' 05:30:00']);
         $short = $this->round(['min_seats' => 4, 'booked_seats' => 2, 'departs_at' => $this->date.' 12:30:00']);
 
         $rows = app(AtRiskScheduleService::class)->atRisk(30);

@@ -84,7 +84,8 @@ class AtRiskScheduleTest extends TestCase
     {
         $trip = $this->makeTrip();
         $atRisk = $this->makeSchedule($trip, 6, booked: 4);
-        $this->makeSchedule($trip, 6, booked: 9);           // ครบขั้นต่ำแล้ว
+        // ครบขั้นต่ำแล้ว — คนละวันกับรอบเสี่ยง (วันเดียวกัน = ขบวนเดียวกัน นับที่นั่งรวมกัน)
+        $this->makeSchedule($trip, 7, booked: 9);
         $this->makeSchedule($trip, 60, booked: 2);          // ไกลเกินกรอบเวลา
         $this->makeSchedule($trip, 5, booked: 1, attributes: ['is_charter' => true]);   // เหมาคัน
         $this->makeSchedule($trip, 5, booked: 1, attributes: ['status' => 'cancelled']); // ยกเลิกแล้ว

@@ -92,7 +92,20 @@ class SosParticipantService
             return 'staff';
         }
 
-        return $this->driverId($schedule) === $userId ? 'driver' : null;
+        if ($this->driverId($schedule) === $userId) {
+            return 'driver';
+        }
+
+        // ทีมงานคันอื่นในขบวน — รับเรื่องแทนได้ (บทบาทของเขาในคันตัวเอง)
+        if (! $this->convoyResponderIds($schedule)->contains($userId)) {
+            return null;
+        }
+
+        $vans = app(ConvoyService::class)->vans($schedule);
+        $isDriver = $vans->contains(fn (TripSchedule $van) => (int) $van->vehicle?->driver_user_id === $userId);
+        $isStaff = $vans->contains(fn (TripSchedule $van) => $van->activeStaff->contains('id', $userId));
+
+        return $isStaff || ! $isDriver ? 'staff' : 'driver';
     }
 
     /** คนขับของรอบ — ผูกผ่านรถ ไม่ใช่ตาราง schedule_staff_assignments */
@@ -103,6 +116,49 @@ class SosParticipantService
         $id = $schedule->vehicle?->driver_user_id;
 
         return $id ? (int) $id : null;
+    }
+
+    /**
+     * ทีมงานของคันอื่นในขบวนเดียวกัน (สตาฟ + คนขับ) — ได้รับ SOS ของคันนี้ เปิดดูเคส
+     * และกด "รับเรื่อง" ได้ เพราะคันข้าง ๆ มักอยู่ใกล้กว่าใคร (ขบวนรถเฟส 4)
+     * ลูกค้าคันอื่นไม่รวม
+     *
+     * @return Collection<int, int>
+     */
+    public function convoyResponderIds(TripSchedule $schedule): Collection
+    {
+        return app(ConvoyService::class)->otherVansCrewIds($schedule);
+    }
+
+    /** เห็น/ช่วยเคสของรอบนี้ได้ = คนในรอบ หรือทีมงานคันอื่นในขบวนเดียวกัน */
+    public function canRespond(TripSchedule $schedule, int $userId): bool
+    {
+        return $this->includes($schedule, $userId)
+            || $this->convoyResponderIds($schedule)->contains($userId);
+    }
+
+    /**
+     * คันอื่นในขบวนของรอบที่ผู้ใช้เป็นสตาฟ/คนขับอยู่ (เฉพาะรอบที่เพิ่งออกไม่นาน)
+     * — ให้ "เคส SOS ที่ยังเปิด" ของคันข้าง ๆ ขึ้นในแอปด้วย
+     *
+     * @return Collection<int, int>
+     */
+    public function convoyScheduleIdsFor(int $userId): Collection
+    {
+        $since = now('Asia/Bangkok')->subDays(30)->toDateString();
+        $convoys = app(ConvoyService::class);
+
+        return TripSchedule::query()
+            ->whereDate('departure_date', '>=', $since)
+            ->where(function ($query) use ($userId) {
+                $query->whereHas('activeStaff', fn ($q) => $q->where('users.id', $userId))
+                    ->orWhereHas('vehicle', fn ($q) => $q->where('driver_user_id', $userId));
+            })
+            ->get()
+            ->flatMap(fn (TripSchedule $schedule) => $convoys->vans($schedule)->pluck('id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
     }
 
     /**

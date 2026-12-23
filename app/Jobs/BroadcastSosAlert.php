@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Mail\AdminSosAlertMail;
 use App\Models\SosAlert;
 use App\Models\User;
+use App\Services\ConvoyRoomService;
+use App\Services\ConvoyService;
 use App\Services\SosContactService;
 use App\Services\SosParticipantService;
 use App\Services\SosSmsService;
@@ -50,13 +52,42 @@ class BroadcastSosAlert implements ShouldQueue
             ->pluck('id')
             ->map(fn ($id) => (int) $id);
 
+        // ทีมงานคันอื่นในขบวนเดียวกัน — คันข้าง ๆ มักอยู่ใกล้กว่าออฟฟิศ (ลูกค้าคันอื่นไม่รวม)
+        $convoyIds = $participants->convoyResponderIds($alert->schedule);
+
         $recipientIds->merge($opsIds)
+            ->merge($convoyIds)
             ->unique()
             ->reject(fn (int $id) => $id === (int) $alert->user_id)
             ->each(fn (int $id) => DeliverSosAlert::dispatch($alert->id, $id));
 
+        if ($convoyIds->isNotEmpty()) {
+            $this->postToConvoyRoom($alert);
+        }
+
         $this->smsResponders($alert, $contacts, $sms);
         $this->emailOps($alert);
+    }
+
+    /** บันทึกลงห้องสตาฟของขบวน — ทุกคันเห็นว่าคันไหนมีเหตุ ประสานกันต่อในห้องเดียว */
+    private function postToConvoyRoom(SosAlert $alert): void
+    {
+        try {
+            $convoys = app(ConvoyService::class);
+            $position = $convoys->positionOf($convoys->vans($alert->schedule), (int) $alert->schedule_id);
+            $body = '🆘 SOS คัน '.($position ?? '?').': '.$alert->user->name
+                .($alert->message ? ' — '.$alert->message : '');
+
+            app(ConvoyRoomService::class)->postSystem(
+                $alert->schedule,
+                'sos:'.$alert->id,
+                $body,
+                ['sos_id' => $alert->id, 'urgent' => true],
+                push: false, // คนในห้องได้ push SOS ตัวเต็มแล้ว
+            );
+        } catch (\Throwable $e) {
+            Log::warning('BroadcastSosAlert: post to convoy room failed', ['sos_alert_id' => $alert->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

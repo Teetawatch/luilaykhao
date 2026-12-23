@@ -5,6 +5,7 @@ use App\Models\SupportConversation;
 use App\Models\TripSchedule;
 use App\Services\ChatPrivateService;
 use App\Services\ChatService;
+use App\Services\ConvoyService;
 use App\Services\SosParticipantService;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -79,6 +80,13 @@ Broadcast::channel('trip-members.{scheduleId}', function ($user, $scheduleId) {
 
     return $schedule
         && app(SosParticipantService::class)->includes($schedule, (int) $user->id);
+});
+
+// ห้องสตาฟของขบวน — ทีมงานของคันไหนก็ได้ในขบวน + ออฟฟิศ (เกณฑ์เดียวกับการ์ดขบวน)
+Broadcast::channel('convoy.{scheduleId}', function ($user, $scheduleId) {
+    $schedule = TripSchedule::find($scheduleId);
+
+    return $schedule && app(ConvoyService::class)->canView($schedule, $user);
 });
 
 Broadcast::channel('group.{code}', function ($user, $code) {

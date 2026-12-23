@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\AdminFinanceController;
 use App\Http\Controllers\Api\V1\AdminForceMajeureController;
 use App\Http\Controllers\Api\V1\AdminGiftVoucherController;
 use App\Http\Controllers\Api\V1\AdminHolidayController;
+use App\Http\Controllers\Api\V1\AdminPickupRushController;
 use App\Http\Controllers\Api\V1\AdminInstallmentController;
 use App\Http\Controllers\Api\V1\AdminIntakeController;
 use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
@@ -804,6 +805,14 @@ Route::prefix('v1')->group(function () {
         Route::post('schedules/{id}/convoy/stops', [ConvoyController::class, 'storeStop'])->whereNumber('id');
         Route::put('schedules/{id}/convoy/stops/{stopId}', [ConvoyController::class, 'updateStop'])->whereNumber(['id', 'stopId']);
         Route::delete('schedules/{id}/convoy/stops/{stopId}', [ConvoyController::class, 'destroyStop'])->whereNumber(['id', 'stopId']);
+        // ห้องสตาฟของขบวน / กระดานขบวน / หัวหน้าทริปสั่งทุกคัน (ดู ConvoyRoomService, ConvoyBoardService)
+        Route::get('schedules/{id}/convoy/room', [ConvoyController::class, 'room'])->whereNumber('id');
+        Route::post('schedules/{id}/convoy/room', [ConvoyController::class, 'postRoom'])->whereNumber('id')->middleware('throttle:chat');
+        Route::post('schedules/{id}/convoy/room/read', [ConvoyController::class, 'readRoom'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::get('schedules/{id}/convoy/board', [ConvoyController::class, 'board'])->whereNumber('id');
+        Route::post('schedules/{id}/convoy/stops/{stopId}/arrive', [ConvoyController::class, 'arrive'])->whereNumber(['id', 'stopId']);
+        Route::post('schedules/{id}/convoy/broadcast', [ConvoyController::class, 'broadcast'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('schedules/{id}/convoy/itinerary/{itemId}/reach', [ConvoyController::class, 'reach'])->whereNumber(['id', 'itemId']);
 
         // Promotions validation
         Route::post('promotions/validate', [PromotionController::class, 'validateCode'])->middleware('throttle:promotion');
@@ -1234,6 +1243,8 @@ Route::prefix('v1')->group(function () {
         Route::post('schedules/{id}/pickup-points', [AdminController::class, 'storePickupPoint']);
         Route::post('schedules/{id}/pickup-points/sync-images', [AdminController::class, 'syncPickupImages']);
         Route::post('schedules/{id}/pickup-points/sync-times', [AdminController::class, 'syncPickupTimes']);
+        Route::post('schedules/{id}/pickup-points/shift', [AdminPickupRushController::class, 'shift']);
+        Route::get('pickup-rush', [AdminPickupRushController::class, 'show']);
         Route::post('schedules/{id}/pickup-points/{pointId}/meeting-guide/sync', [AdminController::class, 'syncPickupMeetingGuide']);
         Route::put('schedules/{id}/pickup-points/{pointId}', [AdminController::class, 'updatePickupPoint']);
         Route::delete('schedules/{id}/pickup-points/{pointId}', [AdminController::class, 'deletePickupPoint']);
