@@ -173,10 +173,20 @@ class ChatController extends Controller
             ->reverse()
             ->values();
 
-        return $this->success([
+        $payload = [
             'messages' => $messages->map(fn ($m) => $this->chatService->presentMessage($m, $user->id))->all(),
             'has_more' => $messages->count() === $perPage,
-        ]);
+        ];
+
+        // หน้าแรกตอนเปิดห้อง: บอกว่าเราอ่านถึงข้อความไหน (ก่อนแอปสั่ง "อ่านแล้ว")
+        // แอปจะเปิดห้องที่ข้อความแรกที่ยังไม่อ่าน ไม่ใช่ล่างสุดเสมอ
+        if ($beforeId === 0) {
+            $payload['last_read_message_id'] = (int) ChatRead::where('schedule_id', $scheduleId)
+                ->where('user_id', $user->id)
+                ->value('last_read_message_id');
+        }
+
+        return $this->success($payload);
     }
 
     /** Relations needed to present a message (author, quoted message, reactions). */

@@ -225,6 +225,40 @@ class ChatTest extends TestCase
             ->assertJsonPath('data.count', 0);
     }
 
+    public function test_first_page_carries_my_read_marker_for_opening_at_first_unread(): void
+    {
+        Bus::fake();
+        $schedule = $this->makeSchedule();
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $this->bookOnto($alice, $schedule);
+        $this->bookOnto($bob, $schedule);
+
+        $first = ChatMessage::create(['schedule_id' => $schedule->id, 'user_id' => $alice->id, 'sender_role' => 'customer', 'body' => 'หนึ่ง']);
+        ChatMessage::create(['schedule_id' => $schedule->id, 'user_id' => $alice->id, 'sender_role' => 'customer', 'body' => 'สอง']);
+
+        // ยังไม่เคยอ่าน = 0
+        $this->actingAs($bob, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/messages")
+            ->assertOk()
+            ->assertJsonPath('data.last_read_message_id', 0);
+
+        $this->actingAs($bob, 'sanctum')
+            ->postJson("/api/v1/schedules/{$schedule->id}/chat/read", ['message_id' => $first->id])
+            ->assertOk();
+
+        $this->actingAs($bob, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/messages")
+            ->assertOk()
+            ->assertJsonPath('data.last_read_message_id', $first->id);
+
+        // หน้าเก่ากว่า (เลื่อนขึ้น) ไม่ต้องส่งซ้ำ
+        $this->actingAs($bob, 'sanctum')
+            ->getJson("/api/v1/schedules/{$schedule->id}/chat/messages?before_id=999999")
+            ->assertOk()
+            ->assertJsonMissingPath('data.last_read_message_id');
+    }
+
     public function test_room_returns_members_vehicle_and_read_positions(): void
     {
         Bus::fake();
