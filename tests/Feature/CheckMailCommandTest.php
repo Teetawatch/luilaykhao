@@ -94,4 +94,29 @@ class CheckMailCommandTest extends TestCase
             ->expectsOutputToContain('ส่งเมลทดสอบถึง me@example.com แล้ว')
             ->assertSuccessful();
     }
+
+    public function test_mail_for_deleted_rows_is_not_a_problem_and_is_not_retried(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->admin();
+
+        DB::table('failed_jobs')->insert([
+            'uuid' => (string) Str::uuid(),
+            'connection' => 'redis',
+            'queue' => 'default',
+            'payload' => json_encode([
+                'displayName' => 'App\\Mail\\BookingCreatedMail',
+                'data' => ['commandName' => 'Illuminate\\Mail\\SendQueuedMailable'],
+            ]),
+            'exception' => "Illuminate\\Database\\Eloquent\\ModelNotFoundException: No query results for model [App\\Models\\Booking].\n#0 trace",
+            'failed_at' => now()->subHour(),
+        ]);
+
+        $this->artisan('mail:check', ['--retry' => true])
+            ->expectsOutputToContain('ถูกลบไปแล้ว')
+            ->expectsOutputToContain('ไม่มีเมลให้ส่งซ้ำ')
+            ->assertSuccessful();
+
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+    }
 }

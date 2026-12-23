@@ -185,7 +185,14 @@ class CheckMailCommand extends Command
             return [];
         }
 
-        $this->fail_("เมลส่งล้มเหลว {$rows->count()} ฉบับใน {$days} วัน (ล่าสุด {$rows->first()->failed_at})");
+        // เมลของแถวที่ถูกลบไปแล้ว (เช่นใบจองที่แอดมินลบก่อนคิวหยิบไปส่ง) ไม่มีอะไร
+        // ให้ส่งแล้ว — ส่งซ้ำก็ล้มซ้ำ จึงไม่นับเป็นปัญหาและไม่ส่งซ้ำ
+        [$gone, $retryable] = $rows->partition(
+            fn ($row) => str_contains((string) $row->exception, 'ModelNotFoundException'),
+        );
+
+        $summary = "เมลส่งล้มเหลว {$rows->count()} ฉบับใน {$days} วัน (ล่าสุด {$rows->first()->failed_at})";
+        $retryable->isEmpty() ? $this->warn('  ! '.$summary) : $this->fail_($summary);
 
         // ฉบับไหนพังบ้าง และพังด้วยอะไร — สาเหตุเดียวกันมักซ้ำทุกฉบับ จึงรวมกลุ่ม
         $rows->groupBy(fn ($row) => $this->firstLine((string) $row->exception))
@@ -201,7 +208,11 @@ class CheckMailCommand extends Command
                 $this->line('      → '.$error);
             });
 
-        return $rows->pluck('uuid')->filter()->values()->all();
+        if ($gone->isNotEmpty()) {
+            $this->line("      ({$gone->count()} ฉบับเป็นของข้อมูลที่ถูกลบไปแล้ว — ไม่ต้องทำอะไร และ --retry จะข้าม)");
+        }
+
+        return $retryable->pluck('uuid')->filter()->values()->all();
     }
 
     private function checkAdminRecipients(): void
@@ -299,6 +310,9 @@ class CheckMailCommand extends Command
             Str::contains($m, ['535', 'authentication', 'auth', 'credentials', 'password']) => 'คำใบ้: login/SMTP key ผิดหรือถูกเปลี่ยน — สร้าง SMTP key ใหม่ใน Brevo แล้วใส่ MAIL_PASSWORD จากนั้น php artisan config:cache และ horizon:terminate',
             Str::contains($m, ['sender', 'not valid', 'not verified', 'unauthorized sender']) => 'คำใบ้: ผู้ส่ง MAIL_FROM_ADDRESS ไม่ได้ยืนยันใน Brevo (Senders & Domains)',
             Str::contains($m, ['quota', 'limit', 'credits', 'suspend', 'blocked', 'deactivat']) => 'คำใบ้: บัญชี Brevo ถูกระงับหรือโควตาเมล/วันหมด — ดูหน้า Brevo account',
+            // smtp-relay.brevo.com เคยหายจาก DNS ของ Brevo เอง (2026-12) — ชื่อเดิม
+            // smtp-relay.sendinblue.com ยังชี้ไปที่ relay เดียวกัน ใช้ login/key เดิมได้
+            Str::contains($m, ['getaddrinfo', 'name or service not known', 'no address associated']) => 'คำใบ้: ชื่อ MAIL_HOST หาใน DNS ไม่เจอ — ถ้าเป็น smtp-relay.brevo.com ให้เปลี่ยนเป็น MAIL_HOST=smtp-relay.sendinblue.com (relay เดียวกัน login เดิม) แล้ว config:cache + horizon:terminate',
             Str::contains($m, ['timed out', 'timeout', 'connection refused', 'could not be established', 'getaddrinfo']) => 'คำใบ้: เซิร์ฟเวอร์ต่อ SMTP ไม่ได้ (firewall/พอร์ต 587 ถูกบล็อก หรือ MAIL_HOST ผิด)',
             default => 'คำใบ้: ดูข้อความ error เต็มที่ /horizon/failed',
         };
