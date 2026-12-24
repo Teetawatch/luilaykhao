@@ -84,19 +84,21 @@ class BeamPaymentController extends Controller
         }
 
         try {
-            $payment = $this->beamPayments->startCharge(
-                $booking,
-                $purpose,
-                $validated['payment_method_type'] ?? 'QR_PROMPT_PAY',
-                [
-                    'installment_count' => $validated['installment_count'] ?? null,
-                    'purpose_id' => $purposeId,
-                    'device_type' => $validated['device_type'] ?? null,
-                    'user_id' => $request->user()->id,
-                    'card_token_id' => $card['token'] ?? null,
-                    'security_code' => $validated['security_code'] ?? null,
-                ],
-            );
+            $methodType = $validated['payment_method_type'] ?? 'QR_PROMPT_PAY';
+            $opts = [
+                'installment_count' => $validated['installment_count'] ?? null,
+                'purpose_id' => $purposeId,
+                'device_type' => $validated['device_type'] ?? null,
+                'user_id' => $request->user()->id,
+                'card_token_id' => $card['token'] ?? null,
+                'security_code' => $validated['security_code'] ?? null,
+            ];
+
+            // QR ที่ยังไม่หมดอายุใช้ใบเดิม — ออกใบใหม่ทุกครั้งที่กดทำให้มี QR ที่จ่ายได้
+            // พร้อมกันหลายใบ ลูกค้าที่บันทึกรูปใบแรกไว้จึงจ่ายซ้ำได้โดยไม่รู้ตัว
+            $payment = $methodType === 'QR_PROMPT_PAY'
+                ? $this->beamPayments->ensureCharge($booking, $purpose, $methodType, $opts)
+                : $this->beamPayments->startCharge($booking, $purpose, $methodType, $opts);
 
             ($card['saved'] ?? null)?->forceFill(['last_used_at' => now()])->save();
         } catch (PaymentNotAvailableException $e) {
@@ -107,6 +109,11 @@ class BeamPaymentController extends Controller
                 'purpose' => $purpose,
                 'error' => $e->getMessage(),
             ]);
+
+            // ตัดบัตรแล้วไม่ได้คำตอบ — ห้ามชวนให้โอนแทน เงินอาจถูกตัดไปแล้ว
+            if ($card !== null && $e->outcomeUnknown()) {
+                return $this->error('ยังไม่ได้รับผลการตัดบัตรจากธนาคาร กรุณารอสักครู่แล้วตรวจสอบการจองอีกครั้ง อย่าเพิ่งจ่ายซ้ำ', 502);
+            }
 
             // เกตเวย์มีปัญหา ไม่ใช่ลูกค้า — บอกให้ไปทางโอนเอง+แนบสลิปแทน
             return $this->error('ระบบชำระเงินขัดข้องชั่วคราว กรุณาโอนและแนบสลิปแทน', 502);

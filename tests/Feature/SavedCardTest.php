@@ -12,9 +12,11 @@ use App\Models\User;
 use App\Support\PaymentGateway;
 use App\Support\SentryScrubber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -281,6 +283,101 @@ class SavedCardTest extends TestCase
         ])->assertStatus(422);
 
         Http::assertNothingSent();
+    }
+
+    private function payByCard(Booking $booking, string $token = 'tok_once'): TestResponse
+    {
+        return $this->actingAs($booking->user)->postJson('/api/v1/payments/beam/charge', [
+            'booking_ref' => $booking->booking_ref,
+            'purpose' => 'full',
+            'payment_method_type' => 'CARD_TOKEN',
+            'card_token_id' => $token,
+            'security_code' => '123',
+        ]);
+    }
+
+    private function chargesSent(): int
+    {
+        return Http::recorded(fn (HttpRequest $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/api/v1/charges'))->count();
+    }
+
+    public function test_pressing_pay_again_while_the_bank_is_still_processing_does_not_charge_twice(): void
+    {
+        Http::fake([
+            '*/api/v1/charges' => Http::response(['chargeId' => 'ch_slow', 'actionRequired' => 'NONE'], 200),
+            '*/api/v1/charges/ch_slow' => Http::response(['chargeId' => 'ch_slow', 'status' => 'PENDING'], 200),
+        ]);
+        $booking = $this->pendingBooking();
+
+        $first = $this->payByCard($booking)->assertStatus(201)->json('data.payment_id');
+        $second = $this->payByCard($booking, 'tok_other')->assertStatus(201)->json('data.payment_id');
+
+        $this->assertSame($first, $second);
+        $this->assertSame(1, $this->chargesSent());
+    }
+
+    public function test_pressing_pay_again_after_the_card_went_through_returns_the_paid_charge(): void
+    {
+        Http::fake([
+            '*/api/v1/charges' => Http::response(['chargeId' => 'ch_ok', 'actionRequired' => 'REDIRECT', 'redirect' => ['redirectUrl' => 'https://3ds.example/x']], 200),
+            '*/api/v1/charges/ch_ok' => Http::response(['chargeId' => 'ch_ok', 'status' => 'SUCCEEDED'], 200),
+        ]);
+        $booking = $this->pendingBooking();
+        $this->payByCard($booking)->assertStatus(201);
+
+        // จ่ายสำเร็จแล้ว ต้องไม่พาไปหน้าธนาคารอีกรอบ
+        $this->payByCard($booking)->assertStatus(201)
+            ->assertJsonPath('data.status', 'succeeded')
+            ->assertJsonPath('data.redirect_url', null);
+
+        $this->assertSame(1, $this->chargesSent());
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_an_abandoned_3ds_page_can_be_tried_again(): void
+    {
+        Http::fake([
+            '*/api/v1/charges' => Http::sequence()
+                ->push(['chargeId' => 'ch_a', 'actionRequired' => 'REDIRECT', 'redirect' => ['redirectUrl' => 'https://3ds.example/a']])
+                ->push(['chargeId' => 'ch_b', 'actionRequired' => 'REDIRECT', 'redirect' => ['redirectUrl' => 'https://3ds.example/b']]),
+            '*/api/v1/charges/*' => Http::response(['status' => 'PENDING'], 200),
+        ]);
+        $booking = $this->pendingBooking();
+
+        $this->payByCard($booking)->assertStatus(201);
+        $this->payByCard($booking)->assertStatus(201)->assertJsonPath('data.redirect_url', 'https://3ds.example/b');
+    }
+
+    public function test_a_card_charge_with_an_unknown_outcome_blocks_another_try_for_a_few_minutes(): void
+    {
+        Http::fake(['*/api/v1/charges' => function () {
+            throw new ConnectionException('cURL error 28: Operation timed out');
+        }]);
+        $booking = $this->pendingBooking();
+
+        // ห้ามชวนโอนแทน — บัตรอาจถูกตัดไปแล้ว
+        $message = $this->payByCard($booking)->assertStatus(502)->json('message');
+        $this->assertStringContainsString('อย่าเพิ่งจ่ายซ้ำ', $message);
+        $this->assertSame('create_unknown', Payment::firstOrFail()->failure_code);
+
+        $this->payByCard($booking)->assertStatus(422);
+        $this->assertSame(1, Payment::count());
+
+        $this->travel(4)->minutes();
+        $this->payByCard($booking)->assertStatus(502);
+        $this->assertSame(2, Payment::count());
+    }
+
+    public function test_a_card_charge_that_never_reached_beam_can_be_retried_at_once(): void
+    {
+        Http::fake(['*/api/v1/charges' => function () {
+            throw new ConnectionException('cURL error 7: Failed to connect');
+        }]);
+        $booking = $this->pendingBooking();
+
+        $this->payByCard($booking)->assertStatus(502);
+        $this->payByCard($booking)->assertStatus(502);
+        $this->assertSame(2, Payment::count());
     }
 
     public function test_sentry_scrubber_removes_card_fields_from_request_bodies(): void

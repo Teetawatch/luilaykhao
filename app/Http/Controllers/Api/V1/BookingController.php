@@ -33,9 +33,11 @@ use App\Services\WeatherService;
 use App\Support\ClientChannel;
 use App\Support\TermsConsent;
 use App\Traits\ApiResponse;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
@@ -50,7 +52,53 @@ class BookingController extends Controller
         private PartnerService $partnerService,
     ) {}
 
+    /**
+     * สร้างใบจอง — ส่งคำขอเดิมซ้ำ (client_request_id เดียวกัน) ได้ใบเดิมคืนเสมอ
+     *
+     * เน็ตหลุดหลังเซิร์ฟเวอร์สร้างใบจองแล้ว ลูกค้าเห็นแค่ "เชื่อมต่อไม่ได้" แล้วกดใหม่
+     * รอบที่มีผังที่นั่งชนที่นั่งเดิมจึงไม่ซ้ำ แต่รอบไม่มีผัง/จอยทริปได้ใบจองสองใบจริง
+     */
     public function store(CreateBookingRequest $request): JsonResponse
+    {
+        $requestId = $request->filled('client_request_id') ? (string) $request->input('client_request_id') : null;
+        if ($requestId === null) {
+            return $this->createFromRequest($request, null);
+        }
+
+        $userId = $request->user()->id;
+        // ใบแรกอาจยังสร้างไม่เสร็จตอนที่คำขอซ้ำมาถึง — รอให้จบก่อนค่อยดูว่ามีใบแล้วหรือยัง
+        $lock = Cache::lock("booking-create:{$userId}:{$requestId}", 60);
+
+        try {
+            $lock->block(15);
+        } catch (LockTimeoutException) {
+            return $this->error('กำลังสร้างการจองของคุณอยู่ กรุณารอสักครู่แล้วดูที่การจองของฉัน', 409);
+        } catch (\Throwable $e) {
+            // cache ล่มต้องไม่ทำให้จองไม่ได้ — unique index ยังกันใบซ้ำอยู่ชั้นสุดท้าย
+            Log::warning('Booking create continues without the request lock', ['error' => $e->getMessage()]);
+            $lock = null;
+        }
+
+        try {
+            $existing = Booking::where('user_id', $userId)->where('client_request_id', $requestId)->first();
+
+            if ($existing && in_array($existing->status, ['pending', 'confirmed', 'completed'], true)) {
+                return $this->success(
+                    new BookingResource($existing->load(['passengers.pickupPoint', 'seats', 'schedule.trip'])),
+                    'สร้างการจองสำเร็จ',
+                );
+            }
+
+            // ใบเดิมถูกยกเลิก/หมดเวลาไปแล้ว — คำขอนี้คือการจองใหม่จริง ๆ
+            $existing?->forceFill(['client_request_id' => null])->saveQuietly();
+
+            return $this->createFromRequest($request, $requestId);
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    private function createFromRequest(CreateBookingRequest $request, ?string $requestId): JsonResponse
     {
         // ข้ามขั้นชำระเงินแล้วยืนยันใบจองทันที — สิทธิ์ของบัญชีแอดมินเท่านั้น
         // ผู้ใช้ทั่วไปที่ส่งธงนี้มาเองจะได้ใบจอง pending ตามปกติ ไม่ใช่ข้อผิดพลาด
@@ -96,6 +144,7 @@ class BookingController extends Controller
                 pointsToUse: (int) $request->input('points_to_use', 0),
                 requireHotelPickup: ! $skipPayment,
                 guideLanguage: $request->filled('guide_language') ? (string) $request->guide_language : null,
+                clientRequestId: $requestId,
             );
 
             $attributed = $request->filled('partner_code') && $this->partnerService->attributeFromCode(

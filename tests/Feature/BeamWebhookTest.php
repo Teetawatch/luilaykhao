@@ -249,6 +249,90 @@ class BeamWebhookTest extends TestCase
         ]);
     }
 
+    /** ใบชำระเงินใบที่สองของการจองเดียวกัน (กด QR ซ้ำ / QR + บัตร). */
+    private function anotherPayment(Payment $first, array $overrides = []): Payment
+    {
+        return Payment::create(array_merge([
+            'booking_id' => $first->booking_id,
+            'purpose' => $first->purpose,
+            'provider' => 'beam',
+            'provider_charge_id' => 'ch_'.uniqid(),
+            'reference_id' => $first->reference_id.'-b',
+            'amount' => $first->amount,
+            'currency' => 'THB',
+            'status' => Payment::STATUS_PENDING,
+            'payment_method_type' => 'QR_PROMPT_PAY',
+            'user_id' => $first->user_id,
+            'expires_at' => now()->addMinutes(9),
+        ], $overrides));
+    }
+
+    private function adminUser(): User
+    {
+        Role::findOrCreate('admin', 'web');
+        Role::findOrCreate('operator', 'web');
+
+        return User::factory()->create()->assignRole('admin');
+    }
+
+    public function test_paying_two_qr_codes_of_one_booking_alerts_the_team_once(): void
+    {
+        $admin = $this->adminUser();
+        $first = $this->pendingPayment();
+        $second = $this->anotherPayment($first);
+
+        $this->postWebhook(['referenceId' => $first->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+        $this->postWebhook(['referenceId' => $second->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+        // Beam ยิงซ้ำได้ถึง 10 ครั้ง — ต้องไม่แจ้งซ้ำ
+        $this->postWebhook(['referenceId' => $second->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+
+        $booking = $first->booking->fresh();
+        $this->assertSame('confirmed', $booking->status);
+        $this->assertSame(4000.0, (float) $booking->paid_amount);
+        $this->assertSame($first->reference_id, $booking->payment_ref);
+        $this->assertNull($first->fresh()->failure_code);
+        $this->assertSame('duplicate_payment', $second->fresh()->failure_code);
+        $this->assertSame(1, SmartNotification::where('user_id', $admin->id)->where('type', 'payment_needs_refund')->count());
+    }
+
+    public function test_an_extra_payment_with_nothing_left_to_pay_is_flagged_not_recorded(): void
+    {
+        $this->adminUser();
+        $payment = $this->pendingPayment(Payment::PURPOSE_EXTRA, 500);
+        $payment->booking->update(['status' => 'confirmed', 'total_amount' => 4000, 'paid_amount' => 4000, 'paid_at' => now()]);
+
+        $this->postWebhook(['referenceId' => $payment->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+
+        $this->assertSame(4000.0, (float) $payment->booking->fresh()->paid_amount);
+        $this->assertSame('duplicate_payment', $payment->fresh()->failure_code);
+    }
+
+    public function test_a_balance_paid_twice_is_flagged(): void
+    {
+        $this->adminUser();
+        $payment = $this->pendingPayment(Payment::PURPOSE_BALANCE, 3000);
+        $payment->booking->update([
+            'status' => 'confirmed', 'payment_type' => 'deposit', 'deposit_amount' => 1000,
+            'balance_amount' => 3000, 'balance_paid_at' => now(), 'paid_amount' => 4000,
+        ]);
+
+        $this->postWebhook(['referenceId' => $payment->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+
+        $this->assertSame('duplicate_payment', $payment->fresh()->failure_code);
+    }
+
+    public function test_money_for_a_refunded_booking_is_flagged_and_never_confirms_it(): void
+    {
+        $this->adminUser();
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'refunded']);
+
+        $this->postWebhook(['referenceId' => $payment->reference_id, 'status' => 'SUCCEEDED'])->assertOk();
+
+        $this->assertSame('refunded', $payment->booking->fresh()->status);
+        $this->assertSame('booking_cancelled', $payment->fresh()->failure_code);
+    }
+
     public function test_a_live_gateway_charge_keeps_the_seat_past_the_normal_timeout(): void
     {
         $payment = $this->pendingPayment();

@@ -226,6 +226,8 @@ class CreateBookingRequest extends FormRequest
 
         return [
             'schedule_id' => ['required', 'exists:trip_schedules,id'],
+            // รหัสเดิม = คำขอเดิมที่ส่งซ้ำ (เน็ตหลุดก่อนได้คำตอบ) — ได้ใบจองใบเดิมคืน
+            'client_request_id' => ['nullable', 'string', 'min:16', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'pickup_region' => ['nullable', 'string', 'max:50'],
             // จุดรับที่ลูกค้าปักหมุดเอง — lat/lng/label ต้องมาพร้อมกันถ้าจะใช้
             'custom_pickup_label' => ['nullable', 'string', 'max:255', 'required_with:custom_pickup_lat'],

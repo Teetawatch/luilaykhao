@@ -83,6 +83,8 @@ class BookingService
         bool $requireHotelPickup = false,
         // ภาษาไกด์ที่ลูกค้าเลือก (หน้าตัวเลือกทัวร์ครึ่งวัน) — ภาษาที่ทริปไม่มีถูกทิ้งเงียบ ๆ
         ?string $guideLanguage = null,
+        // รหัสคำขอจากเครื่องลูกค้า — กันใบจองซ้ำเมื่อเน็ตหลุดแล้วส่งใหม่ (BookingController::store)
+        ?string $clientRequestId = null,
     ): Booking {
         // Whether THIS booking is the one that sold out the schedule — drives
         // the "trip is now full" admin push sent after the transaction commits.
@@ -111,7 +113,7 @@ class BookingService
         // ทุกฐานข้อมูล ไม่ใช่แค่บน MySQL ที่เทียบแบบไม่สนตัวพิมพ์ให้
         $promotionCode = filled($promotionCode) ? Promotion::normalizeCode($promotionCode) : null;
 
-        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, $requireHotelPickup, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking, $guideLanguage) {
+        $booking = DB::transaction(function () use ($userId, $scheduleId, $passengers, $seatIds, $pickupPointId, $pickupRegion, $isGroup, $groupName, $groupNotes, $promotionCode, $isJoinTrip, $selectedAddons, $selectedRentals, $customPickup, $verifySeatLocks, $isGift, $giftFromName, $giftMessage, $vehicleOptionId, $termsConsent, $skipPayment, $giftVoucherCode, $coinsToUse, $pointsToUse, $source, $requireHotelPickup, &$coveredByVoucher, &$scheduleBecameFull, &$availableAfterBooking, &$bookedBeforeBooking, &$bookedAfterBooking, $guideLanguage, $clientRequestId) {
             $schedule = TripSchedule::with('trip')->lockForUpdate()->findOrFail($scheduleId);
             $schedule->syncBookedSeats();
 
@@ -134,6 +136,11 @@ class BookingService
             if ($schedule->isPrivate() && $schedule->private_hold_until !== null) {
                 // มีการจองแล้ว — เลิกนับเวลากันคิว (ล้มทั้งธุรกรรม = ยังกันคิวอยู่ตามเดิม)
                 TripSchedule::whereKey($schedule->id)->update(['private_hold_until' => null]);
+            }
+
+            // รอบถูกยกเลิกไปแล้วแต่หน้าจองยังเปิดค้างอยู่ — ห้ามรับเงินเข้ารอบที่ไม่ออก
+            if (! $skipPayment && $schedule->status === 'cancelled') {
+                throw new \Exception('รอบนี้ถูกยกเลิกแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น');
             }
 
             // รถออกไปแล้ว — หน้าที่ค้างไว้ในเครื่อง/ลิงก์เก่าต้องจองไม่ผ่าน ยกเว้นแอดมิน
@@ -233,7 +240,7 @@ class BookingService
                 if ($verifySeatLocks) {
                     foreach ($seatIds as $seatId) {
                         if (! $this->seatLockService->isLockedByUser($scheduleId, $seatId, $userId, $seatOptionId)) {
-                            throw new \Exception("ที่นั่ง {$seatId} ไม่ได้ถูกล็อคโดยคุณ");
+                            throw new \Exception(__('หมดเวลาถือที่นั่ง :seat แล้ว กรุณาเลือกที่นั่งใหม่อีกครั้ง', ['seat' => $seatId]));
                         }
                     }
                 }
@@ -664,6 +671,7 @@ class BookingService
                 // ยังไม่ได้ขอความยินยอม (แอดมินจองแทน, แอปรุ่นก่อน) ปล่อยว่างไว้
                 // ตามความจริง ดีกว่าประทับเวลาให้ทั้งที่ไม่มีใครกด
                 'source' => $source,
+                'client_request_id' => $clientRequestId,
                 'terms_accepted_at' => $termsConsent ? now() : null,
                 'terms_version' => $termsConsent?->version,
             ]);

@@ -1971,5 +1971,10 @@
     "ยื่น QR นี้ให้สตาฟสแกนตอนขึ้นรถ": "Show this QR to our staff when you board.",
     "ใกล้จุดรับแล้ว เปิดบัตรขึ้นรถไว้ได้เลย": "You're near the pickup point — keep your boarding pass ready.",
     "ยังเพิ่มบัตรลง Wallet ไม่ได้ในตอนนี้": "Adding the pass to Wallet isn't available right now.",
-    "ไม่พบบัตรขึ้นรถใบนี้ในบัญชีของคุณ": "This boarding pass isn't in your account."
+    "ไม่พบบัตรขึ้นรถใบนี้ในบัญชีของคุณ": "This boarding pass isn't in your account.",
+    "หมดเวลาถือที่นั่ง :seat แล้ว กรุณาเลือกที่นั่งใหม่อีกครั้ง": "Your hold on seat :seat has expired. Please choose your seats again.",
+    "กำลังรอผลการตัดบัตรครั้งก่อน กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ": "We're still waiting for the result of your last card payment. Please wait a moment and refresh. Don't pay again yet.",
+    "ยังไม่ได้รับผลการตัดบัตรจากธนาคาร กรุณารอสักครู่แล้วตรวจสอบการจองอีกครั้ง อย่าเพิ่งจ่ายซ้ำ": "We haven't received the card result from the bank yet. Please wait a moment and check your booking again. Don't pay again yet.",
+    "กำลังสร้างการจองของคุณอยู่ กรุณารอสักครู่แล้วดูที่การจองของฉัน": "Your booking is still being created. Please wait a moment and check My bookings.",
+    "รอบนี้ถูกยกเลิกแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น": "This departure has been cancelled and can't be booked. Please choose another date."
 }

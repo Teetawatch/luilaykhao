@@ -152,6 +152,42 @@ class BeamPaymentTest extends TestCase
         ]);
     }
 
+    public function test_asking_for_the_same_qr_again_returns_the_live_one(): void
+    {
+        $this->fakeBeamOk();
+        $booking = $this->pendingBooking();
+        $payload = ['booking_ref' => $booking->booking_ref, 'purpose' => 'full', 'payment_method_type' => 'QR_PROMPT_PAY'];
+
+        $first = $this->actingAs($booking->user)->postJson('/api/v1/payments/beam/charge', $payload)
+            ->assertStatus(201)->json('data');
+        $second = $this->actingAs($booking->user)->postJson('/api/v1/payments/beam/charge', $payload)
+            ->assertStatus(201)->json('data');
+
+        $this->assertSame($first['payment_id'], $second['payment_id']);
+        $this->assertSame($first['qr_raw_data'], $second['qr_raw_data']);
+        $this->assertSame(1, Payment::count());
+    }
+
+    public function test_reusing_an_instalment_qr_puts_the_instalment_plan_back(): void
+    {
+        $this->fakeBeamOk();
+        $booking = $this->pendingBooking(['installment_enabled' => true, 'installment_count' => 3, 'installment_interval_days' => 30]);
+        $ask = fn (string $purpose, array $extra = []) => $this->actingAs($booking->user)
+            ->postJson('/api/v1/payments/beam/charge', [
+                'booking_ref' => $booking->booking_ref, 'purpose' => $purpose,
+                'payment_method_type' => 'QR_PROMPT_PAY',
+            ] + $extra)->assertStatus(201)->json('data.payment_id');
+
+        $first = $ask('installment', ['installment_count' => 2]);
+        $ask('full');
+        $this->assertSame('full', $booking->fresh()->payment_type);
+
+        $this->assertSame($first, $ask('installment', ['installment_count' => 2]));
+        $booking->refresh();
+        $this->assertSame('installment', $booking->payment_type);
+        $this->assertSame(2, $booking->installmentPayments()->count());
+    }
+
     public function test_charge_sends_the_amount_to_beam_in_satang(): void
     {
         $this->fakeBeamOk();

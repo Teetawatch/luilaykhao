@@ -173,10 +173,17 @@ class Payment extends Model
             // PNG ของ QR — client แสดงตรงๆ ได้เลย ไม่ต้องประกอบ payload เอง
             'qr_image_base64' => data_get($raw, 'encodedImage.imageBase64Encoded'),
             'qr_raw_data' => data_get($raw, 'encodedImage.rawData'),
-            'redirect_url' => $this->isCheckout()
-                ? ($raw['url'] ?? null)
-                : data_get($raw, 'redirect.redirectUrl'),
+            // จ่ายเสร็จแล้วไม่มีที่ให้ไปต่อ — client เปิดลิงก์นี้ทันทีที่เห็นว่ามี
+            'redirect_url' => $this->isSettled() ? null : $this->redirectUrl(),
             'expires_at' => $this->expires_at?->toISOString(),
         ];
+    }
+
+    /** หน้าที่ต้องพาลูกค้าไป (หน้าชำระเงินของ Beam / แอปธนาคาร / 3-D Secure) — null = ไม่มี. */
+    public function redirectUrl(): ?string
+    {
+        $raw = $this->raw_response ?? [];
+
+        return $this->isCheckout() ? ($raw['url'] ?? null) : data_get($raw, 'redirect.redirectUrl');
     }
 }

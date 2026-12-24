@@ -40,6 +40,17 @@ class BeamPaymentService
         Payment::PURPOSE_INSTALLMENT,
     ];
 
+    /** เงินเข้ามาซ้ำกับยอดที่ชำระไปแล้ว — ต้องมีคนคืนลูกค้า. */
+    public const FAILURE_DUPLICATE = 'duplicate_payment';
+
+    /** ยิงตัดบัตรไปแล้วแต่ไม่ได้คำตอบ — อาจตัดสำเร็จหรือไม่ก็ได้. */
+    private const FAILURE_CREATE_UNKNOWN = 'create_unknown';
+
+    /** ห้ามตัดบัตรซ้ำนานเท่านี้หลังใบที่ไม่รู้ผล (webhook มาถึงในไม่กี่วินาที). */
+    private const CARD_UNKNOWN_MINUTES = 3;
+
+    private const CARD_BUSY_MESSAGE = 'กำลังรอผลการตัดบัตรครั้งก่อน กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ';
+
     /** บรรทัดรายการบนหน้าชำระเงินของ Beam — ลูกค้าต้องรู้ว่ากำลังจ่ายก้อนไหน. */
     private const PURPOSE_LABELS = [
         Payment::PURPOSE_FULL => 'ชำระเต็มจำนวน',
@@ -105,6 +116,132 @@ class BeamPaymentService
             throw new PaymentNotAvailableException('กรุณาเลือกบัตรและกรอกรหัส CVV');
         }
 
+        $this->retireOpenCheckouts($booking, $purpose, $opts['purpose_id'] ?? null);
+
+        return $methodType === Payment::METHOD_CARD_TOKEN
+            ? $this->startCardCharge($booking, $purpose, $opts)
+            : $this->createTripCharge($booking, $purpose, $methodType, $opts);
+    }
+
+    /**
+     * ตัดบัตรในแอป — บัตรถูกตัดทันทีที่ยิง ไม่มี "ออกใบไว้ก่อน" แบบ QR
+     *
+     * กดซ้ำ/เน็ตหลุดแล้วกดใหม่ = ตัดเงินสองรอบจริง จึงกันสองชั้น: lock กันสองคำขอ
+     * พร้อมกัน แล้วดูใบก่อนหน้าว่าจบหรือยังก่อนยิงใบใหม่
+     *
+     * @param  array<string, mixed>  $opts
+     *
+     * @throws PaymentNotAvailableException|BeamException
+     */
+    private function startCardCharge(Booking $booking, string $purpose, array $opts): Payment
+    {
+        $purposeId = $opts['purpose_id'] ?? null;
+        $lock = Cache::lock("beam-card:{$booking->id}:{$purpose}:".($purposeId ?? 0), 60);
+
+        if (! $lock->get()) {
+            throw new PaymentNotAvailableException(self::CARD_BUSY_MESSAGE);
+        }
+
+        try {
+            return $this->unfinishedCardCharge($booking, $purpose, $purposeId)
+                ?? $this->createTripCharge($booking->refresh(), $purpose, Payment::METHOD_CARD_TOKEN, $opts);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * ใบตัดบัตรก่อนหน้าที่ยังไม่รู้ผล — คืนใบนั้นแทนการตัดซ้ำ, null = ตัดใบใหม่ได้
+     *
+     * @throws PaymentNotAvailableException ยิงไปแล้วแต่ไม่รู้ว่าถึงธนาคารไหม — ห้ามตัดซ้ำตอนนี้
+     */
+    private function unfinishedCardCharge(Booking $booking, string $purpose, ?int $purposeId): ?Payment
+    {
+        $last = Payment::where('booking_id', $booking->id)
+            ->where('purpose', $purpose)
+            ->where('purpose_id', $purposeId)
+            ->where('payment_method_type', Payment::METHOD_CARD_TOKEN)
+            ->latest('id')
+            ->first();
+
+        if (! $last) {
+            return null;
+        }
+
+        if (! $last->provider_charge_id) {
+            $unknown = $last->status === Payment::STATUS_PENDING
+                || $last->failure_code === self::FAILURE_CREATE_UNKNOWN;
+
+            if ($unknown && $last->created_at?->gt(now()->subMinutes(self::CARD_UNKNOWN_MINUTES))) {
+                throw new PaymentNotAvailableException(self::CARD_BUSY_MESSAGE);
+            }
+
+            return null;
+        }
+
+        if ($last->status !== Payment::STATUS_PENDING) {
+            return null;
+        }
+
+        try {
+            $status = $this->syncFromProvider($last);
+        } catch (BeamException) {
+            $status = Payment::STATUS_PENDING;
+        }
+
+        return match ($status) {
+            Payment::STATUS_SUCCEEDED => $last->fresh(),
+            // รอยืนยัน 3-D Secure ที่ลูกค้าปิดทิ้งไป — ยังไม่มีเงินเคลื่อน ให้ลองใหม่ได้
+            Payment::STATUS_PENDING => $last->redirectUrl() ? null : $last->fresh(),
+            default => null,
+        };
+    }
+
+    /**
+     * ปิดหน้าชำระเงินของ Beam ใบเก่าที่ยังเปิดอยู่ ก่อนออกใบใหม่ของยอดก้อนเดียวกัน
+     *
+     * ลูกค้ากดออกใบใหม่แปลว่าทิ้งใบเก่าแล้ว แต่ลิงก์เก่ายังจ่ายได้จนหมดอายุ — เปิดค้าง
+     * ไว้สองแท็บก็จ่ายซ้ำได้ ปิดไม่ได้มักแปลว่าเพิ่งถูกจ่าย: ถามสถานะเพื่อ settle ให้จบ
+     * แล้ว amountFor() ของใบใหม่จะตอบเองว่า "ชำระไปแล้ว"
+     */
+    private function retireOpenCheckouts(Booking $booking, string $purpose, ?int $purposeId): void
+    {
+        $open = Payment::where('booking_id', $booking->id)
+            ->where('purpose', $purpose)
+            ->where('purpose_id', $purposeId)
+            ->where('payment_method_type', Payment::METHOD_CHECKOUT)
+            ->where('status', Payment::STATUS_PENDING)
+            ->whereNotNull('provider_link_id')
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->limit(3)
+            ->get();
+
+        foreach ($open as $old) {
+            try {
+                $this->beam->disablePaymentLink($old->provider_link_id);
+                $old->update(['status' => Payment::STATUS_EXPIRED]);
+            } catch (BeamException) {
+                try {
+                    $this->syncFromProvider($old);
+                } catch (BeamException) {
+                    // ถามไม่ได้ด้วย — ปล่อยไว้ ถ้าถูกจ่ายซ้ำจริง settle จะแจ้งทีมงานเอง
+                }
+            }
+        }
+
+        if ($open->isNotEmpty()) {
+            $booking->refresh();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $opts
+     *
+     * @throws PaymentNotAvailableException|BeamException
+     */
+    private function createTripCharge(Booking $booking, string $purpose, string $methodType, array $opts): Payment
+    {
         $amount = $this->amountFor($booking, $purpose, $opts);
 
         if ($amount <= 0) {
@@ -300,7 +437,11 @@ class BeamPaymentService
         } catch (BeamException $e) {
             $payment->update([
                 'status' => Payment::STATUS_FAILED,
-                'failure_code' => 'create_failed',
+                // บัตรที่ยิงไปแล้วไม่ได้คำตอบ (timeout) อาจถูกตัดเงินไปแล้วก็ได้ — แยกไว้
+                // ไม่ให้ลูกค้ากดตัดซ้ำทันที ส่วน webhook ที่ตามมายังหาใบนี้เจอจาก reference_id
+                'failure_code' => $methodType === Payment::METHOD_CARD_TOKEN && $e->outcomeUnknown()
+                    ? self::FAILURE_CREATE_UNKNOWN
+                    : 'create_failed',
                 'raw_response' => ['error' => $e->getMessage(), 'body' => $e->body],
             ]);
 
@@ -330,7 +471,8 @@ class BeamPaymentService
      *
      * สำหรับหน้าที่สร้าง charge ตอน "โหลดหน้า" (ลิงก์สาธารณะใน Blade) — ลูกค้ากด
      * refresh สามครั้งต้องไม่กลายเป็น charge สามใบค้างอยู่ที่ Beam ให้ reconcile
-     * ไล่ตามเปล่าๆ ส่วนหน้าที่ผู้ใช้ "กดปุ่ม" ขอเอง ใช้ startCharge() ตรงๆ ได้เลย
+     * ไล่ตามเปล่าๆ และ QR ในแอป/เว็บที่ลูกค้ากดซ้ำก็ต้องเป็นใบเดิม — สองใบที่จ่ายได้
+     * พร้อมกันคือการจ่ายซ้ำที่รอเกิดขึ้น
      *
      * ตัดใบที่เหลืออายุไม่ถึงนาทีทิ้ง — ยื่น QR ที่กำลังจะหมดอายุให้ลูกค้าคือการหลอกกัน
      *
@@ -358,7 +500,7 @@ class BeamPaymentService
         if ($existing) {
             // ใช้ QR ใบเดิมซ้ำ — แต่ระหว่างนั้นลูกค้าอาจกดดูแผนอื่น (ออก QR มัดจำ) ซึ่ง
             // เขียนแผนนั้นทับลงใบจองไปแล้ว ต้องเขียนแผนของ QR ที่โชว์อยู่กลับคืน
-            $this->syncRecordedPlan($booking, $purpose);
+            $this->syncRecordedPlan($booking, $purpose, $opts);
 
             return $existing;
         }
@@ -373,16 +515,24 @@ class BeamPaymentService
      * (เต็ม + มัดจำ) ใช้จ่ายได้พร้อมกัน ใบที่ออกทีหลังจึงเขียนทับแผนของใบก่อน ถ้าลูกค้า
      * จ่ายใบก่อน ใบจองจะขึ้น "มัดจำ" ทั้งที่จ่ายเต็มแล้ว (เคสจริง 2026-11-07)
      *
-     * ผ่อน/แบ่งจ่ายไม่ซ่อมที่นี่ — จำนวนงวด/ส่วนแบ่งอยู่แค่ในคำขอที่ออก QR
+     * ผ่อน/แบ่งจ่ายซ่อมได้เฉพาะตอนนำ QR ใบเดิมกลับมาโชว์ ($opts มาจากคำขอนั้น) —
+     * ตอนเงินเข้าไม่รู้จำนวนงวดแล้ว จึงไม่แตะ
+     *
+     * @param  array{installment_count?: int|null}|null  $opts  null = เรียกตอนเงินเข้า
      */
-    private function syncRecordedPlan(Booking $booking, string $purpose): void
+    private function syncRecordedPlan(Booking $booking, string $purpose, ?array $opts = null): void
     {
         $booking->refresh();
+        $count = $opts['installment_count'] ?? null;
 
         $mismatch = match ($purpose) {
             Payment::PURPOSE_FULL => $booking->payment_type !== 'full',
             Payment::PURPOSE_DEPOSIT => $booking->payment_type !== 'deposit'
                 || $booking->splitShares()->exists(),
+            Payment::PURPOSE_INSTALLMENT => $opts !== null
+                && ($booking->payment_type !== 'installment'
+                    || ($count !== null && (int) $booking->installment_count !== (int) $count)),
+            Payment::PURPOSE_SPLIT => $opts !== null && ! $booking->splitShares()->exists(),
             default => false,
         };
 
@@ -396,7 +546,10 @@ class BeamPaymentService
             'purpose' => $purpose,
         ]);
 
-        DB::transaction(fn () => $this->settlement->record($booking, $purpose, ['payment_method' => 'beam']));
+        DB::transaction(fn () => $this->settlement->record($booking, $purpose, [
+            'installment_count' => $count,
+            'payment_method' => 'beam',
+        ]));
     }
 
     /**
@@ -458,12 +611,44 @@ class BeamPaymentService
 
         // เงินเข้าหลังที่นั่งถูกคืนไปแล้ว — ห้ามยืนยันย้อนหลัง (ที่นั่งอาจมีคนอื่นจองไปแล้ว)
         // ต้องมีคนไปคืนเงินให้ลูกค้าแทน
-        if ($booking->status === 'cancelled') {
+        if (in_array($booking->status, ['cancelled', 'refunded'], true)) {
             $this->flagOrphanPayment($payment, $booking);
 
             return;
         }
 
+        // เงินสองก้อนของใบจองเดียว (QR + บัตร) เข้ามาพร้อมกันได้ — ต้องเข้าทีละก้อน
+        // ก้อนที่สองจึงจะเห็นว่าใบจองจ่ายไปแล้ว ไม่งั้นทั้งคู่คิดว่าตัวเองเป็นก้อนแรก
+        $this->oneAtATime($booking, fn () => $this->applyToBooking($payment, $booking->refresh()));
+    }
+
+    /** lock ใช้ไม่ได้ (cache ล่ม/รอไม่ไหว) ก็ยังต้องลงเงิน — เงินเข้ามาแล้วจริง. */
+    private function oneAtATime(Booking $booking, \Closure $apply): void
+    {
+        $lock = Cache::lock('beam-settle:'.$booking->id, 30);
+        $held = false;
+
+        try {
+            $lock->block(10);
+            $held = true;
+        } catch (\Throwable $e) {
+            Log::warning('Beam settle continues without the booking lock', [
+                'booking_ref' => $booking->booking_ref,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        try {
+            $apply();
+        } finally {
+            if ($held) {
+                $lock->release();
+            }
+        }
+    }
+
+    private function applyToBooking(Payment $payment, Booking $booking): void
+    {
         match ($payment->purpose) {
             Payment::PURPOSE_FULL,
             Payment::PURPOSE_DEPOSIT,
@@ -688,8 +873,8 @@ class BeamPaymentService
      */
     private function settleInitialPayment(Payment $payment, Booking $booking): void
     {
-        if ($booking->status === 'confirmed') {
-            Log::info('Beam settle: booking already confirmed', ['booking_ref' => $booking->booking_ref]);
+        if ($booking->status !== 'pending') {
+            $this->flagDuplicatePayment($payment, $booking);
 
             return;
         }
@@ -716,6 +901,8 @@ class BeamPaymentService
             ->first();
 
         if (! $installment || $installment->status === 'paid') {
+            $this->flagDuplicatePayment($payment, $booking);
+
             return;
         }
 
@@ -729,6 +916,8 @@ class BeamPaymentService
     private function settleBalance(Payment $payment, Booking $booking): void
     {
         if ($booking->balance_paid_at !== null) {
+            $this->flagDuplicatePayment($payment, $booking);
+
             return;
         }
 
@@ -741,6 +930,13 @@ class BeamPaymentService
      */
     private function settleExtra(Payment $payment, Booking $booking): void
     {
+        // ไม่มียอดค้างแล้ว = ก้อนนี้จ่ายซ้ำ ถ้าลงไปเฉยๆ ใบจองจะเกินยอดโดยไม่มีใครรู้
+        if ($booking->load('installmentPayments')->extraDueAmount() <= 0) {
+            $this->flagDuplicatePayment($payment, $booking);
+
+            return;
+        }
+
         $this->extraPaymentService->recordPayment(
             $booking,
             $this->paymentMethodLabel($payment),
@@ -753,6 +949,8 @@ class BeamPaymentService
         $share = BookingSplitShare::find($payment->purpose_id);
 
         if (! $share || $share->isPaid()) {
+            $this->flagDuplicatePayment($payment, $booking);
+
             return;
         }
 
@@ -850,12 +1048,28 @@ class BeamPaymentService
         $this->flagNeedsRefund(
             $payment,
             $booking->booking_ref,
-            "การจอง {$booking->booking_ref} ถูกยกเลิกไปแล้ว",
+            "การจอง {$booking->booking_ref} ".($booking->status === 'refunded' ? 'คืนเงินไปแล้ว' : 'ถูกยกเลิกไปแล้ว'),
             'admin.bookings',
         );
     }
 
-    private function flagNeedsRefund(Payment $payment, string $ref, string $situation, string $route): void
+    /**
+     * เงินเข้ามาสำหรับยอดที่ถูกชำระไปแล้วด้วยรายการอื่น (QR สองใบ / QR + สลิป / บัตร)
+     *
+     * ตัดสินเองไม่ได้ว่าควรคืนหรือหักเป็นยอดถัดไป จึงส่งให้ทีมงาน — ที่ห้ามทำคือเงียบ
+     */
+    private function flagDuplicatePayment(Payment $payment, Booking $booking): void
+    {
+        $this->flagNeedsRefund(
+            $payment,
+            $booking->booking_ref,
+            "การจอง {$booking->booking_ref} ชำระยอดนี้ไปแล้วด้วยรายการอื่น (จ่ายซ้ำ)",
+            'admin.bookings',
+            self::FAILURE_DUPLICATE,
+        );
+    }
+
+    private function flagNeedsRefund(Payment $payment, string $ref, string $situation, string $route, ?string $code = null): void
     {
         Log::error('Beam payment landed where it cannot be applied — refund required', [
             'payment_id' => $payment->id,
@@ -867,7 +1081,7 @@ class BeamPaymentService
         $payment->update(['failure_code' => match (true) {
             $payment->isStay() => 'stay_not_payable',
             $payment->isVanHire() => 'van_hire_not_payable',
-            default => 'booking_cancelled',
+            default => $code ?? 'booking_cancelled',
         }]);
 
         $amount = number_format((float) $payment->amount, 2);
