@@ -39,8 +39,11 @@ class ReconcileBeamChargesJob implements ShouldQueue
         }
 
         $stale = Payment::where('status', Payment::STATUS_PENDING)
-            ->where('created_at', '<=', now()->subMinutes(self::GRACE_MINUTES))
-            ->where('created_at', '>=', now()->subHours(self::LOOKBACK_HOURS))
+            ->where(fn ($q) => $q
+                ->whereBetween('created_at', [now()->subHours(self::LOOKBACK_HOURS), now()->subMinutes(self::GRACE_MINUTES)])
+                // เงินเข้าแล้วแต่ลงใบจองไม่สำเร็จ — ลองใหม่ทุกรอบจนกว่าจะลงได้ ไม่มีวันเลิกตาม
+                ->orWhere('failure_code', Payment::FAILURE_UNAPPLIED))
+            ->orderByRaw('case when failure_code = ? then 0 else 1 end', [Payment::FAILURE_UNAPPLIED])
             ->orderBy('id')
             ->limit(200)
             ->get();
@@ -62,6 +65,9 @@ class ReconcileBeamChargesJob implements ShouldQueue
                     'payment_id' => $payment->id,
                     'error' => $e->getMessage(),
                 ]);
+            } catch (\Throwable $e) {
+                // ใบเดียวที่ลงไม่ได้ ต้องไม่ทำให้ใบอื่นที่เงินเข้าแล้วไม่ถูกตรวจ
+                report($e);
             }
         }
 

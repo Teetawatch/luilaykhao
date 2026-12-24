@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleLocation;
 use App\Models\VehicleShareStop;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Redis;
@@ -39,6 +40,9 @@ class VehicleLocationService
      */
     public const CACHE_TTL = 43200;
 
+    /** ช่องในแคชที่ห้ามออกไปนอกเซิร์ฟเวอร์ */
+    private const INTERNAL_CACHE_KEYS = ['location_id', 'user_id', 'accuracy', 'created_at'];
+
     /** แอปเริ่มแชร์เองก่อนรถออกกี่นาที (คนละเรื่องกับกรอบที่เซิร์ฟเวอร์ยอมรับพิกัด) */
     public const AUTO_START_BEFORE_MINUTES = 90;
 
@@ -52,6 +56,9 @@ class VehicleLocationService
      * รับช่วงต่อได้เองโดยไม่ต้องมีใครสั่ง
      */
     public const CLAIM_MINUTES = 5;
+
+    /** นาฬิกามือถือเดินเร็วกว่าเซิร์ฟเวอร์ได้เท่านี้ (นาที) — เกินกว่านี้คือเวลาที่เชื่อไม่ได้ */
+    public const CLOCK_SKEW_MINUTES = 5;
 
     /** พิกัดใหม่กว่านี้ (นาที) ถือว่ารถ "กำลังแชร์อยู่" — อุโมงค์/ทางเขาเงียบได้ราวนี้ */
     public const LIVE_MINUTES = 20;
@@ -93,12 +100,74 @@ class VehicleLocationService
             'speed' => $data['speed'] ?? null,
             'heading' => $data['heading'] ?? null,
             'accuracy' => $data['accuracy'] ?? null,
-            'recorded_at' => $data['recorded_at'] ?? now(),
+            'recorded_at' => $this->recordedAt($data['recorded_at'] ?? null),
         ]);
 
         $this->broadcastLatest($vehicle, $location);
 
         return $location;
+    }
+
+    /**
+     * เวลาของพิกัดที่เครื่องส่งมา → เวลาจริง (UTC)
+     *
+     * แอปคนขับส่งนาฬิกาเครื่องโดยไม่มีโซนเวลา ("2026-12-24T15:00:00") จึงอ่านเป็นเวลาไทย
+     * — อ่านเป็น UTC จะล้ำไป 7 ชม. ส่วนเวลาในอนาคตไม่มีจริง ถ้าปล่อยลงแคช จุดนั้นจะ
+     * "ใหม่ที่สุด" และบังพิกัดจริงทุกจุดหลังจากนั้น จึงปัดเป็นตอนนี้แทน
+     */
+    public function recordedAt(mixed $value): Carbon
+    {
+        if ($value === null || $value === '') {
+            return now();
+        }
+
+        $at = match (true) {
+            $value instanceof \DateTimeInterface => Carbon::instance($value),
+            preg_match('/(z|utc|gmt|[+-]\d{2}:?\d{2})$/i', trim((string) $value)) === 1 => Carbon::parse((string) $value),
+            default => Carbon::parse((string) $value, self::TIMEZONE),
+        };
+
+        return $at->utc()->min(now());
+    }
+
+    /**
+     * บัญชีนี้ส่งพิกัดในนามรถคันนี้ได้ไหม
+     *
+     * แอดมิน/โอเปอเรเตอร์ได้ทุกคัน นอกนั้นต้องเป็นทีมงานที่ผูกกับรถ: คนขับที่ผูกบัญชีหรือ
+     * เบอร์ไว้กับรถ หรือสตาฟของรอบที่รถคันนี้วิ่งอยู่ — ต้องมี role ทีมงานเสมอ เพราะเบอร์
+     * ในโปรไฟล์ลูกค้าแก้เองได้ ไม่ใช่หลักฐานว่าเป็นคนขับ
+     */
+    public function canReportFor(User $user, Vehicle $vehicle): bool
+    {
+        if ($user->hasAnyRole(['admin', 'operator'])) {
+            return true;
+        }
+
+        if (! $user->hasAnyRole(['driver', 'staff'])) {
+            return false;
+        }
+
+        if ($vehicle->driver_user_id && (int) $vehicle->driver_user_id === (int) $user->id) {
+            return true;
+        }
+
+        if (PhoneNumber::matches($vehicle->driver_phone, $user->phone)) {
+            return true;
+        }
+
+        // เผื่อวันเดียวหัวท้าย: รถออกคืนก่อนวันทริป และกลับถึงหลังเที่ยงคืน
+        $today = $this->nowThai()->startOfDay();
+
+        return $user->activeAssignedSchedules()
+            ->where('trip_schedules.vehicle_id', $vehicle->id)
+            ->where('trip_schedules.status', '!=', 'cancelled')
+            ->whereDate('trip_schedules.departure_date', '<=', $today->copy()->addDay()->toDateString())
+            ->where(fn ($q) => $q
+                ->whereDate('trip_schedules.return_date', '>=', $today->copy()->subDay()->toDateString())
+                ->orWhere(fn ($q2) => $q2
+                    ->whereNull('trip_schedules.return_date')
+                    ->whereDate('trip_schedules.departure_date', '>=', $today->copy()->subDay()->toDateString())))
+            ->exists();
     }
 
     /** แคช + ยิง event ของพิกัดล่าสุด — แยกไว้เพื่อให้ batch ยิงแค่จุดท้ายสุดของแต่ละคัน */
@@ -209,7 +278,8 @@ class VehicleLocationService
             && isset($cached['latitude'], $cached['longitude'], $cached['recorded_at'])
             && Carbon::parse($cached['recorded_at'])->gte($since)
         ) {
-            return $cached;
+            // ช่องที่เก็บไว้ใช้ภายใน — ผลนี้ออกไปทางหน้าติดตามรถสาธารณะด้วย
+            return array_diff_key($cached, array_flip(self::INTERNAL_CACHE_KEYS));
         }
 
         $latest = $this->latestPoint($vehicle->id, $since);
@@ -238,6 +308,7 @@ class VehicleLocationService
         }
 
         return VehicleLocation::where('vehicle_id', $vehicleId)
+            ->where('recorded_at', '<=', now()->addMinutes(self::CLOCK_SKEW_MINUTES))
             ->when($since, fn ($q) => $q->where('recorded_at', '>=', $since))
             ->orderByDesc('recorded_at')
             ->first();
@@ -303,7 +374,7 @@ class VehicleLocationService
 
         $data = $this->format($vehicle, $location, $schedule ?? $this->activeScheduleFor($vehicle->id)) + [
             // ใช้ภายในเท่านั้น (เจ้าของสิทธิ์แชร์ / เช็คว่าเปิดกลับมาหลังกดปิด) —
-            // latestForSchedule ประกอบผลใหม่จาก format() จึงไม่หลุดออกไปหาลูกค้า
+            // latestForSchedule ตัดช่องพวกนี้ออกก่อนส่งให้ลูกค้า (INTERNAL_CACHE_KEYS)
             'location_id' => $location->id,
             'user_id' => $location->user_id,
             'accuracy' => $location->accuracy,
@@ -351,7 +422,15 @@ class VehicleLocationService
         try {
             $data = Redis::get("vehicle:location:{$vehicleId}");
 
-            return $data ? json_decode($data, true) : null;
+            $point = $data ? json_decode($data, true) : null;
+
+            // จุดจาก "อนาคต" (ค้างมาจากก่อนมี recordedAt) จะบังพิกัดจริงทุกจุด — ถือว่าไม่มีแคช
+            if (is_array($point) && isset($point['recorded_at'])
+                && Carbon::parse($point['recorded_at'])->gt(now()->addMinutes(self::CLOCK_SKEW_MINUTES))) {
+                return null;
+            }
+
+            return $point;
         } catch (\Exception $e) {
             return null;
         }

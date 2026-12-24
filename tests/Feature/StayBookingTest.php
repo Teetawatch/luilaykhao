@@ -143,6 +143,30 @@ class StayBookingTest extends TestCase
         $this->assertNotEmpty($detail->json('data.cancellation_policy.lines'));
     }
 
+    /** เน็ตหลุดหลังจองสำเร็จ ลูกค้ากดจองใหม่ — ได้ใบเดิม แม้ห้องสุดท้ายจะเป็นของใบนั้นเอง */
+    public function test_sending_the_same_booking_again_returns_the_first_one(): void
+    {
+        $stay = $this->stay();
+        $room = $this->room($stay, ['units' => 1]);
+        $user = User::factory()->create();
+        $payload = $this->payload($room, $this->monday(), 2, ['client_request_id' => str_repeat('e5', 16)]);
+
+        $first = $this->book($user, $stay, $payload)->assertStatus(201);
+        $this->book($user, $stay, $payload)
+            ->assertStatus(200)
+            ->assertJsonPath('data.ref', $first->json('data.ref'));
+        $this->assertSame(1, StayBooking::count());
+        $this->assertStringNotContainsString('client_request_id', $first->getContent());
+
+        // รหัสเดียวกันของอีกคนไม่ได้ใบของคนแรก — ห้องเต็มก็คือเต็ม
+        $this->book(User::factory()->create(), $stay, $payload)->assertStatus(422);
+
+        // ใบเดิมถูกยกเลิกแล้ว — คำขอนี้คือการจองใหม่จริง ๆ
+        StayBooking::query()->update(['status' => StayBooking::STATUS_CANCELLED]);
+        $again = $this->book($user, $stay, $payload)->assertStatus(201);
+        $this->assertNotSame($first->json('data.ref'), $again->json('data.ref'));
+    }
+
     public function test_trip_page_lists_linked_stays_with_distance_note(): void
     {
         $trip = Trip::create([

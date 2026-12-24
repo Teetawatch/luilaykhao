@@ -6,7 +6,9 @@ use App\Jobs\NotifySlipReviewJob;
 use App\Models\Booking;
 use App\Models\InstallmentPayment;
 use App\Models\SmartNotification;
+use App\Support\AfterCommit;
 use App\Support\SlipStatus;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Logic การชำระค่างวดถัดไป ใช้ร่วมกันระหว่าง PaymentController (ในแอป)
@@ -31,7 +33,9 @@ class InstallmentPaymentService
     }
 
     /**
-     * บันทึกการชำระค่างวดหนึ่งงวด: mark paid, ตรวจสลิป, อัปเดตยอดรวม, แจ้งเตือน
+     * บันทึกการชำระค่างวดหนึ่งงวด: mark paid, แจ้งทีมงานตรวจสลิป, อัปเดตยอดรวม, แจ้งเตือน
+     *
+     * @throws PaymentNotAvailableException งวดนี้ถูกชำระไปแล้ว
      */
     public function recordPayment(
         Booking $booking,
@@ -42,22 +46,42 @@ class InstallmentPaymentService
     ): InstallmentPayment {
         $paymentRef = 'PAY-INST-'.strtoupper(uniqid());
 
-        $installment->update([
-            'status' => 'paid',
-            'payment_method' => $paymentMethod,
-            'payment_ref' => $paymentRef,
-            'paid_at' => now(),
-            'slip_path' => $slipPath,
-            'transfer_datetime' => $transferDt,
-            'slip_ocr_status' => $slipPath ? SlipStatus::PENDING : null,
-        ]);
+        DB::transaction(function () use ($booking, $installment, $paymentMethod, $paymentRef, $slipPath, $transferDt) {
+            // อ่านใหม่ใต้ lock — กดซ้ำหรือเงิน Beam เข้าพร้อมกัน งวดเดียวต้องลงยอดได้ครั้งเดียว
+            $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $lockedInstallment = InstallmentPayment::whereKey($installment->id)->lockForUpdate()->first();
 
+            if (! $lockedInstallment || $lockedInstallment->status === 'paid') {
+                throw new PaymentNotAvailableException('ไม่พบงวดที่ต้องชำระ หรือชำระแล้ว');
+            }
+
+            $lockedInstallment->update([
+                'status' => 'paid',
+                'payment_method' => $paymentMethod,
+                'payment_ref' => $paymentRef,
+                'paid_at' => now(),
+                'slip_path' => $slipPath,
+                'transfer_datetime' => $transferDt,
+                'slip_ocr_status' => $slipPath ? SlipStatus::PENDING : null,
+            ]);
+
+            $lockedBooking->update([
+                'paid_amount' => (float) $lockedBooking->paid_amount + (float) $lockedInstallment->amount,
+            ]);
+        });
+
+        $installment->refresh();
+
+        AfterCommit::run(fn () => $this->announce($booking, $installment, $slipPath));
+
+        return $installment;
+    }
+
+    private function announce(Booking $booking, InstallmentPayment $installment, ?string $slipPath): void
+    {
         if ($slipPath) {
             NotifySlipReviewJob::dispatch("งวดที่ {$installment->installment_no} ของ {$booking->booking_ref}", $booking->booking_ref);
         }
-
-        $totalPaid = (float) $booking->paid_amount + (float) $installment->amount;
-        $booking->update(['paid_amount' => $totalPaid]);
 
         $fresh = $booking->fresh();
 
@@ -77,7 +101,5 @@ class InstallmentPaymentService
                 ],
             );
         }
-
-        return $installment;
     }
 }

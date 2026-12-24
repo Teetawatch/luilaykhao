@@ -9,13 +9,11 @@ use App\Http\Controllers\Api\V1\AdminCharterRequestController;
 use App\Http\Controllers\Api\V1\AdminCompensationController;
 use App\Http\Controllers\Api\V1\AdminContentTranslationController;
 use App\Http\Controllers\Api\V1\AdminController;
-use App\Http\Controllers\Api\V1\AdminReviewSummaryController;
 use App\Http\Controllers\Api\V1\AdminExtendedController;
 use App\Http\Controllers\Api\V1\AdminFinanceController;
 use App\Http\Controllers\Api\V1\AdminForceMajeureController;
 use App\Http\Controllers\Api\V1\AdminGiftVoucherController;
 use App\Http\Controllers\Api\V1\AdminHolidayController;
-use App\Http\Controllers\Api\V1\AdminPickupRushController;
 use App\Http\Controllers\Api\V1\AdminInstallmentController;
 use App\Http\Controllers\Api\V1\AdminIntakeController;
 use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
@@ -27,10 +25,12 @@ use App\Http\Controllers\Api\V1\AdminPartnerOpsController;
 use App\Http\Controllers\Api\V1\AdminPartnerRewardController;
 use App\Http\Controllers\Api\V1\AdminPaymentController;
 use App\Http\Controllers\Api\V1\AdminPermitFormController;
+use App\Http\Controllers\Api\V1\AdminPickupRushController;
 use App\Http\Controllers\Api\V1\AdminPlaceController;
 use App\Http\Controllers\Api\V1\AdminPriceSheetController;
 use App\Http\Controllers\Api\V1\AdminRefundController;
 use App\Http\Controllers\Api\V1\AdminRentalController;
+use App\Http\Controllers\Api\V1\AdminReviewSummaryController;
 use App\Http\Controllers\Api\V1\AdminScheduleCrewController;
 use App\Http\Controllers\Api\V1\AdminSeatHandoverController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
@@ -49,8 +49,6 @@ use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BeamPaymentController;
-use App\Http\Controllers\Api\V1\SavedCardController;
-use App\Http\Controllers\Api\V1\WalletPassController;
 use App\Http\Controllers\Api\V1\BeamWebhookController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\BookingDocumentController;
@@ -125,6 +123,7 @@ use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SaleCampaignController;
+use App\Http\Controllers\Api\V1\SavedCardController;
 use App\Http\Controllers\Api\V1\SavedTravellerController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\ScheduleItineraryController;
@@ -163,6 +162,7 @@ use App\Http\Controllers\Api\V1\TripTrackController;
 use App\Http\Controllers\Api\V1\VanHireController;
 use App\Http\Controllers\Api\V1\VehicleTrackingController;
 use App\Http\Controllers\Api\V1\WaitlistController;
+use App\Http\Controllers\Api\V1\WalletPassController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
@@ -498,6 +498,9 @@ Route::prefix('v1')->group(function () {
         Route::post('bookings/claim', [AccountClaimController::class, 'claim'])->middleware('throttle:10,1');
         // ลิงก์ SMS เปิดในแอป → รับเข้าบัญชีที่ล็อกอินอยู่ (LINE/Google/อีเมล) ไม่ต้องตั้งรหัสผ่าน
         Route::post('me/claim/{token}', [AccountClaimController::class, 'claimIntoMe'])->middleware('throttle:10,1');
+        // คำขอจองที่เน็ตหลุดก่อนรู้ผล กลายเป็นใบจองแล้วหรือยัง
+        Route::get('bookings/requests/{requestId}', [BookingController::class, 'byRequest'])
+            ->where('requestId', '[A-Za-z0-9_-]{16,64}');
         Route::get('bookings/{ref}', [BookingController::class, 'show']);
         Route::post('bookings/{ref}/cancel', [BookingController::class, 'cancel']);
         Route::post('bookings/{ref}/story-link', [BookingController::class, 'storyLink']);
@@ -1098,13 +1101,16 @@ Route::prefix('v1')->group(function () {
     Route::post('distance', [DistanceController::class, 'calculate'])->middleware('throttle:maps');
     Route::get('schedules/{id}/pickup-distances', [DistanceController::class, 'pickupDistances'])->middleware('throttle:maps');
 
-    // Vehicle GPS Tracking (Public - for testing without auth)
+    // Vehicle GPS Tracking — ส่งพิกัดได้เฉพาะทีมงานของรถคันนั้น อ่านตำแหน่งปัจจุบันเป็นสาธารณะ
     Route::prefix('tracking')->group(function () {
-        Route::post('update', [VehicleTrackingController::class, 'updateLocation']);
-        Route::post('batch', [VehicleTrackingController::class, 'batchUpdateLocation']);
+        Route::middleware(['auth:sanctum', 'role:driver|staff|operator|admin', 'throttle:vehicle-gps'])->group(function () {
+            Route::post('update', [VehicleTrackingController::class, 'updateLocation']);
+            Route::post('batch', [VehicleTrackingController::class, 'batchUpdateLocation']);
+        });
         Route::get('current', [VehicleTrackingController::class, 'currentLocations']);
         Route::get('current/{vehicleId}', [VehicleTrackingController::class, 'currentLocation']);
-        Route::get('history/{vehicleId}', [VehicleTrackingController::class, 'locationHistory']);
+        Route::get('history/{vehicleId}', [VehicleTrackingController::class, 'locationHistory'])
+            ->middleware(['auth:sanctum', 'role:admin|operator']);
         // แอปรุ่นเก่ายังถามเส้นนี้ทุก ~25 วิต่อคน — ตอบว่างเสมอ ไม่เรียก Google
         // (รุ่นใหม่ใช้ schedules/{id}/eta แทน)
         Route::get('route', [DistanceController::class, 'route'])->middleware('throttle:maps');

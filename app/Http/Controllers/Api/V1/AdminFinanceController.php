@@ -13,6 +13,7 @@ use App\Services\ExpenseAuditService;
 use App\Services\ScheduleFinanceService;
 use App\Services\ScheduleLedgerService;
 use App\Services\StaffFeeService;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use App\Support\SiteSettings;
 use App\Support\ThaiDate;
@@ -412,6 +413,8 @@ class AdminFinanceController extends Controller
             'spent_at' => ['nullable', 'date'],
             'slip' => ['nullable', 'image', 'max:5120'],
             'reason' => ['nullable', 'string', 'max:500'],
+            // รหัสของการกดบันทึกครั้งนี้ — ส่งซ้ำหลังเน็ตหลุดได้รายการเดิม
+            'client_request_id' => ClientRequest::RULES,
         ]);
 
         $name = $validated['name'] ?? null;
@@ -437,6 +440,7 @@ class AdminFinanceController extends Controller
             'amount' => $amount ?? 0,
             'note' => $validated['note'] ?? null,
             'spent_at' => $validated['spent_at'] ?? null,
+            'client_request_id' => $validated['client_request_id'] ?? null,
         ];
 
         try {
@@ -446,7 +450,7 @@ class AdminFinanceController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $expense = $this->ledgerService->record(
+        $expense = $this->ledgerService->recordOnce(
             $schedule,
             $request->user(),
             $payload,

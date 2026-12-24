@@ -98,12 +98,21 @@ class PublicSharePaymentController extends Controller
             ? CarbonImmutable::parse($validated['transfer_datetime'])->format('Y-m-d H:i:s')
             : null;
 
-        $this->splitPayments->payShare(
-            $share,
-            $validated['payment_method'] ?? 'promptpay',
-            $slipPath,
-            $transferDt,
-        );
+        try {
+            $this->splitPayments->payShare(
+                $share,
+                $validated['payment_method'] ?? 'promptpay',
+                $slipPath,
+                $transferDt,
+            );
+        } catch (\Exception $e) {
+            // กดส่งซ้ำ หรือเงินเข้าอีกทางไปก่อนพอดี — ส่วนนี้ปิดไปแล้ว
+            MediaDisk::discardSlip($slipPath);
+
+            if (! $share->fresh()?->isPaid()) {
+                throw $e;
+            }
+        }
 
         return redirect()->route('public.pay-share.show', $token)->with('paid_share', true);
     }

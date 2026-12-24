@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\NotifySlipReviewJob;
 use App\Models\Booking;
 use App\Models\SmartNotification;
+use App\Support\AfterCommit;
 use App\Support\SlipStatus;
 use Illuminate\Support\Facades\DB;
 
@@ -30,7 +31,9 @@ class BalancePaymentService
     }
 
     /**
-     * บันทึกการชำระยอดส่วนที่เหลือ: อัปเดต booking, ตรวจสลิป, แจ้งเตือน
+     * บันทึกการชำระยอดส่วนที่เหลือ: อัปเดต booking, แจ้งทีมงานตรวจสลิป, แจ้งเตือน
+     *
+     * @throws PaymentNotAvailableException ถูกชำระไปแล้ว (สองคำขอพร้อมกัน / จ่ายอีกทางไปก่อน)
      */
     public function recordPayment(
         Booking $booking,
@@ -39,19 +42,36 @@ class BalancePaymentService
         ?string $transferDt = null,
     ): float {
         $paymentRef = 'PAY-BAL-'.strtoupper(uniqid());
-        $balanceAmount = (float) $booking->balance_amount;
 
-        DB::transaction(function () use ($booking, $paymentRef, $slipPath, $transferDt, $balanceAmount) {
-            $booking->update([
-                'paid_amount' => (float) $booking->paid_amount + $balanceAmount,
+        $balanceAmount = DB::transaction(function () use ($booking, $paymentRef, $slipPath, $transferDt) {
+            // อ่านใหม่ใต้ lock — ลูกค้ากดซ้ำหรือเงิน Beam เข้าพร้อมกัน ต้องลงยอดได้ครั้งเดียว
+            $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if (! $this->hasOutstandingBalance($locked)) {
+                throw new PaymentNotAvailableException('การจองนี้ไม่มียอดส่วนที่เหลือที่ต้องชำระ');
+            }
+
+            $amount = (float) $locked->balance_amount;
+
+            $locked->update([
+                'paid_amount' => (float) $locked->paid_amount + $amount,
                 'balance_paid_at' => now(),
                 'balance_payment_ref' => $paymentRef,
                 'balance_slip_path' => $slipPath,
                 'balance_transfer_datetime' => $transferDt,
                 'balance_slip_ocr_status' => $slipPath ? SlipStatus::PENDING : null,
             ]);
+
+            return $amount;
         });
 
+        AfterCommit::run(fn () => $this->announce($booking, $slipPath));
+
+        return $balanceAmount;
+    }
+
+    private function announce(Booking $booking, ?string $slipPath): void
+    {
         if ($slipPath) {
             NotifySlipReviewJob::dispatch("ยอดคงเหลือของ {$booking->booking_ref}", $booking->booking_ref);
         }
@@ -73,7 +93,5 @@ class BalancePaymentService
                 ],
             );
         }
-
-        return $balanceAmount;
     }
 }

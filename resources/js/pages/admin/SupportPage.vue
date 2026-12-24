@@ -287,6 +287,7 @@ import api from '../../lib/axios';
 import { useChatAutoTranslate } from '../../lib/chatAutoTranslate';
 import { useEchoReady } from '../../lib/echo';
 import { apiErrorMessage } from '../../lib/apiError';
+import { createRequestIds } from '../../lib/requestId';
 
 const whenEcho = useEchoReady(); // โหลด Reverb เฉพาะหน้านี้ (lib/echo.js)
 
@@ -495,23 +496,31 @@ function clearPendingImage() {
   imagePreview.value = null;
 }
 
+const requestIds = createRequestIds();
+
 async function send() {
   const body = draft.value.trim();
   if ((!body && !pendingImage.value) || sending.value) return;
   sending.value = true;
+  const file = pendingImage.value;
+  // กดส่งใหม่หลังเน็ตหลุดด้วยข้อความเดิม = รหัสเดิม เซิร์ฟเวอร์จึงไม่ลงข้อความซ้ำ
+  const clientToken = requestIds.idFor({ room: activeId.value, body, file: file && [file.name, file.size, file.lastModified] });
   try {
     let res;
-    if (pendingImage.value) {
+    if (file) {
       const fd = new FormData();
       if (body) fd.append('body', body);
-      fd.append('image', pendingImage.value);
+      fd.append('image', file);
+      fd.append('client_token', clientToken);
       res = await api.post(`/admin/support/conversations/${activeId.value}/messages`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
     } else {
-      res = await api.post(`/admin/support/conversations/${activeId.value}/messages`, { body });
+      res = await api.post(`/admin/support/conversations/${activeId.value}/messages`, { body, client_token: clientToken });
     }
-    messages.value.push(res.data.data);
+    requestIds.clear();
+    // ข้อความที่ส่งถึงไปแล้วตั้งแต่ครั้งแรกอาจมาทางเรียลไทม์/poll ก่อนแล้ว
+    if (!messages.value.some((m) => m.id === res.data.data.id)) messages.value.push(res.data.data);
     draft.value = '';
     clearPendingImage();
     scrollToBottom();

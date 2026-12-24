@@ -1976,5 +1976,15 @@
     "กำลังรอผลการตัดบัตรครั้งก่อน กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ": "We're still waiting for the result of your last card payment. Please wait a moment and refresh. Don't pay again yet.",
     "ยังไม่ได้รับผลการตัดบัตรจากธนาคาร กรุณารอสักครู่แล้วตรวจสอบการจองอีกครั้ง อย่าเพิ่งจ่ายซ้ำ": "We haven't received the card result from the bank yet. Please wait a moment and check your booking again. Don't pay again yet.",
     "กำลังสร้างการจองของคุณอยู่ กรุณารอสักครู่แล้วดูที่การจองของฉัน": "Your booking is still being created. Please wait a moment and check My bookings.",
-    "รอบนี้ถูกยกเลิกแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น": "This departure has been cancelled and can't be booked. Please choose another date."
+    "รอบนี้ถูกยกเลิกแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น": "This departure has been cancelled and can't be booked. Please choose another date.",
+    "กรุณาแนบสลิปการโอนเงิน": "Please attach your transfer slip",
+    "ได้รับเงินของคุณแล้ว ระบบกำลังยืนยันการจอง กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ": "We've received your money and are confirming your booking. Please wait a moment and refresh. Don't pay again.",
+    "ค้นหาผิดหลายครั้งเกินไป กรุณาลองใหม่ภายหลัง": "Too many wrong attempts. Please try again later.",
+    "กรุณากรอกรหัสการจองและเบอร์โทร": "Please enter your booking code and phone number.",
+    "กรุณากรอกชื่อและเบอร์โทรให้ครบถ้วน": "Please enter your name and full phone number.",
+    "กรุณาเลือกบัตรและกรอกรหัส CVV": "Please choose a card and enter its CVV.",
+    "จอยทริปไม่รองรับการผ่อนชำระ": "Join Trip bookings can't be paid in instalments.",
+    "การจองแบบจอยทริปไม่รองรับการแบ่งจ่าย": "Join Trip bookings can't be split between friends.",
+    "ใบจองนี้ไม่มียอดที่ต้องชำระ": "There's nothing to pay for this booking.",
+    "การแบ่งจ่ายต้องมีผู้เดินทางอย่างน้อย 2 คน": "Splitting the payment needs at least 2 travellers."
 }

@@ -20,9 +20,14 @@ class ChargeRequest extends FormRequest
             'payment_method' => ['nullable', 'in:promptpay,mobile_banking'],
             'amount' => ['required', 'numeric', 'min:1'],
             'installment_count' => ['nullable', 'integer', 'min:2', 'max:'.PaymentQuote::MAX_INSTALLMENT_COUNT],
-            'slip_image' => ['nullable', 'image', 'max:5120'],
+            'slip_image' => ['required', 'image', 'max:5120'],
             'transfer_date' => ['nullable', 'date'],
             'transfer_time' => ['nullable', 'string', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน')];
     }
 }

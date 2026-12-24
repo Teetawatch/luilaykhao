@@ -704,6 +704,8 @@ class ChatService
 
         return [
             'id' => $message->id,
+            // เครื่องผู้ส่งใช้จับคู่กับฟองที่ขึ้นไว้ก่อนได้คำตอบ
+            'client_token' => $message->client_token,
             'schedule_id' => $message->schedule_id,
             'body' => $deleted ? null : $message->body,
             // รูปแทรกระหว่างบรรทัด (กำหนดการที่มีรูปของแต่ละจุดแวะ) — after_line ชี้บรรทัดของ body

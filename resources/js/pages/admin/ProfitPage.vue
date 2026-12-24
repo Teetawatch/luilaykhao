@@ -577,6 +577,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import { baht as formatMoney } from '../../lib/money';
 import { apiErrorMessage } from '../../lib/apiError';
+import { newRequestId } from '../../lib/requestId';
 
 const admin = useAdminStore();
 
@@ -794,6 +795,8 @@ function closeExpenses() {
   refreshAfterExpenseChange();
 }
 
+// ฟอร์มที่กรอกอยู่ = รหัสเดียว กดบันทึกซ้ำหลังเน็ตหลุดจึงไม่ลงสองแถว
+let expRequestId = newRequestId();
 function resetExpForm() {
   expForm.id = null;
   expForm.name = '';
@@ -805,6 +808,7 @@ function resetExpForm() {
   expForm.slip = null;
   expForm.hasSlip = false;
   expForm.reason = '';
+  expRequestId = newRequestId();
 }
 function startEdit(e) {
   expForm.id = e.id;
@@ -836,6 +840,7 @@ function expensePayload() {
     category: expForm.category || null,
     spent_at: expForm.spent_at || null,
     reason: expForm.reason || null,
+    ...(expForm.id ? {} : { client_request_id: expRequestId }),
   };
 
   if (!expForm.slip) return fields;

@@ -61,6 +61,21 @@ class SupportInboxTest extends TestCase
         Bus::assertDispatched(SendSupportPushJob::class);
     }
 
+    public function test_resending_the_same_support_message_returns_the_first_one(): void
+    {
+        Bus::fake();
+        $user = User::factory()->create();
+        $payload = ['body' => 'ขอใบเสร็จครับ', 'client_token' => str_repeat('c3', 16)];
+
+        $first = $this->actingAs($user, 'sanctum')->postJson('/api/v1/support/messages', $payload)->assertCreated();
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/support/messages', $payload)
+            ->assertJsonPath('data.id', $first->json('data.id'))
+            ->assertJsonPath('data.client_token', $payload['client_token']);
+
+        $this->assertSame(1, SupportMessage::where('sender_role', 'customer')->count());
+        Bus::assertDispatchedTimes(SendSupportPushJob::class, 1);
+    }
+
     public function test_message_requires_body_or_image(): void
     {
         $user = User::factory()->create();

@@ -59,6 +59,23 @@ class MediaDisk
     }
 
     /**
+     * Removes a slip that was stored for a payment that then could not be
+     * recorded — nothing points at the file any more. Never throws.
+     */
+    public static function discardSlip(?string $path): void
+    {
+        if (! $path || ! str_starts_with($path, 'slips/')) {
+            return;
+        }
+
+        try {
+            Storage::disk(self::slipDisk())->delete($path);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
      * The only folders on the private disk a link may ever be minted for.
      * Everything private is uploaded into one of these, so anything else is a
      * bad path (e.g. a "0" left behind by a failed upload that stored a falsy

@@ -25,6 +25,7 @@ class SplitPaymentTest extends TestCase
     {
         parent::setUp();
         config()->set('services.thaibulksms.enabled', false);
+        Storage::fake(MediaDisk::slipDisk());
     }
 
     private function makeSchedule(): TripSchedule
@@ -263,6 +264,7 @@ class SplitPaymentTest extends TestCase
             $this->actingAs($owner, 'sanctum')
                 ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay", [
                     'payment_method' => 'mobile_banking',
+                    'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
                 ])
                 ->assertOk();
         }
@@ -294,11 +296,15 @@ class SplitPaymentTest extends TestCase
         $share = $booking->splitShares()->first();
 
         $this->actingAs($owner, 'sanctum')
-            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay")
+            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay", [
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
+            ])
             ->assertOk();
 
         $this->actingAs($owner, 'sanctum')
-            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay")
+            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay", [
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
+            ])
             ->assertStatus(422);
     }
 
@@ -315,7 +321,9 @@ class SplitPaymentTest extends TestCase
         $share = $booking->splitShares()->first();
 
         $this->actingAs($outsider, 'sanctum')
-            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay")
+            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay", [
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
+            ])
             ->assertForbidden();
     }
 
@@ -383,7 +391,9 @@ class SplitPaymentTest extends TestCase
 
         $share = $booking->splitShares()->first();
         $this->actingAs($owner, 'sanctum')
-            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay")
+            ->postJson("/api/v1/bookings/{$booking->booking_ref}/split/shares/{$share->id}/pay", [
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
+            ])
             ->assertOk();
 
         $this->actingAs($owner, 'sanctum')
@@ -551,6 +561,7 @@ class SplitPaymentTest extends TestCase
                 'booking_ref' => $booking->booking_ref,
                 'payment_type' => 'split',
                 'amount' => 3000,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertStatus(422);
     }

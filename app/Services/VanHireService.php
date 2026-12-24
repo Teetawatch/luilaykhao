@@ -9,6 +9,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VanHire;
 use App\Models\VanHirePackage;
+use App\Support\AfterCommit;
 use App\Support\MediaDisk;
 use App\Support\PaymentGateway;
 use App\Support\SlipStatus;
@@ -359,10 +360,12 @@ class VanHireService
             return $hire->fresh();
         }
 
-        $this->notifyCustomer($confirmed, 'van_hire_confirmed', 'ยืนยันการเหมารถตู้แล้ว',
-            "{$confirmed->ref} ชำระเรียบร้อย ทีมงานจะแจ้งทะเบียนรถและเบอร์คนขับก่อนวันใช้รถ");
-        $this->notifyTeam($confirmed, 'van_hire_paid', 'เหมารถตู้ชำระแล้ว — จัดรถ',
-            "{$confirmed->ref} เริ่ม ".$confirmed->start_date->format('d/m/Y')." {$confirmed->start_time} น. จัดรถและคนขับที่มีใบอนุญาต");
+        AfterCommit::run(function () use ($confirmed) {
+            $this->notifyCustomer($confirmed, 'van_hire_confirmed', 'ยืนยันการเหมารถตู้แล้ว',
+                "{$confirmed->ref} ชำระเรียบร้อย ทีมงานจะแจ้งทะเบียนรถและเบอร์คนขับก่อนวันใช้รถ");
+            $this->notifyTeam($confirmed, 'van_hire_paid', 'เหมารถตู้ชำระแล้ว — จัดรถ',
+                "{$confirmed->ref} เริ่ม ".$confirmed->start_date->format('d/m/Y')." {$confirmed->start_time} น. จัดรถและคนขับที่มีใบอนุญาต");
+        });
 
         return $confirmed->fresh();
     }
@@ -523,10 +526,7 @@ class VanHireService
             ->get()
             ->each(function (VanHire $hire) use (&$result) {
                 // QR ของ Beam ยังไม่หมดอายุ — เงินอาจกำลังเข้า รอรอบหน้า
-                $liveCharge = Payment::where('van_hire_id', $hire->id)
-                    ->where('status', Payment::STATUS_PENDING)
-                    ->where('expires_at', '>', now())
-                    ->exists();
+                $liveCharge = Payment::where('van_hire_id', $hire->id)->holdingSeat()->exists();
                 if ($liveCharge) {
                     return;
                 }

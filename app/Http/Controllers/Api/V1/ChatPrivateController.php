@@ -11,6 +11,7 @@ use App\Services\ChatCallService;
 use App\Services\ChatPrivateService;
 use App\Services\ChatTranslationService;
 use App\Services\ContentFilterService;
+use App\Support\ClientRequest;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -123,6 +124,8 @@ class ChatPrivateController extends Controller
             'image' => ['nullable', 'image', 'max:5120', 'prohibits:audio'],
             'audio' => ['nullable', 'file', 'mimes:'.implode(',', ChatMessage::AUDIO_EXTENSIONS), 'max:'.ChatMessage::AUDIO_MAX_KB, 'prohibits:body'],
             'audio_duration_ms' => ['nullable', 'required_with:audio', 'integer', 'min:'.ChatMessage::AUDIO_MIN_MS, 'max:'.((ChatMessage::AUDIO_MAX_SECONDS + 5) * 1000)],
+            // รหัสของข้อความจากเครื่องผู้ส่ง — กดส่งใหม่หลังเน็ตหลุดได้ข้อความเดิม
+            'client_token' => ClientRequest::RULES,
         ]);
 
         $schedule = TripSchedule::with('trip:id,title')->findOrFail($scheduleId);
@@ -143,6 +146,7 @@ class ChatPrivateController extends Controller
             $request->file('image'),
             $request->file('audio'),
             isset($validated['audio_duration_ms']) ? (int) $validated['audio_duration_ms'] : null,
+            $validated['client_token'] ?? null,
         );
 
         return $this->success([

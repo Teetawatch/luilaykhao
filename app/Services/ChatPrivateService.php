@@ -10,6 +10,7 @@ use App\Models\ChatPrivateThread;
 use App\Models\ConversationMessageTranslation;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -68,14 +69,63 @@ class ChatPrivateService
         ?UploadedFile $image = null,
         ?UploadedFile $audio = null,
         ?int $audioDurationMs = null,
+        ?string $clientToken = null,
+    ): ChatPrivateMessage {
+        $body = $body !== null ? trim($body) : null;
+
+        [$message, $isNew] = ClientRequest::once(
+            'chat-private',
+            $sender->id,
+            $clientToken,
+            fn () => ChatPrivateMessage::where('user_id', $sender->id)
+                ->where('client_token', $clientToken)
+                ->whereHas('thread', fn ($q) => $q
+                    ->where('schedule_id', $schedule->id)
+                    ->where('user_id', $customer->id))
+                ->with('thread')
+                ->first(),
+            fn () => $this->store($sender, $schedule, $customer, $body, $image, $audio, $audioDurationMs, $clientToken),
+        );
+        $thread = $message->thread;
+        $message->load('user:id,name,nickname,avatar');
+
+        // ส่งถึงไปแล้วตั้งแต่ครั้งแรก — ไม่เด้งซ้ำถึงอีกฝั่ง
+        if (! $isNew) {
+            return $message;
+        }
+
+        broadcast(new ChatPrivateSignal(
+            (int) $schedule->id,
+            (int) $customer->id,
+            ChatPrivateSignal::MESSAGE,
+            ['message' => $this->present($message), 'thread' => $this->threadState($thread)],
+        ))->toOthers();
+
+        $this->notify($message, $thread, $schedule, $customer, $sender);
+
+        // อีกฝั่งอ่านภาษาอื่น (ลูกทริปต่างชาติ ↔ ทีมงานไทย) — แปลให้ในคิว
+        app(ChatTranslationService::class)->queueFor($message);
+
+        return $message;
+    }
+
+    /** เก็บไฟล์แนบ + เขียนข้อความลงเธรด (เปิดเธรดให้ถ้ายังไม่มี) */
+    private function store(
+        User $sender,
+        TripSchedule $schedule,
+        User $customer,
+        ?string $body,
+        ?UploadedFile $image,
+        ?UploadedFile $audio,
+        ?int $audioDurationMs,
+        ?string $clientToken,
     ): ChatPrivateMessage {
         $fromCustomer = $sender->id === $customer->id;
-        $body = $body !== null ? trim($body) : null;
 
         $imagePath = $image?->store('chat/private/'.date('Y/m'), MediaDisk::name());
         $audioPath = $audio?->store('chat/private/audio/'.date('Y/m'), MediaDisk::name());
 
-        [$thread, $message] = DB::transaction(function () use ($schedule, $customer, $sender, $fromCustomer, $body, $imagePath, $audioPath, $audioDurationMs) {
+        [$thread, $message] = DB::transaction(function () use ($schedule, $customer, $sender, $fromCustomer, $body, $imagePath, $audioPath, $audioDurationMs, $clientToken) {
             $thread = ChatPrivateThread::firstOrCreate(
                 ['schedule_id' => $schedule->id, 'user_id' => $customer->id],
             );
@@ -83,6 +133,7 @@ class ChatPrivateService
             $message = ChatPrivateMessage::create([
                 'thread_id' => $thread->id,
                 'user_id' => $sender->id,
+                'client_token' => $clientToken,
                 'sender_role' => $fromCustomer ? ChatPrivateMessage::ROLE_CUSTOMER : $this->chat->senderRole($sender, $schedule),
                 'body' => $body !== '' ? $body : null,
                 'image_path' => $imagePath,
@@ -99,22 +150,7 @@ class ChatPrivateService
             return [$thread, $message];
         });
 
-        $message->setRelation('thread', $thread);
-        $message->load('user:id,name,nickname,avatar');
-
-        broadcast(new ChatPrivateSignal(
-            (int) $schedule->id,
-            (int) $customer->id,
-            ChatPrivateSignal::MESSAGE,
-            ['message' => $this->present($message), 'thread' => $this->threadState($thread)],
-        ))->toOthers();
-
-        $this->notify($message, $thread, $schedule, $customer, $sender);
-
-        // อีกฝั่งอ่านภาษาอื่น (ลูกทริปต่างชาติ ↔ ทีมงานไทย) — แปลให้ในคิว
-        app(ChatTranslationService::class)->queueFor($message);
-
-        return $message;
+        return $message->setRelation('thread', $thread);
     }
 
     /**
@@ -338,6 +374,7 @@ class ChatPrivateService
 
         return [
             'id' => $message->id,
+            'client_token' => $message->client_token,
             'thread_user_id' => (int) ($message->thread?->user_id ?? 0),
             'body' => $deleted ? null : $message->body,
             'image_url' => $deleted ? null : $message->image_url,

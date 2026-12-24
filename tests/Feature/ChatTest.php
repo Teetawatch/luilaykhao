@@ -129,6 +129,46 @@ class ChatTest extends TestCase
             ->assertJsonValidationErrorFor('body');
     }
 
+    /** เน็ตหลุดหลังข้อความถึงห้องแล้ว ผู้ส่งกด "ส่งใหม่" — ต้องไม่มีข้อความที่สองและไม่เด้งซ้ำ */
+    public function test_resending_the_same_message_returns_the_first_one(): void
+    {
+        Bus::fake();
+        Storage::fake('public');
+        $schedule = $this->makeSchedule();
+        $user = User::factory()->create();
+        $this->bookOnto($user, $schedule);
+        $url = "/api/v1/schedules/{$schedule->id}/chat/messages";
+        $token = str_repeat('a1', 16);
+
+        $first = $this->actingAs($user, 'sanctum')
+            ->postJson($url, ['image' => UploadedFile::fake()->image('a.jpg'), 'client_token' => $token])
+            ->assertCreated()
+            ->assertJsonPath('data.client_token', $token);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson($url, ['image' => UploadedFile::fake()->image('a.jpg'), 'client_token' => $token])
+            ->assertOk()
+            ->assertJsonPath('data.id', $first->json('data.id'))
+            ->assertJsonPath('data.is_mine', true);
+
+        $this->assertSame(1, ChatMessage::where('client_token', $token)->count());
+        $this->assertCount(1, Storage::disk('public')->allFiles('chat'));
+        Bus::assertDispatchedTimes(SendChatPushJob::class, 1);
+
+        // คนอื่นในห้องใช้รหัสเดียวกัน (บังเอิญ/ตั้งใจ) ต้องได้ข้อความของตัวเอง
+        $friend = User::factory()->create();
+        $this->bookOnto($friend, $schedule);
+        $this->actingAs($friend, 'sanctum')
+            ->postJson($url, ['body' => 'ของเพื่อน', 'client_token' => $token])
+            ->assertCreated()
+            ->assertJsonPath('data.body', 'ของเพื่อน');
+
+        // แอปรุ่นเก่าไม่ส่งรหัส — พิมพ์ซ้ำได้ตามเดิม
+        $this->actingAs($user, 'sanctum')->postJson($url, ['body' => '55'])->assertCreated();
+        $this->actingAs($user, 'sanctum')->postJson($url, ['body' => '55'])->assertCreated();
+        $this->assertSame(2, ChatMessage::where('body', '55')->count());
+    }
+
     public function test_non_member_cannot_access_chat(): void
     {
         $schedule = $this->makeSchedule();

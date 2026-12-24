@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 class SupportMessage extends Model
 {
     protected $fillable = [
-        'conversation_id', 'user_id', 'sender_role', 'body', 'image_path',
+        'conversation_id', 'user_id', 'client_token', 'sender_role', 'body', 'image_path',
     ];
 
     /** คำแปลอัตโนมัติ ภาษาละแถว — ดู ChatTranslationService */

@@ -8,6 +8,7 @@ use App\Http\Resources\BookingResource;
 use App\Models\Booking;
 use App\Models\BookingSplitShare;
 use App\Services\BalancePaymentService;
+use App\Services\BeamPaymentService;
 use App\Services\BookingService;
 use App\Services\BookingSettlementService;
 use App\Services\CheckInPassService;
@@ -81,6 +82,10 @@ class PaymentController extends Controller
                 ->with(['schedule', 'seats'])
                 ->firstOrFail();
 
+            if (! $booking->isAccessibleByUser($request->user()->id)) {
+                return $this->error('คุณไม่มีสิทธิ์ชำระเงินสำหรับการจองนี้', 403);
+            }
+
             $paymentType = $request->input('payment_type', 'full');
 
             // ยอดที่จะเรียกเก็บมาจาก PaymentQuote เสมอ ไม่เชื่อยอดที่ client ส่งมา —
@@ -134,16 +139,20 @@ class PaymentController extends Controller
             'booking_ref' => ['required', 'string'],
             'installment_no' => ['required', 'integer', 'min:2'],
             'payment_method' => ['nullable', 'in:promptpay,mobile_banking'],
-            'slip_image' => ['nullable', 'image', 'max:5120'],
+            'slip_image' => ['required', 'image', 'max:5120'],
             'transfer_date' => ['nullable', 'date'],
             'transfer_time' => ['nullable', 'string', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
-        ]);
+        ], ['slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน')]);
 
         $booking = Booking::where('booking_ref', $request->booking_ref)
             ->where('status', 'confirmed')
             ->where('payment_type', 'installment')
             ->with('installmentPayments')
             ->firstOrFail();
+
+        if (! $booking->isAccessibleByUser($request->user()->id)) {
+            return $this->error('คุณไม่มีสิทธิ์ชำระเงินสำหรับการจองนี้', 403);
+        }
 
         $installment = $booking->installmentPayments
             ->where('installment_no', $request->installment_no)
@@ -154,18 +163,17 @@ class PaymentController extends Controller
             return $this->error('ไม่พบงวดที่ต้องชำระ หรือชำระแล้ว', 422);
         }
 
-        $slipPath = null;
-        if ($request->hasFile('slip_image')) {
-            $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
-        }
-
-        $this->installmentPaymentService->recordPayment(
+        $refused = $this->recordSlip($request, $booking, fn (string $slipPath) => $this->installmentPaymentService->recordPayment(
             $booking,
             $installment,
             $request->input('payment_method', 'promptpay'),
             $slipPath,
             $this->resolveTransferDatetime($request),
-        );
+        ));
+
+        if ($refused) {
+            return $refused;
+        }
 
         return $this->success([
             'installment_no' => $installment->installment_no,
@@ -178,31 +186,35 @@ class PaymentController extends Controller
         $request->validate([
             'booking_ref' => ['required', 'string'],
             'payment_method' => ['nullable', 'in:promptpay,mobile_banking'],
-            'slip_image' => ['nullable', 'image', 'max:5120'],
+            'slip_image' => ['required', 'image', 'max:5120'],
             'transfer_date' => ['nullable', 'date'],
             'transfer_time' => ['nullable', 'string', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
-        ]);
+        ], ['slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน')]);
 
         $booking = Booking::where('booking_ref', $request->booking_ref)
             ->where('payment_type', 'deposit')
+            ->where('status', 'confirmed')
             ->whereNull('balance_paid_at')
             ->firstOrFail();
+
+        if (! $booking->isAccessibleByUser($request->user()->id)) {
+            return $this->error('คุณไม่มีสิทธิ์ชำระเงินสำหรับการจองนี้', 403);
+        }
 
         if ((float) $booking->balance_amount <= 0) {
             return $this->error('การจองนี้ไม่มียอดส่วนที่เหลือที่ต้องชำระ', 422);
         }
 
-        $slipPath = null;
-        if ($request->hasFile('slip_image')) {
-            $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
-        }
-
-        $this->balancePaymentService->recordPayment(
+        $refused = $this->recordSlip($request, $booking, fn (string $slipPath) => $this->balancePaymentService->recordPayment(
             $booking,
             $request->input('payment_method', 'promptpay'),
             $slipPath,
             $this->resolveTransferDatetime($request),
-        );
+        ));
+
+        if ($refused) {
+            return $refused;
+        }
 
         $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers']);
 
@@ -210,6 +222,33 @@ class PaymentController extends Controller
             'status' => 'confirmed',
             'booking' => new BookingResource($booking),
         ], 'ชำระยอดส่วนที่เหลือสำเร็จ');
+    }
+
+    /**
+     * เก็บสลิปแล้วลงยอด — จ่ายซ้ำ/จ่ายไปแล้วตอบ 422 และไม่ทิ้งไฟล์สลิปค้างดิสก์
+     *
+     * @param  callable(string): mixed  $record
+     */
+    private function recordSlip(Request $request, Booking $booking, callable $record): ?JsonResponse
+    {
+        $slipPath = null;
+
+        try {
+            BeamPaymentService::refuseWhileUnapplied('booking_id', $booking->id);
+
+            $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
+            $record($slipPath);
+        } catch (PaymentNotAvailableException $e) {
+            MediaDisk::discardSlip($slipPath);
+
+            return $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            MediaDisk::discardSlip($slipPath);
+
+            throw $e;
+        }
+
+        return null;
     }
 
     /**
@@ -226,7 +265,7 @@ class PaymentController extends Controller
             'slip_image' => ['required', 'image', 'max:5120'],
             'transfer_date' => ['nullable', 'date'],
             'transfer_time' => ['nullable', 'string', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
-        ]);
+        ], ['slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน')]);
 
         $booking = Booking::where('booking_ref', $request->booking_ref)
             ->with('installmentPayments')
@@ -240,15 +279,20 @@ class PaymentController extends Controller
             return $this->error('การจองนี้ไม่มียอดเพิ่มเติมที่ต้องชำระ', 422);
         }
 
-        $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
+        $payment = null;
+        $refused = $this->recordSlip($request, $booking, function (string $slipPath) use ($request, $booking, $extraPayments, &$payment) {
+            $payment = $extraPayments->recordPayment(
+                $booking,
+                $request->input('payment_method', 'promptpay'),
+                null,
+                $slipPath,
+                $this->resolveTransferDatetime($request),
+            );
+        });
 
-        $payment = $extraPayments->recordPayment(
-            $booking,
-            $request->input('payment_method', 'promptpay'),
-            null,
-            $slipPath,
-            $this->resolveTransferDatetime($request),
-        );
+        if ($refused) {
+            return $refused;
+        }
 
         $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers', 'installmentPayments']);
 
@@ -487,11 +531,16 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function status(string $bookingRef): JsonResponse
+    public function status(Request $request, string $bookingRef): JsonResponse
     {
         $booking = Booking::where('booking_ref', $bookingRef)
             ->with('installmentPayments')
             ->firstOrFail();
+
+        // เลขการจองเรียงกันเดาได้ — ยอดเงินและตารางผ่อนเป็นของคนในใบจองนี้เท่านั้น
+        if (! $booking->isAccessibleByUser($request->user()->id)) {
+            return $this->error('คุณไม่มีสิทธิ์ดูการจองนี้', 403);
+        }
 
         return $this->success([
             'booking_ref' => $booking->booking_ref,

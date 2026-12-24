@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\BookingMember;
 use App\Models\BookingSplitShare;
 use App\Models\SmartNotification;
+use App\Support\AfterCommit;
 use App\Support\SlipStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -229,22 +230,24 @@ class SplitPaymentService
             return [$locked->fresh(), $booking->fresh(), $allPaid];
         });
 
-        if ($slipPath) {
-            NotifySlipReviewJob::dispatch("ส่วนแบ่งกลุ่มของ {$booking->booking_ref}", $booking->booking_ref);
-        }
-
-        $this->notifySharePaid($booking, $share, $allPaid);
-
-        if ($allPaid) {
-            $fresh = $booking->load(['seats', 'schedule.trip', 'passengers']);
-
-            try {
-                $this->mailService->sendBalancePaidEmail($fresh);
-                $this->smsService->sendBalancePaid($fresh);
-            } catch (\Throwable $e) {
-                Log::warning('Split payment completion notification failed: '.$e->getMessage());
+        AfterCommit::run(function () use ($booking, $share, $allPaid, $slipPath) {
+            if ($slipPath) {
+                NotifySlipReviewJob::dispatch("ส่วนแบ่งกลุ่มของ {$booking->booking_ref}", $booking->booking_ref);
             }
-        }
+
+            $this->notifySharePaid($booking, $share, $allPaid);
+
+            if ($allPaid) {
+                $fresh = $booking->load(['seats', 'schedule.trip', 'passengers']);
+
+                try {
+                    $this->mailService->sendBalancePaidEmail($fresh);
+                    $this->smsService->sendBalancePaid($fresh);
+                } catch (\Throwable $e) {
+                    Log::warning('Split payment completion notification failed: '.$e->getMessage());
+                }
+            }
+        });
 
         return $share;
     }

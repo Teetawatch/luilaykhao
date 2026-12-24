@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\BookingExtraPayment;
 use App\Models\Receipt;
 use App\Models\SmartNotification;
+use App\Support\AfterCommit;
 use App\Support\SlipStatus;
 use Illuminate\Support\Facades\DB;
 
@@ -32,14 +33,16 @@ class ExtraPaymentService
         ?string $slipPath = null,
         ?string $transferDt = null,
     ): BookingExtraPayment {
-        $amount = round($amount ?? $booking->extraDueAmount(), 2);
-
-        if ($amount <= 0) {
-            throw new PaymentNotAvailableException('การจองนี้ไม่มียอดเพิ่มเติมที่ต้องชำระ');
-        }
-
         $payment = DB::transaction(function () use ($booking, $paymentMethod, $amount, $slipPath, $transferDt) {
             $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            // คิดยอดค้างใต้ lock — กดส่งสลิปสองครั้งพร้อมกัน ครั้งที่สองต้องเห็นว่าจ่ายไปแล้ว
+            $amount = round($amount ?? $locked->load('installmentPayments')->extraDueAmount(), 2);
+
+            if ($amount <= 0) {
+                throw new PaymentNotAvailableException('การจองนี้ไม่มียอดเพิ่มเติมที่ต้องชำระ');
+            }
+
             $locked->update(['paid_amount' => round((float) $locked->paid_amount + $amount, 2)]);
 
             return BookingExtraPayment::create([
@@ -54,14 +57,21 @@ class ExtraPaymentService
             ]);
         });
 
-        if ($slipPath) {
-            NotifySlipReviewJob::dispatch("ยอดเพิ่มเติมของ {$booking->booking_ref}", $booking->booking_ref);
-        }
-
         // อุปกรณ์ที่ลูกค้าสั่งเช่าเองจ่ายผ่านยอดเพิ่มเติม — ปิดก้อนที่รอจ่ายเมื่อไม่ค้างแล้ว
         app(RentalOrderService::class)->settle($booking);
         // รถรับส่งที่สั่งเพิ่มก็จ่ายทางเดียวกัน
         app(TransferBookingService::class)->settle($booking);
+
+        AfterCommit::run(fn () => $this->announce($booking, (float) $payment->amount, $slipPath));
+
+        return $payment;
+    }
+
+    private function announce(Booking $booking, float $amount, ?string $slipPath): void
+    {
+        if ($slipPath) {
+            NotifySlipReviewJob::dispatch("ยอดเพิ่มเติมของ {$booking->booking_ref}", $booking->booking_ref);
+        }
 
         $this->sendReceiptWhenStaffBookingSettled($booking);
 
@@ -77,8 +87,6 @@ class ExtraPaymentService
                 ],
             );
         }
-
-        return $payment;
     }
 
     /**

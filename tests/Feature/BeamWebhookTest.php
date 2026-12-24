@@ -13,6 +13,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -496,5 +497,76 @@ class BeamWebhookTest extends TestCase
         $this->assertSame(1, SmartNotification::where('user_id', $payment->user_id)
             ->where('type', 'payment_confirmed')
             ->count());
+    }
+
+    /**
+     * เงินเข้าแล้วแต่ลงใบจองพัง — เดิมแถวถูกจดเป็น succeeded ไปก่อน ทุกทางที่มาลองใหม่
+     * จึงข้าม ลูกค้าเสียเงินแต่ที่นั่งไม่ถูกยืนยันและไม่มีใครรู้
+     */
+    public function test_money_that_cannot_be_applied_is_retried_until_the_booking_is_confirmed(): void
+    {
+        $admin = $this->adminUser();
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $payload = ['referenceId' => $payment->reference_id, 'chargeId' => $payment->provider_charge_id, 'status' => 'SUCCEEDED'];
+
+        $broken = true;
+        Booking::updating(function () use (&$broken) {
+            if ($broken) {
+                throw new \RuntimeException('deadlock');
+            }
+        });
+
+        // 500 = Beam จะยิงซ้ำ และไม่มีอะไรถูกจดไปครึ่งเดียว
+        $this->postWebhook($payload)->assertStatus(500);
+        $this->postWebhook($payload)->assertStatus(500);
+
+        $payment->refresh();
+        $this->assertSame(Payment::STATUS_PENDING, $payment->status);
+        $this->assertSame(Payment::FAILURE_UNAPPLIED, $payment->failure_code);
+        $this->assertNull($payment->succeeded_at);
+        $this->assertSame('pending', $booking->fresh()->status);
+        $this->assertSame(1, SmartNotification::where('user_id', $admin->id)->where('type', 'payment_apply_failed')->count());
+        $this->assertSame(0, SmartNotification::where('user_id', $payment->user_id)->where('type', 'payment_confirmed')->count());
+
+        // ที่นั่งไม่ถูกคืน แม้เลยเวลาทั้งใบจองและ QR
+        $broken = false;
+        $this->ageBooking($booking->id);
+        Payment::whereKey($payment->id)->update(['expires_at' => now()->subHour(), 'created_at' => now()->subDays(30)]);
+        app(BookingService::class)->expireStalePendingBookings();
+        $this->assertSame('pending', $booking->fresh()->status);
+
+        // ห้ามเก็บเงินซ้ำ ทั้ง QR ใหม่และสลิป
+        Http::fake(['*' => Http::response(['chargeId' => $payment->provider_charge_id, 'status' => 'SUCCEEDED'], 200)]);
+        $this->actingAs($booking->user, 'sanctum');
+        $this->postJson('/api/v1/payments/beam/charge', [
+            'booking_ref' => $booking->booking_ref, 'purpose' => 'full', 'payment_method_type' => 'QR_PROMPT_PAY',
+        ])->assertStatus(422);
+        $this->postJson('/api/v1/payments/charge', [
+            'booking_ref' => $booking->booking_ref, 'amount' => 4000, 'slip_image' => UploadedFile::fake()->image('s.jpg'),
+        ])->assertStatus(422);
+        $this->assertSame(1, Payment::where('booking_id', $booking->id)->count());
+
+        // reconcile ลงให้เอง แม้ใบเก่าเกินกรอบเวลาปกติ
+        ReconcileBeamChargesJob::dispatchSync();
+
+        $this->assertSame(Payment::STATUS_SUCCEEDED, $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->failure_code);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertSame(4000.0, (float) $booking->fresh()->paid_amount);
+
+        // Beam ยิงซ้ำหลังจากนั้นไม่ทำอะไรเพิ่ม
+        $this->postWebhook($payload)->assertOk();
+        $this->assertSame(1, SmartNotification::where('user_id', $payment->user_id)->where('type', 'payment_confirmed')->count());
+    }
+
+    public function test_a_late_decline_never_hides_money_waiting_to_be_applied(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['failure_code' => Payment::FAILURE_UNAPPLIED, 'payment_method_type' => 'CHECKOUT', 'provider_link_id' => 'lnk_1']);
+
+        $this->postWebhook(['referenceId' => $payment->reference_id, 'status' => 'FAILED', 'failureCode' => 'card_declined'], 'charge.failed')->assertOk();
+
+        $this->assertTrue($payment->fresh()->isUnapplied());
     }
 }

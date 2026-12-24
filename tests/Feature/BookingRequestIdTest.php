@@ -106,6 +106,22 @@ class BookingRequestIdTest extends TestCase
         $this->assertNotSame($first, $second);
     }
 
+    public function test_the_app_can_ask_whether_an_unanswered_request_became_a_booking(): void
+    {
+        $user = User::factory()->create();
+        $url = '/api/v1/bookings/requests/'.self::KEY;
+
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs($user, 'sanctum')->getJson($url)->assertOk()->assertJsonPath('data.booking', null);
+
+        $ref = $this->book($user, $this->makeSchedule())->assertStatus(201)->json('data.booking_ref');
+        $this->actingAs($user, 'sanctum')->getJson($url)->assertOk()->assertJsonPath('data.booking.booking_ref', $ref);
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson($url)->assertOk()->assertJsonPath('data.booking', null);
+
+        Booking::where('booking_ref', $ref)->firstOrFail()->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+        $this->actingAs($user, 'sanctum')->getJson($url)->assertOk()->assertJsonPath('data.booking', null);
+    }
+
     public function test_a_cancelled_round_is_refused_and_the_failed_attempt_does_not_burn_the_id(): void
     {
         $user = User::factory()->create();

@@ -101,6 +101,32 @@ class StaffLedgerTest extends TestCase
         Storage::disk(MediaDisk::slipDisk())->assertExists($entry->slip_path);
     }
 
+    /** เน็ตหลุดหลังบันทึกแล้ว สตาฟกดบันทึกใหม่ — ต้องไม่ลงรายจ่ายสองแถว */
+    public function test_saving_the_same_form_again_does_not_duplicate_the_entry(): void
+    {
+        Storage::fake(MediaDisk::slipDisk());
+        $form = ['kind' => 'expense', 'name' => 'ค่าน้ำมัน', 'amount' => 2000, 'category' => 'fuel', 'client_request_id' => str_repeat('d4', 16)];
+
+        $first = $this->actingAs($this->staff)->postJson($this->ledgerUrl(), $form)->assertStatus(201);
+        $this->actingAs($this->staff)->postJson($this->ledgerUrl(), $form)
+            ->assertSuccessful()
+            ->assertJsonPath('data.entry.id', $first->json('data.entry.id'))
+            ->assertJsonPath('data.ledger.summary.expense_total', 2000);
+        $this->assertDatabaseCount('schedule_expense_audits', 1);
+
+        // แก้ตัวเลขก่อนกดใหม่ — แถวเดิมได้ค่าล่าสุดที่เห็นบนจอ วันที่เดิมยังอยู่
+        $this->actingAs($this->staff)->postJson($this->ledgerUrl(), ['amount' => 2100] + $form)
+            ->assertSuccessful()
+            ->assertJsonPath('data.ledger.summary.expense_total', 2100);
+        $this->assertSame(1, ScheduleExpense::count());
+        $this->assertNotNull(ScheduleExpense::first()->spent_at);
+
+        // ลบรายการนั้นไปแล้วจดใหม่ = รายการใหม่จริง ๆ
+        $this->actingAs($this->staff)->deleteJson($this->ledgerUrl('/'.$first->json('data.entry.id')))->assertOk();
+        $this->actingAs($this->staff)->postJson($this->ledgerUrl(), $form)->assertStatus(201);
+        $this->assertSame(1, ScheduleExpense::count());
+    }
+
     public function test_summary_separates_income_from_expenses(): void
     {
         $this->actingAs($this->staff)->postJson($this->ledgerUrl(), [

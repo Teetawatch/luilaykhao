@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ScheduleExpense;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use App\Support\SiteSettings;
 use Illuminate\Http\UploadedFile;
@@ -94,9 +95,64 @@ class ScheduleLedgerService
             'slip_path' => $slip ? $this->storeSlip($slip) : null,
             'spent_at' => $data['spent_at'] ?? now('Asia/Bangkok')->toDateString(),
             'created_by' => $user->id,
+            'client_request_id' => $data['client_request_id'] ?? null,
         ]);
 
         $this->auditService->created($entry, $user, $reason);
+
+        return $entry;
+    }
+
+    /**
+     * บันทึกจากฟอร์ม — ฟอร์มเดิมที่กดบันทึกอีกครั้งหลังเน็ตหลุดได้แถวเดิม ไม่ลงซ้ำสองแถว
+     * ถ้าแก้ตัวเลขก่อนกดใหม่ แถวเดิมถูกแก้ให้ตรงกับค่าล่าสุดที่เห็นบนจอ
+     */
+    public function recordOnce(TripSchedule $schedule, User $user, array $data, ?UploadedFile $slip = null, ?string $reason = null): ScheduleExpense
+    {
+        $requestId = $data['client_request_id'] ?? null;
+
+        [$entry, $isNew] = ClientRequest::once(
+            'ledger',
+            $user->id,
+            $requestId,
+            fn () => $this->entryOfRequest($schedule, $user, $requestId),
+            fn () => $this->record($schedule, $user, $data, $slip, $reason),
+        );
+
+        if ($isNew) {
+            return $entry;
+        }
+
+        // ไม่ได้ระบุวันที่ = ใช้วันที่ตั้งไว้ตอนบันทึกครั้งแรก
+        if (empty($data['spent_at'])) {
+            unset($data['spent_at']);
+        }
+
+        return $this->update($entry, $data, $slip, $user, $reason);
+    }
+
+    /**
+     * รายการที่คำขอเดียวกันนี้เคยบันทึกไว้แล้ว (เน็ตหลุดก่อนได้คำตอบ แล้วกดบันทึกใหม่)
+     *
+     * รายการที่ลบไปแล้วไม่นับ — คำขอนี้คือการจดใหม่จริง ๆ
+     */
+    private function entryOfRequest(TripSchedule $schedule, User $user, ?string $requestId): ?ScheduleExpense
+    {
+        if ($requestId === null || $requestId === '') {
+            return null;
+        }
+
+        $entry = ScheduleExpense::withTrashed()
+            ->where('created_by', $user->id)
+            ->where('client_request_id', $requestId)
+            ->where('schedule_id', $schedule->id)
+            ->first();
+
+        if ($entry?->trashed()) {
+            $entry->forceFill(['client_request_id' => null])->saveQuietly();
+
+            return null;
+        }
 
         return $entry;
     }

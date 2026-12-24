@@ -12,10 +12,11 @@ use App\Services\PickupArrivalService;
 use App\Services\VehicleLocationService;
 use App\Support\GuestBookingPresenter;
 use App\Support\MediaDisk;
+use App\Support\PhoneNumber;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 
 class VehicleTrackingController extends Controller
@@ -27,13 +28,11 @@ class VehicleTrackingController extends Controller
     /** departs_at/departure_date เก็บเป็นเวลาไทย ส่วน app tz เป็น UTC */
     public const TIMEZONE = 'Asia/Bangkok';
 
-    /**
-     * รอบที่รถคันนี้กำลังวิ่งอยู่ตอนนี้ — ใช้ทั้งตอน broadcast, cache และหน้า dashboard
-     * เพื่อให้ทุกทางเห็น "รอบที่กำลังเดินทาง" ตรงกัน (ทริปหลายวันก็ยังนับ)
-     */
+    /** ค้นการจองผิดกี่ครั้งต่อชั่วโมงก่อนพักการค้นด้วยรหัส/ชื่อนั้น */
+    private const LOOKUP_MAX_MISSES = 20;
 
     /**
-     * รับข้อมูล GPS จากมือถือคนขับ (single update)
+     * รับข้อมูล GPS จากมือถือคนขับ (single update) — ต้องล็อกอินและเป็นทีมงานของรถคันนั้น
      */
     public function updateLocation(Request $request): JsonResponse
     {
@@ -53,11 +52,15 @@ class VehicleTrackingController extends Controller
 
         $vehicle = Vehicle::findOrFail($request->vehicle_id);
 
+        if (! $this->locations->canReportFor($request->user(), $vehicle)) {
+            return $this->error('คุณไม่ได้รับผิดชอบรถคันนี้', 403);
+        }
+
         // บันทึก + แคช + กระจาย event ทางเดียวกับที่สตาฟยิงเข้ามา
         $location = $this->locations->record(
             $vehicle,
             $validator->validated(),
-            $request->user()?->id,
+            $request->user()->id,
         );
 
         return $this->success([
@@ -103,7 +106,13 @@ class VehicleTrackingController extends Controller
             return $this->error('ข้อมูลไม่ถูกต้อง', 422, $validator->errors());
         }
 
-        $userId = $request->user()?->id;
+        foreach ($vehicles as $vehicle) {
+            if (! $this->locations->canReportFor($request->user(), $vehicle)) {
+                return $this->error('คุณไม่ได้รับผิดชอบรถคันนี้', 403);
+            }
+        }
+
+        $userId = $request->user()->id;
         $now = now();
         $rows = [];
         $latestByVehicle = [];
@@ -119,7 +128,7 @@ class VehicleTrackingController extends Controller
                 'speed' => $loc['speed'] ?? null,
                 'heading' => $loc['heading'] ?? null,
                 'accuracy' => $loc['accuracy'] ?? null,
-                'recorded_at' => $loc['recorded_at'] ?? $now,
+                'recorded_at' => $this->locations->recordedAt($loc['recorded_at'] ?? null),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -252,8 +261,6 @@ class VehicleTrackingController extends Controller
         return $this->success($locations, 'ประวัติการเดินทาง');
     }
 
-    // ─── Redis Cache Helpers ──────────────────────────────────
-
     // ─── Customer App Endpoints ───────────────────────────────
 
     /**
@@ -263,16 +270,28 @@ class VehicleTrackingController extends Controller
     public function guestLookup(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'booking_ref' => 'required|string',
-            'phone' => 'required|string|min:4',
+            'booking_ref' => 'required|string|max:60',
+            'phone' => 'required|string|min:4|max:30',
         ]);
 
-        if ($validator->fails()) {
+        // ต้องมี "ตัวเลข" 4 ตัวจริง ๆ — เคยส่ง "xxxx" แล้วเหลือสตริงว่างซึ่งตรงกับทุกเบอร์
+        $last4 = PhoneNumber::last4(is_string($request->phone) ? $request->phone : null);
+
+        if ($validator->fails() || $last4 === '') {
             return $this->error('กรุณากรอกรหัสการจองและเบอร์โทร', 422, $validator->errors());
         }
 
+        $ref = strtoupper(trim($request->booking_ref));
+        $missKey = 'guest-lookup:'.sha1($ref);
+
+        // รหัสการจองเดาต่อกันได้ และเบอร์ 4 ตัวท้ายมีแค่หมื่นแบบ — นับครั้งที่ผิดต่อรหัส
+        // ไม่ใช่ต่อ IP คนไล่เดาจากหลายเครื่องจึงถูกหยุดเหมือนกัน
+        if (RateLimiter::tooManyAttempts($missKey, self::LOOKUP_MAX_MISSES)) {
+            return $this->error('ค้นหาผิดหลายครั้งเกินไป กรุณาลองใหม่ภายหลัง', 429);
+        }
+
         $booking = Booking::with(self::guestLookupRelations())
-            ->where('booking_ref', strtoupper(trim($request->booking_ref)))
+            ->where('booking_ref', $ref)
             ->first();
 
         if (! $booking) {
@@ -280,16 +299,12 @@ class VehicleTrackingController extends Controller
         }
 
         // ตรวจสอบเบอร์โทรด้วย 4 หลักท้าย
-        $inputDigits = preg_replace('/\D/', '', $request->phone);
-        $last4 = substr($inputDigits, -4);
-
-        $matched = $booking->passengers->first(function ($p) use ($last4) {
-            $digits = preg_replace('/\D/', '', $p->phone ?? '');
-
-            return str_ends_with($digits, $last4);
-        });
+        $matched = $booking->passengers
+            ->contains(fn ($p) => PhoneNumber::endsWithLast4($p->phone, $last4));
 
         if (! $matched) {
+            RateLimiter::hit($missKey, 3600);
+
             return $this->error('เบอร์โทรไม่ตรงกับข้อมูลการจอง กรุณาตรวจสอบอีกครั้ง', 403);
         }
 
@@ -335,16 +350,23 @@ class VehicleTrackingController extends Controller
     public function guestLookupByName(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|min:2',
-            'phone' => 'required|string|min:8',
+            'name' => 'required|string|min:2|max:150',
+            'phone' => 'required|string|min:8|max:30',
         ]);
 
-        if ($validator->fails()) {
+        // นับเฉพาะตัวเลข — "xxxxxxxx" ยาวพอแต่ไม่มีเบอร์ให้เทียบ
+        $inputDigits = preg_replace('/\D/', '', is_string($request->phone) ? $request->phone : '');
+
+        if ($validator->fails() || strlen($inputDigits) < 8) {
             return $this->error('กรุณากรอกชื่อและเบอร์โทรให้ครบถ้วน', 422, $validator->errors());
         }
 
         $inputName = trim($request->name);
-        $inputDigits = preg_replace('/\D/', '', $request->phone);
+        $missKey = 'guest-lookup-name:'.sha1(mb_strtolower($inputName));
+
+        if (RateLimiter::tooManyAttempts($missKey, self::LOOKUP_MAX_MISSES)) {
+            return $this->error('ค้นหาผิดหลายครั้งเกินไป กรุณาลองใหม่ภายหลัง', 429);
+        }
 
         $passengers = BookingPassenger::with(
             collect(self::guestLookupRelations())
@@ -362,6 +384,8 @@ class VehicleTrackingController extends Controller
             ->unique(fn ($p) => $p->booking_id);
 
         if ($passengers->isEmpty()) {
+            RateLimiter::hit($missKey, 3600);
+
             return $this->error('ไม่พบข้อมูลการจองที่ตรงกับชื่อและเบอร์โทรนี้', 404);
         }
 

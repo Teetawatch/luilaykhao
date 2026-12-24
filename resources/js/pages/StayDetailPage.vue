@@ -451,6 +451,7 @@ import StayRoomMap from '../components/stays/StayRoomMap.vue';
 import { useSavedStaysStore } from '../stores/savedStays';
 import { moneyWhole as money } from '../lib/money';
 import { apiErrorMessage } from '../lib/apiError';
+import { createRequestIds } from '../lib/requestId';
 
 const route = useRoute();
 const router = useRouter();
@@ -479,6 +480,7 @@ const guestPhone = ref(auth.user?.phone || '');
 const guestEmail = ref('');
 const note = ref('');
 const submitting = ref(false);
+const requestIds = createRequestIds();
 // มาจากหน้าใบจองทริป "จองที่พักคืนก่อน/หลังทริป"
 const tripBookingRef = String(route.query.booking || '');
 const linkTrip = ref(!!tripBookingRef);
@@ -749,7 +751,10 @@ function bookingBody() {
 async function submit() {
   submitting.value = true;
   try {
-    const res = await api.post(`/stays/${stay.value.slug}/bookings`, bookingBody());
+    // กดใหม่หลังเน็ตหลุดด้วยข้อมูลเดิม = รหัสเดิม เซิร์ฟเวอร์จึงคืนใบจองใบเดิม
+    const body = bookingBody();
+    const res = await api.post(`/stays/${stay.value.slug}/bookings`, { ...body, client_request_id: requestIds.idFor(body) });
+    requestIds.clear();
     toast.success(res.data.message);
     router.push(`/stays/bookings/${res.data.data.ref}`);
   } catch (err) {

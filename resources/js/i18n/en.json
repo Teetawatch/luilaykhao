@@ -3720,5 +3720,9 @@
   "AI สรุปเฉพาะเรื่องที่ลูกค้าพูดถึงตั้งแต่ 2 รีวิวขึ้นไป อาจคลาดเคลื่อนได้ อ่านรีวิวเต็มด้านล่าง": "AI only lists points raised in at least 2 reviews and may be imperfect. Read the full reviews below.",
   "ลูกค้าชม": "Travellers liked",
   "สรุปจาก {n} รีวิวจริงของผู้ร่วมทริป": "Summarised from {n} real traveller review || Summarised from {n} real traveller reviews",
-  "สรุปรีวิวด้วย AI": "AI review summary"
+  "สรุปรีวิวด้วย AI": "AI review summary",
+  "จองสำเร็จไปแล้ว": "You're already booked",
+  "การจองก่อนสัญญาณขาดสำเร็จแล้ว เลขที่จอง {ref} ข้อมูลที่แก้หลังจากนั้นยังไม่ได้อยู่ในใบจองนี้ ถ้ากดจองที่หน้านี้อีกครั้งจะเป็นการจองใบใหม่": "The booking you made before the connection dropped went through. Booking number {ref}. Changes you made after that are not in it. Booking again on this page will create a new booking",
+  "ดูการจอง": "View booking",
+  "อยู่หน้านี้ต่อ": "Stay here"
 }

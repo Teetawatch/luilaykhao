@@ -30,27 +30,32 @@ class SlipChargeService
     /**
      * @param  array{
      *     payment_method?: string,
-     *     slip?: UploadedFile|null,
+     *     slip: UploadedFile,
      *     transfer_datetime?: mixed,
      *     installment_count?: int|null,
      * }  $opts
      * @return array{status: 'confirmed', booking: Booking, amount: float}
      *
-     * @throws PaymentNotAvailableException เมื่อรอบนี้จ่ายแบบที่เลือกไม่ได้
+     * @throws PaymentNotAvailableException ไม่มีสลิป จ่ายแบบที่เลือกไม่ได้ หรือใบนี้จ่าย/ยกเลิกไปแล้ว
      */
-    public function charge(Booking $booking, string $paymentType, array $opts = []): array
+    public function charge(Booking $booking, string $paymentType, array $opts): array
     {
         $paymentMethod = $opts['payment_method'] ?? 'promptpay';
         $installmentCount = $opts['installment_count'] ?? null;
+
+        // ไม่มีสลิป = ไม่มีหลักฐานว่าจ่าย ห้ามยืนยันที่นั่งให้
+        $slip = $opts['slip'] ?? null;
+        if (! $slip instanceof UploadedFile) {
+            throw new PaymentNotAvailableException('กรุณาแนบสลิปการโอนเงิน');
+        }
+
+        BeamPaymentService::refuseWhileUnapplied('booking_id', $booking->id);
 
         // ยอดที่ต้องโอนตอนนี้ + ตรวจว่ารอบนี้จ่ายแบบนี้ได้จริงไหม — ถามก่อนเก็บรูป
         // จ่ายแบบนี้ไม่ได้ก็ไม่ต้องมีไฟล์สลิปค้างอยู่ในดิสก์โดยไม่มีใบจองไหนอ้างถึง
         $dueNow = $this->settlement->quote($booking, $paymentType, ['installment_count' => $installmentCount]);
 
-        $slip = $opts['slip'] ?? null;
-        $slipPath = $slip instanceof UploadedFile
-            ? $slip->store('slips/'.date('Y/m'), MediaDisk::slipDisk())
-            : null;
+        $slipPath = $slip->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
 
         $paymentRef = match ($paymentType) {
             'installment' => 'PAY-INST-'.strtoupper(uniqid()),
@@ -65,22 +70,33 @@ class SlipChargeService
             'payment_ref' => $paymentRef,
             'slip_path' => $slipPath,
             'transfer_datetime' => $opts['transfer_datetime'] ?? null,
-            'slip_ocr_status' => $slipPath ? SlipStatus::PENDING : null,
+            'slip_ocr_status' => SlipStatus::PENDING,
         ];
 
-        DB::transaction(function () use ($booking, $paymentType, $recordOpts, $paymentMethod, $paymentRef, $dueNow) {
-            $this->settlement->record($booking, $paymentType, $recordOpts);
-            $this->settlement->confirm($booking, $paymentType, $paymentMethod, $paymentRef, $dueNow);
-        });
+        try {
+            DB::transaction(function () use ($booking, $paymentType, $recordOpts, $paymentMethod, $paymentRef, $dueNow) {
+                // ตรวจซ้ำใต้ lock — กดส่งสองครั้ง หรือเงิน Beam เข้าพร้อมกัน ต้องยืนยันครั้งเดียว
+                // และใบที่เพิ่งหมดเวลา/ถูกยกเลิกต้องไม่ฟื้นกลับมาทับที่นั่งคนอื่น
+                if (Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'pending') {
+                    throw new PaymentNotAvailableException('การจองนี้ชำระเงินไปแล้ว หรือถูกยกเลิกไปแล้ว');
+                }
+
+                $this->settlement->record($booking, $paymentType, $recordOpts);
+                $this->settlement->confirm($booking, $paymentType, $paymentMethod, $paymentRef, $dueNow);
+            });
+        } catch (\Throwable $e) {
+            // ไม่มีใบจองไหนอ้างถึงไฟล์นี้แล้ว — อย่าทิ้งสลิปของลูกค้าค้างดิสก์
+            MediaDisk::discardSlip($slipPath);
+
+            throw $e;
+        }
 
         // ไม่มี OCR แล้ว — ยืนยันที่นั่งทันที (แบบเดียวกับตอน OCR อ่านสลิปไม่ออก) แล้ว
         // ให้ทีมงานตรวจยอดตามหลัง ผ่อนจ่ายตรวจที่ระดับงวดแรก
-        if ($slipPath) {
-            NotifySlipReviewJob::dispatch(
-                $paymentType === 'installment' ? "งวดที่ 1 ของ {$booking->booking_ref}" : $booking->booking_ref,
-                $booking->booking_ref,
-            );
-        }
+        NotifySlipReviewJob::dispatch(
+            $paymentType === 'installment' ? "งวดที่ 1 ของ {$booking->booking_ref}" : $booking->booking_ref,
+            $booking->booking_ref,
+        );
 
         $this->settlement->announce($booking, $paymentType);
 

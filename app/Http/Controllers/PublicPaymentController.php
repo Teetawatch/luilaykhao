@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Services\BalancePaymentService;
 use App\Services\BeamPaymentService;
 use App\Services\InstallmentPaymentService;
+use App\Services\PaymentNotAvailableException;
 use App\Services\PromptPayService;
 use App\Support\MediaDisk;
 use Carbon\CarbonImmutable;
@@ -62,7 +63,14 @@ class PublicPaymentController extends Controller
             }
 
             $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
-            $this->balancePaymentService->recordPayment($booking, $method, $slipPath, $transferDt);
+            try {
+                $this->balancePaymentService->recordPayment($booking, $method, $slipPath, $transferDt);
+            } catch (PaymentNotAvailableException) {
+                // กดส่งซ้ำ หรือเงินเข้าอีกทางไปก่อนพอดี — ยอดนี้ปิดไปแล้ว
+                MediaDisk::discardSlip($slipPath);
+
+                return redirect()->route('public.pay.show', $token)->with('status', __('ชำระครบแล้ว'));
+            }
 
             return redirect()->route('public.pay.show', $token)->with('paid_balance', true);
         }
@@ -75,7 +83,11 @@ class PublicPaymentController extends Controller
         }
 
         $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
-        $this->installmentPaymentService->recordPayment($booking, $installment, $method, $slipPath, $transferDt);
+        try {
+            $this->installmentPaymentService->recordPayment($booking, $installment, $method, $slipPath, $transferDt);
+        } catch (PaymentNotAvailableException) {
+            MediaDisk::discardSlip($slipPath);
+        }
 
         return redirect()->route('public.pay.show', $token)
             ->with('paid_installment_no', $installment->installment_no);

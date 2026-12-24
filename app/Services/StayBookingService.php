@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Booking;
-use App\Models\Payment;
 use App\Models\SmartNotification;
 use App\Models\Stay;
 use App\Models\StayBooking;
@@ -12,6 +11,8 @@ use App\Models\StayReview;
 use App\Models\StayRoomNight;
 use App\Models\StayRoomType;
 use App\Models\User;
+use App\Support\AfterCommit;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use App\Support\PaymentGateway;
 use App\Support\SlipStatus;
@@ -60,6 +61,37 @@ class StayBookingService
      * @throws \Exception
      */
     public function create(User $user, Stay $stay, array $data): StayBooking
+    {
+        $requestId = $data['client_request_id'] ?? null;
+
+        // ส่งคำขอเดิมซ้ำ (เน็ตหลุดหลังจองสำเร็จแล้ว) ต้องได้ใบเดิม — เช็กก่อนกฎทุกข้อ
+        // เพราะใบที่เพิ่งจองไปเองทำให้ห้องเต็ม/ใบค้างครบโควตาได้
+        [$booking] = ClientRequest::once(
+            'stay-booking',
+            $user->id,
+            $requestId,
+            fn () => $this->bookingOfRequest($user, (string) $requestId),
+            fn () => $this->createNew($user, $stay, $data),
+        );
+
+        return $booking;
+    }
+
+    /** ใบที่คำขอนี้เคยสร้างไว้ — ใบที่จบไปแล้วไม่นับ คำขอนี้คือการจองใหม่จริง ๆ */
+    private function bookingOfRequest(User $user, string $requestId): ?StayBooking
+    {
+        $booking = StayBooking::where('user_id', $user->id)->where('client_request_id', $requestId)->first();
+
+        if ($booking && in_array($booking->status, StayBooking::DEAD_STATUSES, true)) {
+            $booking->forceFill(['client_request_id' => null])->save();
+
+            return null;
+        }
+
+        return $booking;
+    }
+
+    private function createNew(User $user, Stay $stay, array $data): StayBooking
     {
         if (! $stay->isBookable()) {
             throw new \Exception('ที่พักนี้ปิดรับจองชั่วคราว');
@@ -114,6 +146,7 @@ class StayBookingService
             $booking = StayBooking::create([
                 'ref' => StayBooking::generateRef(),
                 'user_id' => $user->id,
+                'client_request_id' => $data['client_request_id'] ?? null,
                 'stay_id' => $stay->id,
                 'room_type_id' => $room->id,
                 'trip_booking_id' => $tripBookingId,
@@ -492,13 +525,15 @@ class StayBookingService
         $confirmed->load('stay');
         $stay = $confirmed->stay;
 
-        $this->notifyCustomer($confirmed, 'stay_booking_confirmed', 'ยืนยันที่พักแล้ว 🏡',
-            "{$stay->name} · ".$this->dateRange($confirmed).' · เช็คอินตั้งแต่ '.$stay->check_in_time.' น.');
-        $this->notifyHost($stay, 'stay_host_new_booking', 'มีแขกจองที่พักแล้ว 🎉',
-            "{$confirmed->guest_name} · {$confirmed->room_name}".$this->roomSuffix($confirmed).' · '.$this->dateRange($confirmed).' · '.$confirmed->guests.' คน');
+        AfterCommit::run(function () use ($confirmed, $stay) {
+            $this->notifyCustomer($confirmed, 'stay_booking_confirmed', 'ยืนยันที่พักแล้ว 🏡',
+                "{$stay->name} · ".$this->dateRange($confirmed).' · เช็คอินตั้งแต่ '.$stay->check_in_time.' น.');
+            $this->notifyHost($stay, 'stay_host_new_booking', 'มีแขกจองที่พักแล้ว 🎉',
+                "{$confirmed->guest_name} · {$confirmed->room_name}".$this->roomSuffix($confirmed).' · '.$this->dateRange($confirmed).' · '.$confirmed->guests.' คน');
 
-        // ใบยืนยันฉบับเต็มเข้าอีเมล — คิว ไม่บล็อก webhook/การอนุมัติสลิป
-        $this->mail->sendStayBookingEmail($confirmed, 'confirmed');
+            // ใบยืนยันฉบับเต็มเข้าอีเมล — คิว ไม่บล็อก webhook/การอนุมัติสลิป
+            $this->mail->sendStayBookingEmail($confirmed, 'confirmed');
+        });
 
         return $confirmed->fresh();
     }
@@ -740,9 +775,7 @@ class StayBookingService
             ->where('payment_due_at', '<', now())
             // QR ของ Beam ที่ยังไม่หมดอายุ — ลูกค้าอาจกำลังสแกนอยู่พอดี (ปกติ QR หมดก่อน
             // payment_due_at อยู่แล้ว นี่คือตัวกันเผื่อนาฬิกาของ Beam ยืดกว่าที่ขอ)
-            ->whereDoesntHave('payments', fn ($q) => $q
-                ->where('status', Payment::STATUS_PENDING)
-                ->where('expires_at', '>', now()))
+            ->whereDoesntHave('payments', fn ($q) => $q->holdingSeat())
             ->with('stay')
             ->each(function (StayBooking $booking) use (&$count) {
                 $changed = StayBooking::whereKey($booking->id)

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -72,6 +73,9 @@ class Payment extends Model
 
     public const STATUS_EXPIRED = 'expired';
 
+    /** เงินเข้าแล้วแต่ลงใบจองไม่สำเร็จ (แถวยัง pending) — รอ reconcile ลองใหม่. */
+    public const FAILURE_UNAPPLIED = 'apply_failed';
+
     protected $fillable = [
         'booking_id', 'stay_booking_id', 'van_hire_id', 'purpose', 'purpose_id', 'provider', 'provider_charge_id', 'provider_link_id',
         'reference_id', 'amount', 'currency', 'status', 'payment_method_type',
@@ -120,6 +124,26 @@ class Payment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** เงินเข้าแล้วแต่ยังลงใบจองไม่สำเร็จ — ห้ามคืนที่นั่งและห้ามเก็บเงินซ้ำ. */
+    public function scopeUnapplied(Builder $query): void
+    {
+        $query->where('status', self::STATUS_PENDING)->where('failure_code', self::FAILURE_UNAPPLIED);
+    }
+
+    /** เงินอาจกำลังเข้าหรือเข้ามาแล้ว — ห้ามคืนที่นั่ง/ห้อง/รถตอนนี้. */
+    public function scopeHoldingSeat(Builder $query): void
+    {
+        $query->where('status', self::STATUS_PENDING)
+            ->where(fn (Builder $q) => $q->where('expires_at', '>', now())
+                ->orWhere('failure_code', self::FAILURE_UNAPPLIED));
+    }
+
+    /** เงินเข้าแล้ว รอลงใบจองใหม่ — ห้ามปิดแถวนี้เป็นล้มเหลว/หมดอายุ. */
+    public function isUnapplied(): bool
+    {
+        return $this->status === self::STATUS_PENDING && $this->failure_code === self::FAILURE_UNAPPLIED;
     }
 
     public function isSettled(): bool

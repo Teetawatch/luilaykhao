@@ -127,10 +127,10 @@ class SplitPaymentController extends Controller
     {
         $request->validate([
             'payment_method' => ['nullable', 'in:promptpay,mobile_banking'],
-            'slip_image' => ['nullable', 'image', 'max:5120'],
+            'slip_image' => ['required', 'image', 'max:5120'],
             'transfer_date' => ['nullable', 'date'],
             'transfer_time' => ['nullable', 'string', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
-        ]);
+        ], ['slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน')]);
 
         $booking = $this->resolveBooking($ref);
 
@@ -146,10 +146,7 @@ class SplitPaymentController extends Controller
             return $this->error('ไม่พบส่วนแบ่งที่ต้องการชำระ', 404);
         }
 
-        $slipPath = null;
-        if ($request->hasFile('slip_image')) {
-            $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
-        }
+        $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
 
         try {
             $share = $this->splitPayments->payShare(
@@ -159,6 +156,8 @@ class SplitPaymentController extends Controller
                 $this->resolveTransferDatetime($request),
             );
         } catch (\Exception $e) {
+            MediaDisk::discardSlip($slipPath);
+
             return $this->error($e->getMessage(), 422);
         }
 

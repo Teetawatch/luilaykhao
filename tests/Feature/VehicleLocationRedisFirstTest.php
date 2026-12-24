@@ -10,6 +10,7 @@ use App\Services\VehicleLocationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -155,6 +156,8 @@ class VehicleLocationRedisFirstTest extends TestCase
     public function test_a_gps_batch_is_written_in_one_insert_and_rejects_unknown_vehicles(): void
     {
         $vehicle = $this->vehicle();
+        Role::findOrCreate('admin', 'web');
+        $this->actingAs(User::factory()->create()->assignRole('admin'), 'sanctum');
         $points = collect(range(1, 20))->map(fn ($i) => [
             'vehicle_id' => $vehicle->id,
             'latitude' => 13.7 + $i / 1000,

@@ -44,7 +44,7 @@ class ScheduleExpense extends Model
 
     protected $fillable = [
         'schedule_id', 'expense_template_id', 'kind', 'category', 'name',
-        'amount', 'note', 'slip_path', 'spent_at', 'created_by', 'deleted_by',
+        'amount', 'note', 'slip_path', 'spent_at', 'created_by', 'client_request_id', 'deleted_by',
     ];
 
     protected function casts(): array

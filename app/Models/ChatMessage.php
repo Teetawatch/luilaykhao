@@ -36,7 +36,7 @@ class ChatMessage extends Model
     }
 
     protected $fillable = [
-        'schedule_id', 'user_id', 'reply_to_id', 'sender_role', 'system_key', 'body', 'body_photos', 'image_path',
+        'schedule_id', 'user_id', 'client_token', 'reply_to_id', 'sender_role', 'system_key', 'body', 'body_photos', 'image_path',
         'audio_path', 'audio_duration_ms', 'sticker_id',
         'pinned_at', 'pinned_by_id', 'edited_at', 'is_deleted', 'mentions',
         'ack_requested_at', 'ack_requested_by_id', 'ack_nudged_at',

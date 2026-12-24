@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia';
 import api from '../lib/axios';
-import { createRequestIds } from '../lib/requestId';
+import { createBookingSender } from '../lib/bookingRequest';
 
-const requestIds = createRequestIds();
+const sendBooking = createBookingSender({
+  post: (body) => api.post('/bookings', body),
+  ask: async (id) => (await api.get(`/bookings/requests/${id}`)).data.data.booking,
+});
 
 export const useBookingStore = defineStore('booking', {
   state: () => ({
@@ -16,9 +19,7 @@ export const useBookingStore = defineStore('booking', {
     async createBooking(data) {
       this.loading = true;
       try {
-        // กดใหม่หลังเน็ตหลุดด้วยข้อมูลเดิม = รหัสเดิม เซิร์ฟเวอร์จึงคืนใบจองใบเดิม
-        const res = await api.post('/bookings', { ...data, client_request_id: requestIds.idFor(data) });
-        requestIds.clear();
+        const res = await sendBooking(data);
         this.currentBooking = res.data.data;
         return res.data;
       } finally {

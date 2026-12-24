@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\VanHire;
 use App\Services\Beam\BeamClient;
 use App\Services\Beam\BeamException;
+use App\Support\AfterCommit;
 use App\Support\PaymentGateway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -48,6 +49,8 @@ class BeamPaymentService
 
     /** ห้ามตัดบัตรซ้ำนานเท่านี้หลังใบที่ไม่รู้ผล (webhook มาถึงในไม่กี่วินาที). */
     private const CARD_UNKNOWN_MINUTES = 3;
+
+    private const UNAPPLIED_MESSAGE = 'ได้รับเงินของคุณแล้ว ระบบกำลังยืนยันการจอง กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ';
 
     private const CARD_BUSY_MESSAGE = 'กำลังรอผลการตัดบัตรครั้งก่อน กรุณารอสักครู่แล้วดึงหน้าจอใหม่ อย่าเพิ่งจ่ายซ้ำ';
 
@@ -116,11 +119,18 @@ class BeamPaymentService
             throw new PaymentNotAvailableException('กรุณาเลือกบัตรและกรอกรหัส CVV');
         }
 
-        $this->retireOpenCheckouts($booking, $purpose, $opts['purpose_id'] ?? null);
+        self::refuseWhileUnapplied('booking_id', $booking->id);
 
-        return $methodType === Payment::METHOD_CARD_TOKEN
-            ? $this->startCardCharge($booking, $purpose, $opts)
-            : $this->createTripCharge($booking, $purpose, $methodType, $opts);
+        try {
+            $this->retireOpenCheckouts($booking, $purpose, $opts['purpose_id'] ?? null);
+
+            return $methodType === Payment::METHOD_CARD_TOKEN
+                ? $this->startCardCharge($booking, $purpose, $opts)
+                : $this->createTripCharge($booking, $purpose, $methodType, $opts);
+        } catch (SettlementFailedException) {
+            // ใบก่อนเพิ่งรู้ว่าจ่ายแล้วแต่ลงไม่สำเร็จ — ห้ามชวนให้จ่ายใบใหม่
+            throw new PaymentNotAvailableException(self::UNAPPLIED_MESSAGE);
+        }
     }
 
     /**
@@ -251,10 +261,17 @@ class BeamPaymentService
         // เขียนเจตนาลงฐานข้อมูลตั้งแต่ตอนออก QR ไม่ใช่ตอนเงินเข้า เพราะ webhook ไม่มี
         // ทางรู้ว่าลูกค้าเลือกผ่อนกี่งวด — ข้อมูลนั้นอยู่แค่ในคำขอที่ออก QR เท่านั้น
         if (in_array($purpose, self::PENDING_BOOKING_PURPOSES, true)) {
-            DB::transaction(fn () => $this->settlement->record($booking, $purpose, [
-                'installment_count' => $opts['installment_count'] ?? null,
-                'payment_method' => 'beam',
-            ]));
+            DB::transaction(function () use ($booking, $purpose, $opts) {
+                // เงินของใบก่อนอาจเพิ่งเข้าระหว่างนี้ — เขียนแผนทับใบที่ยืนยันแล้วไม่ได้
+                if (Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'pending') {
+                    throw new PaymentNotAvailableException('การจองนี้ชำระเงินไปแล้ว หรือถูกยกเลิกไปแล้ว');
+                }
+
+                $this->settlement->record($booking, $purpose, [
+                    'installment_count' => $opts['installment_count'] ?? null,
+                    'payment_method' => 'beam',
+                ]);
+            });
         }
 
         $expiresAt = $this->expiryFor($booking, $purpose, $methodType);
@@ -295,6 +312,8 @@ class BeamPaymentService
         if (! in_array($methodType, (array) config('payment.beam.methods'), true)) {
             throw new PaymentNotAvailableException('ยังไม่รองรับช่องทางการชำระเงินนี้');
         }
+
+        self::refuseWhileUnapplied('stay_booking_id', $stayBooking->id);
 
         if (! $stayBooking->canPay()) {
             throw new PaymentNotAvailableException(
@@ -361,6 +380,8 @@ class BeamPaymentService
         if (! in_array($methodType, (array) config('payment.beam.methods'), true)) {
             throw new PaymentNotAvailableException('ยังไม่รองรับช่องทางการชำระเงินนี้');
         }
+
+        self::refuseWhileUnapplied('van_hire_id', $hire->id);
 
         if (! $hire->canPay()) {
             throw new PaymentNotAvailableException(
@@ -482,6 +503,8 @@ class BeamPaymentService
      */
     public function ensureCharge(Booking $booking, string $purpose, string $methodType, array $opts = []): Payment
     {
+        self::refuseWhileUnapplied('booking_id', $booking->id);
+
         $existing = Payment::where('booking_id', $booking->id)
             ->where('purpose', $purpose)
             ->where('purpose_id', $opts['purpose_id'] ?? null)
@@ -559,91 +582,169 @@ class BeamPaymentService
      * และ reconcile ก็อาจมาถึงพร้อมกับ webhook ได้
      *
      * @param  array<string, mixed>  $payload
+     *
+     * @throws SettlementFailedException เงินเข้าแล้วแต่ลงใบจองไม่สำเร็จ — ลองใหม่ได้
      */
     public function settle(Payment $payment, array $payload = []): void
     {
-        $this->rememberCheckoutCharge($payment, $payload);
+        $this->rememberCharge($payment, $payload);
 
-        // กันสองเส้นทาง (webhook + reconcile) เข้ามาพร้อมกันด้วย lock ที่ระดับแถว
-        $claimed = DB::transaction(function () use ($payment, $payload): bool {
-            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
-
-            if (! $locked || $locked->status === Payment::STATUS_SUCCEEDED) {
-                return false;
-            }
-
-            $locked->update([
-                'status' => Payment::STATUS_SUCCEEDED,
-                'succeeded_at' => now(),
-                'raw_webhook' => $payload ?: $locked->raw_webhook,
-            ]);
-
-            return true;
-        });
-
-        if (! $claimed) {
-            Log::info('Beam settle skipped — already settled', ['payment_id' => $payment->id]);
+        try {
+            // "เงินเข้าแล้ว" กับ "ใบจองยืนยันแล้ว" ต้องจริงพร้อมกันหรือไม่จริงเลย — เดิมจด
+            // succeeded ก่อนแล้วค่อยลงใบจอง พอขั้นหลังพังตรงกลาง ทุกทางที่มาลองใหม่
+            // เห็นว่า "จ่ายแล้ว" จึงข้ามไป ลูกค้าเสียเงินแต่ที่นั่งไม่ถูกยืนยัน
+            $settled = DB::transaction(fn (): bool => $this->claimAndApply($payment->id, $payload), 3);
+        } catch (\Throwable $e) {
+            $this->rememberUnapplied($payment, $payload, $e);
 
             return;
         }
 
-        $payment = $payment->fresh();
+        if (! $settled) {
+            Log::info('Beam settle skipped — already settled', ['payment_id' => $payment->id]);
+        }
+    }
+
+    /**
+     * ต้องเรียกใน transaction เท่านั้น — false = มีคนลงให้ไปแล้ว
+     *
+     * lock แถว payment กันก้อนเดียวกันเข้าสองทาง (webhook + reconcile) ส่วน lock ใบจอง
+     * กันเงินสองก้อนของใบเดียว (QR + บัตร) เข้าพร้อมกัน ก้อนที่สองจึงเห็นว่าจ่ายไปแล้ว
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function claimAndApply(int $paymentId, array $payload): bool
+    {
+        $payment = Payment::whereKey($paymentId)->lockForUpdate()->first();
+
+        if (! $payment || $payment->isSettled()) {
+            return false;
+        }
+
+        $payment->update([
+            'status' => Payment::STATUS_SUCCEEDED,
+            'succeeded_at' => now(),
+            // บัตรใบแรกที่ถูกปฏิเสธ / รอบก่อนที่ลงไม่สำเร็จ ไม่ใช่เรื่องของใบที่จ่ายผ่านแล้ว
+            'failure_code' => null,
+            'raw_webhook' => $payload ?: $payment->raw_webhook,
+        ]);
 
         if ($payment->isStay()) {
             $this->settleStay($payment);
 
-            return;
+            return true;
         }
 
         if ($payment->isVanHire()) {
             $this->settleVanHire($payment);
 
-            return;
+            return true;
         }
 
-        $booking = $payment->booking()->with(['schedule', 'seats'])->first();
+        $booking = Booking::whereKey($payment->booking_id)->lockForUpdate()->first();
 
         if (! $booking) {
             Log::error('Beam settle has no booking', ['payment_id' => $payment->id]);
 
-            return;
+            return true;
         }
+
+        $booking->load(['schedule', 'seats']);
 
         // เงินเข้าหลังที่นั่งถูกคืนไปแล้ว — ห้ามยืนยันย้อนหลัง (ที่นั่งอาจมีคนอื่นจองไปแล้ว)
         // ต้องมีคนไปคืนเงินให้ลูกค้าแทน
         if (in_array($booking->status, ['cancelled', 'refunded'], true)) {
             $this->flagOrphanPayment($payment, $booking);
 
-            return;
+            return true;
         }
 
-        // เงินสองก้อนของใบจองเดียว (QR + บัตร) เข้ามาพร้อมกันได้ — ต้องเข้าทีละก้อน
-        // ก้อนที่สองจึงจะเห็นว่าใบจองจ่ายไปแล้ว ไม่งั้นทั้งคู่คิดว่าตัวเองเป็นก้อนแรก
-        $this->oneAtATime($booking, fn () => $this->applyToBooking($payment, $booking->refresh()));
+        $this->applyToBooking($payment, $booking);
+
+        return true;
     }
 
-    /** lock ใช้ไม่ได้ (cache ล่ม/รอไม่ไหว) ก็ยังต้องลงเงิน — เงินเข้ามาแล้วจริง. */
-    private function oneAtATime(Booking $booking, \Closure $apply): void
+    /**
+     * เงินเข้าแล้วแต่ลงใบจองไม่ได้ — จดไว้ให้ลองใหม่ บอกทีมงานครั้งเดียว แล้วโยนต่อ
+     * ให้ webhook ตอบ 500 (Beam จะยิงซ้ำ)
+     *
+     * แถวกลับเป็น pending เสมอ แม้เดิมจะถูกปิดเป็น expired/failed ไปแล้ว เพราะ
+     * ReconcileBeamChargesJob ไล่เฉพาะ pending
+     *
+     * @param  array<string, mixed>  $payload
+     *
+     * @throws SettlementFailedException
+     */
+    private function rememberUnapplied(Payment $payment, array $payload, \Throwable $e): void
     {
-        $lock = Cache::lock('beam-settle:'.$booking->id, 30);
-        $held = false;
+        Log::error('Beam payment could not be applied — will retry', [
+            'payment_id' => $payment->id,
+            'error' => $e->getMessage(),
+        ]);
 
         try {
-            $lock->block(10);
-            $held = true;
-        } catch (\Throwable $e) {
-            Log::warning('Beam settle continues without the booking lock', [
-                'booking_ref' => $booking->booking_ref,
-                'error' => $e->getMessage(),
-            ]);
+            $firstTime = Payment::whereKey($payment->id)
+                ->where('status', '!=', Payment::STATUS_SUCCEEDED)
+                ->where(fn ($q) => $q->whereNull('failure_code')
+                    ->orWhere('failure_code', '!=', Payment::FAILURE_UNAPPLIED))
+                ->update([
+                    'status' => Payment::STATUS_PENDING,
+                    'failure_code' => Payment::FAILURE_UNAPPLIED,
+                ]) > 0;
+
+            $fresh = $payment->refresh();
+
+            // อีกเส้นทางลงให้สำเร็จไปแล้วระหว่างนี้ — ไม่มีอะไรต้องลองใหม่
+            if ($fresh->isSettled()) {
+                report($e);
+
+                return;
+            }
+
+            if ($firstTime) {
+                $this->alertUnapplied($fresh);
+            }
+        } catch (\Throwable $inner) {
+            // ฐานข้อมูลเองล่ม — แถวยังเป็น pending เดิมอยู่แล้ว การลองใหม่ยังเกิด
+            report($inner);
         }
 
+        throw new SettlementFailedException('ได้รับเงินแล้วแต่บันทึกลงใบจองไม่สำเร็จ', 0, $e);
+    }
+
+    private function alertUnapplied(Payment $payment): void
+    {
+        $ref = (string) ($payment->booking?->booking_ref ?? $payment->stayBooking?->ref ?? $payment->vanHire?->ref ?? $payment->reference_id);
+        $amount = number_format((float) $payment->amount, 2);
+
         try {
-            $apply();
-        } finally {
-            if ($held) {
-                $lock->release();
-            }
+            User::role(['admin', 'operator'])->each(fn (User $admin) => SmartNotification::send(
+                $admin->id,
+                'payment_apply_failed',
+                'เงินเข้าแล้วแต่ใบจองยังไม่ยืนยัน',
+                "{$ref} มีเงิน {$amount} บาทเข้ามาผ่าน Beam แต่บันทึกลงใบจองไม่สำเร็จ ระบบกำลังลองใหม่ทุก 5 นาที ถ้ายังไม่ยืนยัน กรุณาตรวจสอบ",
+                ['booking_ref' => $ref, 'route' => match (true) {
+                    $payment->isStay() => 'admin.stay-bookings',
+                    $payment->isVanHire() => 'admin.van_hires',
+                    default => 'admin.bookings',
+                }],
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('alertUnapplied notification failed — '.$e->getMessage());
+        }
+    }
+
+    /**
+     * เงินก้อนก่อนเข้ามาแล้วและกำลังลองลงใบจองอยู่ — ห้ามออกใบใหม่หรือรับสลิปซ้ำ
+     *
+     * @param  'booking_id'|'stay_booking_id'|'van_hire_id'  $column
+     *
+     * @throws PaymentNotAvailableException
+     */
+    public static function refuseWhileUnapplied(string $column, int $id): void
+    {
+        if (Payment::where($column, $id)->unapplied()->exists()) {
+            throw new PaymentNotAvailableException(self::UNAPPLIED_MESSAGE);
         }
     }
 
@@ -672,7 +773,8 @@ class BeamPaymentService
      */
     public function markFailed(Payment $payment, array $payload = []): void
     {
-        if ($payment->isSettled()) {
+        // บัตรใบแรกถูกปฏิเสธแล้วข่าวมาทีหลังได้ — ใบที่เงินเข้าแล้วห้ามถูกทับเป็นล้มเหลว
+        if ($payment->isSettled() || $payment->isUnapplied()) {
             return;
         }
 
@@ -722,15 +824,15 @@ class BeamPaymentService
             $this->syncFromProvider($payment);
 
             return $payment->refresh();
-        } catch (BeamException $e) {
-            // ถามไม่ได้รอบนี้ไม่ใช่เรื่องที่ต้องทำให้ลูกค้าเห็น error — poll รอบหน้ายังมี
+        } catch (BeamException|SettlementFailedException $e) {
+            // ถามไม่ได้ (หรือเงินเข้าแล้วแต่ลงใบจองไม่สำเร็จ) รอบนี้ไม่ใช่เรื่องที่ต้องทำให้ลูกค้าเห็น error — poll รอบหน้ายังมี
             // และ webhook + ReconcileBeamChargesJob ยังเป็นตาข่ายรับอยู่ข้างหลังเสมอ
             Log::warning('Beam watcher sync could not read the charge', [
                 'payment_id' => $payment->id,
                 'error' => $e->getMessage(),
             ]);
 
-            return $payment;
+            return $payment->refresh();
         }
     }
 
@@ -770,7 +872,7 @@ class BeamPaymentService
         }
 
         // ยังค้างอยู่จริงๆ — ถ้า QR หมดอายุแล้วก็ปิดแถวทิ้ง ลูกค้าออกใบใหม่ได้
-        if ($payment->isExpired()) {
+        if ($payment->isExpired() && ! $payment->isUnapplied()) {
             $payment->update(['status' => Payment::STATUS_EXPIRED, 'raw_webhook' => $charge]);
 
             return Payment::STATUS_EXPIRED;
@@ -813,6 +915,11 @@ class BeamPaymentService
             return Payment::STATUS_FAILED;
         }
 
+        // เงินเข้าแล้ว (รอลงใบจองใหม่) — สถานะลิงก์ที่ยังไม่ทันเปลี่ยนไม่ใช่เหตุให้ปิดแถว
+        if ($payment->isUnapplied()) {
+            return Payment::STATUS_PENDING;
+        }
+
         if (in_array($status, self::DEAD_LINK_STATUSES, true)) {
             $payment->update(['status' => Payment::STATUS_EXPIRED, 'raw_webhook' => $link]);
 
@@ -844,17 +951,18 @@ class BeamPaymentService
     }
 
     /**
-     * จด chargeId ของใบที่จ่ายผ่านหน้าชำระเงินของ Beam — ตอนออกใบเรามีแค่ id ของลิงก์
-     * แต่การคืนเงินต้องใช้ chargeId และต้องรู้ว่าจ่ายมาด้วยบัตรหรือ e-Wallet
+     * จด chargeId ของเงินที่เข้ามา — ใบที่จ่ายผ่านหน้าชำระเงินของ Beam ตอนออกมีแค่ id ของ
+     * ลิงก์ และบัตรที่ยิงไปแล้วไม่ได้คำตอบ (timeout) ก็ยังไม่มี id เลย ทั้งคู่ต้องใช้ id
+     * นี้ตอนคืนเงินและตอนถามสถานะซ้ำ
      *
      * ทำนอกตัวกัน settle ซ้ำ เพราะ payment_link.paid อาจมาถึงก่อน charge.succeeded
      * (ใบถูก settle ไปแล้ว แต่ข้อมูลชิ้นนี้ยังต้องเก็บ)
      *
      * @param  array<string, mixed>  $payload
      */
-    private function rememberCheckoutCharge(Payment $payment, array $payload): void
+    private function rememberCharge(Payment $payment, array $payload): void
     {
-        if (! $payment->isCheckout() || empty($payload['chargeId']) || $payment->provider_charge_id) {
+        if (empty($payload['chargeId']) || $payment->provider_charge_id) {
             return;
         }
 
@@ -891,7 +999,7 @@ class BeamPaymentService
             (float) $payment->amount,
         );
 
-        $this->settlement->announce($booking, $payment->purpose);
+        AfterCommit::run(fn () => $this->settlement->announce($booking, $payment->purpose));
     }
 
     private function settleInstallmentDue(Payment $payment, Booking $booking): void
@@ -915,7 +1023,7 @@ class BeamPaymentService
 
     private function settleBalance(Payment $payment, Booking $booking): void
     {
-        if ($booking->balance_paid_at !== null) {
+        if (! $this->balancePaymentService->hasOutstandingBalance($booking)) {
             $this->flagDuplicatePayment($payment, $booking);
 
             return;
@@ -966,7 +1074,7 @@ class BeamPaymentService
      */
     private function settleStay(Payment $payment): void
     {
-        $stayBooking = $payment->stayBooking;
+        $stayBooking = StayBooking::whereKey($payment->stay_booking_id)->lockForUpdate()->first();
 
         if (! $stayBooking) {
             Log::error('Beam settle has no stay booking', ['payment_id' => $payment->id]);
@@ -1009,7 +1117,7 @@ class BeamPaymentService
      */
     private function settleVanHire(Payment $payment): void
     {
-        $hire = $payment->vanHire;
+        $hire = VanHire::whereKey($payment->van_hire_id)->lockForUpdate()->first();
 
         if (! $hire) {
             Log::error('Beam settle has no van hire', ['payment_id' => $payment->id]);
@@ -1086,19 +1194,13 @@ class BeamPaymentService
 
         $amount = number_format((float) $payment->amount, 2);
 
-        try {
-            User::role(['admin', 'operator'])->each(function (User $admin) use ($ref, $amount, $situation, $route) {
-                SmartNotification::send(
-                    $admin->id,
-                    'payment_needs_refund',
-                    'รับเงินที่ต้องคืนลูกค้า',
-                    "{$situation} แต่มีเงิน {$amount} บาทเข้ามาผ่าน Beam กรุณาตรวจสอบและคืนเงินให้ลูกค้า",
-                    ['booking_ref' => $ref, 'route' => $route],
-                );
-            });
-        } catch (\Exception $e) {
-            Log::warning('flagNeedsRefund notification failed — '.$e->getMessage());
-        }
+        AfterCommit::run(fn () => User::role(['admin', 'operator'])->each(fn (User $admin) => SmartNotification::send(
+            $admin->id,
+            'payment_needs_refund',
+            'รับเงินที่ต้องคืนลูกค้า',
+            "{$situation} แต่มีเงิน {$amount} บาทเข้ามาผ่าน Beam กรุณาตรวจสอบและคืนเงินให้ลูกค้า",
+            ['booking_ref' => $ref, 'route' => $route],
+        )));
     }
 
     // ── charge helpers ───────────────────────────────────────────────

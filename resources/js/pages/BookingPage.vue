@@ -2071,6 +2071,7 @@ import { storedPartnerRef } from '../lib/partnerRef';
 import { bookingTerms, termsVersion, POLICY } from '../lib/policy';
 import { nationalityOptions } from '../lib/nationalities';
 import { loadErrorKind, apiErrorMessage } from '../lib/apiError';
+import { AlreadyBookedError } from '../lib/bookingRequest';
 import LoadErrorState from '../components/LoadErrorState.vue';
 import { escapeHtml } from '../lib/html';
 import { bookingDraftKeys, createBookingDraftStore } from '../lib/bookingDraft';
@@ -3626,11 +3627,27 @@ async function createBooking() {
     await offerToSaveTravellers(res.data.booking_ref);
     router.push(`/payment/${res.data.booking_ref}`);
   } catch (e) {
+    if (e instanceof AlreadyBookedError) return showAlreadyBooked(e.bookingRef);
     bookingError.value = apiErrorMessage(e, $t('ไม่สามารถสร้างการจองได้'));
     toast.error(bookingError.value);
   } finally {
     bookingLoading.value = false;
   }
+}
+
+/** การจองก่อนเน็ตหลุดสำเร็จไปแล้ว — ข้อมูลที่แก้ทีหลังไม่ได้อยู่ในใบนั้น ต้องบอก ไม่ใช่พาไปเงียบ ๆ */
+async function showAlreadyBooked(ref) {
+  const result = await swal.confirm({
+    title: $t('จองสำเร็จไปแล้ว'),
+    text: $t('การจองก่อนสัญญาณขาดสำเร็จแล้ว เลขที่จอง {ref} ข้อมูลที่แก้หลังจากนั้นยังไม่ได้อยู่ในใบจองนี้ ถ้ากดจองที่หน้านี้อีกครั้งจะเป็นการจองใบใหม่', { ref }),
+    icon: 'info',
+    confirmText: $t('ดูการจอง'),
+    cancelText: $t('อยู่หน้านี้ต่อ'),
+  });
+  if (!result.isConfirmed) return;
+  seatsStore.clearSelection();
+  clearFormData();
+  router.push(`/payment/${ref}`);
 }
 
 function handleExpiry() {

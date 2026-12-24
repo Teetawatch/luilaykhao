@@ -11,6 +11,7 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\TestCase;
 
 /**
@@ -230,5 +231,38 @@ class GuestBookingLookupTest extends TestCase
             'name' => 'ต้น',
             'phone' => '0899999999',
         ])->assertStatus(404);
+    }
+
+    public function test_a_phone_without_digits_never_matches(): void
+    {
+        $booking = $this->makeBooking();
+        BookingPassenger::create(['booking_id' => $booking->id, 'title' => 'นาย', 'name' => 'ไม่มีเบอร์', 'phone' => null]);
+
+        foreach (['xxxx', '----', 'ab12', '    1', '๑๑๑๑'] as $phone) {
+            $response = $this->postJson('/api/v1/bookings/guest-lookup', ['booking_ref' => $booking->booking_ref, 'phone' => $phone])
+                ->assertStatus(422);
+            $this->assertStringNotContainsString($booking->qr_code, $response->getContent());
+        }
+
+        foreach (['xxxxxxxx', '--------', '1111xxxx'] as $phone) {
+            $this->postJson('/api/v1/bookings/guest-lookup-by-name', ['name' => 'ต้น', 'phone' => $phone])->assertStatus(422);
+        }
+    }
+
+    public function test_guessing_the_last_four_digits_is_stopped_per_booking(): void
+    {
+        $booking = $this->makeBooking();
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/api/v1/bookings/guest-lookup', ['booking_ref' => $booking->booking_ref, 'phone' => '9'.str_pad((string) $i, 3, '0', STR_PAD_LEFT)])
+                ->assertStatus(403);
+        }
+
+        // เดาถูกหลังจากนั้นก็ไม่ได้ข้อมูล จนกว่าจะพ้นชั่วโมง
+        $this->postJson('/api/v1/bookings/guest-lookup', ['booking_ref' => $booking->booking_ref, 'phone' => '1111'])->assertStatus(429);
+
+        $this->travel(61)->minutes();
+        $this->postJson('/api/v1/bookings/guest-lookup', ['booking_ref' => $booking->booking_ref, 'phone' => '1111'])->assertOk();
     }
 }

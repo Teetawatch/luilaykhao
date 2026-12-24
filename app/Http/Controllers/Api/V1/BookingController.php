@@ -52,6 +52,9 @@ class BookingController extends Controller
         private PartnerService $partnerService,
     ) {}
 
+    /** ใบจองที่ยังมีผลอยู่ — คำขอรหัสเดิมได้ใบนี้คืนแทนการจองใหม่ */
+    private const LIVE_STATUSES = ['pending', 'confirmed', 'completed'];
+
     /**
      * สร้างใบจอง — ส่งคำขอเดิมซ้ำ (client_request_id เดียวกัน) ได้ใบเดิมคืนเสมอ
      *
@@ -82,7 +85,7 @@ class BookingController extends Controller
         try {
             $existing = Booking::where('user_id', $userId)->where('client_request_id', $requestId)->first();
 
-            if ($existing && in_array($existing->status, ['pending', 'confirmed', 'completed'], true)) {
+            if ($existing && in_array($existing->status, self::LIVE_STATUSES, true)) {
                 return $this->success(
                     new BookingResource($existing->load(['passengers.pickupPoint', 'seats', 'schedule.trip'])),
                     'สร้างการจองสำเร็จ',
@@ -96,6 +99,41 @@ class BookingController extends Controller
         } finally {
             $lock?->release();
         }
+    }
+
+    /**
+     * คำขอจองที่ไม่รู้ผล (เน็ตหลุด/ปิดแอปกลางทาง) ได้ใบจองแล้วหรือยัง
+     *
+     * แอปถามก่อนส่งข้อมูลชุดใหม่ — ลูกค้าแก้ข้อมูลหลังเน็ตหลุดแล้วกดจองอีกครั้ง ต้องได้
+     * รู้ว่าใบแรกเกิดแล้ว ไม่ใช่ได้ใบเดิมที่ข้อมูลเก่ากลับไปเงียบ ๆ
+     */
+    public function byRequest(Request $request, string $requestId): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $lock = Cache::lock("booking-create:{$userId}:{$requestId}", 60);
+
+        // คำขอแรกอาจยังสร้างใบจองอยู่ — ตอบ "ไม่มี" ตอนนี้จะกลายเป็นใบที่สอง
+        try {
+            $lock->block(15);
+            $lock->release();
+        } catch (LockTimeoutException) {
+            return $this->error('กำลังสร้างการจองของคุณอยู่ กรุณารอสักครู่แล้วดูที่การจองของฉัน', 409);
+        } catch (\Throwable $e) {
+            Log::warning('Booking request lookup continues without the lock', ['error' => $e->getMessage()]);
+        }
+
+        $booking = Booking::where('user_id', $userId)
+            ->where('client_request_id', $requestId)
+            ->whereIn('status', self::LIVE_STATUSES)
+            ->first();
+
+        return $this->success([
+            'booking' => $booking ? [
+                'booking_ref' => $booking->booking_ref,
+                'status' => $booking->status,
+                'schedule_id' => $booking->schedule_id,
+            ] : null,
+        ]);
     }
 
     private function createFromRequest(CreateBookingRequest $request, ?string $requestId): JsonResponse

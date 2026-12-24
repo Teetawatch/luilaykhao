@@ -906,9 +906,8 @@ class BookingService
                     // ไม่ใช่สิบนาที ไม่งั้นล็อกที่นั่งให้ก็โดนยกเลิกก่อนลูกค้าจะรู้ตัว
                     ->orWhere(fn ($q) => $q->whereNotNull('hold_until')->where('hold_until', '<=', now()));
             })
-            ->whereDoesntHave('payments', fn ($q) => $q
-                ->where('status', Payment::STATUS_PENDING)
-                ->where('expires_at', '>', now()))
+            // เงินที่เข้ามาแล้วแต่ยังลงใบจองไม่สำเร็จก็ห้ามคืนที่นั่งเหมือนกัน (holdingSeat)
+            ->whereDoesntHave('payments', fn ($q) => $q->holdingSeat())
             ->pluck('id');
 
         $expiredBookings = [];

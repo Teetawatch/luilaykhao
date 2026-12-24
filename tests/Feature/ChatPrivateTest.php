@@ -116,6 +116,25 @@ class ChatPrivateTest extends TestCase
         return array_values(array_filter($this->pushes, fn ($p) => $p['user'] === $user->id));
     }
 
+    public function test_resending_the_same_private_message_returns_the_first_one(): void
+    {
+        $schedule = $this->makeSchedule();
+        $mani = $this->traveller($schedule);
+        $staff = $this->staff($schedule);
+        $token = str_repeat('b2', 16);
+
+        $first = $this->ask($mani, $schedule, 'ขอที่นั่งหน้าได้ไหมคะ', ['client_token' => $token])->assertCreated();
+        $pushes = count($this->pushesTo($staff));
+
+        $this->ask($mani, $schedule, 'ขอที่นั่งหน้าได้ไหมคะ', ['client_token' => $token])
+            ->assertCreated()
+            ->assertJsonPath('data.message.id', $first->json('data.message.id'))
+            ->assertJsonPath('data.message.client_token', $token);
+
+        $this->assertSame(1, ChatPrivateMessage::count());
+        $this->assertSame($pushes, count($this->pushesTo($staff)));
+    }
+
     public function test_traveller_asks_the_team_privately_and_staff_are_notified(): void
     {
         $schedule = $this->makeSchedule();

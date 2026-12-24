@@ -41,6 +41,7 @@ use App\Services\TripContactService;
 use App\Services\TripFactsService;
 use App\Services\WeatherService;
 use App\Support\ChatRoomCursor;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -234,6 +235,8 @@ class ChatController extends Controller
             'mentions.*' => ['integer'],
             // ทีมงานส่งเป็นประกาศที่ทุกคนต้องกดรับทราบ
             'request_ack' => ['nullable', 'boolean'],
+            // รหัสของข้อความจากเครื่องผู้ส่ง — กดส่งใหม่หลังเน็ตหลุดได้ข้อความเดิม
+            'client_token' => ClientRequest::RULES,
         ]);
 
         $schedule = TripSchedule::findOrFail($scheduleId);
@@ -261,33 +264,54 @@ class ChatController extends Controller
             }
         }
 
-        $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store('chat/'.date('Y/m'), MediaDisk::name())
-            : null;
-        // ใต้ chat/ เหมือนรูป — ห้องถูกล้างเมื่อไหร่ PurgeEndedTripChatsJob ลบไปด้วยกัน
-        $audioPath = $request->hasFile('audio')
-            ? $request->file('audio')->store('chat/audio/'.date('Y/m'), MediaDisk::name())
-            : null;
-
         $body = $sticker
             ? $sticker->fallbackBody()
             : (isset($validated['body']) ? trim($validated['body']) : null);
         $mentions = $this->chatService->sanitizeMentions($schedule, $validated['mentions'] ?? []);
+        $clientToken = $validated['client_token'] ?? null;
 
-        $message = ChatMessage::create([
-            'schedule_id' => $scheduleId,
-            'user_id' => $user->id,
-            'reply_to_id' => $validated['reply_to_id'] ?? null,
-            'sender_role' => $this->chatService->senderRole($user, $schedule),
-            'body' => $body !== '' ? $body : null,
-            'image_path' => $imagePath,
-            'audio_path' => $audioPath,
-            'audio_duration_ms' => $audioPath ? (int) $validated['audio_duration_ms'] : null,
-            'sticker_id' => $sticker?->id,
-            'mentions' => $mentions ?: null,
-            'ack_requested_at' => $requestAck ? now() : null,
-            'ack_requested_by_id' => $requestAck ? $user->id : null,
-        ]);
+        [$message, $isNew] = ClientRequest::once(
+            'chat',
+            $user->id,
+            $clientToken,
+            fn () => ChatMessage::where('user_id', $user->id)
+                ->where('client_token', $clientToken)
+                ->where('schedule_id', $scheduleId)
+                ->first(),
+            function () use ($request, $validated, $schedule, $user, $sticker, $body, $mentions, $requestAck, $clientToken) {
+                $imagePath = $request->hasFile('image')
+                    ? $request->file('image')->store('chat/'.date('Y/m'), MediaDisk::name())
+                    : null;
+                // ใต้ chat/ เหมือนรูป — ห้องถูกล้างเมื่อไหร่ PurgeEndedTripChatsJob ลบไปด้วยกัน
+                $audioPath = $request->hasFile('audio')
+                    ? $request->file('audio')->store('chat/audio/'.date('Y/m'), MediaDisk::name())
+                    : null;
+
+                return ChatMessage::create([
+                    'schedule_id' => $schedule->id,
+                    'user_id' => $user->id,
+                    'client_token' => $clientToken,
+                    'reply_to_id' => $validated['reply_to_id'] ?? null,
+                    'sender_role' => $this->chatService->senderRole($user, $schedule),
+                    'body' => $body !== '' ? $body : null,
+                    'image_path' => $imagePath,
+                    'audio_path' => $audioPath,
+                    'audio_duration_ms' => $audioPath ? (int) $validated['audio_duration_ms'] : null,
+                    'sticker_id' => $sticker?->id,
+                    'mentions' => $mentions ?: null,
+                    'ack_requested_at' => $requestAck ? now() : null,
+                    'ack_requested_by_id' => $requestAck ? $user->id : null,
+                ]);
+            },
+        );
+
+        // ข้อความนี้ถึงห้องไปแล้วตั้งแต่ครั้งแรก — บอกผู้ส่งเฉย ๆ ไม่เด้งซ้ำถึงคนทั้งห้อง
+        if (! $isNew) {
+            $message->load($this->messageRelations());
+
+            return $this->success($this->chatService->presentMessage($message, $user->id), 'ส่งข้อความสำเร็จ');
+        }
+
         $message->load($this->messageRelations());
 
         broadcast(new ChatMessageSent($message))->toOthers();

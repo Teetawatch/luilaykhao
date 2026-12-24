@@ -11,9 +11,12 @@ use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\BookingSettlementService;
 use App\Support\LoyaltyTier;
+use App\Support\MediaDisk;
 use App\Support\PaymentQuote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -30,6 +33,7 @@ class PaymentQuoteTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        Storage::fake(MediaDisk::slipDisk());
     }
 
     private function makeSchedule(array $overrides = []): TripSchedule
@@ -185,6 +189,7 @@ class PaymentQuoteTest extends TestCase
                 'payment_type' => 'deposit',
                 'payment_method' => 'promptpay',
                 'amount' => 2000,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertOk();
 
@@ -274,6 +279,7 @@ class PaymentQuoteTest extends TestCase
                 'installment_count' => 3,
                 'payment_method' => 'promptpay',
                 'amount' => $quoted['per_amount'],
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertOk();
 
@@ -308,6 +314,7 @@ class PaymentQuoteTest extends TestCase
                 'installment_count' => 3,
                 'payment_method' => 'promptpay',
                 'amount' => 500,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertStatus(422);
 
@@ -417,6 +424,7 @@ class PaymentQuoteTest extends TestCase
                 'payment_type' => 'deposit',
                 'payment_method' => 'promptpay',
                 'amount' => 1000,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertOk();
 

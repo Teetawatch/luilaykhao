@@ -66,12 +66,17 @@ class StayBooking extends Model
         self::STATUS_PAYMENT_REVIEW, self::STATUS_CONFIRMED,
     ];
 
+    /** ใบที่จบแบบไม่ได้พัก — ส่งคำขอจองรหัสเดิมซ้ำหลังจากนี้คือการจองใหม่ */
+    public const DEAD_STATUSES = [
+        self::STATUS_DECLINED, self::STATUS_EXPIRED, self::STATUS_CANCELLED,
+    ];
+
     public const REFUND_PENDING = 'pending';
 
     public const REFUND_REFUNDED = 'refunded';
 
     protected $fillable = [
-        'ref', 'user_id', 'stay_id', 'room_type_id', 'trip_booking_id', 'room_name',
+        'ref', 'user_id', 'client_request_id', 'stay_id', 'room_type_id', 'trip_booking_id', 'room_name',
         'check_in', 'check_out', 'nights', 'units', 'guests',
         'guest_name', 'guest_phone', 'guest_email', 'note', 'status', 'booking_mode',
         'nightly_prices', 'room_amount', 'extra_guest_amount', 'experiences', 'experiences_amount',
@@ -84,7 +89,7 @@ class StayBooking extends Model
         'completed_at', 'payout_eligible_at', 'payout_id', 'review_invited_at', 'admin_note',
     ];
 
-    protected $hidden = ['refund_account', 'slip_path', 'slip_ocr_result', 'admin_note'];
+    protected $hidden = ['client_request_id', 'refund_account', 'slip_path', 'slip_ocr_result', 'admin_note'];
 
     protected function casts(): array
     {

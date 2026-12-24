@@ -56,8 +56,9 @@ class SupportService
         string $senderRole,
         ?string $body,
         ?string $imagePath,
+        ?string $clientToken = null,
     ): SupportMessage {
-        $message = $this->recordMessage($conversation, $sender?->id, $senderRole, $body, $imagePath);
+        $message = $this->recordMessage($conversation, $sender?->id, $senderRole, $body, $imagePath, $clientToken);
 
         // ผู้ส่งถือว่าอ่านถึงข้อความของตัวเองแล้ว
         if ($senderRole === 'customer') {
@@ -139,6 +140,7 @@ class SupportService
 
         return [
             'id' => $message->id,
+            'client_token' => $message->client_token,
             'conversation_id' => $message->conversation_id,
             'sender_role' => $message->sender_role,
             'body' => $message->body,
@@ -175,11 +177,13 @@ class SupportService
         string $senderRole,
         ?string $body,
         ?string $imagePath,
+        ?string $clientToken = null,
     ): SupportMessage {
         $body = $body !== null ? trim($body) : null;
 
         $message = $conversation->messages()->create([
             'user_id' => $userId,
+            'client_token' => $clientToken,
             'sender_role' => $senderRole,
             'body' => $body !== '' ? $body : null,
             'image_path' => $imagePath,

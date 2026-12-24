@@ -170,11 +170,11 @@ class PaymentInstallmentTest extends TestCase
         ];
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/v1/payments/charge-installment', $payload)
+            ->postJson('/api/v1/payments/charge-installment', $payload + ['slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300)])
             ->assertOk();
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/v1/payments/charge-installment', $payload)
+            ->postJson('/api/v1/payments/charge-installment', $payload + ['slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300)])
             ->assertStatus(422);
 
         // จ่ายซ้ำไม่ทำให้ยอดเกิน
@@ -190,6 +190,7 @@ class PaymentInstallmentTest extends TestCase
             ->postJson('/api/v1/payments/charge-installment', [
                 'booking_ref' => $booking->booking_ref,
                 'installment_no' => 1,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrorFor('installment_no');

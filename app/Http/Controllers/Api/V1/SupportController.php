@@ -9,6 +9,7 @@ use App\Models\SupportMessage;
 use App\Services\ChatTranslationMeter;
 use App\Services\ChatTranslationService;
 use App\Services\SupportService;
+use App\Support\ClientRequest;
 use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -184,6 +185,8 @@ class SupportController extends Controller
         return $request->validate([
             'body' => ['nullable', 'string', 'max:2000', 'required_without:image'],
             'image' => ['nullable', 'image', 'max:5120'],
+            // รหัสของข้อความจากเครื่องผู้ส่ง — กดส่งใหม่หลังเน็ตหลุดได้ข้อความเดิม
+            'client_token' => ClientRequest::RULES,
         ]);
     }
 
@@ -192,19 +195,32 @@ class SupportController extends Controller
      */
     private function post(Request $request, SupportConversation $conversation, $sender, string $role, array $validated): SupportMessage
     {
-        $imagePath = $request->hasFile('image')
-            ? $request->file('image')->store('support/'.date('Y/m'), MediaDisk::name())
-            : null;
+        $clientToken = $validated['client_token'] ?? null;
 
-        $message = $this->support->postMessage(
-            $conversation,
-            $sender,
-            $role,
-            $validated['body'] ?? null,
-            $imagePath,
+        [$message, $isNew] = ClientRequest::once(
+            'support',
+            $sender->id,
+            $clientToken,
+            fn () => $conversation->messages()
+                ->where('user_id', $sender->id)
+                ->where('client_token', $clientToken)
+                ->first(),
+            fn () => $this->support->postMessage(
+                $conversation,
+                $sender,
+                $role,
+                $validated['body'] ?? null,
+                $request->hasFile('image')
+                    ? $request->file('image')->store('support/'.date('Y/m'), MediaDisk::name())
+                    : null,
+                $clientToken,
+            ),
         );
 
-        $this->support->announce($message, $conversation);
+        // ส่งถึงไปแล้วตั้งแต่ครั้งแรก — ไม่เด้งซ้ำถึงอีกฝั่ง
+        if ($isNew) {
+            $this->support->announce($message, $conversation);
+        }
 
         return $message;
     }

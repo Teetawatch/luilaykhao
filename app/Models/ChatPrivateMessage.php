@@ -15,7 +15,7 @@ class ChatPrivateMessage extends Model
     public const ROLE_CUSTOMER = 'customer';
 
     protected $fillable = [
-        'thread_id', 'user_id', 'sender_role', 'body', 'image_path',
+        'thread_id', 'user_id', 'client_token', 'sender_role', 'body', 'image_path',
         'audio_path', 'audio_duration_ms', 'is_deleted', 'call_id',
     ];
 

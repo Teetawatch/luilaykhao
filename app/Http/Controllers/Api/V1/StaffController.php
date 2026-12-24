@@ -26,6 +26,7 @@ use App\Services\StaffIntroService;
 use App\Services\StaffPermitService;
 use App\Services\StaffTodoService;
 use App\Services\VehicleLocationService;
+use App\Support\ClientRequest;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -423,6 +424,8 @@ class StaffController extends Controller
             'kind' => ['required', Rule::in(ScheduleExpense::KINDS)],
             'name' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            // รหัสของการกดบันทึกครั้งนี้ — ส่งซ้ำหลังเน็ตหลุดได้รายการเดิม
+            'client_request_id' => ClientRequest::RULES,
         ]);
 
         // กติกาชุดเดียวกับฝั่งเว็บ — ปิดงบแล้วจดเพิ่มไม่ได้ และรายจ่ายก้อนใหญ่ต้องมีสลิป
@@ -433,12 +436,7 @@ class StaffController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $entry = $this->ledgerService->record(
-            $schedule,
-            $request->user(),
-            $validated,
-            $request->file('slip'),
-        );
+        $entry = $this->ledgerService->recordOnce($schedule, $request->user(), $validated, $request->file('slip'));
 
         return $this->success([
             'entry' => $this->ledgerService->present($entry->load('creator:id,name'), $request->user()->id),

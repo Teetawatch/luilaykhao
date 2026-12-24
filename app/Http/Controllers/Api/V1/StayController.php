@@ -8,19 +8,20 @@ use App\Models\SavedStay;
 use App\Models\Stay;
 use App\Models\StayBooking;
 use App\Models\StayMessage;
-use App\Models\StayThread;
 use App\Models\StayPayout;
 use App\Models\StayRoomType;
+use App\Models\StayThread;
 use App\Models\Trip;
 use App\Services\Beam\BeamException;
 use App\Services\BeamPaymentService;
+use App\Services\MailService;
 use App\Services\PaymentNotAvailableException;
 use App\Services\StayAvailabilityService;
-use App\Services\MailService;
 use App\Services\StayBookingService;
 use App\Services\StayMessageService;
 use App\Services\StayPresenter;
 use App\Services\StayRoomMapService;
+use App\Support\ClientRequest;
 use App\Support\StayPolicySchedule;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -300,7 +301,7 @@ class StayController extends Controller
             $booking->status === StayBooking::STATUS_REQUESTED
                 ? 'ส่งคำขอแล้ว ที่พักจะยืนยันห้องว่างภายใน 24 ชั่วโมง แล้วค่อยชำระเงินครับ'
                 : 'จองแล้ว กรุณาชำระเงินภายใน '.config('stays.instant_payment_minutes', 30).' นาทีเพื่อยืนยันห้อง',
-            201,
+            $booking->wasRecentlyCreated ? 201 : 200,
         );
     }
 
@@ -632,6 +633,8 @@ class StayController extends Controller
             'experiences.*.id' => ['required', 'integer'],
             'experiences.*.people' => ['nullable', 'integer', 'min:1', 'max:50'],
             'trip_booking_ref' => ['nullable', 'string', 'max:40'],
+            // รหัสเดิม = คำขอเดิมที่ส่งซ้ำ (เน็ตหลุดก่อนได้คำตอบ) — ได้ใบจองใบเดิมคืน
+            'client_request_id' => ClientRequest::RULES,
         ], [
             'check_out.after' => 'วันออกต้องอยู่หลังวันเข้าพัก',
             'guest_phone.regex' => 'เบอร์โทรไม่ถูกต้อง',

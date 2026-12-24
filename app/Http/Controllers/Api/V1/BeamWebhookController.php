@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  * เราเอง (hex, X-Payment-Signature) คนละรูปแบบกันคนละตัวอักษร
  *
  * ตอบ 2xx ทุกครั้งที่ลายเซ็นผ่าน แม้จะไม่รู้จัก event หรือหา payment ไม่เจอ ไม่งั้น
- * Beam จะ retry ซ้ำอีก 10 ครั้งโดยเปล่าประโยชน์
+ * Beam จะ retry ซ้ำอีก 10 ครั้งโดยเปล่าประโยชน์ — ยกเว้นเงินเข้าแล้วแต่ลงใบจองไม่สำเร็จ
+ * (SettlementFailedException → 500) อันนั้นต้องการให้ยิงซ้ำ
  */
 class BeamWebhookController extends Controller
 {
