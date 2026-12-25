@@ -103,7 +103,8 @@ class SeoMetaTest extends TestCase
     private function jsonLdOfType(string $html, string $type): ?array
     {
         foreach ($this->jsonLdBlocks($html) as $block) {
-            if (($block['@type'] ?? null) === $type) {
+            // A block may carry several types at once (a trip is a Product too).
+            if (in_array($type, (array) ($block['@type'] ?? []), true)) {
                 return $block;
             }
         }
@@ -248,6 +249,11 @@ class SeoMetaTest extends TestCase
 
         $this->assertSame('4.5', $block['aggregateRating']['ratingValue']);
         $this->assertSame(2, $block['aggregateRating']['reviewCount']);
+
+        // Google only accepts a rating on the types it lists for review snippets.
+        // TouristTrip is not one of them: on its own, Search Console reports
+        // "Invalid object type for field <parent_node>".
+        $this->assertContains('Product', (array) $block['@type']);
     }
 
     public function test_trip_faqs_become_faq_structured_data(): void

@@ -575,7 +575,11 @@ class SeoMeta
     ): array {
         $data = [
             '@context' => 'https://schema.org',
-            '@type' => 'TouristTrip',
+            // Product as well: Google accepts aggregateRating only on the types it
+            // lists for review snippets. TouristTrip is not one, and on its own
+            // Search Console rejects the rating ("Invalid object type for field
+            // <parent_node>").
+            '@type' => ['TouristTrip', 'Product'],
             'name' => $trip->tr('title'),
             'description' => (string) $trip->tr('description'),
             'url' => $canonical,
