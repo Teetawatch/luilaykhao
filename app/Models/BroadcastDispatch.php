@@ -36,6 +36,15 @@ class BroadcastDispatch extends Model
         ];
     }
 
+    /**
+     * คืนคีย์กันซ้ำให้เหตุการณ์เดิมประกาศได้อีกครั้ง โดยไม่ลบแถว — ประวัติบนหน้าประกาศ
+     * และจำนวนคนอ่าน (smart_notifications.broadcast_dispatch_id) ยังผูกกับแถวนี้อยู่
+     */
+    public function releaseDedupeKey(): void
+    {
+        $this->update(['dedupe_key' => $this->dedupe_key.':'.$this->id]);
+    }
+
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');

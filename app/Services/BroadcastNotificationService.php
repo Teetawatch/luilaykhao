@@ -391,7 +391,8 @@ class BroadcastNotificationService
 
     /**
      * Announce a round that's just sold out — nudges customers onto the waitlist
-     * and creates FOMO. Once per round. Self-guarding, safe to call from a booking.
+     * and creates FOMO. Once each time the round fills, at most once a day (see
+     * [reopenSoldOut]). Self-guarding, safe to call from a booking.
      */
     public function broadcastSoldOut(TripSchedule $schedule): void
     {
@@ -421,6 +422,34 @@ class BroadcastNotificationService
     }
 
     /**
+     * รอบที่เคยประกาศ "เต็มแล้ว" มีที่ว่างอีกครั้ง — คืนคีย์กันซ้ำ เพื่อให้ประกาศได้ใหม่
+     * ตอนกลับมาเต็ม (2026-12-25: รอบที่มีคนยกเลิกแล้วถูกจองเต็มอีกครั้งเงียบสนิท เพราะ
+     * คีย์ sold_out:{id} ใช้ได้ครั้งเดียวตลอดกาล)
+     *
+     * ไม่เกินวันละครั้งต่อรอบ: ถ้าประกาศล่าสุดถึงลูกค้าวันนี้ ยังไม่คืน — sweepLowSeats()
+     * จะมาคืนให้พรุ่งนี้ถ้ารอบยังว่างอยู่ ประกาศที่ถูกเลื่อนพ้นช่วงเงียบนับวันที่ส่งจริง
+     */
+    public function reopenSoldOut(TripSchedule $schedule): void
+    {
+        if ($schedule->available_seats <= 0) {
+            return;
+        }
+
+        $dispatch = BroadcastDispatch::where('dedupe_key', "sold_out:{$schedule->id}")->first();
+        if (! $dispatch) {
+            return;
+        }
+
+        $announcedAt = CarbonImmutable::instance($dispatch->created_at)->timezone(self::TIMEZONE);
+        $deliveredAt = $this->quietHoursDelay($announcedAt) ?? $announcedAt;
+        if ($deliveredAt->gte(CarbonImmutable::now(self::TIMEZONE)->startOfDay())) {
+            return;
+        }
+
+        $dispatch->releaseDedupeKey();
+    }
+
+    /**
      * Sweep all bookable rounds and blast the ones that just dipped to a low
      * seat count. Idempotent — the dedupe ledger keeps each round to one blast
      * per seat level. Scheduled to run periodically.
@@ -440,6 +469,7 @@ class BroadcastNotificationService
                     // ตาข่ายกันพลาดสำหรับรอบที่เต็มจากทางอื่นที่ไม่ใช่การจอง
                     // (แอดมินย้ายผู้โดยสารเข้ามา ฯลฯ) — self-guard ว่าเต็มจริงและ dedupe แล้ว
                     $this->broadcastSoldOut($schedule);
+                    $this->reopenSoldOut($schedule);
                 }
             });
     }

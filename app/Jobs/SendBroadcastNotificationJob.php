@@ -60,6 +60,12 @@ class SendBroadcastNotificationJob implements ShouldQueue
         if (! BroadcastRelevance::stillRelevant($this->type, $this->data)) {
             if ($this->dispatchId) {
                 BroadcastDispatch::whereKey($this->dispatchId)->update(['recipients_count' => 0]);
+                // "เต็มแล้ว" ที่ยังไม่ถึงใครเพราะมีที่ว่างก่อนเวลาส่ง ไม่นับเป็นประกาศของวันนี้
+                // (ถูกทิ้งเพราะเหตุอื่นทั้งที่ยังเต็ม = ไม่คืน ไม่งั้นตัวกวาดสร้างใหม่ทุก 15 นาที)
+                if ($this->type === 'sold_out'
+                    && TripSchedule::find($this->data['schedule_id'] ?? 0)?->available_seats > 0) {
+                    BroadcastDispatch::find($this->dispatchId)?->releaseDedupeKey();
+                }
             }
             Log::info('SendBroadcastNotificationJob skipped: no longer relevant', [
                 'type' => $this->type,

@@ -84,6 +84,13 @@ class ScheduleSeatNotifier
             return;
         }
 
+        // ก่อนเช็คคิวรอ: ไม่ว่าใครได้ที่นั่งนี้ไป รอบกลับมาเต็มเมื่อไหร่ต้องประกาศได้อีก
+        try {
+            $this->broadcast->reopenSoldOut($schedule);
+        } catch (\Throwable $e) {
+            Log::warning('ScheduleSeatNotifier: could not reopen sold-out notification — '.$e->getMessage());
+        }
+
         // คนในคิวรอมีสิทธิ์ก่อน — ProcessWaitlistJob กันที่ให้เขาตามเวลาที่ตั้งไว้
         // ถ้าประกาศให้ทุกคนตอนนี้ คิวที่รอมาก่อนจะโดนแซง จึงเงียบไว้
         // (คิวว่างเมื่อไหร่ offer หมดอายุ ที่นั่งค่อยกลับสู่สาธารณะเอง)
