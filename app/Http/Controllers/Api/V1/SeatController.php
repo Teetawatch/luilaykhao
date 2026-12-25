@@ -80,6 +80,10 @@ class SeatController extends Controller
             return $this->error('รอบนี้ยังไม่เปิดจองสำหรับคุณ', 422);
         }
 
+        if ($schedule->bookingClosed() && ! $request->user()?->hasRole('admin')) {
+            return $this->error(TripSchedule::bookingClosedMessage(), 422);
+        }
+
         // รถออกไปแล้ว — ไม่ให้ล็อกที่นั่งไว้เปล่า ๆ (BookingService ก็ปฏิเสธอยู่ดี)
         if ($schedule->hasDeparted() && ! $request->user()?->hasRole('admin')) {
             return $this->error(__('รอบนี้ออกเดินทางไปแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น'), 422);

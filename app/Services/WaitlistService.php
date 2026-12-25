@@ -38,6 +38,10 @@ class WaitlistService
                 throw new \Exception('รอบเดินทางนี้ถูกยกเลิกแล้ว');
             }
 
+            if ($schedule->bookingClosed()) {
+                throw new \Exception(TripSchedule::bookingClosedMessage());
+            }
+
             if ($schedule->hasDeparted()) {
                 throw new \Exception('รอบเดินทางนี้ผ่านมาแล้ว');
             }
@@ -155,6 +159,12 @@ class WaitlistService
             // รอบที่ยกเลิกแล้วไม่มีที่ให้แจก — ใบที่ถูกเลื่อนเพราะเหตุสุดวิสัยย้ายออก
             // ทีละใบจะทำให้ตัวเลขที่นั่ง "ว่าง" ขึ้น แต่ไม่มีใครจองรอบนี้ได้จริง
             if (! $schedule || $schedule->status === 'cancelled') {
+                return [];
+            }
+
+            // ปิดรับจองอยู่ — แจกสิทธิ์ไปก็จองไม่ได้ คิวรอต่อจนกว่าจะเปิดอีกครั้ง
+            // (TripScheduleObserver เรียกซ้ำให้ตอนเปิด)
+            if ($schedule->bookingClosed()) {
                 return [];
             }
 

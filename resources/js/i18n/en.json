@@ -1577,6 +1577,8 @@
   "รอบวันเดินทาง": "Departure date",
   "รอบเดินทางนี้ออกไม่ได้": "This round can't go ahead",
   "รอบเดินทางนี้เต็มแล้ว": "This round is full",
+  "รอบนี้ปิดรับจองแล้ว กรุณาเลือกรอบอื่น": "This date is closed for booking. Please choose another date.",
+  "ปิดรับจองแล้ว": "Booking closed",
   "รอบนี้ออกเดินทางไปแล้ว": "This round has already departed",
   "รอบนี้ออกเดินทางไปแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น": "This round has already departed and can no longer be booked. Please choose another date.",
   "ออกเดินทางแล้ว": "Departed",

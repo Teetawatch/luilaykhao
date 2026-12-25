@@ -41,7 +41,8 @@ class VehicleLocationService
     public const CACHE_TTL = 43200;
 
     /** ช่องในแคชที่ห้ามออกไปนอกเซิร์ฟเวอร์ */
-    private const INTERNAL_CACHE_KEYS = ['location_id', 'user_id', 'accuracy', 'created_at'];
+    // driver_phone: รุ่นก่อนเคยเก็บไว้ในแคช (อยู่ได้ 12 ชม. หลังดีพลอย)
+    private const INTERNAL_CACHE_KEYS = ['location_id', 'user_id', 'accuracy', 'created_at', 'driver_phone'];
 
     /** แอปเริ่มแชร์เองก่อนรถออกกี่นาที (คนละเรื่องกับกรอบที่เซิร์ฟเวอร์ยอมรับพิกัด) */
     public const AUTO_START_BEFORE_MINUTES = 90;
@@ -188,7 +189,6 @@ class VehicleLocationService
             type: $vehicle->type,
             recordedAt: $location->recorded_at->toIso8601String(),
             driverName: $vehicle->driver_name,
-            driverPhone: $vehicle->driver_phone,
             destLat: $schedule?->trip?->latitude,
             destLng: $schedule?->trip?->longitude,
             tripTitle: $schedule?->trip?->title,
@@ -332,6 +332,9 @@ class VehicleLocationService
     }
 
     /**
+     * ผลนี้ออกทาง endpoint สาธารณะ (tracking/current) — ห้ามใส่เบอร์คนขับ
+     * ลูกค้าได้เบอร์จากใบจองของตัวเอง แอดมินได้จาก admin/tracking/current
+     *
      * @return array<string, mixed>
      */
     public function format(
@@ -345,7 +348,6 @@ class VehicleLocationService
             'vehicle_name' => $vehicle->name,
             'license_plate' => $vehicle->license_plate,
             'type' => $vehicle->type,
-            'driver_phone' => $vehicle->driver_phone,
             'driver_name' => $vehicle->driver_name,
             'latitude' => $latest?->latitude,
             'longitude' => $latest?->longitude,

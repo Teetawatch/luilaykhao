@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Jobs\ProcessWaitlistJob;
 use App\Models\TripSchedule;
 use App\Services\BroadcastNotificationService;
 use App\Services\ConvoyService;
@@ -51,6 +52,8 @@ class TripScheduleObserver
         // Fire only when a draft/closed schedule transitions into being bookable.
         if ($schedule->wasChanged('status') && $schedule->status === 'open') {
             $this->notifyNewRound($schedule);
+            // ที่นั่งที่ว่างระหว่างปิดรับจองยังไม่ได้แจกให้คิวรอ (WaitlistService::processSchedule)
+            ProcessWaitlistJob::dispatch($schedule->id)->afterCommit();
         }
 
         // Announce when a flash sale is switched on, or its terms change while on.

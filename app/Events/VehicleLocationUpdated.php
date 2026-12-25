@@ -8,6 +8,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
+/** ช่องสาธารณะ ใครก็ฟังได้ — ห้ามใส่เบอร์โทรหรือข้อมูลส่วนตัวของคนขับ */
 class VehicleLocationUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
@@ -23,7 +24,6 @@ class VehicleLocationUpdated implements ShouldBroadcast
         public string $type,
         public string $recordedAt,
         public ?string $driverName = null,
-        public ?string $driverPhone = null,
         public ?float $destLat = null,
         public ?float $destLng = null,
         public ?string $tripTitle = null,
@@ -56,7 +56,6 @@ class VehicleLocationUpdated implements ShouldBroadcast
             'type' => $this->type,
             'recorded_at' => $this->recordedAt,
             'driver_name' => $this->driverName,
-            'driver_phone' => $this->driverPhone,
             'dest_lat' => $this->destLat,
             'dest_lng' => $this->destLng,
             'trip_title' => $this->tripTitle,

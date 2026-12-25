@@ -3683,6 +3683,13 @@ onMounted(async () => {
       ).then(() => router.push(slug ? `/trips/${slug}` : '/trips'));
       return;
     }
+    // แอดมินปิดรับจองรอบนี้แล้ว — ลิงก์ตรงมาหน้านี้ยังเปิดได้ เซิร์ฟเวอร์ไม่รับจอง
+    if (schedule.value?.status === 'closed') {
+      const slug = schedule.value?.trip?.slug;
+      swal.error($t('ปิดรับจองแล้ว'), $t('รอบนี้ปิดรับจองแล้ว กรุณาเลือกรอบอื่น'))
+        .then(() => router.push(slug ? `/trips/${slug}` : '/trips'));
+      return;
+    }
     // Reaching this form is the start of checkout. Fired here rather than on
     // submit so the drop-off between "opened the form" and "created a booking"
     // is visible — that gap is the one worth watching.

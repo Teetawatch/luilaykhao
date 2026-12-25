@@ -617,6 +617,18 @@ class TripSchedule extends Model
         return $this->booking_opens_at->copy()->subHours($hours);
     }
 
+    /** แอดมินตั้งรอบเป็น "ปิดรับจอง" — ลูกค้าจองใหม่ไม่ได้ทุกทาง ใบจองเดิมยังจ่ายเงินได้ตามปกติ */
+    public function bookingClosed(): bool
+    {
+        return $this->status === 'closed';
+    }
+
+    /** ข้อความเดียวที่ทุกทางใช้บอกลูกค้าว่ารอบนี้ปิดรับจอง */
+    public static function bookingClosedMessage(): string
+    {
+        return __('รอบนี้ปิดรับจองแล้ว กรุณาเลือกรอบอื่น');
+    }
+
     /** ผู้ใช้คนนี้จองรอบนี้ได้แล้วหรือยัง. */
     public function isBookableBy(?int $userId): bool
     {

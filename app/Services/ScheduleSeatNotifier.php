@@ -79,8 +79,8 @@ class ScheduleSeatNotifier
         }
 
         $schedule = TripSchedule::with('trip')->find($scheduleId);
-        // รอบที่ยกเลิกแล้ว ที่นั่งที่คืนมาไม่ใช่ข่าว — ห้ามประกาศให้คนมาจองรอบที่ไม่ออก
-        if (! $schedule || $schedule->status === 'cancelled' || $schedule->is_charter) {
+        // รอบที่ยกเลิกแล้วหรือปิดรับจอง ที่นั่งที่คืนมาไม่ใช่ข่าว — ห้ามประกาศให้คนมาจองรอบที่จองไม่ได้
+        if (! $schedule || $schedule->status === 'cancelled' || $schedule->bookingClosed() || $schedule->is_charter) {
             return;
         }
 

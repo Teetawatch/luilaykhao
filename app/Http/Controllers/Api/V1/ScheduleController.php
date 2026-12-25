@@ -89,7 +89,7 @@ class ScheduleController extends Controller
                 'total_seats' => $option?->seats ?? $schedule->total_seats,
                 'available_seats' => $option?->available_seats ?? $schedule->available_seats,
                 'booking_opens_at' => $schedule->bookingOpensAtFor($request->user()?->id)?->toISOString(),
-                'is_bookable_now' => $schedule->isBookableBy($request->user()?->id),
+                'is_bookable_now' => ! $schedule->bookingClosed() && $schedule->isBookableBy($request->user()?->id),
             ]);
         }
 
@@ -137,7 +137,7 @@ class ScheduleController extends Controller
             'lock_ttl_seconds' => SeatLockService::lockTtlSeconds(1, $request->user()?->id),
             // เวลาเปิดจองสำหรับ "คนที่ถามมา" — สมาชิกระดับสูงได้เวลาที่เร็วกว่า
             'booking_opens_at' => $schedule->bookingOpensAtFor($request->user()?->id)?->toISOString(),
-            'is_bookable_now' => $schedule->isBookableBy($request->user()?->id),
+            'is_bookable_now' => ! $schedule->bookingClosed() && $schedule->isBookableBy($request->user()?->id),
             'front_seat' => $layout['front_seat'] ?? null,
             'last_row_center' => $layout['last_row_center'] ?? [],
             // ชนิดรถของผัง — client ใช้เลือกโครงรถที่วาด (รถตู้มีที่นั่งคู่คนขับ

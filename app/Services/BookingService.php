@@ -143,6 +143,11 @@ class BookingService
                 throw new \Exception('รอบนี้ถูกยกเลิกแล้ว ไม่สามารถจองได้ กรุณาเลือกรอบอื่น');
             }
 
+            // แอดมินปิดรับจองแล้ว — รอบหายจากลิสต์ แต่หน้าที่ค้างไว้/ลิงก์ตรงยังส่งมาได้
+            if (! $skipPayment && $schedule->bookingClosed()) {
+                throw new \Exception(TripSchedule::bookingClosedMessage());
+            }
+
             // รถออกไปแล้ว — หน้าที่ค้างไว้ในเครื่อง/ลิงก์เก่าต้องจองไม่ผ่าน ยกเว้นแอดมิน
             // ที่ลงใบจองแบบข้ามการชำระเงิน (บันทึกคนที่ขึ้นรถหน้างานย้อนหลัง)
             if (! $skipPayment && $schedule->hasDeparted()) {

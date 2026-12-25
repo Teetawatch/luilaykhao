@@ -368,7 +368,7 @@ let pollInterval = null;
 let clockInterval = null;
 
 // สถานะการแชร์ + สตาฟของแต่ละรอบ — มีเบอร์โทรทีมงาน จึงมาจาก /admin เท่านั้น
-// (ตำแหน่งรถมาจาก /tracking/current ซึ่งเปิดสาธารณะ) ถามห่างกว่าพิกัดมาก
+// (ตำแหน่งรถมาจาก /admin/tracking/current) ถามห่างกว่าพิกัดมาก
 // เพราะสถานะนี้เปลี่ยนเป็นนาที ไม่ใช่เป็นวินาที
 const sharingRows = ref([]);
 let sharingInterval = null;
@@ -758,7 +758,7 @@ async function refreshLocations(isAutoRefresh) {
     loadSharing();
   }
   try {
-    const res = await api.get('/tracking/current');
+    const res = await api.get('/admin/tracking/current');
     const data = res.data.data ?? [];
 
     data.forEach(v => {
@@ -827,7 +827,7 @@ let connectionHandlers = null;
 
 function handleLocationUpdate(data) {
   // ช่อง broadcast ส่งทุกคันที่ยิง GPS เข้ามา รวมรถที่ไม่มีรอบแล้ว (เช่น แอปคนขับ
-  // ค้างเปิดหลังจบทริป) — รับเฉพาะคันที่ /tracking/current ยืนยันว่ายังมีงานอยู่
+  // ค้างเปิดหลังจบทริป) — รับเฉพาะคันที่ /admin/tracking/current ยืนยันว่ายังมีงานอยู่
   const idx = vehicles.value.findIndex(v => v.vehicle_id === data.vehicle_id);
   if (idx === -1) return;
 

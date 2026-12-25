@@ -16,6 +16,7 @@ use App\Support\PhoneNumber;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 
@@ -162,9 +163,23 @@ class VehicleTrackingController extends Controller
     }
 
     /**
-     * ดึงตำแหน่งล่าสุดของรถทุกคัน (สำหรับ Dashboard)
+     * ดึงตำแหน่งล่าสุดของรถทุกคัน — สาธารณะ ไม่มีเบอร์คนขับ
      */
     public function currentLocations(): JsonResponse
+    {
+        return $this->success($this->currentRows(), 'ตำแหน่งล่าสุดของรถที่กำลังเดินทาง');
+    }
+
+    /**
+     * แอดมิน: เหมือน [currentLocations] แต่มีเบอร์คนขับให้กดโทร — ใต้ /admin เท่านั้น
+     */
+    public function adminCurrentLocations(): JsonResponse
+    {
+        return $this->success($this->currentRows(withDriverPhone: true), 'ตำแหน่งล่าสุดของรถที่กำลังเดินทาง');
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function currentRows(bool $withDriverPhone = false): Collection
     {
         // รถที่ "กำลังวิ่งงานอยู่" = รถของรอบที่ยังเดินทางไม่จบเท่านั้น
         //
@@ -180,16 +195,15 @@ class VehicleTrackingController extends Controller
             // รถคันเดียวอาจถูกผูกไว้หลายรอบ — ยึดรอบที่ออกเดินทางก่อน
             ->unique('vehicle_id');
 
-        $locations = $schedules->map(function (TripSchedule $schedule) {
+        return $schedules->map(function (TripSchedule $schedule) use ($withDriverPhone) {
             $trackingSince = $this->locations->trackingSince($schedule);
 
             // พิกัดต้องอยู่ในกรอบเวลาของรอบนี้ ไม่งั้นจะได้จุดสุดท้ายของทริปก่อนหน้า
             $latest = $this->locations->latestPoint((int) $schedule->vehicle_id, $trackingSince);
 
-            return $this->locations->format($schedule->vehicle, $latest, $schedule, $trackingSince);
+            return $this->locations->format($schedule->vehicle, $latest, $schedule, $trackingSince)
+                + ($withDriverPhone ? ['driver_phone' => $schedule->vehicle->driver_phone] : []);
         })->values();
-
-        return $this->success($locations, 'ตำแหน่งล่าสุดของรถที่กำลังเดินทาง');
     }
 
     /**
