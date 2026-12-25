@@ -109,7 +109,7 @@ class TripActivityCard
         return match (true) {
             $ids->isEmpty(), $ids->count() < $mine->count() => null,
             $ids->count() > self::MAX_SEATS_LISTED => AppLocale::choice(':count ที่นั่ง', $ids->count()),
-            default => __('ที่นั่ง :seats', ['seats' => $ids->implode(', ')]),
+            default => AppLocale::choice('ที่นั่ง :seats', $ids->count(), ['seats' => $ids->implode(', ')]),
         };
     }
 

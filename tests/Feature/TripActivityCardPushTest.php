@@ -114,8 +114,11 @@ class TripActivityCardPushTest extends TestCase
         $long = fn (int $length) => mb_substr(str_repeat('ผาหมอกดอยหลวงเชียงดาว', 20), 0, $length);
         $photo = fn (string $name) => 'https://media.example.com/'.str_pad($name, 170, 'x').'.jpg';
 
-        $this->trip->update(['title' => $long(120)]);
-        $this->point->update(['pickup_location' => $long(120), 'meeting_spot' => $long(200)]);
+        // ยาวเท่าที่คอลัมน์ในฐานข้อมูลรับได้ — แอดมินและสตาฟพิมพ์ได้ถึงตรงนี้จริง
+        $this->trip->update(['title' => $long(255)]);
+        $this->point->update([
+            'pickup_location' => $long(255), 'meeting_spot' => $long(255), 'arrival_note' => $long(255),
+        ]);
         $this->vehicle([
             'license_plate' => '9กข 4835 กรุงเทพมหานคร', 'color' => 'บรอนซ์เงิน', 'model' => 'Toyota Commuter VIP',
             'cutout_image' => $photo('van'),
@@ -148,6 +151,20 @@ class TripActivityCardPushTest extends TestCase
         Http::recorded()->each(fn ($pair) => $this->assertLessThan(4096, strlen($pair[0]->body())));
     }
 
+    public function test_only_the_push_is_shortened(): void
+    {
+        $note = mb_substr(str_repeat('จอดหลังปั๊มฝั่งขาออก', 20), 0, 255);
+        $this->point->update(['arrived_at' => now(), 'arrival_note' => $note]);
+        $this->card($this->owner);
+        $this->sync();
+
+        $pushed = $this->contentStates()->last()['detail'];
+        $inApp = app(TripActivityService::class)->stateFor($this->freshBooking(), $this->owner->id)['detail'];
+
+        $this->assertStringEndsWith('...', $pushed);
+        $this->assertStringContainsString($note, $inApp);
+    }
+
     public function test_android_payload_leaves_the_new_fields_out(): void
     {
         FcmToken::create([
@@ -165,6 +182,33 @@ class TripActivityCardPushTest extends TestCase
         $this->assertCount(1, $sent);
         $this->assertSame('รถมารับเวลา 20:00 น.', $sent[0]['headline']);
         $this->assertSame([], array_intersect(array_keys(TripActivityCard::EMPTY), array_keys($sent[0])));
+    }
+
+    public function test_the_longest_android_payload_fits_in_4kb(): void
+    {
+        $long = mb_substr(str_repeat('ผาหมอกดอยหลวงเชียงดาว', 20), 0, 255);
+        $this->trip->update(['title' => $long]);
+        $this->point->update([
+            'pickup_location' => $long, 'meeting_spot' => $long, 'arrival_note' => $long, 'arrived_at' => now(),
+        ]);
+        $this->vehicle([
+            'license_plate' => '9กข 4835 กรุงเทพมหานคร', 'color' => 'บรอนซ์เงิน', 'model' => 'Toyota Commuter VIP',
+            'cutout_image' => 'https://media.example.com/'.str_repeat('x', 170).'.jpg',
+        ]);
+        FcmToken::create([
+            'user_id' => $this->owner->id, 'token' => 'android-token', 'platform' => 'android', 'is_active' => true,
+        ]);
+        $sizes = [];
+        $this->mock(FcmService::class, function ($mock) use (&$sizes) {
+            $mock->shouldReceive('sendDataToUser')->andReturnUsing(function ($userId, $data) use (&$sizes) {
+                $sizes[] = strlen(implode('', array_keys($data)).implode('', $data));
+            });
+        });
+
+        $this->sync();
+
+        $this->assertCount(1, $sizes);
+        $this->assertLessThan(4096, $sizes[0]);
     }
 
     public function test_a_round_loads_every_viewer_language_at_once(): void

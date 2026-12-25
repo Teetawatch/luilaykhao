@@ -118,6 +118,16 @@ class TripActivityService
     /** ขั้นที่ควรทำให้เครื่องสั่น/เด้ง ไม่ใช่แค่เปลี่ยนตัวเลขเงียบ ๆ */
     private const ALERTING_STAGES = ['arriving', 'arrived', 'onboard', 'meetup', 'boarding', 'dropoff_soon', 'dropoff'];
 
+    /**
+     * APNs ปฏิเสธ push ที่เกิน 4,096 ไบต์ทั้งก้อน (ตัวไทย 1 ตัว = 3 ไบต์) ช่องที่แอดมินหรือ
+     * สตาฟพิมพ์เองจึงต้องมีเพดานตอนส่ง — การ์ดก็มีที่ให้แค่สองบรรทัดอยู่แล้ว
+     */
+    private const PUSH_DETAIL_CHARS = 160;
+
+    private const PUSH_PLACE_CHARS = 60;
+
+    private const ANDROID_DETAIL_CHARS = 300;
+
     private const TIMEZONE = 'Asia/Bangkok';
 
     public function __construct(
@@ -1086,8 +1096,7 @@ class TripActivityService
                 'type' => 'trip_activity',
                 'event' => $state === null ? 'end' : 'update',
                 'booking_ref' => (string) $booking->booking_ref,
-                // Android ไม่ได้วาดช่องของการ์ดใหม่ และ FCM data จำกัด 4 KB
-                'state' => json_encode(array_diff_key($state ?? [], TripActivityCard::EMPTY), JSON_UNESCAPED_UNICODE),
+                'state' => json_encode($this->androidState($state ?? []), JSON_UNESCAPED_UNICODE),
             ], platform: 'android');
         } catch (\Throwable $e) {
             Log::warning('Trip activity android push failed', ['message' => $e->getMessage()]);
@@ -1098,6 +1107,26 @@ class TripActivityService
         Cache::put($key, ['fp' => $fingerprint, 'at' => now()->timestamp], now()->addDays(2));
 
         return true;
+    }
+
+    /**
+     * FCM data จำกัด 4 KB เหมือน APNs — ตัดช่องของการ์ดใหม่ที่ Android ไม่ได้วาดออก และ
+     * ย่อข้อความที่คนพิมพ์เอง (การแจ้งเตือนของ Android กางอ่านได้ จึงให้ยาวกว่า iOS)
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    private function androidState(array $state): array
+    {
+        if ($state === []) {
+            return [];
+        }
+
+        return [
+            ...array_diff_key($state, TripActivityCard::EMPTY),
+            'detail' => $this->fit($state['detail'], self::ANDROID_DETAIL_CHARS) ?? '',
+            'pickup_name' => $this->fit($state['pickup_name'], self::PUSH_PLACE_CHARS),
+        ];
     }
 
     /**
@@ -1143,8 +1172,14 @@ class TripActivityService
 
         return [
             'title' => $state['headline'],
-            'body' => $state['detail'],
+            'body' => $this->fit($state['detail'], self::PUSH_DETAIL_CHARS) ?? '',
         ];
+    }
+
+    /** ตัดข้อความที่แอดมิน/สตาฟพิมพ์ยาวเท่าไรก็ได้ ให้พอดีกับ push — ในแอปยังได้ข้อความเต็ม */
+    private function fit(?string $text, int $chars): ?string
+    {
+        return Str::limit($text ?? '', $chars) ?: null;
     }
 
     /**
@@ -1158,10 +1193,10 @@ class TripActivityService
         return [
             'stage' => $state['stage'],
             'headline' => $state['headline'],
-            'detail' => $state['detail'],
+            'detail' => $this->fit($state['detail'], self::PUSH_DETAIL_CHARS) ?? '',
             'etaMinutes' => $state['eta_minutes'],
             'progress' => $state['progress'],
-            'pickupName' => $state['pickup_name'],
+            'pickupName' => $this->fit($state['pickup_name'], self::PUSH_PLACE_CHARS),
             'vehicleLabel' => $state['vehicle_label'],
             'departsAt' => $state['departs_at'],
             'kicker' => $state['kicker'] ?? null,
@@ -1193,8 +1228,8 @@ class TripActivityService
         }
 
         // สองช่องนี้มาจากข้อความที่แอดมินพิมพ์ยาวเท่าไรก็ได้ การ์ดมีที่ให้บรรทัดเดียว
-        $content['place'] = Str::limit($content['place'] ?? '', 60) ?: null;
-        $content['note'] = Str::limit($content['note'] ?? '', 90) ?: null;
+        $content['place'] = $this->fit($content['place'], self::PUSH_PLACE_CHARS);
+        $content['note'] = $this->fit($content['note'], 90);
 
         return $content;
     }
@@ -1216,7 +1251,7 @@ class TripActivityService
             'detail' => $detail,
             'etaMinutes' => null,
             'progress' => 1.0,
-            'pickupName' => $last['pickup_name'] ?? null,
+            'pickupName' => $this->fit($last['pickup_name'] ?? null, self::PUSH_PLACE_CHARS),
             'vehicleLabel' => $last['vehicle_label'] ?? null,
             'departsAt' => $last['departs_at'] ?? null,
             // การ์ดที่ปิดแล้วไม่มีรถให้มองหา — กลับไปเป็นการ์ดข้อความธรรมดา

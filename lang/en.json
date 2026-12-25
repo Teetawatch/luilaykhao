@@ -1987,7 +1987,7 @@
     "การจองแบบจอยทริปไม่รองรับการแบ่งจ่าย": "Join Trip bookings can't be split between friends.",
     "ใบจองนี้ไม่มียอดที่ต้องชำระ": "There's nothing to pay for this booking.",
     "การแบ่งจ่ายต้องมีผู้เดินทางอย่างน้อย 2 คน": "Splitting the payment needs at least 2 travellers.",
-    "ที่นั่ง :seats": "Seat :seats",
+    "ที่นั่ง :seats": "{1} Seat :seats|[2,*] Seats :seats",
     "QR ขึ้นรถ": "Boarding QR",
     "เตรียมตัว": "Get ready",
     "รถกำลังมา": "On the way",
@@ -2112,5 +2112,17 @@
     "สีชมพู": "Pink",
     "สีครีม": "Cream",
     "สีขาวมุก": "Pearl white",
-    "ส่งต่อที่นั่งให้เพื่อนแล้ว": "The seat was passed to a friend"
+    "ส่งต่อที่นั่งให้เพื่อนแล้ว": "The seat was passed to a friend",
+    "งวดที่ :no/:total": "Instalment :no/:total",
+    "ยอดเพิ่มเติม": "Extra charges",
+    ":amount บาท": ":amount baht",
+    "แนบสลิปแล้ว รอตรวจสอบ": "Slip sent, being checked",
+    "รอแจ้งวันครบกำหนด": "Due date to be confirmed",
+    "เกินกำหนด :count วัน": "{1} :count day overdue|[2,*] :count days overdue",
+    "ครบกำหนดวันนี้": "Due today",
+    "ครบกำหนดพรุ่งนี้": "Due tomorrow",
+    "ครบกำหนด :date": "Due :date",
+    "กำลังอยู่ระหว่างทริป": "On your trip",
+    "วันนี้ออกเดินทาง": "Departing today",
+    "รอตรวจสอบการชำระเงิน": "Payment being checked"
 }

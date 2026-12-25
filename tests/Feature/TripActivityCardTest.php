@@ -137,6 +137,19 @@ class TripActivityCardTest extends TestCase
         $this->assertSame('4 ที่นั่ง', $this->seatLabel($this->owner->id));
     }
 
+    public function test_two_seats_read_as_plural_in_english(): void
+    {
+        $this->passenger('หนึ่ง');
+        $this->seat('A3', 'หนึ่ง');
+
+        app()->setLocale('en');
+        $this->assertSame('Seats A1, A3', $this->seatLabel($this->owner->id));
+        $this->assertSame('Seat A2', $this->seatLabel($this->friend->id));
+
+        app()->setLocale('zh');
+        $this->assertSame('座位 A1, A3', $this->seatLabel($this->owner->id));
+    }
+
     public function test_someone_not_going_is_left_out(): void
     {
         $this->passenger('หนึ่ง')->forceFill(['not_going_at' => now()])->save();

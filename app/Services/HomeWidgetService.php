@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\TripSchedule;
-use App\Support\ThaiDate;
+use App\Models\User;
+use App\Support\AppLocale;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * "อีก 17 วันไปเขาช้างเผือก" บนหน้าโฮม — ที่เดียวที่นิยามว่าวิดเจ็ตควรขึ้นว่าอะไร
@@ -19,7 +21,8 @@ use Carbon\Carbon;
  *   iOS      → App Group UserDefaults → WidgetKit (ios/LiveActivity/TripCountdownWidget.swift)
  *   Android  → SharedPreferences → AppWidgetProvider (TripCountdownWidget.kt)
  *
- * กติกาเดียวกับการ์ดหน้าจอล็อก: ข้อความไทยทุกบรรทัดเขียนที่นี่ ฝั่ง native แค่วาด
+ * กติกาเดียวกับการ์ดหน้าจอล็อก: ข้อความทุกบรรทัดเขียนที่นี่ในภาษาของเจ้าของวิดเจ็ต
+ * (`users.locale` — ไทยเป็นต้นฉบับ อังกฤษ/จีนอยู่ใน lang/) ฝั่ง native แค่วาด
  * ยกเว้นข้อเดียวที่ยอมให้ native คิดเอง — ตัวเลข "อีก N วัน" ตอนที่ยังไม่ถึงวัน
  * เดินทาง เพราะวิดเจ็ตต้องนับถอยหลังถูกต้องข้ามคืนโดยไม่มีเน็ตและไม่มีใครเปิดแอป
  * (ดูรายละเอียดของเส้นแบ่งนี้ที่ [tripBlock])
@@ -36,7 +39,10 @@ class HomeWidgetService
 
     private const TIMEZONE = 'Asia/Bangkok';
 
-    public function __construct(private TripActivityService $tripActivity) {}
+    public function __construct(
+        private TripActivityService $tripActivity,
+        private TripActivityCard $card,
+    ) {}
 
     /**
      * ทุกอย่างที่วิดเจ็ตต้องรู้ ในก้อนเดียว
@@ -48,10 +54,19 @@ class HomeWidgetService
      */
     public function snapshotFor(int $userId): array
     {
+        return AppLocale::withUser(User::find($userId, ['id', 'locale']), fn () => $this->build($userId));
+    }
+
+    /** @return array<string, mixed> */
+    private function build(int $userId): array
+    {
         $booking = $this->nextBooking($userId);
 
         return [
             'version' => self::SNAPSHOT_VERSION,
+            // ภาษาของข้อความในก้อนนี้ — คำที่ native เขียนเอง ("อีก N วัน", ปุ่ม) ใช้ภาษา
+            // เดียวกัน ไม่ใช่ภาษาของเครื่อง (คนไทยจำนวนมากตั้งเครื่องเป็นอังกฤษ)
+            'language' => app()->getLocale(),
             'generated_at' => now(self::TIMEZONE)->toIso8601String(),
             'trip' => $booking ? $this->tripBlock($booking, $userId) : null,
             'payment' => $this->paymentBlock($userId),
@@ -111,13 +126,13 @@ class HomeWidgetService
 
         return [
             'booking_ref' => (string) $booking->booking_ref,
-            'trip_title' => $schedule->trip?->title ?? 'ทริปของคุณ',
+            'trip_title' => $this->tripTitle($schedule),
             'departure_date' => $schedule->departure_date?->toDateString(),
             // วันสุดท้ายที่ก้อนนี้ยังจริง — ฝั่ง native เก็บการ์ดออกเองเมื่อเลยวันนี้
             // ไปแล้ว ไม่ต้องรอให้ใครเปิดแอป คนที่ไม่เปิดแอปสองสัปดาห์หลังกลับจาก
             // ทริปจะได้ไม่เห็น "กำลังอยู่ระหว่างทริป" ค้างอยู่บนหน้าโฮม
             'valid_until' => ($schedule->return_date ?? $schedule->departure_date)?->toDateString(),
-            'date_label' => ThaiDate::short($schedule->departure_date),
+            'date_label' => AppLocale::shortDate($schedule->departure_date),
             // เวลาที่คนนี้ต้องไปถึงจุดรับ (ไม่มี = เวลารถออก) — null เมื่อรอบไม่ได้ตั้งเวลา
             // ไม่ใช่ 00:00 ที่ effectiveDepartsAt() เติมให้
             'depart_time' => $moment?->format('H:i'),
@@ -179,20 +194,22 @@ class HomeWidgetService
         if ($next) {
             $amount = (float) $next->amount;
             $due = $next->due_date;
-            $label = "งวดที่ {$next->installment_no}/{$booking->installment_count}";
+            $label = __('งวดที่ :no/:total', [
+                'no' => $next->installment_no, 'total' => $booking->installment_count,
+            ]);
             $slipPending = filled($next->slip_path);
         } elseif ($booking->payment_type === 'deposit'
             && $booking->balance_paid_at === null
             && (float) $booking->balance_amount > 0) {
             $amount = (float) $booking->balance_amount;
             $due = $booking->balance_due_at;
-            $label = 'ยอดส่วนที่เหลือ';
+            $label = __('ยอดส่วนที่เหลือ');
             $slipPending = filled($booking->balance_slip_path);
         } elseif (($extraDue = $booking->extraDueAmount()) > 0) {
             // ไม่มีวันครบกำหนดของตัวเอง — จ่ายก่อนวันเดินทาง
             $amount = $extraDue;
             $due = $booking->schedule?->departure_date;
-            $label = 'ยอดเพิ่มเติม';
+            $label = __('ยอดเพิ่มเติม');
             $slipPending = false;
         } else {
             return null;
@@ -202,10 +219,10 @@ class HomeWidgetService
 
         return [
             'booking_ref' => (string) $booking->booking_ref,
-            'trip_title' => $booking->schedule?->trip?->title ?? 'ทริปของคุณ',
+            'trip_title' => $this->tripTitle($booking->schedule),
             'label' => $label,
             'amount' => $amount,
-            'amount_label' => number_format($amount).' บาท',
+            'amount_label' => __(':amount บาท', ['amount' => number_format($amount)]),
             'due_date' => $due?->toDateString(),
             'due_label' => $this->dueLabel($due, $daysLeft, $slipPending),
             'days_left' => $daysLeft,
@@ -225,21 +242,21 @@ class HomeWidgetService
     private function dueLabel(?Carbon $due, ?int $daysLeft, bool $slipPending): string
     {
         if ($slipPending) {
-            return 'แนบสลิปแล้ว รอตรวจสอบ';
+            return __('แนบสลิปแล้ว รอตรวจสอบ');
         }
 
         if ($due === null || $daysLeft === null) {
-            return 'รอแจ้งวันครบกำหนด';
+            return __('รอแจ้งวันครบกำหนด');
         }
 
         if ($daysLeft < 0) {
-            return 'เกินกำหนด '.abs($daysLeft).' วัน';
+            return AppLocale::choice('เกินกำหนด :count วัน', abs($daysLeft));
         }
 
         return match ($daysLeft) {
-            0 => 'ครบกำหนดวันนี้',
-            1 => 'ครบกำหนดพรุ่งนี้',
-            default => 'ครบกำหนด '.ThaiDate::short($due),
+            0 => __('ครบกำหนดวันนี้'),
+            1 => __('ครบกำหนดพรุ่งนี้'),
+            default => __('ครบกำหนด :date', ['date' => AppLocale::shortDate($due)]),
         };
     }
 
@@ -250,10 +267,10 @@ class HomeWidgetService
     private function countdownHeadline(int $days): string
     {
         return match (true) {
-            $days < 0 => 'กำลังอยู่ระหว่างทริป',
-            $days === 0 => 'วันนี้ออกเดินทาง',
-            $days === 1 => 'พรุ่งนี้ออกเดินทาง',
-            default => "อีก {$days} วันออกเดินทาง",
+            $days < 0 => __('กำลังอยู่ระหว่างทริป'),
+            $days === 0 => __('วันนี้ออกเดินทาง'),
+            $days === 1 => __('พรุ่งนี้ออกเดินทาง'),
+            default => AppLocale::choice('อีก :count วันออกเดินทาง', $days),
         };
     }
 
@@ -279,7 +296,7 @@ class HomeWidgetService
     private function countdownDetail(Booking $booking, TripSchedule $schedule, ?TripActivityViewer $viewer, ?Carbon $moment, int $days): string
     {
         if ($booking->status === 'pending') {
-            return 'รอตรวจสอบการชำระเงิน · '.ThaiDate::short($schedule->departure_date);
+            return __('รอตรวจสอบการชำระเงิน').' · '.AppLocale::shortDate($schedule->departure_date);
         }
 
         $parts = [];
@@ -287,10 +304,10 @@ class HomeWidgetService
         // ยังอีกไกล: วันที่มีความหมายกว่าเวลา — ใกล้แล้ว: กลับกัน วันที่ต้องเป็นวันของ
         // เวลาที่พิมพ์ด้วย (จุดที่รับตีครึ่งของรอบที่ออกสี่ทุ่ม คือวันถัดไป)
         if ($days !== 0) {
-            $parts[] = ThaiDate::short($moment ?? $schedule->departure_date);
+            $parts[] = AppLocale::shortDate($moment ?? $schedule->departure_date);
         }
         if ($moment) {
-            $parts[] = $moment->format('H:i').' น.';
+            $parts[] = $this->card->clock($moment);
         }
 
         $pickup = $this->pickupName($schedule, $viewer);
@@ -298,7 +315,7 @@ class HomeWidgetService
             $parts[] = $pickup;
         }
 
-        return $parts === [] ? 'ทริปของคุณ' : implode(' · ', $parts);
+        return $parts === [] ? $this->tripTitle(null) : implode(' · ', $parts);
     }
 
     /**
@@ -307,10 +324,15 @@ class HomeWidgetService
     private function pickupName(TripSchedule $schedule, ?TripActivityViewer $viewer): ?string
     {
         if ($schedule->isFlight()) {
-            return trim((string) $schedule->meeting_point) ?: null;
+            return trim((string) $schedule->tr('meeting_point')) ?: null;
         }
 
         return $viewer?->name();
+    }
+
+    private function tripTitle(?TripSchedule $schedule): string
+    {
+        return $schedule?->trip?->tr('title') ?: Str::ucfirst(__('ทริปของคุณ'));
     }
 
     private function daysUntilDeparture(TripSchedule $schedule): int

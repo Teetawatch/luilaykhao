@@ -323,6 +323,103 @@ class HomeWidgetTest extends TestCase
         $this->assertEquals($updatedAt, $fresh->updated_at);
     }
 
+    public function test_english_customer_gets_an_english_widget(): void
+    {
+        $this->user->forceFill(['locale' => 'en'])->save();
+        $this->travelTo('2026-09-01 03:00:00');
+        $this->trip->update(['title' => 'Khao Chang Phueak']);
+
+        $this->booking($this->schedule(daysFromNow: 17, departTime: '05:30'), [
+            'payment_type' => 'installment', 'installment_count' => 3,
+        ]);
+        $this->installment(Booking::first(), 2, 1000, now('Asia/Bangkok')->addDays(6));
+
+        $snapshot = $this->snapshot();
+
+        $this->assertSame('en', $snapshot['language']);
+        $this->assertSame('Departing in 17 days', $snapshot['trip']['headline']);
+        $this->assertSame('18 Sep 2026', $snapshot['trip']['date_label']);
+        $this->assertSame('18 Sep 2026 · 05:30', $snapshot['trip']['detail']);
+        $this->assertSame('Instalment 2/3', $snapshot['payment']['label']);
+        $this->assertSame('1,000 baht', $snapshot['payment']['amount_label']);
+        $this->assertSame('Due 7 Sep 2026', $snapshot['payment']['due_label']);
+        $this->assertSame('th', app()->getLocale());
+    }
+
+    public function test_chinese_customer_gets_a_chinese_widget(): void
+    {
+        $this->user->forceFill(['locale' => 'zh'])->save();
+        $this->travelTo('2026-09-01 03:00:00');
+
+        $this->booking($this->schedule(daysFromNow: 17), [
+            'payment_type' => 'deposit', 'deposit_amount' => 1000, 'balance_amount' => 2000,
+            'balance_due_at' => now('Asia/Bangkok')->addDays(6),
+        ]);
+
+        $snapshot = $this->snapshot();
+
+        $this->assertSame('zh', $snapshot['language']);
+        $this->assertSame('17 天后出发', $snapshot['trip']['headline']);
+        $this->assertSame('2026年9月18日', $snapshot['trip']['date_label']);
+        $this->assertSame('尾款', $snapshot['payment']['label']);
+        $this->assertSame('2,000 泰铢', $snapshot['payment']['amount_label']);
+        $this->assertSame('2026年9月7日到期', $snapshot['payment']['due_label']);
+    }
+
+    public function test_no_thai_is_left_in_any_state_of_a_foreign_widget(): void
+    {
+        $this->trip->update(['title' => 'Khao Chang Phueak']);
+        $today = fn (int $days) => now('Asia/Bangkok')->addDays($days);
+
+        // วันนี้ (การ์ดหน้าจอล็อกยังไม่เปิด) · พรุ่งนี้ · อีกหลายวัน · ระหว่างทริป × ยอดค้างทุกแบบ
+        $this->travelTo('2026-09-01 17:30:00');
+        $rounds = [
+            ['days' => 0, 'time' => '23:00'], ['days' => 1, 'time' => '23:30'], ['days' => 9, 'time' => null],
+        ];
+        $dues = [
+            ['balance_due_at' => $today(-3)], ['balance_due_at' => $today(-1)], ['balance_due_at' => $today(0)],
+            ['balance_due_at' => $today(1)], ['balance_due_at' => $today(8)], ['balance_due_at' => null],
+            ['balance_due_at' => $today(-3), 'balance_slip_path' => 'slips/x.jpg'],
+            ['payment_type' => 'full', 'balance_amount' => 0, 'paid_amount' => 2000],
+            ['status' => 'pending'],
+        ];
+
+        foreach (['en', 'zh'] as $locale) {
+            $this->user->forceFill(['locale' => $locale])->save();
+            foreach ($rounds as $round) {
+                foreach ($dues as $due) {
+                    $booking = $this->booking($this->schedule($round['days'], $round['time']), [
+                        'payment_type' => 'deposit', 'deposit_amount' => 1000, 'balance_amount' => 2000, ...$due,
+                    ]);
+                    $snapshot = $this->snapshot();
+                    $this->assertDoesNotMatchRegularExpression(
+                        '/\p{Thai}/u',
+                        json_encode($snapshot, JSON_UNESCAPED_UNICODE),
+                        "$locale {$round['days']} ".json_encode($due),
+                    );
+                    $booking->delete();
+                }
+            }
+        }
+    }
+
+    public function test_the_first_call_after_switching_language_is_already_translated(): void
+    {
+        // users.locale ถูกบันทึกหลังตอบ request — วิดเจ็ตต้องไม่ค้างภาษาเก่าจนกว่าจะเปิดแอปรอบหน้า
+        $this->booking($this->schedule(daysFromNow: 6));
+
+        $this->actingAs($this->user)
+            ->getJson('/api/v1/me/home-widget', ['X-App-Language' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.language', 'en')
+            ->assertJsonPath('data.trip.headline', 'Departing in 6 days');
+    }
+
+    public function test_thai_is_the_language_of_someone_who_never_chose(): void
+    {
+        $this->assertSame('th', $this->snapshot()['language']);
+    }
+
     // ── ตัวช่วย ─────────────────────────────────────────────────────────────
 
     /**
