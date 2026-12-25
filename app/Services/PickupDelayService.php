@@ -82,7 +82,7 @@ class PickupDelayService
     /** "ช้ากว่านัดราว 25 นาที" — ต่อท้ายบรรทัดบนการ์ดวันเดินทาง / push รถใกล้ถึง */
     public static function shortNote(array $delay): string
     {
-        return "ช้ากว่านัดราว {$delay['late_minutes']} นาที";
+        return __('ช้ากว่านัดราว :minutes นาที', ['minutes' => $delay['late_minutes']]);
     }
 
     /**

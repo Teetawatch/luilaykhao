@@ -38,7 +38,7 @@
       </div>
       <div class="info-row">
         <span class="info-label">{{ __('จำนวนที่นั่ง') }}</span>
-        <span class="info-value">{{ __(':count ที่นั่ง', ['count' => $booking->passengers->count()]) }}</span>
+        <span class="info-value">{{ \App\Support\AppLocale::choice(':count ที่นั่ง', $booking->passengers->count()) }}</span>
       </div>
       @if($booking->gift_from_name)
       <div class="info-row">

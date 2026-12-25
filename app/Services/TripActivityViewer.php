@@ -73,7 +73,7 @@ final class TripActivityViewer
     public function name(): ?string
     {
         if ($this->point?->pickup_location) {
-            return $this->point->pickup_location;
+            return $this->point->tr('pickup_location');
         }
 
         return ($this->pin['label'] ?? null) ?: null;

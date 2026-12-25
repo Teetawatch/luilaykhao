@@ -53,7 +53,7 @@ class LiveActivityController extends Controller
         return $this->success([
             'id' => $activity->id,
             'state' => $activity->state,
-            'attributes' => $this->activities->attributesFor($booking),
+            'attributes' => $this->activities->attributesFor($booking, (int) $request->user()->id),
         ], 'เปิดการ์ดวันเดินทางแล้ว');
     }
 
@@ -73,7 +73,7 @@ class LiveActivityController extends Controller
 
         return $this->success([
             'state' => $state,
-            'attributes' => $this->activities->attributesFor($booking),
+            'attributes' => $this->activities->attributesFor($booking, (int) $request->user()->id),
             // iOS: ยังเร็วไป เปิดตอนนี้การ์ดจะหมดอายุก่อนรถมารับ (Android ไม่สนค่านี้)
             'open_on_ios' => $state !== null && $this->activities->shouldOpenOnIos($state),
         ]);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\LiveActivity;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -50,9 +51,21 @@ class ApnsLiveActivityService
         return $this->send($activity, [
             'event' => 'update',
             'content-state' => $contentState,
-            'stale-date' => $staleAfterMinutes ? now()->addMinutes($staleAfterMinutes)->timestamp : null,
+            'stale-date' => $staleAfterMinutes ? $this->staleAt($contentState, $staleAfterMinutes) : null,
             'alert' => $alert,
         ], priority: $alert ? 10 : 5);
+    }
+
+    /**
+     * เวลาที่ iOS ถือว่าการ์ดเก่าแล้ววาดใหม่เอง — ไม่เกินเวลาที่ตัวนับถอยหลังครบ
+     * ไม่งั้นเครื่องที่ไม่มีสัญญาณจะค้าง "0:00" จนกว่า push ถัดไปจะมาถึง
+     */
+    private function staleAt(array $contentState, int $minutes): int
+    {
+        $limit = now()->addMinutes($minutes)->timestamp;
+        $target = isset($contentState['countdownTo']) ? Carbon::parse($contentState['countdownTo'])->timestamp : 0;
+
+        return $target > now()->timestamp ? min($limit, $target) : $limit;
     }
 
     /**
@@ -90,7 +103,7 @@ class ApnsLiveActivityService
             'attributes' => $attributes,
             'content-state' => $contentState,
             'alert' => $alert,
-            'stale-date' => now()->addMinutes(60)->timestamp,
+            'stale-date' => $this->staleAt($contentState, 60),
         ], priority: 10);
     }
 
@@ -240,11 +253,14 @@ class ApnsLiveActivityService
                 // ที่ปลายทาง ไม่ใช่เงียบหาย
                 ->withOptions(['version' => 2.0])
                 ->timeout(10)
-                ->post("{$host}/3/device/{$deviceToken}", [
+                // APNs รับไม่เกิน 4096 ไบต์ — ส่งอักษรไทยเป็น UTF-8 ตรง ๆ (3 ไบต์/ตัว)
+                // ไม่ใช่ \uXXXX (6 ไบต์/ตัว) ที่ทำให้การ์ดข้อความยาวถูกปฏิเสธทั้งใบ
+                ->withBody(json_encode([
                     // VoIP push ไม่มีอะไรใน aps — ต้องเป็น {} ไม่ใช่ []
                     'aps' => $aps === [] ? new \stdClass : array_filter($aps, fn ($value) => $value !== null),
                     ...$extra,
-                ]);
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'application/json')
+                ->post("{$host}/3/device/{$deviceToken}");
 
             if ($response->successful()) {
                 return true;

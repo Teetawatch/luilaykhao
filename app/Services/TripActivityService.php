@@ -9,13 +9,14 @@ use App\Models\LiveActivity;
 use App\Models\ScheduleAnnouncement;
 use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleLocation;
 use App\Services\Maps\VehicleEtaService;
+use App\Support\AppLocale;
 use App\Support\MediaDisk;
 use App\Support\PickupWaitPolicy;
 use App\Support\SiteSettings;
-use App\Support\ThaiDate;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -123,7 +124,11 @@ class TripActivityService
         private ApnsLiveActivityService $apns,
         private FcmService $fcm,
         private TripProgressService $tripProgress,
+        private TripActivityCard $card,
     ) {}
+
+    /** @var array<int, User|null> ผู้ถือการ์ดต่อ id จำไว้ตลอดการซิงก์ — ใช้แค่ภาษาของเขา */
+    private array $viewerCache = [];
 
     /**
      * ความคืบหน้ากำหนดการของรอบหนึ่ง จำไว้ตลอดการซิงก์รอบนั้น
@@ -179,9 +184,45 @@ class TripActivityService
      * คืน null เมื่อใบจองนี้ไม่ควรมี Live Activity แล้ว (ยกเลิก/จบทริป) ซึ่งผู้เรียก
      * ต้องแปลว่า "ปิด Activity" ไม่ใช่ "ข้ามไป"
      *
+     * ข้อความเป็นภาษาของคนที่ถือเครื่อง (`users.locale`) ไม่ใช่ของ request หรือคิวงาน
+     * ที่เรียก — ซิงก์หนึ่งรอบมีคนหลายภาษา ไม่ระบุคน (แชทบอท) = ไทย
+     *
      * @return array<string, mixed>|null
      */
     public function stateFor(Booking $booking, ?int $userId = null): ?array
+    {
+        return $this->inLanguageOf($userId, fn () => $this->buildState($booking, $userId));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function inLanguageOf(?int $userId, callable $callback): mixed
+    {
+        if ($userId !== null && ! array_key_exists($userId, $this->viewerCache)) {
+            $this->viewerCache[$userId] = User::find($userId, ['id', 'locale']);
+        }
+
+        return AppLocale::withUser($userId !== null ? $this->viewerCache[$userId] : null, $callback);
+    }
+
+    /**
+     * อ่านภาษาของทุกคนในรอบทีเดียว ไม่ใช่ทีละใบ — ซิงก์นี้รันทุกนาที
+     *
+     * @param  array<int, int|string>  $userIds
+     */
+    private function rememberViewers(array $userIds): void
+    {
+        foreach (User::whereKey(array_unique($userIds))->get(['id', 'locale']) as $user) {
+            $this->viewerCache[$user->id] = $user;
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function buildState(Booking $booking, ?int $userId): ?array
     {
         $schedule = $booking->schedule;
         if (! $schedule || ! in_array($booking->status, ['confirmed', 'pending'], true)) {
@@ -208,7 +249,7 @@ class TripActivityService
         // ค้างอยู่ที่ "อีก N ชั่วโมงออกเดินทาง · จุดรับของคุณ" แล้วกระโดดไป onboard
         // — ไทม์ไลน์ของสนามบินเดินด้วยเวลานัดพบกับเวลาเครื่องออกแทน
         if ($schedule->isFlight()) {
-            return $this->flightStateFor($booking, $viewer, $schedule, $departsAt);
+            return $this->flightStateFor($booking, $viewer, $schedule, $departsAt, $userId);
         }
 
         $pickupCoords = $viewer->coords();
@@ -239,7 +280,7 @@ class TripActivityService
         $pickupAt = $viewer->point?->pickupAt($schedule);
         $anchor = $pickupAt ?? $departsAt;
         $departTime = $this->departTimeLabel($schedule);
-        $pickupTime = $pickupAt ? $pickupAt->format('H:i').' น.' : null;
+        $pickupTime = $pickupAt ? $this->card->clock($pickupAt) : null;
         $timeKnown = $pickupTime !== null || $departTime !== null;
 
         $stage = $this->stage($viewer, $schedule, $anchor, $timeKnown, $distanceKm, $etaMinutes);
@@ -258,16 +299,23 @@ class TripActivityService
         // วันเดินทางตรงช่วงหยุดยาว — ก่อนรถส่งพิกัดมา บอกไว้ก่อนว่ารถอาจช้ากว่านัด
         if ($stage === 'preparing' && app(HolidayRushService::class)->forSchedule($schedule)) {
             [$rushFrom, $rushTo] = HolidayRushService::delayRange();
-            $copy['detail'] .= " · หยุดยาว รถอาจช้า {$rushFrom}–{$rushTo} นาที";
+            $rushNote = __('หยุดยาว รถอาจช้า :from–:to นาที', ['from' => $rushFrom, 'to' => $rushTo]);
+            $copy['detail'] .= ' · '.$rushNote;
+        }
+
+        $card = $this->pickupStageCard($stage, $booking, $viewer, $schedule, $anchor, $pickupAt !== null, $timeKnown, $etaMinutes);
+        if ($note = $rushNote ?? ($delay ? PickupDelayService::shortNote($delay) : null)) {
+            $card['note'] = $note;
         }
 
         // ตกรถ — สตาฟกดออกรถหลังครบเวลารอ (PickupWaitService) ETA ไปจุดที่รถผ่านไปแล้ว
         // ไม่มีความหมาย บอกสิ่งที่ต้องทำต่อแทน
         if ($viewer->missed && $stage !== 'onboard') {
             $copy = array_merge($copy, [
-                'headline' => 'รถออกจากจุดรับแล้ว',
-                'detail' => 'ติดต่อทีมงานในแชทของทริปเพื่อไปสมทบที่จุดถัดไป',
+                'headline' => __('รถออกจากจุดรับแล้ว'),
+                'detail' => __('ติดต่อทีมงานในแชทของทริปเพื่อไปสมทบที่จุดถัดไป'),
             ]);
+            $card = TripActivityCard::EMPTY;
             [$etaMinutes, $distanceKm, $delay] = [null, null, null];
         }
 
@@ -285,6 +333,7 @@ class TripActivityService
                 [$stage, $copy, $progress, $etaMinutes, $distanceKm] = [
                     $leg['stage'], $leg, $leg['progress'], $leg['eta_minutes'] ?? null, $leg['distance_km'] ?? null,
                 ];
+                $card = [...TripActivityCard::EMPTY, ...$leg['card'] ?? []];
             }
         }
 
@@ -299,7 +348,7 @@ class TripActivityService
             // เวลารถมารับที่จุดของคนนี้ — null เมื่อจุดไม่ได้ตั้งเวลา (ใช้ตัดสินช่วง push-to-start)
             'pickup_at' => $pickupAt?->toIso8601String(),
             'pickup_name' => $pickupName,
-            'trip_title' => $schedule->trip?->title ?? 'ทริปของคุณ',
+            'trip_title' => $this->tripTitle($schedule),
             'booking_ref' => $booking->booking_ref,
             'schedule_id' => (int) $schedule->id,
             'vehicle_label' => $this->vehicleLabel($schedule),
@@ -308,6 +357,8 @@ class TripActivityService
             // ช้ากว่านัดกี่นาที + เวลาที่คาดว่าจะถึง (ปัด 5 นาที) — แอปแต่งข้อความเองตามภาษา
             'late_minutes' => $delay['late_minutes'] ?? null,
             'late_expected_at' => isset($delay['expected_at']) ? $delay['expected_at']->toIso8601String() : null,
+            ...$card,
+            ...$this->alwaysOnCard($booking, $userId),
             'updated_at' => now()->toIso8601String(),
         ]);
     }
@@ -326,10 +377,10 @@ class TripActivityService
      *
      * @return array<string, mixed>
      */
-    private function flightStateFor(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?Carbon $departsAt): array
+    private function flightStateFor(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?Carbon $departsAt, ?int $userId): array
     {
         $meetingAt = $schedule->meetingAt();
-        $meetingPoint = trim((string) $schedule->meeting_point) ?: null;
+        $meetingPoint = trim((string) $schedule->tr('meeting_point')) ?: null;
         $flightLabel = $this->flightLabel($schedule);
         $departTime = $this->departTimeLabel($schedule);
 
@@ -347,11 +398,13 @@ class TripActivityService
 
         $copy = $this->flightCopy($stage, $meetingAt, $departsAt, $departTime, $etaMinutes, $meetingPoint, $flightLabel);
         $progress = $this->flightProgress($stage, $meetingAt);
+        $card = $this->flightStageCard($stage, $booking, $viewer, $meetingAt, $knownDepartsAt, $meetingPoint, $flightLabel);
 
         // ลงเครื่องแล้วกำหนดการก็เดินต่อเหมือนกัน — ไทม์ไลน์สนามบินจบที่ขึ้นเครื่อง
         // ไม่ใช่จบที่ทริป (ไม่มีรถตู้พากลับจุดส่ง ขากลับจึงไม่มีให้ตาม)
         if ($stage === 'onboard' && ($leg = $this->afterBoarding($booking, $viewer, $schedule, null, null, null))) {
             [$stage, $copy, $progress, $etaMinutes] = [$leg['stage'], $leg, $leg['progress'], null];
+            $card = [...TripActivityCard::EMPTY, ...$leg['card'] ?? []];
         }
 
         return $this->withAnnouncement($schedule, [
@@ -363,11 +416,13 @@ class TripActivityService
             'progress' => $progress,
             'departs_at' => $departsAt?->toIso8601String(),
             'pickup_name' => $meetingPoint,
-            'trip_title' => $schedule->trip?->title ?? 'ทริปของคุณ',
+            'trip_title' => $this->tripTitle($schedule),
             'booking_ref' => $booking->booking_ref,
             'schedule_id' => (int) $schedule->id,
             'vehicle_label' => $flightLabel,
             ...self::NO_VEHICLE_CARD,
+            ...$card,
+            ...$this->alwaysOnCard($booking, $userId),
             'updated_at' => now()->toIso8601String(),
         ]);
     }
@@ -422,32 +477,34 @@ class TripActivityService
         ?string $meetingPoint,
         ?string $flightLabel,
     ): array {
-        $place = $meetingPoint ?: 'จุดนัดพบที่สนามบิน';
-        $meetingTime = $meetingAt ? $meetingAt->format('H:i').' น.' : null;
-        $flight = $flightLabel ? "เที่ยวบิน $flightLabel" : 'เที่ยวบินของคุณ';
+        $place = $meetingPoint ?: __('จุดนัดพบที่สนามบิน');
+        $meetingTime = $meetingAt ? $this->card->clock($meetingAt) : null;
+        $flight = $flightLabel ? __('เที่ยวบิน :flight', ['flight' => $flightLabel]) : __('เที่ยวบินของคุณ');
+        $departs = $departTime ? __('เครื่องออก :time', ['time' => $departTime]) : null;
+        $andDeparts = $departs ? " · {$departs}" : '';
 
         return match ($stage) {
             'onboard' => [
-                'headline' => 'เช็คอินกับทีมงานแล้ว',
+                'headline' => __('เช็คอินกับทีมงานแล้ว'),
                 'detail' => $departTime
-                    ? "$flight ออก $departTime · เดินทางปลอดภัย ✈️"
-                    : 'เดินทางปลอดภัย แล้วเจอกันที่ปลายทาง ✈️',
+                    ? __(':flight ออก :time · เดินทางปลอดภัย ✈️', ['flight' => $flight, 'time' => $departTime])
+                    : __('เดินทางปลอดภัย แล้วเจอกันที่ปลายทาง ✈️'),
             ],
             'boarding' => [
-                'headline' => $departTime ? "เครื่องออก $departTime" : 'ใกล้เวลาขึ้นเครื่อง',
+                'headline' => $departs ?? __('ใกล้เวลาขึ้นเครื่อง'),
                 'detail' => $etaMinutes !== null && $etaMinutes > 0
-                    ? "อีก {$etaMinutes} นาทีเครื่องออก · ไปที่ประตูขึ้นเครื่องได้เลย"
-                    : 'ไปที่ประตูขึ้นเครื่องได้เลย',
+                    ? __('อีก :minutes นาทีเครื่องออก · ไปที่ประตูขึ้นเครื่องได้เลย', ['minutes' => $etaMinutes])
+                    : __('ไปที่ประตูขึ้นเครื่องได้เลย'),
             ],
             'meetup' => [
                 'headline' => $etaMinutes !== null && $etaMinutes > 0
-                    ? "อีก {$etaMinutes} นาทีเจอทีมงาน"
-                    : 'ถึงเวลาเจอทีมงานแล้ว',
-                'detail' => "ทีมงานรออยู่ที่$place".($departTime ? " · เครื่องออก $departTime" : ''),
+                    ? __('อีก :minutes นาทีเจอทีมงาน', ['minutes' => $etaMinutes])
+                    : __('ถึงเวลาเจอทีมงานแล้ว'),
+                'detail' => __('ทีมงานรออยู่ที่:place', ['place' => $place]).$andDeparts,
             ],
             'preparing' => [
-                'headline' => $meetingTime ? "เจอกัน $meetingTime" : 'ใกล้ถึงเวลาเดินทาง',
-                'detail' => "ไปที่$place".($departTime ? " · เครื่องออก $departTime" : ''),
+                'headline' => $meetingTime ? __('เจอกัน :time', ['time' => $meetingTime]) : __('ใกล้ถึงเวลาเดินทาง'),
+                'detail' => __('ไปที่:place', ['place' => $place]).$andDeparts,
             ],
             default => [
                 'headline' => $this->countdownLabel(
@@ -455,8 +512,8 @@ class TripActivityService
                     $meetingTime !== null || $departTime !== null,
                 ),
                 'detail' => $meetingTime
-                    ? "เจอกัน $meetingTime ที่$place"
-                    : $place,
+                    ? __('เจอกัน :time ที่:place', ['time' => $meetingTime, 'place' => $place])
+                    : Str::ucfirst($place),
             ],
         };
     }
@@ -502,13 +559,18 @@ class TripActivityService
      *
      * @return array<string, mixed>
      */
-    public function attributesFor(Booking $booking): array
+    public function attributesFor(Booking $booking, ?int $userId = null): array
     {
         return [
             'bookingRef' => (string) $booking->booking_ref,
-            'tripTitle' => $booking->schedule?->trip?->title ?? 'ทริปของคุณ',
+            'tripTitle' => $this->inLanguageOf($userId, fn () => $this->tripTitle($booking->schedule)),
             'scheduleId' => (int) $booking->schedule_id,
         ];
+    }
+
+    private function tripTitle(?TripSchedule $schedule): string
+    {
+        return $schedule?->trip?->tr('title') ?: Str::ucfirst(__('ทริปของคุณ'));
     }
 
     /**
@@ -616,9 +678,14 @@ class TripActivityService
                 ->orWhereIn('id', $liveBookingIds))
             ->get();
 
-        $androidUsers = $this->androidUserIds(
-            $bookings->flatMap(fn (Booking $b) => $this->viewerIds($b))->unique()->values()->all()
-        );
+        $viewers = $bookings->flatMap(fn (Booking $b) => $this->viewerIds($b))->unique()->values()->all();
+        $androidUsers = $this->androidUserIds($viewers);
+
+        $this->rememberViewers([
+            ...$viewers,
+            // การ์ดของคนที่เพิ่งออกจากใบจองยังต้องปิดเป็นภาษาของเขา
+            ...LiveActivity::live()->where('schedule_id', $schedule->id)->pluck('user_id')->filter()->all(),
+        ]);
 
         $pushed = 0;
 
@@ -641,8 +708,9 @@ class TripActivityService
     {
         return [
             'schedule.trip', 'schedule.vehicle', 'schedule.pickupPoints', 'pickupPoint',
-            'passengers:'.PickupArrivalService::PASSENGER_PICKUP_COLUMNS,
-            'members',
+            // ชื่อใช้จับคู่ที่นั่งกับคนเท่านั้น ([TripActivityCard::seatLabel]) ไม่เคยออกไปกับการ์ด
+            'passengers:'.PickupArrivalService::PASSENGER_PICKUP_COLUMNS.',name',
+            'members', 'seats',
         ];
     }
 
@@ -800,7 +868,7 @@ class TripActivityService
         $started = 0;
 
         foreach ($tokens as $token) {
-            if ($this->apns->start($token, $this->attributesFor($booking), $this->contentState($state))) {
+            if ($this->apns->start($token, $this->attributesFor($booking, $userId), $this->contentState($state))) {
                 $started++;
             }
         }
@@ -1018,7 +1086,8 @@ class TripActivityService
                 'type' => 'trip_activity',
                 'event' => $state === null ? 'end' : 'update',
                 'booking_ref' => (string) $booking->booking_ref,
-                'state' => json_encode($state ?? [], JSON_UNESCAPED_UNICODE),
+                // Android ไม่ได้วาดช่องของการ์ดใหม่ และ FCM data จำกัด 4 KB
+                'state' => json_encode(array_diff_key($state ?? [], TripActivityCard::EMPTY), JSON_UNESCAPED_UNICODE),
             ], platform: 'android');
         } catch (\Throwable $e) {
             Log::warning('Trip activity android push failed', ['message' => $e->getMessage()]);
@@ -1051,7 +1120,7 @@ class TripActivityService
         // ทะเบียนบนการ์ดผิดคันไปแล้ว รอ heartbeat คือให้ลูกค้ามองหารถผิดคัน
         // นาฬิการอบนการ์ดเดินเองในเครื่อง แต่จุดเริ่ม/จุดจบมาจากที่นี่ — สลับจาก
         // "นับถอยหลังถึงเวลานัด" เป็น "รอคุณมาแล้ว" ต้องไปถึงเครื่องทันที
-        foreach (['vehicle_summary', 'vehicle_image_url', 'driver_photo_url', 'wait_title', 'wait_from', 'wait_until'] as $key) {
+        foreach (['vehicle_summary', 'vehicle_image_url', 'driver_photo_url', 'wait_title', 'wait_from', 'wait_until', ...array_keys(TripActivityCard::EMPTY)] as $key) {
             if (($previous[$key] ?? null) !== ($state[$key] ?? null)) {
                 return true;
             }
@@ -1105,8 +1174,29 @@ class TripActivityService
             'waitTitle' => $state['wait_title'] ?? null,
             'waitFrom' => $state['wait_from'] ?? null,
             'waitUntil' => $state['wait_until'] ?? null,
+            ...$this->cardContent($state),
             'updatedAt' => $state['updated_at'],
         ];
+    }
+
+    /**
+     * ช่องของการ์ดใหม่ ([TripActivityCard::EMPTY]) ในชื่อที่ Swift อ่าน
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    private function cardContent(array $state): array
+    {
+        $content = [];
+        foreach (array_keys(TripActivityCard::EMPTY) as $key) {
+            $content[Str::camel($key)] = $state[$key] ?? null;
+        }
+
+        // สองช่องนี้มาจากข้อความที่แอดมินพิมพ์ยาวเท่าไรก็ได้ การ์ดมีที่ให้บรรทัดเดียว
+        $content['place'] = Str::limit($content['place'] ?? '', 60) ?: null;
+        $content['note'] = Str::limit($content['note'] ?? '', 90) ?: null;
+
+        return $content;
     }
 
     /**
@@ -1115,11 +1205,15 @@ class TripActivityService
     private function endState(LiveActivity $activity, ?string $reason = null): array
     {
         $last = $activity->state ?? [];
+        [$headline, $detail] = $this->inLanguageOf(
+            $activity->user_id ? (int) $activity->user_id : null,
+            fn () => [__($reason ?? 'จบการเดินทางแล้ว'), __('ขอบคุณที่ร่วมทางกับเรา 🎒')],
+        );
 
         return [
             'stage' => 'ended',
-            'headline' => $reason ?? 'จบการเดินทางแล้ว',
-            'detail' => 'ขอบคุณที่ร่วมทางกับเรา 🎒',
+            'headline' => $headline,
+            'detail' => $detail,
             'etaMinutes' => null,
             'progress' => 1.0,
             'pickupName' => $last['pickup_name'] ?? null,
@@ -1136,6 +1230,7 @@ class TripActivityService
             'waitTitle' => null,
             'waitFrom' => null,
             'waitUntil' => null,
+            ...$this->cardContent([]),
             'updatedAt' => now()->toIso8601String(),
         ];
     }
@@ -1183,7 +1278,7 @@ class TripActivityService
     private function copyFor(string $stage, ?Carbon $departsAt, ?string $departTime, ?string $pickupTime, ?int $etaMinutes, ?string $pickupName, Booking $booking, TripActivityViewer $viewer): array
     {
         $timeKnown = $pickupTime !== null || $departTime !== null;
-        $place = $pickupName ? "จุดรับ $pickupName" : 'จุดรับของคุณ';
+        $place = $pickupName ? __('จุดรับ :name', ['name' => $pickupName]) : __('จุดรับของคุณ');
 
         // ตอนรถถึงแล้ว คำถามเปลี่ยนจาก "อีกนานไหม" เป็น "คันไหน" — ป้ายทะเบียน
         // เคยอยู่แค่มุมบนขวาของการ์ด iOS ตัวเล็กจาง ๆ และไม่มีเลยบนแอนดรอยด์
@@ -1193,54 +1288,192 @@ class TripActivityService
 
         return match ($stage) {
             'arrived' => [
-                'headline' => $plate ? "รถถึงแล้ว · {$plate}" : 'รถถึงจุดรับแล้ว',
+                'headline' => $plate ? __('รถถึงแล้ว · :plate', ['plate' => $plate]) : __('รถถึงจุดรับแล้ว'),
                 'detail' => $parked
-                    ? "รออยู่ที่$place · {$parked}"
-                    : "รถรออยู่ที่$place แล้ว ขึ้นรถได้เลย",
+                    ? __('รออยู่ที่:place · :note', ['place' => $place, 'note' => $parked])
+                    : __('รถรออยู่ที่:place แล้ว ขึ้นรถได้เลย', ['place' => $place]),
             ],
             'arriving' => [
-                'headline' => 'รถกำลังจะถึง',
-                'detail' => $plate
-                    ? "อีกประมาณ {$etaMinutes} นาทีถึง$place · {$plate}"
-                    : "อีกประมาณ {$etaMinutes} นาทีถึง$place",
+                'headline' => __('รถกำลังจะถึง'),
+                'detail' => __('อีกประมาณ :minutes นาทีถึง:place', ['minutes' => $etaMinutes, 'place' => $place])
+                    .($plate ? " · {$plate}" : ''),
             ],
             'approaching' => [
-                'headline' => "รถถึงใน {$etaMinutes} นาที",
-                'detail' => "กำลังมาที่$place",
+                'headline' => __('รถถึงใน :minutes นาที', ['minutes' => $etaMinutes]),
+                'detail' => __('กำลังมาที่:place', ['place' => $place]),
             ],
             'enroute' => [
-                'headline' => 'รถออกเดินทางแล้ว',
+                'headline' => __('รถออกเดินทางแล้ว'),
                 'detail' => $etaMinutes !== null
-                    ? "อีกประมาณ {$etaMinutes} นาทีถึง$place"
-                    : "กำลังมาที่$place",
+                    ? __('อีกประมาณ :minutes นาทีถึง:place', ['minutes' => $etaMinutes, 'place' => $place])
+                    : __('กำลังมาที่:place', ['place' => $place]),
             ],
             'onboard' => [
-                'headline' => 'ขึ้นรถเรียบร้อยแล้ว',
-                'detail' => 'เดินทางปลอดภัย แล้วเจอกันที่ปลายทาง 🎒',
+                'headline' => __('ขึ้นรถเรียบร้อยแล้ว'),
+                'detail' => __('เดินทางปลอดภัย แล้วเจอกันที่ปลายทาง 🎒'),
             ],
             'preparing' => [
                 'headline' => match (true) {
-                    $pickupTime !== null => "รถมารับเวลา $pickupTime",
-                    $departTime !== null => "รถออกเวลา $departTime",
-                    default => 'ถึงวันเดินทางแล้ว',
+                    $pickupTime !== null => __('รถมารับเวลา :time', ['time' => $pickupTime]),
+                    $departTime !== null => __('รถออกเวลา :time', ['time' => $departTime]),
+                    default => __('ถึงวันเดินทางแล้ว'),
                 },
-                'detail' => "เตรียมตัวไปที่$place",
+                'detail' => __('เตรียมตัวไปที่:place', ['place' => $place]),
             ],
             default => [
                 'headline' => $this->countdownLabel($departsAt, $timeKnown),
                 'detail' => match (true) {
-                    $pickupTime !== null => "ขึ้นรถ $pickupTime · $place",
-                    $departTime !== null => "ออกเดินทาง $departTime · $place",
-                    default => $place,
+                    $pickupTime !== null => __('ขึ้นรถ :time', ['time' => $pickupTime]).' · '.$place,
+                    $departTime !== null => __('ออกเดินทาง :time', ['time' => $departTime]).' · '.$place,
+                    default => Str::ucfirst($place),
                 },
             ],
         };
     }
 
+    /**
+     * ช่องของการ์ดใหม่ช่วงก่อนขึ้นรถ (และช่วง "เพิ่งขึ้นรถ") — ตัวใหญ่คือเวลาหรือนาที
+     * ที่เหลือ เครื่องนับถอยหลังเอง
+     *
+     * @return array<string, mixed>
+     */
+    private function pickupStageCard(
+        string $stage,
+        Booking $booking,
+        TripActivityViewer $viewer,
+        TripSchedule $schedule,
+        ?Carbon $anchor,
+        bool $hasPickupTime,
+        bool $timeKnown,
+        ?int $etaMinutes,
+    ): array {
+        if ($stage === 'onboard') {
+            return [...TripActivityCard::EMPTY, ...$this->card->steps('pickup', 3)];
+        }
+
+        $waiting = [
+            ...TripActivityCard::EMPTY,
+            'place' => $viewer->name(),
+            'note' => $this->card->placeNote($viewer->point, $this->vehicleLabel($schedule)),
+            'pass_label' => $this->card->passLabel($booking, $viewer),
+        ];
+
+        return match (true) {
+            $stage === 'arrived' => [
+                ...$waiting,
+                ...$this->card->steps('pickup', 2),
+                'note' => $this->parkingNote($viewer, $schedule) ?? $waiting['note'],
+            ],
+            // บรรทัดเล็กของช่วงนี้คือ kicker ที่ส่งไปอยู่แล้ว
+            $etaMinutes !== null => [
+                ...$waiting,
+                ...$this->card->steps('pickup', 1),
+                'title' => $this->minutesLabel(max(1, $etaMinutes)),
+            ],
+            default => [
+                ...$waiting,
+                ...$this->card->steps('pickup', 0),
+                ...($timeKnown && $anchor ? $this->timeCard($anchor, $hasPickupTime ? 'รถมารับ' : 'รถออก') : []),
+            ],
+        };
+    }
+
+    /**
+     * ช่องของการ์ดใหม่ในรอบบิน — นับไปหาเวลาเจอทีมงาน แล้วค่อยเป็นเวลาเครื่องออก
+     *
+     * @return array<string, mixed>
+     */
+    private function flightStageCard(
+        string $stage,
+        Booking $booking,
+        TripActivityViewer $viewer,
+        ?Carbon $meetingAt,
+        ?Carbon $departsAt,
+        ?string $meetingPoint,
+        ?string $flightLabel,
+    ): array {
+        // เช็คอินกับทีมงานแล้วยังไม่ได้แปลว่าออกเดินทาง — ขั้นที่กำลังรอคือขึ้นเครื่อง
+        if ($stage === 'onboard') {
+            $gone = $departsAt?->lte($this->nowThai()) ?? false;
+
+            return [...TripActivityCard::EMPTY, ...$this->card->steps('flight', $gone ? 3 : 2)];
+        }
+
+        $flight = $flightLabel ? __('เที่ยวบิน :flight', ['flight' => $flightLabel]) : null;
+        $pass = ['pass_label' => $this->card->passLabel($booking, $viewer, flight: true)];
+        $note = fn (?string ...$parts) => implode(' · ', array_filter($parts)) ?: null;
+
+        if ($stage === 'boarding') {
+            return [
+                ...TripActivityCard::EMPTY,
+                ...$this->card->steps('flight', 2),
+                ...($departsAt ? $this->timeCard($departsAt, 'เครื่องออก') : []),
+                ...$pass,
+                'note' => $note($flight, __('ไปที่ประตูขึ้นเครื่องได้เลย')),
+            ];
+        }
+
+        return [
+            ...TripActivityCard::EMPTY,
+            ...$this->card->steps('flight', $stage === 'meetup' ? 1 : 0),
+            ...match (true) {
+                $meetingAt !== null => $this->timeCard($meetingAt, 'เจอทีมงาน'),
+                $departsAt !== null => $this->timeCard($departsAt, 'เครื่องออก'),
+                default => [],
+            },
+            ...$pass,
+            'place' => $meetingPoint,
+            // ไม่มีเวลานัด = ตัวใหญ่บอกเวลาเครื่องออกอยู่แล้ว
+            'note' => $note($flight, $meetingAt && $departsAt
+                ? __('เครื่องออก :time', ['time' => $this->card->clock($departsAt)])
+                : null),
+        ];
+    }
+
+    /**
+     * เวลาตัวใหญ่ของช่วงที่ยังรออยู่ — ข้ามวันต้องบอกวัน ไม่งั้น "รถมารับ 05:00 น."
+     * ที่อ่านตอนห้าทุ่มเหมือนเวลาที่ผ่านไปแล้ว
+     *
+     * @return array{caption: string, title: string, countdown_to: string|null, short_text: string}
+     */
+    private function timeCard(Carbon $at, string $caption): array
+    {
+        $days = (int) $this->nowThai()->startOfDay()->diffInDays($at->copy()->startOfDay(), false);
+
+        return [
+            'caption' => match (true) {
+                $days <= 0 => __($caption),
+                $days === 1 => __($caption.'พรุ่งนี้'),
+                default => __($caption).' '.AppLocale::shortDate($at),
+            },
+            'title' => $this->card->clock($at),
+            'countdown_to' => $this->card->countdownTo($at),
+            'short_text' => $at->format('H:i'),
+        ];
+    }
+
+    private function minutesLabel(int $minutes): string
+    {
+        return __(':minutes นาที', ['minutes' => $minutes]);
+    }
+
+    /**
+     * ช่องที่มีทุกช่วงของการ์ด
+     *
+     * @return array{seat_label: string|null, minute_unit: string}
+     */
+    private function alwaysOnCard(Booking $booking, ?int $userId): array
+    {
+        return [
+            'seat_label' => $this->card->seatLabel($booking, $userId),
+            'minute_unit' => __('นาที'),
+        ];
+    }
+
     private function countdownLabel(?Carbon $departsAt, bool $timeKnown = true): string
     {
         if (! $departsAt) {
-            return 'ทริปของคุณ';
+            return Str::ucfirst(__('ทริปของคุณ'));
         }
 
         // ไม่รู้เวลารถออก ก็อย่านับเป็นชั่วโมง "อีก 7 ชั่วโมงออกเดินทาง" ที่นับจาก
@@ -1249,22 +1482,22 @@ class TripActivityService
             $days = (int) $this->nowThai()->startOfDay()->diffInDays($departsAt->copy()->startOfDay(), false);
 
             return match (true) {
-                $days <= 0 => 'ถึงวันเดินทางแล้ว',
-                $days === 1 => 'พรุ่งนี้ออกเดินทาง',
-                default => "อีก {$days} วันออกเดินทาง",
+                $days <= 0 => __('ถึงวันเดินทางแล้ว'),
+                $days === 1 => __('พรุ่งนี้ออกเดินทาง'),
+                default => AppLocale::choice('อีก :count วันออกเดินทาง', $days),
             };
         }
 
         $hours = (int) ceil($this->nowThai()->diffInMinutes($departsAt, false) / 60);
 
         if ($hours <= 0) {
-            return 'ถึงเวลาออกเดินทางแล้ว';
+            return __('ถึงเวลาออกเดินทางแล้ว');
         }
         if ($hours < 24) {
-            return "อีก {$hours} ชั่วโมงออกเดินทาง";
+            return AppLocale::choice('อีก :count ชั่วโมงออกเดินทาง', $hours);
         }
 
-        return 'อีก '.(int) ceil($hours / 24).' วันออกเดินทาง';
+        return AppLocale::choice('อีก :count วันออกเดินทาง', (int) ceil($hours / 24));
     }
 
     /**
@@ -1342,9 +1575,10 @@ class TripActivityService
         if ($next === null) {
             return [
                 'stage' => 'itinerary',
-                'headline' => 'ครบทุกจุดในกำหนดการแล้ว',
-                'detail' => 'เดินทางกลับโดยสวัสดิภาพ 🎒',
+                'headline' => __('ครบทุกจุดในกำหนดการแล้ว'),
+                'detail' => __('เดินทางกลับโดยสวัสดิภาพ 🎒'),
                 'progress' => 1.0,
+                'card' => $this->card->segments($total, $total - 1),
             ];
         }
 
@@ -1363,13 +1597,22 @@ class TripActivityService
 
                 $position = $plan['position'];
 
+                $done = max($reached, $position - 1);
+                $note = $reached > 0
+                    ? __('ทีมงานยืนยันแล้ว :reached จาก :total จุด', ['reached' => $reached, 'total' => $total])
+                    : __('จุดที่ :position จาก :total', ['position' => $position, 'total' => $total]);
+
                 return [
                     'stage' => 'itinerary',
                     'headline' => $this->itemHeadline($schedule, $plan['next']),
-                    'detail' => $reached > 0
-                        ? "ถัดไปตามแผน · ทีมงานยืนยันแล้ว {$reached} จาก {$total} จุด"
-                        : "ถัดไปตามแผนการเดินทาง · จุดที่ {$position} จาก {$total}",
-                    'progress' => round(max($reached, $position - 1) / $total, 2),
+                    'detail' => ($reached > 0 ? __('ถัดไปตามแผน') : __('ถัดไปตามแผนการเดินทาง')).' · '.$note,
+                    'progress' => round($done / $total, 2),
+                    'card' => [
+                        ...$this->card->segments($total, $done),
+                        'caption' => __('ถัดไปตามแผน'),
+                        'note' => $note,
+                        'short_text' => $this->itemTimeToday($schedule, $plan['next']),
+                    ],
                 ];
             }
 
@@ -1380,12 +1623,32 @@ class TripActivityService
             }
         }
 
+        $note = __('ผ่านมาแล้ว :reached จาก :total จุด', ['reached' => $reached, 'total' => $total]);
+
         return [
             'stage' => 'itinerary',
             'headline' => $this->itemHeadline($schedule, $next),
-            'detail' => "ถัดไปในกำหนดการ · ผ่านมาแล้ว {$reached} จาก {$total} จุด",
+            'detail' => __('ถัดไปในกำหนดการ').' · '.$note,
             'progress' => round($reached / $total, 2),
+            'card' => [
+                ...$this->card->segments($total, $reached),
+                'caption' => __('ถัดไป'),
+                'note' => $note,
+                'short_text' => $this->itemTimeToday($schedule, $next),
+            ],
         ];
+    }
+
+    /**
+     * "10:00" ใน Dynamic Island — เฉพาะจุดของวันนี้ ไม่มีที่พอให้บอกว่าเป็นวันอื่น
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function itemTimeToday(TripSchedule $schedule, array $item): ?string
+    {
+        return $this->itemDate($schedule, $item) === $this->nowThai()->toDateString()
+            ? $this->itemTime($item)
+            : null;
     }
 
     /**
@@ -1483,7 +1746,7 @@ class TripActivityService
     private function itemHeadline(TripSchedule $schedule, array $item): string
     {
         $time = $this->itemTime($item);
-        $when = trim($this->dayPrefix($this->itemDate($schedule, $item)).($time !== null ? "{$time} น." : ''));
+        $when = trim($this->dayPrefix($this->itemDate($schedule, $item)).($time !== null ? $this->card->clock(Carbon::parse($time)) : ''));
         $title = trim((string) ($item['title'] ?? ''));
 
         return $when !== '' ? "{$when} · {$title}" : $title;
@@ -1500,8 +1763,9 @@ class TripActivityService
 
         return match (true) {
             $day->equalTo($today) => '',
-            $day->equalTo($today->copy()->addDay()) => 'พรุ่งนี้ ',
-            default => $day->locale('th')->isoFormat('D MMM').' ',
+            $day->equalTo($today->copy()->addDay()) => __('พรุ่งนี้').' ',
+            default => $day->locale(AppLocale::carbonLocale())
+                ->isoFormat(AppLocale::isChinese() ? 'M月D日' : 'D MMM').' ',
         };
     }
 
@@ -1530,7 +1794,7 @@ class TripActivityService
         $first = Carbon::parse($schedule->departure_date->toDateString());
         $last = Carbon::parse(($schedule->return_date ?? $schedule->departure_date)->toDateString());
         $days = max(1, (int) $first->diffInDays($last) + 1);
-        $chat = 'มีอะไรถามทีมงานในแชทกลุ่มได้เลย';
+        $chat = __('มีอะไรถามทีมงานในแชทกลุ่มได้เลย');
 
         // รถออกคืนก่อนวันทริป — ขึ้นรถแล้วแต่วันแรกยังไม่มาถึง
         if ($today->lt($first)) {
@@ -1538,9 +1802,11 @@ class TripActivityService
 
             return [
                 'stage' => 'trip_day',
-                'headline' => 'อยู่ระหว่างเดินทาง',
-                'detail' => ($until <= 1 ? 'ถึงวันแรกของทริปพรุ่งนี้' : 'ทริปเริ่ม '.ThaiDate::short($first))
-                    .' · พักผ่อนบนรถได้เลย 😴',
+                'headline' => __('อยู่ระหว่างเดินทาง'),
+                'detail' => ($until <= 1
+                    ? __('ถึงวันแรกของทริปพรุ่งนี้')
+                    : __('ทริปเริ่ม :date', ['date' => AppLocale::shortDate($first)]))
+                    .' · '.__('พักผ่อนบนรถได้เลย 😴'),
                 'progress' => 0.05,
             ];
         }
@@ -1551,8 +1817,8 @@ class TripActivityService
         if ($days === 1) {
             return [
                 'stage' => 'trip_day',
-                'headline' => 'อยู่ระหว่างทริป',
-                'detail' => $pickupName ? "ขากลับส่งที่ {$pickupName} · {$chat}" : $chat,
+                'headline' => __('อยู่ระหว่างทริป'),
+                'detail' => $pickupName ? __('ขากลับส่งที่ :place', ['place' => $pickupName])." · {$chat}" : $chat,
                 'progress' => $progress,
             ];
         }
@@ -1560,18 +1826,23 @@ class TripActivityService
         if ($day >= $days) {
             return [
                 'stage' => 'trip_day',
-                'headline' => 'วันนี้เดินทางกลับ',
-                'detail' => "ทริปวันที่ {$days} จาก {$days} · เก็บของให้ครบก่อนขึ้นรถ 🎒",
+                'headline' => __('วันนี้เดินทางกลับ'),
+                'detail' => __('ทริปวันที่ :day จาก :total', ['day' => $days, 'total' => $days])
+                    .' · '.__('เก็บของให้ครบก่อนขึ้นรถ 🎒'),
                 'progress' => $progress,
+                'card' => $this->card->segments($days, $days - 1),
             ];
         }
 
         return [
             'stage' => 'trip_day',
-            'headline' => "ทริปวันที่ {$day} จาก {$days}",
-            'detail' => ($day === $days - 1 ? 'พรุ่งนี้เดินทางกลับ' : 'เดินทางกลับ '.ThaiDate::short($last))
+            'headline' => __('ทริปวันที่ :day จาก :total', ['day' => $day, 'total' => $days]),
+            'detail' => ($day === $days - 1
+                ? __('พรุ่งนี้เดินทางกลับ')
+                : __('เดินทางกลับ :date', ['date' => AppLocale::shortDate($last)]))
                 ." · {$chat}",
             'progress' => $progress,
+            'card' => $this->card->segments($days, $day - 1),
         ];
     }
 
@@ -1639,22 +1910,26 @@ class TripActivityService
         if ($leg['dropped_at'] !== null) {
             return [
                 'stage' => 'dropoff',
-                'headline' => 'ถึงจุดส่งแล้ว',
-                'detail' => 'ตรวจของให้ครบก่อนลงรถ · ขอบคุณที่ร่วมทางกับเรา 🎒',
+                'headline' => __('ถึงจุดส่งแล้ว'),
+                'detail' => __('ตรวจของให้ครบก่อนลงรถ').' · '.__('ขอบคุณที่ร่วมทางกับเรา 🎒'),
                 'progress' => 1.0,
+                'card' => $this->card->steps('trip', 3),
             ];
         }
 
-        $place = $pickupName ? "จุดส่ง {$pickupName}" : 'จุดส่ง';
+        $place = $pickupName ? __('จุดส่ง :name', ['name' => $pickupName]) : __('จุดส่ง');
+        $heading = __('มุ่งหน้า:place', ['place' => $place]);
+        $card = [...$this->card->steps('trip', 2), 'place' => $pickupName];
         $startKm = max((float) $leg['start_km'], 0.1);
 
         // รถหายจากสัญญาณกลางทาง — ยังขากลับอยู่ แต่อย่าเดาเวลาถึง
         if ($distanceKm === null) {
             return [
                 'stage' => 'returning',
-                'headline' => 'กำลังเดินทางกลับ',
-                'detail' => "มุ่งหน้า{$place}",
+                'headline' => __('กำลังเดินทางกลับ'),
+                'detail' => $heading,
                 'progress' => round(max(0, 1 - min((float) $leg['closest_km'] / $startKm, 1)), 2),
+                'card' => $card,
             ];
         }
 
@@ -1664,10 +1939,18 @@ class TripActivityService
         if ($eta <= self::DROPOFF_SOON_MINUTES) {
             return [
                 'stage' => 'dropoff_soon',
-                'headline' => "อีก {$eta} นาทีถึงจุดส่ง",
-                'detail' => ($pickupName ? "ใกล้ถึง {$pickupName} แล้ว" : 'ใกล้ถึงจุดส่งแล้ว')
-                    .' เก็บของให้พร้อม 🎒',
+                'headline' => __('อีก :minutes นาทีถึงจุดส่ง', ['minutes' => $eta]),
+                'detail' => ($pickupName
+                    ? __('ใกล้ถึง :place แล้ว', ['place' => $pickupName])
+                    : __('ใกล้ถึงจุดส่งแล้ว'))
+                    .(AppLocale::isForeign() ? ' · ' : ' ').__('เก็บของให้พร้อม 🎒'),
                 'progress' => max($progress, 0.9),
+                'card' => [
+                    ...$card,
+                    'caption' => __('ถึงจุดส่งใน'),
+                    'title' => $this->minutesLabel($eta),
+                    'note' => __('เก็บของให้พร้อม 🎒'),
+                ],
                 'eta_minutes' => $eta,
                 'distance_km' => $distanceKm,
             ];
@@ -1677,11 +1960,22 @@ class TripActivityService
         // ลดลงทุกนาที ซึ่งจะยิงอัปเดตทุกนาทีตลอดสามชั่วโมงโดยไม่มีอะไรเปลี่ยนจริง
         // (และบรรทัดรองต้องนิ่ง เพราะ [shouldPush] ไม่ได้เทียบบรรทัดรอง)
         if ($eta > 30) {
+            $arrival = $this->arrivalClock($eta);
+            $caption = __('ขากลับ · ถึงราว');
+            $traffic = __('เวลาถึงขยับได้ตามสภาพจราจร');
+
             return [
                 'stage' => 'returning',
-                'headline' => 'ขากลับ · ถึงราว '.$this->arrivalClock($eta).' น.',
-                'detail' => "มุ่งหน้า{$place} · เวลาถึงขยับได้ตามสภาพจราจร",
+                'headline' => $caption.' '.$this->card->clock($arrival),
+                'detail' => "{$heading} · {$traffic}",
                 'progress' => $progress,
+                'card' => [
+                    ...$card,
+                    'caption' => $caption,
+                    'title' => $this->card->clock($arrival),
+                    'note' => $traffic,
+                    'short_text' => $arrival->format('H:i'),
+                ],
                 'eta_minutes' => null,
                 'distance_km' => $distanceKm,
             ];
@@ -1689,9 +1983,10 @@ class TripActivityService
 
         return [
             'stage' => 'returning',
-            'headline' => "ขากลับ · อีก {$eta} นาที",
-            'detail' => "มุ่งหน้า{$place}",
+            'headline' => __('ขากลับ · อีก :minutes นาที', ['minutes' => $eta]),
+            'detail' => $heading,
             'progress' => $progress,
+            'card' => [...$card, 'caption' => __('ถึงจุดส่งใน'), 'title' => $this->minutesLabel($eta)],
             'eta_minutes' => $eta,
             'distance_km' => $distanceKm,
         ];
@@ -1835,13 +2130,13 @@ class TripActivityService
         return (int) ceil(($distanceKm * 1.25) / ($distanceKm > 40 ? 70 : 50) * 60);
     }
 
-    /** "18:40" — เวลาไทยที่ถึง ปัดขึ้นทีละ 5 นาที */
-    private function arrivalClock(int $etaMinutes): string
+    /** เวลาไทยที่ถึง ปัดขึ้นทีละ 5 นาที */
+    private function arrivalClock(int $etaMinutes): Carbon
     {
         $at = $this->nowThai()->addMinutes($etaMinutes)->second(0);
         $pad = (5 - $at->minute % 5) % 5;
 
-        return $at->addMinutes($pad)->format('H:i');
+        return $at->addMinutes($pad);
     }
 
     /**
@@ -1865,17 +2160,20 @@ class TripActivityService
             return $state;
         }
 
-        $title = Str::squish((string) $announcement->title);
-        $body = Str::squish((string) $announcement->body);
+        $title = Str::squish((string) $announcement->tr('title'));
+        $body = Str::squish((string) $announcement->tr('body'));
 
         return array_merge($state, [
             'stage' => 'announcement',
-            'headline' => '📢 '.Str::limit($title !== '' ? $title : 'ประกาศจากทีมงาน', 60),
-            'detail' => $body !== '' ? Str::limit($body, 110) : 'แตะเพื่ออ่านประกาศจากทีมงาน',
+            'headline' => '📢 '.Str::limit($title !== '' ? $title : __('ประกาศจากทีมงาน'), 60),
+            'detail' => $body !== '' ? Str::limit($body, 110) : __('แตะเพื่ออ่านประกาศจากทีมงาน'),
             // ประกาศต้องอ่านได้เต็มความกว้าง ไม่ใช่เบียดอยู่ข้างรูปรถ — URL รูปคงไว้
             // ให้แอปโหลดเก็บไว้ก่อนรถมาถึง
             'kicker' => null,
             'vehicle_summary' => null,
+            // หัวข้อกับเนื้อความอยู่ใน headline/detail แล้ว ไม่ส่งซ้ำ
+            ...array_diff_key(TripActivityCard::EMPTY, ['seat_label' => true, 'minute_unit' => true]),
+            'caption' => $title !== '' ? __('ประกาศจากทีมงาน') : null,
         ]);
     }
 
@@ -1910,7 +2208,7 @@ class TripActivityService
     private function departTimeLabel(TripSchedule $schedule): ?string
     {
         return $schedule->departs_at
-            ? $schedule->departs_at->format('H:i').' น.'
+            ? $this->card->clock($schedule->departs_at)
             : null;
     }
 
@@ -1926,7 +2224,7 @@ class TripActivityService
     {
         $plate = trim((string) $booking->schedule?->vehicle?->license_plate);
 
-        return $plate !== '' ? "ทะเบียน {$plate}" : null;
+        return $plate !== '' ? __('ทะเบียน :plate', ['plate' => $plate]) : null;
     }
 
     /**
@@ -1996,7 +2294,7 @@ class TripActivityService
 
         return [
             'kicker' => $showing && $etaMinutes !== null && in_array($stage, self::VEHICLE_ETA_STAGES, true)
-                ? 'รถจะถึงจุดรับภายใน'
+                ? __('รถจะถึงจุดรับภายใน')
                 : null,
             'vehicle_summary' => $showing ? $this->vehicleSummary($vehicle) : null,
             'vehicle_image_url' => $this->vehicleImageUrl($vehicle),
@@ -2047,7 +2345,7 @@ class TripActivityService
         $pickupInstant = $pickupAt ? Carbon::parse($pickupAt->format('Y-m-d H:i:s'), self::TIMEZONE)->utc() : null;
         $arrivedAt = $this->arrivedAt($booking, $viewer, $schedule);
 
-        $title = 'รถมาถึงแล้ว';
+        $title = __('รถมาถึงแล้ว');
         $from = null;
         $until = null;
         // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — เวลารถออก = เวลาที่ช้ากว่า
@@ -2056,21 +2354,21 @@ class TripActivityService
         $departed = $this->arrivedPickupPoint($viewer, $schedule)?->departed_at !== null;
 
         if ($viewer->missed || $departed) {
-            $title = 'รถออกจากจุดรับแล้ว';
+            $title = __('รถออกจากจุดรับแล้ว');
         } elseif ($pickupInstant && $pickupInstant->gt($now)) {
-            $title = 'รถถึงแล้ว · นัด '.$pickupAt->format('H:i');
+            $title = __('รถถึงแล้ว · นัด :time', ['time' => $pickupAt->format('H:i')]);
             if ($now->diffInMinutes($pickupInstant) <= self::WAIT_TIMER_MAX_MINUTES) {
                 $until = $pickupInstant;
             }
         } elseif ($deadline && $deadline->gt($now)) {
-            $title = 'รถจะออกใน · '.PickupWaitService::clock($deadline).' น.';
+            $title = __('รถจะออกใน').' · '.$this->card->clock($deadline->copy()->setTimezone(self::TIMEZONE));
             $until = $deadline;
         } elseif ($deadline) {
-            $title = 'ครบเวลารอแล้ว · รถกำลังจะออก';
+            $title = __('ครบเวลารอแล้ว · รถกำลังจะออก');
         } else {
             $start = collect([$arrivedAt, $pickupInstant])->filter()->max();
             if ($start && $start->diffInMinutes($now) <= self::WAIT_TIMER_MAX_MINUTES) {
-                $title = 'รถรอคุณอยู่';
+                $title = __('รถรอคุณอยู่');
                 $from = $start;
             }
         }
@@ -2117,6 +2415,8 @@ class TripActivityService
         if ($color !== '' && ! str_starts_with($color, 'สี')) {
             $color = "สี{$color}";
         }
+        // สีที่แอดมินพิมพ์เป็นไทย — แปลเฉพาะสีที่รู้จัก ที่เหลือปล่อยตามที่กรอก
+        $color = $color !== '' ? __($color) : '';
 
         $parts = array_filter(
             [trim((string) $vehicle->license_plate), $color, trim((string) $vehicle->model)],
