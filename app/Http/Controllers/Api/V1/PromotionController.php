@@ -152,6 +152,67 @@ class PromotionController extends Controller
         return response()->json(['data' => $this->presentPublic($usable, $claimed)]);
     }
 
+    /** ใบที่หมดอายุโดยไม่ได้ใช้ โชว์ในหน้า "คูปองของฉัน" ย้อนหลังเท่านี้ */
+    public const WALLET_EXPIRED_DAYS = 90;
+
+    /**
+     * หน้า "คูปองของฉัน" — ทุกใบที่เก็บไว้ ใหม่สุดก่อน พร้อมสถานะและเหตุผลจริง
+     * (`saved` ส่งเฉพาะใบที่ยังใช้ได้ และแอปรุ่นเก่ายังอ่านอยู่ จึงแยก endpoint)
+     *
+     * `trip` = ทริปเดียวที่โค้ดใช้ได้และยังเปิดขาย ให้ปุ่ม "เลือกทริป" เปิดไปตรง ๆ
+     */
+    public function wallet(Request $request)
+    {
+        $userId = $request->user()->id;
+        $saved = SavedPromotion::with('promotion')
+            ->where('user_id', $userId)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn (SavedPromotion $row) => $row->promotion !== null);
+
+        $ids = $saved->pluck('promotion_id');
+        $uses = $this->promotions->usesByMany($userId, $ids);
+        $lastUsed = $this->promotions->lastUsedByMany($userId, $ids);
+        $claimed = $saved->whereNotNull('claimed_at')->pluck('promotion_id')->flip();
+        $cutoff = now()->subDays(self::WALLET_EXPIRED_DAYS);
+
+        $states = [];
+        $promotions = $saved->map(fn (SavedPromotion $row) => $row->promotion)
+            ->filter(function (Promotion $p) use (&$states, $uses, $claimed, $cutoff) {
+                $state = $this->promotions->walletState($p, $uses[$p->id] ?? 0, $claimed->has($p->id));
+                if ($state === null || ($state['status'] === 'expired' && $state['ended_at']?->lt($cutoff))) {
+                    return false;
+                }
+                $states[$p->id] = $state;
+
+                return true;
+            });
+
+        $rows = $this->presentPublic($promotions, $claimed);
+        $singleTripId = fn (Promotion $p) => count($p->trip_ids ?? []) === 1 ? $p->trip_ids[0] : null;
+        $trips = Trip::whereIn('id', $rows->map($singleTripId)->filter()->unique())
+            ->where('status', 'active')
+            ->get()
+            ->keyBy('id');
+
+        return response()->json(['data' => $rows->map(function (Promotion $p) use ($states, $lastUsed, $singleTripId, $trips) {
+            $trip = $trips->get($singleTripId($p));
+
+            return [
+                ...$p->only([
+                    'id', 'code', 'name', 'type', 'value', 'end_date', 'ends_at', 'is_flash_sale',
+                    'trip_ids', 'claim_limit', 'claims_left', 'is_claimed',
+                ]),
+                'wallet_status' => $states[$p->id]['status'],
+                'wallet_reason' => $states[$p->id]['reason'],
+                'ended_at' => $states[$p->id]['ended_at']?->toISOString(),
+                'used_at' => $lastUsed->get($p->id)?->toISOString(),
+                'trip' => $trip ? ['slug' => $trip->slug, 'title' => $trip->tr('title')] : null,
+            ];
+        })->values()]);
+    }
+
     /**
      * เก็บคูปอง — `code` ทีละใบ (ตอบแถวที่เก็บ, 404 ถ้าโค้ดใช้ไม่ได้) หรือ
      * `codes` หลายใบพร้อมกัน ตอนแขกล็อกอินแล้วแอปย้ายคูปองในเครื่องเข้าบัญชี

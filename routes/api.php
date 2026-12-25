@@ -824,6 +824,8 @@ Route::prefix('v1')->group(function () {
         Route::post('promotions/validate', [PromotionController::class, 'validateCode'])->middleware('throttle:promotion');
         // คูปองที่ลูกค้ากด "เก็บ" ไว้ — ผูกกับบัญชี (แขกเก็บในเครื่อง แล้วย้ายเข้าบัญชีตอนล็อกอิน)
         Route::get('promotions/saved', [PromotionController::class, 'saved']);
+        // หน้า "คูปองของฉัน" — รวมใบที่ใช้แล้ว/หมดอายุ พร้อมเหตุผล
+        Route::get('promotions/wallet', [PromotionController::class, 'wallet']);
         Route::post('promotions/saved', [PromotionController::class, 'save']);
         Route::delete('promotions/saved/{code}', [PromotionController::class, 'unsave']);
 

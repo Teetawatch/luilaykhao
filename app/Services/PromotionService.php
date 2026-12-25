@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\Promotion;
 use App\Models\SavedPromotion;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -84,6 +86,71 @@ class PromotionService
             ->selectRaw('promotion_id, COUNT(*) as uses')
             ->pluck('uses', 'promotion_id')
             ->map(fn ($n) => (int) $n);
+    }
+
+    /** วันที่จองล่าสุดด้วยแต่ละโค้ด (ใบที่ยังไม่ถูกยกเลิก) — [promotion_id => Carbon] */
+    public function lastUsedByMany(int $userId, Collection $promotionIds): Collection
+    {
+        if ($promotionIds->isEmpty()) {
+            return collect();
+        }
+
+        return Booking::where('user_id', $userId)
+            ->whereIn('promotion_id', $promotionIds)
+            ->whereNotIn('status', self::ENDED_STATUSES)
+            ->groupBy('promotion_id')
+            ->selectRaw('promotion_id, MAX(created_at) as last_used_at')
+            ->pluck('last_used_at', 'promotion_id')
+            ->map(fn ($at) => Carbon::parse($at));
+    }
+
+    /**
+     * สถานะของคูปองที่ลูกค้าเก็บไว้ สำหรับหน้า "คูปองของฉัน"
+     *
+     * `usable` = ใช้จองได้ตอนนี้ / `used` = ลูกค้าใช้ไปแล้วและใช้ซ้ำไม่ได้ /
+     * `expired` = ใช้ไม่ได้ทั้งที่ยังไม่เคยใช้ พร้อม `reason`: expired | used_up | closed
+     * โค้ดที่เคยใช้แล้วหมดอายุทีหลังนับเป็น used — ลูกค้าไม่ได้เสียสิทธิ์อะไร
+     *
+     * null = แอดมินเลื่อนวันเริ่มออกไป ยังไม่ถึงวันใช้ (ถึงวันแล้วกลับมาเอง)
+     *
+     * @return array{status: string, reason: ?string, ended_at: ?CarbonInterface}|null
+     */
+    public function walletState(Promotion $promotion, int $uses, bool $holdsClaim): ?array
+    {
+        $expiredAt = $this->expiredAt($promotion);
+        $reason = match (true) {
+            $expiredAt !== null => 'expired',
+            ! $promotion->is_active => 'closed',
+            $promotion->max_uses && $promotion->used_count >= $promotion->max_uses,
+            $promotion->isClaimLimited() && ! $holdsClaim && $promotion->claimsLeft() <= 0 => 'used_up',
+            default => null,
+        };
+
+        if ($uses > 0 && ($reason !== null || ($promotion->per_user_limit && $uses >= $promotion->per_user_limit))) {
+            return ['status' => 'used', 'reason' => null, 'ended_at' => null];
+        }
+        if ($reason !== null) {
+            // ปิด/สิทธิ์เต็มไม่มีเวลาบันทึกไว้ตรง ๆ — ใช้เวลาที่แถวถูกแก้ล่าสุดแทน
+            return ['status' => 'expired', 'reason' => $reason, 'ended_at' => $expiredAt ?? $promotion->updated_at];
+        }
+        if ($promotion->start_date && self::thaiToday() < $promotion->start_date->toDateString()) {
+            return null;
+        }
+
+        return ['status' => 'usable', 'reason' => null, 'ended_at' => null];
+    }
+
+    /** เวลาที่โค้ดหมดอายุไปแล้ว หรือ null = ยังไม่หมด (end_date นับถึงสิ้นวันตามเวลาไทย) */
+    private function expiredAt(Promotion $promotion): ?CarbonInterface
+    {
+        $endOfLastDay = $promotion->end_date
+            ? Carbon::parse($promotion->end_date->toDateString(), 'Asia/Bangkok')->endOfDay()
+            : null;
+
+        return collect([$promotion->ends_at, $endOfLastDay])
+            ->filter(fn ($at) => $at !== null && now()->gt($at))
+            ->sortBy(fn ($at) => $at->getTimestamp())
+            ->first();
     }
 
     public function holdsClaim(Promotion $promotion, ?int $userId): bool
