@@ -65,6 +65,13 @@
               </td>
               <td>
                 <div class="action-btns">
+                  <router-link
+                    v-if="p.is_active"
+                    class="btn-icon btn-edit"
+                    :to="{ name: 'admin-broadcasts', query: { promotion: p.id } }"
+                    title="แจ้งลูกค้า"
+                    :aria-label="`แจ้งลูกค้าเรื่องโค้ด ${p.code}`"
+                  ><span class="material-symbols-rounded" style="font-size:16px;">campaign</span></router-link>
                   <button class="btn-icon btn-edit" @click="openForm(p)" title="แก้ไข"><span class="material-symbols-rounded" style="font-size:16px;">edit</span></button>
                   <button class="btn-icon btn-delete" @click="confirmDelete(p)" title="ลบ"><span class="material-symbols-rounded" style="font-size:16px;">delete</span></button>
                 </div>

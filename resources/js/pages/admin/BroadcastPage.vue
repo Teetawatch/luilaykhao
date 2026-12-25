@@ -12,8 +12,20 @@
       <section class="compose-card">
         <h2 class="card-heading">เขียนข้อความใหม่</h2>
 
+        <div v-if="promotion" class="coupon-note">
+          <span class="material-symbols-rounded">confirmation_number</span>
+          <span>
+            แจกคูปอง <strong>{{ promotion.code }}</strong> — แอปรุ่นใหม่แตะแล้วเปิดหน้าคูปอง
+            ส่งได้เฉพาะลูกค้าทั้งหมดที่เปิดรับข่าวสาร
+            <template v-if="!promotion.end_date && !promotion.ends_at">
+              <br><b>โค้ดนี้ยังไม่ได้ตั้งวันหมดอายุ</b> จะใช้ได้จนกว่าจะปิดหรือใช้ครบ
+            </template>
+          </span>
+          <button type="button" class="coupon-note-close" @click="detachPromotion">เลิกผูกคูปอง</button>
+        </div>
+
         <label class="field-label">ส่งถึงใคร</label>
-        <div class="audience-tabs">
+        <div v-if="!promotion" class="audience-tabs">
           <button
             v-for="opt in audienceOptions"
             :key="opt.value"
@@ -151,16 +163,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import api from '../../lib/axios';
 import { useToast } from '../../lib/toast';
 import { useSwal } from '../../lib/swal';
 import './admin-shared.css';
 import { apiErrorMessage } from '../../lib/apiError';
 import { escapeHtml } from '../../lib/html';
+import { couponPushDraft } from '../../lib/couponPush';
 
 const toast = useToast();
 const swal = useSwal();
+const route = useRoute();
+const router = useRouter();
 
 const audienceOptions = [
   { value: 'schedule', label: 'รอบเดินทาง', icon: 'event' },
@@ -180,6 +196,8 @@ const dispatches = ref([]);
 const loadingHistory = ref(false);
 const sending = ref(false);
 const source = ref('');
+// มาจากปุ่ม "แจ้งลูกค้า" ในหน้าโปรโมชั่น (?promotion=ID)
+const promotion = ref(null);
 
 const estimatedReach = computed(() => {
   if (form.audience === 'all') return audiences.value.all_reachable ?? 0;
@@ -213,6 +231,26 @@ function formatDateTime(d) {
 function selectAudience(value) {
   form.audience = value;
   form.audience_id = null;
+}
+
+async function loadPromotion(id) {
+  if (!id) return;
+  try {
+    const res = await api.get(`/admin/promotions/${id}`);
+    promotion.value = res.data;
+    selectAudience('all');
+    Object.assign(form, couponPushDraft(res.data));
+  } catch {
+    toast.error('โหลดโปรโมชั่นไม่สำเร็จ');
+  }
+}
+
+function detachPromotion() {
+  promotion.value = null;
+  form.title = '';
+  form.body = '';
+  // ล้าง ?promotion ด้วย ไม่งั้นรีเฟรชแล้วคูปองที่ส่งไปแล้วกลับมาให้ส่งซ้ำ
+  router.replace({ query: {} });
 }
 
 function setSource(value) {
@@ -265,10 +303,10 @@ async function send() {
       body: form.body.trim(),
       audience: form.audience,
       audience_id: form.audience_id,
+      promotion_id: promotion.value?.id ?? null,
     });
     toast.success(res.data.message || 'ส่งข้อความแล้ว');
-    form.title = '';
-    form.body = '';
+    detachPromotion();
     await loadHistory();
   } catch (e) {
     toast.error(apiErrorMessage(e, 'ส่งข้อความไม่สำเร็จ'));
@@ -277,7 +315,10 @@ async function send() {
   }
 }
 
+watch(() => route.query.promotion, loadPromotion);
+
 onMounted(() => {
+  loadPromotion(route.query.promotion);
   loadAudiences();
   loadHistory();
 });
@@ -303,6 +344,18 @@ onMounted(() => {
 .field-input:focus { outline: none; border-color: var(--color-accent); }
 textarea.field-input { resize: vertical; line-height: 1.6; }
 .char-count { display: block; text-align: right; font-size: 11px; color: #9ca3af; margin-top: 3px; }
+
+.coupon-note {
+  display: flex; align-items: flex-start; gap: 9px; flex-wrap: wrap;
+  background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+  padding: 11px 14px; font-size: 13px; color: #374151; line-height: 1.6;
+}
+.coupon-note > span:nth-child(2) { flex: 1; min-width: 200px; }
+.coupon-note .material-symbols-rounded { font-size: 19px !important; color: var(--color-accent); }
+.coupon-note-close {
+  border: 0; background: none; padding: 0; color: #6b7280;
+  font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
 
 .audience-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .aud-tab {

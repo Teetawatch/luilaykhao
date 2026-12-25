@@ -6,6 +6,7 @@ use App\Jobs\SendBroadcastNotificationJob;
 use App\Models\Booking;
 use App\Models\BroadcastDispatch;
 use App\Models\FcmToken;
+use App\Models\Promotion;
 use App\Models\SmartNotification;
 use App\Models\Trip;
 use App\Models\TripSchedule;
@@ -237,6 +238,69 @@ class AdminBroadcastComposerTest extends TestCase
         $this->assertSame(1, $res->json('data.all_reachable'));
         $this->assertSame($schedule->id, $res->json('data.schedules.0.id'));
         $this->assertSame(1, $res->json('data.schedules.0.reachable'));
+    }
+
+    private function makePromotion(array $attributes = []): Promotion
+    {
+        return Promotion::create([
+            'code' => 'XMAS50', 'name' => 'คริสต์มาส', 'type' => 'fixed', 'value' => 50,
+            'claim_limit' => 50, 'per_user_limit' => 1, 'is_active' => true, ...$attributes,
+        ]);
+    }
+
+    private function sendCoupon(Promotion $promotion, array $overrides = [])
+    {
+        return $this->actingAs($this->admin, 'sanctum')->postJson('/api/v1/admin/broadcasts', [
+            'title' => 'แจกคูปองลด ฿50', 'body' => 'โค้ด XMAS50', 'audience' => 'all',
+            'promotion_id' => $promotion->id, ...$overrides,
+        ]);
+    }
+
+    public function test_a_coupon_message_opens_the_coupon_page_and_respects_the_opt_out(): void
+    {
+        $customer = $this->makeReachableCustomer();
+        $this->makeReachableCustomer(marketingEnabled: false);
+
+        $this->sendCoupon($this->makePromotion())->assertOk()->assertJsonPath('data.reachable', 1);
+
+        $this->assertDatabaseCount('smart_notifications', 1);
+        $notification = SmartNotification::first();
+        $this->assertSame($customer->id, $notification->user_id);
+        $this->assertSame('coupons', $notification->data['route']);
+        $this->assertSame('XMAS50', $notification->data['promotion_code']);
+    }
+
+    /** ส่งตามทริป/รอบข้ามการปิดรับข่าวสาร — คูปองเป็นการตลาด จึงห้ามใช้ทางนั้น */
+    public function test_a_coupon_cannot_be_sent_through_the_operational_audiences(): void
+    {
+        $schedule = $this->makeSchedule();
+        $this->bookOnto($schedule, $this->makeReachableCustomer(marketingEnabled: false));
+
+        $this->sendCoupon($this->makePromotion(), ['audience' => 'schedule', 'audience_id' => $schedule->id])
+            ->assertStatus(422);
+
+        $this->assertDatabaseCount('smart_notifications', 0);
+    }
+
+    public function test_a_coupon_nobody_can_collect_is_not_announced(): void
+    {
+        $this->makeReachableCustomer();
+        $today = now('Asia/Bangkok');
+
+        foreach ([
+            'ปิดใช้งาน' => ['is_active' => false],
+            'หมดอายุ' => ['end_date' => $today->copy()->subDay()->toDateString()],
+            'ครบแล้ว' => ['claimed_count' => 50],
+            'วันเริ่มใช้' => ['start_date' => $today->copy()->addDays(2)->toDateString()],
+        ] as $reason => $attributes) {
+            $promotion = $this->makePromotion(['code' => 'C'.uniqid()]);
+            $promotion->forceFill($attributes)->save();
+
+            $response = $this->sendCoupon($promotion)->assertStatus(422);
+            $this->assertStringContainsString($reason, $response->json('message'));
+        }
+
+        $this->assertDatabaseCount('smart_notifications', 0);
     }
 
     public function test_operators_cannot_be_impersonated_by_customers(): void

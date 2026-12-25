@@ -7,11 +7,13 @@ use App\Jobs\SendBroadcastNotificationJob;
 use App\Models\Booking;
 use App\Models\BroadcastDispatch;
 use App\Models\FcmToken;
+use App\Models\Promotion;
 use App\Models\SmartNotification;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Services\BroadcastNotificationService;
+use App\Services\PromotionService;
 use App\Support\ThaiDate;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -129,14 +131,19 @@ class AdminBroadcastController extends Controller
      * ส่งข้อความ — ไม่หน่วงตามช่วงเวลางดรบกวน เพราะแอดมินเป็นคนกดเอง
      * (ระบบเตือนบนหน้าจอแล้วว่าตอนนี้อยู่ในช่วงดึก) และเรื่องเร่งด่วนอย่างสภาพอากาศ
      * รอถึงเช้าไม่ได้
+     *
+     * `promotion_id` = ข้อความแจกคูปอง (ปุ่ม "แจ้งลูกค้า" ในหน้าโปรโมชั่น) — แตะแล้ว
+     * แอปเปิดหน้าคูปอง เป็นการตลาดล้วน จึงส่งได้เฉพาะ "ลูกค้าทั้งหมด" ที่เคารพการ
+     * ปิดรับข่าวสาร (ส่งตามทริป/รอบจะไปถึงคนที่ปิดรับไว้ด้วย)
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, PromotionService $promotions): JsonResponse
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
             'body' => ['required', 'string', 'max:500'],
             'audience' => ['required', 'in:all,trip,schedule'],
             'audience_id' => ['nullable', 'integer'],
+            'promotion_id' => ['nullable', 'integer', 'exists:promotions,id'],
         ]);
 
         $audience = $data['audience'];
@@ -149,6 +156,25 @@ class AdminBroadcastController extends Controller
         [$label, $payload] = $this->resolveTarget($audience, $audienceId);
         if ($label === null) {
             return $this->error('ไม่พบทริปหรือรอบเดินทางที่เลือก', 404);
+        }
+
+        if (! empty($data['promotion_id'])) {
+            if ($audience !== BroadcastDispatch::AUDIENCE_ALL) {
+                return $this->error('ข้อความแจกคูปองส่งได้เฉพาะลูกค้าทั้งหมดที่เปิดรับข่าวสาร', 422);
+            }
+
+            $promotion = Promotion::findOrFail($data['promotion_id']);
+            // ถามในมุมลูกค้าที่ยังไม่ได้เก็บ — push ชวนไปเก็บใบที่เก็บไม่ได้แล้วแย่กว่าไม่ส่ง
+            $state = $promotions->walletState($promotion, 0, false);
+            if (($state['status'] ?? null) !== 'usable') {
+                return $this->error(match ($state['reason'] ?? null) {
+                    'expired' => 'โค้ดนี้หมดอายุแล้ว ส่งแจ้งลูกค้าไม่ได้',
+                    'closed' => 'โค้ดนี้ปิดใช้งานอยู่ เปิดใช้งานก่อนแล้วค่อยแจ้งลูกค้า',
+                    'used_up' => 'โค้ดนี้ถูกเก็บหรือใช้ครบแล้ว ส่งแจ้งลูกค้าไม่ได้',
+                    default => 'โค้ดนี้ยังไม่ถึงวันเริ่มใช้ ส่งแจ้งลูกค้าไม่ได้',
+                }, 422);
+            }
+            $payload = ['route' => 'coupons', 'promotion_code' => $promotion->code];
         }
 
         $reachable = $this->reachableCount($audience, $audienceId);
