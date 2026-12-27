@@ -46,6 +46,10 @@ class TripController extends Controller
         if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
+        // คอลเลกชันพิเศษ (เคาท์ดาวน์ ฯลฯ) — ชุดที่หมดช่วงแสดงแล้วไม่คืนทริป
+        if ($request->filled('collection')) {
+            $query->whereHas('liveCollections', fn ($q) => $q->where('trip_collections.slug', (string) $request->collection));
+        }
         // แท็บ "ทัวร์ส่วนตัว" — เฉพาะทริปที่จองแบบส่วนตัวได้จริง
         if ($request->boolean('private')) {
             $query->whereIn('id', Trip::privateTourIds());
@@ -155,7 +159,7 @@ class TripController extends Controller
             ->whereColumn('trip_schedules.trip_id', 'trips.id')
             ->whereIn('bookings.status', ['confirmed', 'completed']);
 
-        $query->with(['schedules' => function ($q) {
+        $query->with(['liveCollections', 'schedules' => function ($q) {
             $q->withoutPrivate()->notDeparted()->with('pickupPoints');
         }])->withCount(['schedules' => function ($q) {
             $q->withoutPrivate()->where('status', 'open')->notDeparted();
@@ -359,7 +363,7 @@ class TripController extends Controller
     {
         $trips = Trip::where('status', 'active')
             ->where('is_featured', true)
-            ->with(['photos', 'schedules' => function ($q) {
+            ->with(['photos', 'liveCollections', 'schedules' => function ($q) {
                 $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->orderByDesc('created_at')
@@ -441,7 +445,7 @@ class TripController extends Controller
     private function almostFullTrips(int $maxSeats = 5, int $limit = 10): Collection
     {
         $trips = Trip::where('status', 'active')
-            ->with(['photos', 'schedules' => function ($q) {
+            ->with(['photos', 'liveCollections', 'schedules' => function ($q) {
                 $q->withoutPrivate()->where('status', 'open')
                     ->notDeparted()
                     ->with('pickupPoints');
@@ -474,7 +478,7 @@ class TripController extends Controller
                 ->where('flash_sale_enabled', true)
                 ->where('status', 'open')
                 ->notDeparted())
-            ->with(['photos', 'schedules' => function ($q) {
+            ->with(['photos', 'liveCollections', 'schedules' => function ($q) {
                 $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->get();
@@ -500,7 +504,7 @@ class TripController extends Controller
     public function show(string $slug, Request $request): JsonResponse
     {
         $trip = Trip::where('slug', $slug)
-            ->with(['photos', 'schedules' => function ($q) {
+            ->with(['photos', 'liveCollections', 'schedules' => function ($q) {
                 $q->withoutPrivate()->where('status', 'open')
                     ->notDeparted()
                     // ชุดเดียวกับ schedules() — รอบที่ฝังมากับหน้าทริปจึงใช้แทนการเรียก
@@ -580,7 +584,7 @@ class TripController extends Controller
             // คะแนนเท่ากันเรียงตาม id — ลำดับเดียวกับที่ sortByDesc เดิมได้จากแถวที่ดึงมา
             ->orderBy('trips.id')
             ->limit(6)
-            ->with(['photos', 'schedules' => function ($q) {
+            ->with(['photos', 'liveCollections', 'schedules' => function ($q) {
                 $q->withoutPrivate()->notDeparted()->with('pickupPoints');
             }])
             ->get();

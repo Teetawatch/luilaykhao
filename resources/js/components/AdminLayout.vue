@@ -329,6 +329,7 @@ const menuGroups = ref([
       { to: '/admin/flexi-price', icon: 'fas fa-people-arrows', label: 'Flexi-Price ไปต่อ' },
       { to: '/admin/calendar', icon: 'fas fa-calendar', label: 'ปฏิทินทริป' },
       { to: '/admin/categories', icon: 'fas fa-tags', label: 'หมวดหมู่กิจกรรม' },
+      { to: '/admin/trip-collections', icon: 'fas fa-layer-group', label: 'คอลเลกชันทริปพิเศษ' },
     ],
     isOpen: false
   },

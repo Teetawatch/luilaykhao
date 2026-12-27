@@ -152,6 +152,7 @@ use App\Http\Controllers\Api\V1\TravelDocumentController;
 use App\Http\Controllers\Api\V1\TripAlertController;
 use App\Http\Controllers\Api\V1\TripAttendanceController;
 use App\Http\Controllers\Api\V1\TripCalendarController;
+use App\Http\Controllers\Api\V1\TripCollectionController;
 use App\Http\Controllers\Api\V1\TripController;
 use App\Http\Controllers\Api\V1\TripMemberLocationController;
 use App\Http\Controllers\Api\V1\TripPostController;
@@ -325,6 +326,8 @@ Route::prefix('v1')->group(function () {
 
     // Categories (public)
     Route::get('categories', [CategoryController::class, 'index']);
+    // คอลเลกชันทริปพิเศษที่เปิดอยู่ (หน้าแรกของแอป)
+    Route::get('trip-collections', [TripCollectionController::class, 'index']);
 
     // ประเภทรถรับ-ส่งจากจุดรับต่างภูมิภาค — ไกด์ให้ลูกค้าเห็นว่าค่าจุดรับได้รถแบบไหน
     Route::get('pickup-vehicle-classes', [PickupVehicleClassController::class, 'index']);
@@ -1749,6 +1752,14 @@ Route::prefix('v1')->group(function () {
         Route::post('categories/reorder', [CategoryController::class, 'reorder']);
         Route::put('categories/{id}', [CategoryController::class, 'update']);
         Route::delete('categories/{id}', [CategoryController::class, 'destroy']);
+
+        // คอลเลกชันทริปพิเศษ (เคาท์ดาวน์ สงกรานต์ …)
+        Route::get('trip-collections', [TripCollectionController::class, 'adminIndex']);
+        Route::get('trip-collections/trips', [TripCollectionController::class, 'tripOptions']);
+        Route::post('trip-collections', [TripCollectionController::class, 'store']);
+        Route::post('trip-collections/reorder', [TripCollectionController::class, 'reorder']);
+        Route::put('trip-collections/{id}', [TripCollectionController::class, 'update'])->whereNumber('id');
+        Route::delete('trip-collections/{id}', [TripCollectionController::class, 'destroy'])->whereNumber('id');
 
         // ประเภทรถรับ-ส่งจุดรับต่างภูมิภาค (รูปรถใช้ตัวอัปโหลดเดียวกับรูปจุดรับ)
         Route::get('pickup-vehicle-classes', [PickupVehicleClassController::class, 'adminIndex']);

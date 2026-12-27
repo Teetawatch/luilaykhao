@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Trip extends Model
 {
@@ -445,9 +446,9 @@ class Trip extends Model
      * แพ็กเกจอื่นในกลุ่มเดียวกัน (รวมทริปนี้) ที่ยังเปิดขาย เรียงตาม package_sort
      * — ว่างเมื่อไม่ได้อยู่ในกลุ่มหรือกลุ่มมีทริปเดียว
      *
-     * @return \Illuminate\Support\Collection<int, Trip>
+     * @return Collection<int, Trip>
      */
-    public function packageSiblings(): \Illuminate\Support\Collection
+    public function packageSiblings(): Collection
     {
         $group = trim((string) $this->package_group);
         if ($group === '') {
@@ -642,6 +643,15 @@ class Trip extends Model
     public function places(): BelongsToMany
     {
         return $this->belongsToMany(Place::class, 'place_trip');
+    }
+
+    /** คอลเลกชันพิเศษที่ลูกค้าเห็นวันนี้ — ป้ายบนการ์ดทริป (โหลดเฉพาะรายการสาธารณะ) */
+    public function liveCollections(): BelongsToMany
+    {
+        return $this->belongsToMany(TripCollection::class, 'trip_collection_trip')
+            ->live()
+            ->orderBy('sort_order')
+            ->orderBy('trip_collections.id');
     }
 
     /** ที่พักชุมชนใกล้ทริปนี้ — App\Services\StayBookingService */

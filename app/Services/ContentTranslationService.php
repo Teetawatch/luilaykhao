@@ -15,13 +15,14 @@ use App\Models\SchedulePickupPoint;
 use App\Models\ScheduleVehicleOption;
 use App\Models\Stay;
 use App\Models\StayExperience;
-use App\Models\TransferService;
-use App\Models\VanHirePackage;
 use App\Models\StayRoom;
 use App\Models\StayRoomType;
+use App\Models\TransferService;
 use App\Models\Trip;
+use App\Models\TripCollection;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Models\VanHirePackage;
 use App\Support\ClaudeJson;
 use App\Support\ContentText;
 use App\Support\TranslationStore;
@@ -65,6 +66,7 @@ class ContentTranslationService
         'hero-slide' => HeroSlide::class,
         'announcement' => ScheduleAnnouncement::class,
         'sale-campaign' => SaleCampaign::class,
+        'trip-collection' => TripCollection::class,
         'review' => Review::class,
         'place' => Place::class,
         'stay' => Stay::class,

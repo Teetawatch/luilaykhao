@@ -209,6 +209,10 @@ class TripResource extends JsonResource
             'exclusions' => $trip->tr('exclusions', $this->exclusions ?? []),
             'highlights' => $trip->tr('highlights', $this->highlights ?? []),
             'is_featured' => (bool) $this->is_featured,
+            // คอลเลกชันพิเศษที่เปิดอยู่ (เคาท์ดาวน์ ฯลฯ) — ป้ายบนการ์ด มีเฉพาะรายการสาธารณะ
+            'collections' => $this->whenLoaded('liveCollections', fn () => $this->liveCollections
+                ->map(fn ($collection) => ['slug' => $collection->slug, 'label' => $collection->badgeText()])
+                ->values()),
             'views_count' => (int) $this->views_count,
             'is_women_only' => (bool) $this->is_women_only,
             'must_know' => $trip->tr('must_know', $this->must_know ?? null),

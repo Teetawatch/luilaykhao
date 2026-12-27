@@ -12,6 +12,7 @@ use App\Models\ScheduleItineraryItem;
 use App\Models\SchedulePickupPoint;
 use App\Models\ScheduleVehicleOption;
 use App\Models\Trip;
+use App\Models\TripCollection;
 use App\Models\TripSchedule;
 use App\Models\WaitlistEntry;
 use App\Observers\BookingObserver;
@@ -69,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
         foreach ([Trip::class, TripSchedule::class, SchedulePickupPoint::class, SaleCampaign::class, Review::class,
             ScheduleVehicleOption::class, WaitlistEntry::class, ForceMajeureSeatHold::class,
             // วันหยุดอยู่ในหน้า "วันหยุดยาว" (LongWeekendService) ซึ่งแคชชุดเดียวกัน
-            PublicHoliday::class] as $model) {
+            PublicHoliday::class, TripCollection::class] as $model) {
             $model::saved(fn () => TripListCache::flush());
             $model::deleted(fn () => TripListCache::flush());
         }
