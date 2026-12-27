@@ -23,6 +23,7 @@ use App\Services\PickupArrivalPromptService;
 use App\Services\PickupArrivalService;
 use App\Services\PickupWaitService;
 use App\Services\TripDepartureService;
+use App\Support\CareNote;
 use App\Support\SeatLayoutFactory;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
@@ -999,9 +1000,9 @@ class DriverController extends Controller
                     ->sum(fn (Booking $booking) => $booking->passengers->count()),
                 'care_alerts' => $bookings->sum(
                     fn (Booking $booking) => $booking->passengers
-                        ->filter(fn ($p) => filled($p->allergies)
-                            || filled($p->health_notes)
-                            || $p->halal_food)
+                        // คนที่แจ้งว่าไปไม่ได้ไม่ต้องดูแล เว้นแต่มาเช็คอินจริง
+                        ->reject(fn ($p) => $p->not_going_at !== null && $p->checked_in_at === null)
+                        ->filter(fn ($p) => CareNote::needsCare($p))
                         ->count()
                 ),
                 'addon_requests' => $bookings

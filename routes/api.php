@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\V1\AdminStaffReviewController;
 use App\Http\Controllers\Api\V1\AdminStaffTeamController;
 use App\Http\Controllers\Api\V1\AdminStayController;
 use App\Http\Controllers\Api\V1\AdminTransferController;
+use App\Http\Controllers\Api\V1\AdminTripLessonController;
 use App\Http\Controllers\Api\V1\AdminUnderfilledEmailController;
 use App\Http\Controllers\Api\V1\AdminVanHireController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
@@ -138,6 +139,7 @@ use App\Http\Controllers\Api\V1\ShoppingListController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SplitPaymentController;
 use App\Http\Controllers\Api\V1\StaffApplicationController;
+use App\Http\Controllers\Api\V1\StaffBriefController;
 use App\Http\Controllers\Api\V1\StaffController;
 use App\Http\Controllers\Api\V1\StaffEarningController;
 use App\Http\Controllers\Api\V1\StaffJobController;
@@ -873,6 +875,8 @@ Route::prefix('v1')->group(function () {
 
         // Staff assignment and reviews
         Route::get('staff/schedules/my', [StaffController::class, 'mySchedules']);
+        // บรีฟก่อนเดินทางของรอบ (StaffBriefService)
+        Route::get('staff/schedules/{id}/brief', [StaffBriefController::class, 'show'])->whereNumber('id');
         // กระดานงานสตาฟ — ดูงานที่เปิดรับ / ขอรับงาน / ถอนคำขอ (StaffJobBoardService)
         Route::get('staff/jobs', [StaffJobController::class, 'index']);
         Route::post('staff/jobs/{opening}/request', [StaffJobController::class, 'request'])->whereNumber('opening')->middleware('throttle:30,60');
@@ -1745,6 +1749,10 @@ Route::prefix('v1')->group(function () {
         Route::get('trips/{id}/review-summary', [AdminReviewSummaryController::class, 'show'])->whereNumber('id');
         Route::post('trips/{id}/review-summary/regenerate', [AdminReviewSummaryController::class, 'regenerate'])->whereNumber('id')->middleware('throttle:10,1');
         Route::put('trips/{id}/review-summary', [AdminReviewSummaryController::class, 'update'])->whereNumber('id');
+        // สมุดบทเรียนของทริป — ขึ้นในบรีฟสตาฟของทุกรอบ (TripLesson)
+        Route::get('trips/{id}/lessons', [AdminTripLessonController::class, 'index'])->whereNumber('id');
+        Route::post('trips/{id}/lessons', [AdminTripLessonController::class, 'store'])->whereNumber('id');
+        Route::put('trip-lessons/{id}', [AdminTripLessonController::class, 'update'])->whereNumber('id');
         Route::get('reviews/summary', [AdminExtendedController::class, 'adminReviewSummary']);
         Route::post('reviews/approve-pending', [AdminExtendedController::class, 'adminApprovePendingReviews']);
         Route::post('reviews/{id}/reply', [AdminExtendedController::class, 'adminReplyReview']);

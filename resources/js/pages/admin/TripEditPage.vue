@@ -39,6 +39,9 @@
       <button type="button" role="tab" :aria-selected="contentTab === 'reviews'" :class="['content-tab', { on: contentTab === 'reviews' }]" @click="contentTab = 'reviews'">
         <span class="material-symbols-rounded">auto_awesome</span> สรุปรีวิว AI
       </button>
+      <button type="button" role="tab" :aria-selected="contentTab === 'lessons'" :class="['content-tab', { on: contentTab === 'lessons' }]" @click="contentTab = 'lessons'">
+        <span class="material-symbols-rounded">menu_book</span> บทเรียน
+      </button>
     </div>
 
     <div v-if="isEdit && !loading && contentTab === 'english'" class="card section-card">
@@ -47,6 +50,10 @@
 
     <div v-if="isEdit && !loading && contentTab === 'reviews'" class="card section-card">
       <AdminReviewSummaryPanel :trip-id="Number(route.params.id)" />
+    </div>
+
+    <div v-if="isEdit && !loading && contentTab === 'lessons'" class="card section-card">
+      <AdminTripLessonsPanel :trip-id="Number(route.params.id)" />
     </div>
 
     <div class="edit-grid" v-if="!loading" v-show="contentTab === 'thai'">
@@ -1538,6 +1545,7 @@ import MedalArt from '../../components/MedalArt.vue';
 import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
 import AdminReviewSummaryPanel from '../../components/AdminReviewSummaryPanel.vue';
+import AdminTripLessonsPanel from '../../components/AdminTripLessonsPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { apiErrorMessage } from '../../lib/apiError';
@@ -1549,7 +1557,7 @@ const categoriesStore = useCategoriesStore();
 
 const isEdit = computed(() => !!route.params.id);
 // แท็บ English โหลดคำแปลล่าสุดทุกครั้งที่เปิด (บันทึกไทยแล้วงานแปลวิ่งในคิว)
-const contentTab = ref(['english', 'reviews'].includes(route.query.tab) ? route.query.tab : 'thai');
+const contentTab = ref(['english', 'reviews', 'lessons'].includes(route.query.tab) ? route.query.tab : 'thai');
 const backRouteName = 'admin-trips';
 const loading = ref(false);
 const submitting = ref(false);
@@ -3063,6 +3071,10 @@ onMounted(() => {
 }
 .content-tab .material-symbols-rounded { font-size: 20px; }
 .content-tab.on { color: var(--color-accent); border-bottom-color: var(--color-accent); }
+@media (max-width: 720px) {
+  .content-tabs { gap: 0; overflow-x: auto; }
+  .content-tab { flex: none; margin-bottom: 0; padding: 10px 12px; white-space: nowrap; }
+}
 
 .field-hint {
   margin-top: 6px;

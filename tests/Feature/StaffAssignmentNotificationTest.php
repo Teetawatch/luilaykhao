@@ -150,4 +150,21 @@ class StaffAssignmentNotificationTest extends TestCase
         $this->assertSame(0, SmartNotification::where('user_id', $staff->id)
             ->where('type', 'staff_shift_reminder')->count());
     }
+
+    public function test_shift_reminder_skips_released_staff_and_carries_the_trip_title(): void
+    {
+        [$active, $released] = [$this->makeStaff(), $this->makeStaff()];
+        $schedule = $this->makeSchedule([
+            'departure_date' => now('Asia/Bangkok')->addDay()->toDateString(),
+            'return_date' => now('Asia/Bangkok')->addDays(2)->toDateString(),
+        ]);
+        $schedule->staff()->attach($active->id);
+        $schedule->staff()->attach($released->id, ['released_at' => now()]);
+
+        (new SendStaffShiftRemindersJob)->handle();
+
+        $reminder = SmartNotification::where('type', 'staff_shift_reminder')->sole();
+        $this->assertSame($active->id, $reminder->user_id);
+        $this->assertSame('Staff Notify Trip', $reminder->data['trip_title']);
+    }
 }

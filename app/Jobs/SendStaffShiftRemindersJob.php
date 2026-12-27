@@ -33,7 +33,7 @@ class SendStaffShiftRemindersJob implements ShouldQueue
             // เวลาไทยเสมอ — ดู SendTripReminderNotificationsJob
             ->departingOn(now('Asia/Bangkok')->addDays(self::DAYS_BEFORE))
             ->where('status', '!=', 'cancelled')
-            ->with(['trip', 'vehicle', 'staff'])
+            ->with(['trip', 'vehicle', 'activeStaff'])
             ->get();
 
         foreach ($schedules as $schedule) {
@@ -43,7 +43,8 @@ class SendStaffShiftRemindersJob implements ShouldQueue
             $timeNote = $departsAt ? ' เวลา '.$departsAt->format('H:i').' น.' : '';
             $body = "{$tripTitle} ออกเดินทางพรุ่งนี้{$timeNote} เตรียมอุปกรณ์และความพร้อมให้เรียบร้อย";
 
-            foreach ($schedule->staff as $staff) {
+            // เฉพาะคนที่ยังรับผิดชอบรอบ คนที่ถอนตัวหรือถูกนำออกแล้วไม่ต้องเตือน
+            foreach ($schedule->activeStaff as $staff) {
                 if ($this->alreadySent($staff->id, $schedule->id)) {
                     continue;
                 }
@@ -58,6 +59,8 @@ class SendStaffShiftRemindersJob implements ShouldQueue
                         'route' => 'staff_shift_reminder',
                         'schedule_id' => (string) $schedule->id,
                         'trip_id' => (string) ($schedule->trip_id ?? ''),
+                        // แอปใช้เป็นหัวข้อหน้าบรีฟระหว่างโหลด
+                        'trip_title' => $tripTitle,
                         'days_before' => self::DAYS_BEFORE,
                     ],
                 );
