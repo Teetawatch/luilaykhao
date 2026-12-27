@@ -147,6 +147,17 @@ class StaffBriefTest extends TestCase
         $this->brief()->assertJsonPath('data.starts_on', '2026-12-28')->assertJsonPath('data.depart_time', '23:00');
     }
 
+    public function test_a_flight_just_after_midnight_starts_on_the_meeting_day(): void
+    {
+        $this->schedule->update([
+            'transport_type' => 'flight', 'departs_at' => '2026-12-28 00:30:00', 'meeting_time' => '21:30',
+        ]);
+
+        $this->brief()->assertJsonPath('data.starts_on', '2026-12-27')->assertJsonPath('data.first_pickup_time', '21:30');
+        // การ์ดบนแท็บงานสตาฟต้องนับวันเดียวกับบรีฟ
+        $this->getJson('/api/v1/staff/schedules/my')->assertJsonPath('data.schedules.0.starts_on', '2026-12-27');
+    }
+
     public function test_a_round_without_a_departure_time_never_shows_midnight(): void
     {
         $this->schedule->update(['departs_at' => null]);

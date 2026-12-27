@@ -1256,6 +1256,22 @@ class TripSchedule extends Model
     }
 
     /**
+     * วันแรกที่ทีมงานต้องออกไปทำงานของรอบนี้ (Y-m-d) — รถออกหรือนัดพบที่สนามบิน
+     * คืนก่อนวันทริป คือวันก่อนหน้า ไม่ใช่ departure_date
+     */
+    public function crewStartsOn(): ?string
+    {
+        return collect([
+            $this->departure_date,
+            $this->effectiveDepartureDate(),
+            $this->isFlight() ? $this->meetingAt() : null,
+        ])
+            ->filter()
+            ->map(fn ($date) => $date->toDateString())
+            ->min();
+    }
+
+    /**
      * ขาบินของรอบนี้ แยกเป็นขาไป/ขากลับ ในรูปที่ client เอาไปวาดได้เลย
      *
      * @return array{outbound: array<int, array<string, mixed>>, return: array<int, array<string, mixed>>}

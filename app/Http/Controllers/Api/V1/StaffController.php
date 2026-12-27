@@ -233,6 +233,8 @@ class StaffController extends Controller
                     ] : null,
                     'departure_date' => $s->departure_date?->toDateString(),
                     'departs_at' => $s->departs_at?->format('Y-m-d H:i:s'),
+                    // วันที่ทีมออกจริง — การ์ดบรีฟนับ "พรุ่งนี้" จากวันนี้ ให้ตรงกับหน้าบรีฟ
+                    'starts_on' => $s->crewStartsOn(),
                     // คันที่เท่าไรในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) — null = ออกคันเดียว
                     // แอปใช้โชว์ปุ่ม "การ์ดขบวน" เฉพาะรอบที่เป็นขบวน
                     'convoy' => $this->convoyBadge($s, $request->user()),

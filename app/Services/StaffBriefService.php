@@ -42,7 +42,7 @@ class StaffBriefService
     /** ตั้งแต่ 7 วันก่อนเดินทางจนถึงวันกลับ (วันไทย) */
     public function isOpen(TripSchedule $schedule): bool
     {
-        $start = $this->startsOn($schedule);
+        $start = $schedule->crewStartsOn();
         if ($schedule->status === 'cancelled' || $start === null) {
             return false;
         }
@@ -66,7 +66,7 @@ class StaffBriefService
             'departure_date' => $schedule->departure_date?->toDateString(),
             'return_date' => ($schedule->return_date ?? $schedule->departure_date)?->toDateString(),
             // วันที่ทีมออกเดินทางจริง — รถออกคืนก่อนวันทริปคือวันก่อนหน้า
-            'starts_on' => $this->startsOn($schedule),
+            'starts_on' => $schedule->crewStartsOn(),
             // ไม่ได้ตั้งเวลาไว้ต้องเป็น null (effectiveDepartsAt() เติมเที่ยงคืนให้ ห้ามเอามาแสดง)
             'depart_time' => $schedule->departs_at?->format('H:i'),
             'first_pickup_time' => $this->firstMeetingTime($schedule, $passengers),
@@ -100,14 +100,6 @@ class StaffBriefService
                 'confirmed_on' => $lesson->confirmedOn(),
             ])->all(),
         ];
-    }
-
-    private function startsOn(TripSchedule $schedule): ?string
-    {
-        return collect([$schedule->effectiveDepartureDate(), $schedule->departure_date])
-            ->filter()
-            ->map(fn ($date) => $date->toDateString())
-            ->min();
     }
 
     /** @return Collection<int, BookingPassenger> คนที่ยังไป พร้อมใบจองของแต่ละคน */
