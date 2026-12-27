@@ -4,7 +4,7 @@
       <div>
         <h2><i class="fas fa-wallet"></i> เงินหน้างาน</h2>
         <p class="sub">
-          เงินที่ทีมงานเก็บในห้องแชท (เก็บเงินหน้างาน / ค่าลูกหาบ) — เงินสดอยู่กับคนที่กดรับ เงินโอนเข้าพร้อมเพย์ของคนเปิดการ์ด
+          เงินที่ทีมงานเก็บในห้องแชท (เก็บเงินหน้างาน / ค่าลูกหาบ) และเงินสดค่าทริปที่รับก่อนขึ้นรถ — เงินสดอยู่กับคนที่กดรับ เงินโอนเข้าพร้อมเพย์ของคนเปิดการ์ด
           สตาฟกด "ส่งเงินแล้ว" ในแอป แล้วคุณกด "ได้รับแล้ว" ที่นี่ · ค่าอาหารไม่นับ (สตาฟสำรองจ่ายเอง)
         </p>
       </div>
@@ -93,6 +93,14 @@
                 </tr>
               </tbody>
             </table>
+
+            <template v-if="detail.booking_payments?.length">
+              <h4>ค่าทริปที่รับก่อนขึ้นรถ <span class="meta">(เงินโอนเข้าบัญชีบริษัทแล้ว ไม่ต้องส่งต่อ)</span></h4>
+              <div v-for="p in detail.booking_payments" :key="p.id" class="meta">
+                {{ p.booking_ref }} {{ p.customer_name }} — {{ baht(p.amount) }} {{ p.method === 'cash' ? 'เงินสด' : 'โอน' }}
+                · รับโดย {{ p.collected_by || '-' }} · {{ formatDateTime(p.collected_at) }}
+              </div>
+            </template>
 
             <template v-if="detail.food.length">
               <h4>ค่าอาหาร <span class="meta">(ไม่นับในยอดส่งบริษัท)</span></h4>

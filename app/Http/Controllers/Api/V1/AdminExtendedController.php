@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleMaintenance;
 use App\Rules\ThaiName;
+use App\Services\BoardingPaymentService;
 use App\Services\BookingDocumentService;
 use App\Services\BorderPassFeeService;
 use App\Services\CoinService;
@@ -1266,6 +1267,10 @@ class AdminExtendedController extends Controller
             return $this->error('เช็คอินแล้วเมื่อ '.$booking->checked_in_at?->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i'), 422);
         }
 
+        if ($unpaid = $this->unpaidBoarding($booking)) {
+            return $unpaid;
+        }
+
         $result = $checkIns->checkIn($booking, $scanned ? [(int) $scanned->id] : null, now());
 
         $fresh = $booking->fresh(['schedule.trip', 'user', 'passengers', 'seats']);
@@ -1296,12 +1301,29 @@ class AdminExtendedController extends Controller
             return $this->error('เช็คอินแล้วเมื่อ '.$booking->checked_in_at->format('d/m/Y H:i'), 422);
         }
 
+        if ($unpaid = $this->unpaidBoarding($booking)) {
+            return $unpaid;
+        }
+
         $booking->update([
             'checked_in' => true,
             'checked_in_at' => now(),
         ]);
 
         return $this->success(new BookingResource($booking->fresh()), 'เช็คอินสำเร็จ');
+    }
+
+    /** จ่ายครบก่อนขึ้นรถ — หน้าแอดมินใช้กติกาเดียวกับสตาฟ แค่กดอนุญาตเองได้จากหน้านี้ */
+    private function unpaidBoarding(Booking $booking): ?JsonResponse
+    {
+        $boarding = app(BoardingPaymentService::class);
+        if (! $boarding->blocks($booking)) {
+            return null;
+        }
+
+        return $this->error('ใบจองนี้ค้างชำระ ฿'.BoardingPaymentService::baht($boarding->dueAmount($booking)).' ต้องชำระให้ครบก่อนขึ้นรถ', 422, [
+            'boarding_payment' => $boarding->presentBooking($booking),
+        ]);
     }
 
     // ─── Admin Review Management ───────────────────────────────

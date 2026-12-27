@@ -51,6 +51,7 @@ use App\Jobs\SendStaffShiftRemindersJob;
 use App\Jobs\SendTravelDocumentRemindersJob;
 use App\Jobs\SendTripBriefsJob;
 use App\Jobs\SendTripDayGuideRemindersJob;
+use App\Jobs\SendTripPaymentRemindersJob;
 use App\Jobs\SendTripReminderNotificationsJob;
 use App\Jobs\SendUnderfilledTripWarningsJob;
 use App\Jobs\SendWeatherAlertsJob;
@@ -186,6 +187,8 @@ Schedule::job(new SweepVanHiresJob)->everyFifteenMinutes()->withoutOverlapping()
 Schedule::job(new ReleasePrivateTourHoldsJob)->everyFifteenMinutes()->withoutOverlapping();
 // วันสุดท้ายที่ยังเช่าอุปกรณ์เพิ่มได้ — เช้าพอให้มีทั้งวันตัดสินใจและโอน
 Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ยอดค้างก่อนเดินทาง 7/3/1 วัน — จ่ายครบก่อนขึ้นรถ (หลังงานเตือนวันครบกำหนดตอน 8 โมง)
+Schedule::job(new SendTripPaymentRemindersJob)->dailyAt('10:20')->timezone('Asia/Bangkok')->withoutOverlapping();
 // คอมพาร์ทเนอร์ของรอบที่กลับมาแล้วและจ่ายครบ → รอโอน
 Schedule::job(new ApprovePartnerCommissionsJob)->dailyAt('06:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง ที่ครบช่วงตรวจสอบ → รอโอน (รวมแถวเดียวต่อวัน)

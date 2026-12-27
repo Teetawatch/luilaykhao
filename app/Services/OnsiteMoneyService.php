@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChatCollection;
 use App\Models\ChatCollectionDue;
 use App\Models\ChatFoodRound;
+use App\Models\OnsiteBookingPayment;
 use App\Models\OnsiteMoneyHandover;
 use App\Models\OnsiteMoneyReport;
 use App\Models\TripSchedule;
@@ -20,6 +21,9 @@ use Illuminate\Support\Collection;
  *
  * ค่าอาหาร (หารบิล) แสดงแยกไว้ดูว่าเก็บครบไหม แต่ไม่นับในยอดส่งบริษัท — สตาฟสำรอง
  * จ่ายร้านไปก่อนแล้วเก็บคืน เป็นเงินของสตาฟเอง
+ *
+ * ยอดค้างของใบจองที่สตาฟรับเป็นเงินสดก่อนขึ้นรถ (BoardingPaymentService) เป็นเงินบริษัท
+ * ที่อยู่กับสตาฟเหมือนกัน จึงรวมในยอดที่ต้องส่ง — ที่ลูกค้าโอนเข้าบัญชีบริษัทแสดงไว้ดูเฉย ๆ
  *
  * การ์ดเก็บเงินหายไปพร้อมห้องแชทตอนล้าง (7 วันหลังจบทริป) — [freeze] แช่สรุปไว้ใน
  * onsite_money_reports ก่อนล้าง หลังจากนั้นสรุปอ่านจากที่แช่ไว้
@@ -53,6 +57,8 @@ class OnsiteMoneyService
         $base = $this->hasLiveCards($schedule)
             ? $this->live($schedule)
             : (OnsiteMoneyReport::where('schedule_id', $schedule->id)->value('summary') ?? $this->empty());
+
+        $base = $this->withBookingPayments($base, $schedule);
 
         $handovers = OnsiteMoneyHandover::with(['user:id,name,nickname', 'receivedBy:id,name,nickname'])
             ->where('schedule_id', $schedule->id)
@@ -203,6 +209,7 @@ class OnsiteMoneyService
         $ids = ChatCollection::query()->select('schedule_id')
             ->union(OnsiteMoneyReport::query()->select('schedule_id'))
             ->union(OnsiteMoneyHandover::query()->select('schedule_id'))
+            ->union(OnsiteBookingPayment::query()->active()->select('schedule_id'))
             ->pluck('schedule_id')
             ->unique();
 
@@ -248,6 +255,58 @@ class OnsiteMoneyService
     }
 
     // ── ภายใน ───────────────────────────────────────────────────────────────
+
+    /**
+     * เติมยอดค้างใบจองที่รับหน้างาน — อ่านจากตารางของมันเองเสมอ (ไม่หายไปกับห้องแชท)
+     * จึงไม่ลงใน [live]/[freeze] ไม่งั้นรอบที่แช่ไว้แล้วจะนับสองครั้ง
+     *
+     * @param  array<string, mixed>  $base
+     * @return array<string, mixed>
+     */
+    private function withBookingPayments(array $base, TripSchedule $schedule): array
+    {
+        $payments = OnsiteBookingPayment::active()
+            ->with(['booking:id,booking_ref,user_id', 'booking.passengers', 'booking.user:id,name', 'collectedBy:id,name,nickname'])
+            ->where('schedule_id', $schedule->id)
+            ->orderBy('id')
+            ->get();
+
+        $base['booking_payments'] = $payments->map(fn (OnsiteBookingPayment $p) => [
+            'id' => $p->id,
+            'booking_ref' => $p->booking?->booking_ref,
+            'customer_name' => $p->booking?->passengers->first()?->name ?? $p->booking?->user?->name ?? '-',
+            'amount' => (float) $p->amount,
+            'method' => $p->method,
+            'collected_by' => $p->collectedBy?->nickname ?: $p->collectedBy?->name,
+            'collected_at' => $p->collected_at?->toISOString(),
+        ])->all();
+
+        $cash = $payments->where('method', OnsiteBookingPayment::METHOD_CASH);
+        if ($cash->isEmpty()) {
+            return $base;
+        }
+
+        $holders = collect($base['holders'])->keyBy(fn ($h) => $h['user_id'] ?? 0);
+        foreach ($cash->groupBy(fn ($p) => $p->collected_by_id ?? 0) as $userId => $group) {
+            $user = $group->first()->collectedBy;
+            $sum = (float) $group->sum('amount');
+            $holder = $holders->get($userId) ?? [
+                'user_id' => $userId ?: null,
+                'name' => $user?->nickname ?: ($user?->name ?? 'ไม่ทราบชื่อ'),
+                'cash' => 0.0, 'transfer' => 0.0, 'total' => 0.0, 'promptpay' => null,
+            ];
+            $holder['cash'] = round($holder['cash'] + $sum, 2);
+            $holder['total'] = round($holder['total'] + $sum, 2);
+            $holders->put($userId, $holder);
+        }
+
+        $total = (float) $cash->sum('amount');
+        $base['holders'] = $holders->values()->all();
+        $base['totals']['collected'] = round($base['totals']['collected'] + $total, 2);
+        $base['totals']['cash'] = round($base['totals']['cash'] + $total, 2);
+
+        return $base;
+    }
 
     private function hasLiveCards(TripSchedule $schedule): bool
     {

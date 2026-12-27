@@ -13,6 +13,7 @@ use App\Models\SmartNotification;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VehicleInspection;
+use App\Services\BoardingPaymentService;
 use App\Services\ChatCallService;
 use App\Services\ChatPrivateService;
 use App\Services\ConvoyService;
@@ -259,6 +260,19 @@ class DriverController extends Controller
             return $this->error($when, 422);
         }
 
+        // จ่ายครบก่อนขึ้นรถ — รายการจากคิวออฟไลน์รับไว้เพราะคนขึ้นรถไปแล้วจริง ปฏิเสธไป
+        // จะกลายเป็น "ตกรถ" ทั้งที่นั่งอยู่บนรถ แต่แอดมินต้องรู้ (ดู reportBoardedUnpaid)
+        $boarding = app(BoardingPaymentService::class);
+        $unpaid = $boarding->blocks($booking);
+
+        if ($unpaid && ! $queued) {
+            return $this->error(
+                $boarding->blockMessage($boarding->dueAmount($booking)),
+                422,
+                ['boarding_payment' => $boarding->status($booking)],
+            );
+        }
+
         try {
             $result = $checkIns->checkIn(
                 $booking,
@@ -272,6 +286,10 @@ class DriverController extends Controller
         $fresh = $booking->fresh($this->checkInRelations());
 
         $this->notifyCheckIn($fresh, $result['checked_in_ids'], $result['booking_flipped']);
+
+        if ($unpaid) {
+            $boarding->reportBoardedUnpaid($fresh, $request->user());
+        }
 
         // When this check-in completes everyone at the booking's pickup point,
         // close the point and immediately notify the next stop's passengers.
@@ -513,6 +531,8 @@ class DriverController extends Controller
             'passengers',
             'seats',
             'installmentPayments',
+            'boardingAllowances.requestedBy',
+            'boardingAllowances.decidedBy',
         ];
     }
 
@@ -533,6 +553,8 @@ class DriverController extends Controller
             'scanned_passenger_id' => $scanned?->id,
             'checked_in_passengers' => $aboard,
             'total_passengers' => $passengers->count(),
+            // ยอดที่ต้องจ่ายก่อนขึ้นรถ + คำขอ/การอนุญาตจากแอดมิน
+            'boarding_payment' => $boardingPayment = app(BoardingPaymentService::class)->status($booking),
         ];
 
         if ($booking->status !== 'confirmed') {
@@ -557,6 +579,13 @@ class DriverController extends Controller
             return $meta + [
                 'can_check_in' => false,
                 'block_reason' => 'เช็คอินครบทุกคนแล้ว เมื่อ '.$this->thaiClock($booking->checked_in_at),
+            ];
+        }
+
+        if ($boardingPayment['blocked']) {
+            return $meta + [
+                'can_check_in' => false,
+                'block_reason' => app(BoardingPaymentService::class)->blockMessage($boardingPayment['due']),
             ];
         }
 
@@ -860,14 +889,22 @@ class DriverController extends Controller
             return $this->error('คุณไม่มีสิทธิ์ดูรอบเดินทางนี้', 403);
         }
 
-        $bookings = Booking::with(['user', 'pickupPoint', 'passengers.pickupPoint', 'seats'])
+        $bookings = Booking::with([
+            'user', 'pickupPoint', 'passengers.pickupPoint', 'seats',
+            ...BoardingPaymentService::relations(),
+            'boardingAllowances.requestedBy', 'boardingAllowances.decidedBy',
+        ])
             ->where('schedule_id', $schedule->id)
             ->where('status', 'confirmed')
             ->orderBy('checked_in')
             ->orderBy('booking_ref')
             ->get();
 
-        $manifest = $bookings->map(function (Booking $booking) {
+        // ยอดที่ต้องจ่ายก่อนขึ้นรถ ต่อใบจอง — รายชื่อรายคนใช้ของใบตัวเอง
+        $boarding = app(BoardingPaymentService::class);
+        $boardingByRef = $bookings->mapWithKeys(fn (Booking $b) => [$b->booking_ref => $boarding->status($b)])->all();
+
+        $manifest = $bookings->map(function (Booking $booking) use ($boardingByRef) {
             // Each passenger's assigned seat, matched by name the same way the
             // seat map overlays occupants. Null when this booking has no seats
             // (charters / join trips).
@@ -915,6 +952,7 @@ class DriverController extends Controller
                 'status' => $booking->status,
                 'checked_in' => (bool) $booking->checked_in,
                 'checked_in_at' => $booking->checked_in_at?->toIso8601String(),
+                'boarding_payment' => $boardingByRef[$booking->booking_ref],
                 'contact_name' => $booking->user?->name,
                 'contact_phone' => $booking->user?->phone,
                 // Booking owner's profile photo (only when a real avatar was
@@ -974,6 +1012,7 @@ class DriverController extends Controller
                 $bookings,
                 $this->callTargets($request->user(), $schedule, $bookings),
                 $schedule,
+                $boardingByRef,
             ),
             // รอบที่วิ่งหลายคันมีผังคนละใบ — seat_map คือใบแรกไว้ให้แอปรุ่นก่อนหน้า
             // ที่รู้จักผังเดียว ส่วน seat_maps คือครบทุกคัน
@@ -1135,7 +1174,7 @@ class DriverController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $callTargets  จาก callTargets() — key = passenger id
      */
-    private function buildPickupGroups(Collection $bookings, array $callTargets = [], ?TripSchedule $schedule = null): array
+    private function buildPickupGroups(Collection $bookings, array $callTargets = [], ?TripSchedule $schedule = null, array $boardingByRef = []): array
     {
         $groups = [];
         // จุดรับจริงของแต่ละกลุ่ม — ไว้คำนวณนาฬิการอ/ปุ่มออกรถตอนท้าย
@@ -1243,6 +1282,9 @@ class DriverController extends Controller
                     'missed_pickup' => $passenger->missed_pickup_at !== null && ! $passenger->isCheckedIn(),
                     'booking_checked_in' => (bool) $booking->checked_in,
                     'booking_ref' => $booking->booking_ref,
+                    // ค้างชำระของทั้งใบ (ไม่ใช่รายคน) — blocked = เช็คอินไม่ได้จนกว่าจะจ่าย/แอดมินอนุญาต
+                    'boarding_due' => $boardingByRef[$booking->booking_ref]['due'] ?? 0.0,
+                    'boarding_blocked' => $boardingByRef[$booking->booking_ref]['blocked'] ?? false,
                     // ลูกค้ากดบอกเองว่ากำลังไป/ถึงแล้ว/อาจสาย — ระดับใบจอง จึงติด
                     // เหมือนกันทุกคนในใบเดียวกัน ป้ายที่เก่าเกินครึ่งวันถูกตัดทิ้ง
                     // ที่ freshPickupStatus() ไม่ใช่ที่หน้าจอ

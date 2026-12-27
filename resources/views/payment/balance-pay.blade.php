@@ -1,9 +1,11 @@
 @extends('payment.layout')
 
-@section('title', __('ชำระยอดส่วนที่เหลือ'))
+{{-- ใช้ทั้งยอดส่วนที่เหลือของมัดจำ และยอดเพิ่มเติม ($isExtra) --}}
+@section('title', $isExtra ? __('ชำระยอดเพิ่มเติม') : __('ชำระยอดส่วนที่เหลือ'))
 
 @php
-    $dueDateObj = $booking->balance_due_at ? \Carbon\Carbon::parse($booking->balance_due_at) : null;
+    // ยอดเพิ่มเติมไม่มีวันครบกำหนดของตัวเอง — ต้องจ่ายก่อนวันเดินทาง
+    $dueDateObj = ! $isExtra && $booking->balance_due_at ? \Carbon\Carbon::parse($booking->balance_due_at) : null;
     // แสดงปีเป็น พ.ศ. (ปี ค.ศ. + 543) ให้เหมือนหน้าอื่นในระบบ
     $dueDate = $dueDateObj
         ? \App\Support\AppLocale::shortDate($dueDateObj)
@@ -16,7 +18,7 @@
 <div class="card">
     <div class="card-header">
         <div class="brand">LUILAYKHAO</div>
-        <h1>{{ __('ชำระยอดส่วนที่เหลือ') }}</h1>
+        <h1>{{ $isExtra ? __('ชำระยอดเพิ่มเติม') : __('ชำระยอดส่วนที่เหลือ') }}</h1>
         <div class="ref-badge">{{ $booking->booking_ref }}</div>
     </div>
     <div class="card-body">
@@ -32,6 +34,12 @@
             </div>
         @endif
 
+        @if (session('paid_balance'))
+            <div class="alert alert-success">
+                {{ __('รับสลิปก่อนหน้าแล้ว ยังมียอดที่ต้องชำระอีกหนึ่งรายการ') }}
+            </div>
+        @endif
+
         @if ($isOverdue)
             <div class="alert alert-error">
                 {{ __('⚠️ เลยกำหนดชำระแล้ว (:duedate) กรุณาชำระโดยเร็วเพื่อรักษาสิทธิ์การเดินทาง', ['duedate' => $dueDate]) }}
@@ -39,10 +47,12 @@
         @endif
 
         <div class="amount-box">
-            <div class="amount-label">{{ __('ยอดส่วนที่เหลือที่ต้องชำระ') }}</div>
-            <div class="amount">฿{{ number_format($booking->balance_amount, 0) }}</div>
+            <div class="amount-label">{{ $isExtra ? __('ยอดเพิ่มเติมที่ต้องชำระ') : __('ยอดส่วนที่เหลือที่ต้องชำระ') }}</div>
+            <div class="amount">฿{{ \App\Services\BoardingPaymentService::baht($amountDue) }}</div>
             @if ($dueDate)
                 <div class="amount-sub">{{ __('กำหนดชำระภายใน :duedate', ['duedate' => $dueDate]) }}</div>
+            @elseif ($isExtra)
+                <div class="amount-sub">{{ __('กรุณาชำระให้ครบก่อนขึ้นรถ') }}</div>
             @endif
         </div>
 
@@ -79,7 +89,7 @@
                 <span class="value">{{ $tripTitle }}</span>
             </div>
             <div class="info-row">
-                <span class="label">{{ __('มัดจำที่ชำระแล้ว') }}</span>
+                <span class="label">{{ $isExtra ? __('ชำระแล้ว') : __('มัดจำที่ชำระแล้ว') }}</span>
                 <span class="value">฿{{ number_format($booking->paid_amount, 0) }} / ฿{{ number_format($booking->total_amount, 0) }}</span>
             </div>
         </div>
@@ -102,7 +112,7 @@
                 <option value="mobile_banking">{{ __('โอนผ่านแอปธนาคาร') }}</option>
             </select>
 
-            <button type="submit" class="btn">{{ __('ยืนยันการชำระยอดส่วนที่เหลือ') }}</button>
+            <button type="submit" class="btn">{{ $isExtra ? __('ยืนยันการชำระยอดเพิ่มเติม') : __('ยืนยันการชำระยอดส่วนที่เหลือ') }}</button>
         </form>
 
         <p class="note">{{ __('ระบบจะตรวจสอบสลิปอัตโนมัติ และส่งอีเมลยืนยันเมื่อรับชำระเรียบร้อย') }}</p>

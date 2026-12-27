@@ -7,6 +7,7 @@ use App\Mail\AdminNewBookingMail;
 use App\Mail\AdminPaymentReceivedMail;
 use App\Mail\BalanceDueReminderMail;
 use App\Mail\BalancePaidMail;
+use App\Mail\BoardingPaymentDueMail;
 use App\Mail\BookingCancelledMail;
 use App\Mail\BookingCreatedMail;
 use App\Mail\BookingStatusChangedMail;
@@ -786,6 +787,26 @@ class MailService
             $this->sendToCustomerEmails($booking, fn () => new BalanceDueReminderMail($booking));
         } catch (\Throwable $e) {
             Log::error('Failed to send balance due reminder email', [
+                'booking_ref' => $booking->booking_ref,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * ยอดที่ต้องชำระให้ครบก่อนขึ้นรถ (SendTripPaymentRemindersJob / ทีมงานกดส่งลิงก์เอง)
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    public function sendBoardingPaymentDueEmail(Booking $booking, float $due, array $items, ?int $daysLeft = null): void
+    {
+        $booking->loadMissing(['user', 'schedule.trip', 'passengers']);
+        $booking->ensurePaymentToken();
+
+        try {
+            $this->sendToCustomerEmails($booking, fn () => new BoardingPaymentDueMail($booking, $due, $items, $daysLeft));
+        } catch (\Throwable $e) {
+            Log::error('Failed to send boarding payment due email', [
                 'booking_ref' => $booking->booking_ref,
                 'error' => $e->getMessage(),
             ]);

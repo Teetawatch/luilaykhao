@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Booking;
 use App\Models\PartnerCommission;
+use App\Services\BoardingPaymentService;
 use App\Services\BookingDocumentService;
 use App\Services\CheckInPassService;
 use App\Services\ForceMajeureService;
@@ -331,6 +332,23 @@ class BookingResource extends JsonResource
             'extra_due' => [
                 'amount' => $this->resource->extraDueAmount(),
             ],
+            // ยอดที่ต้องจ่ายก่อนขึ้นรถ (ทุกก้อนที่ถึงกำหนด) — แอป/เว็บเตือนข้าง QR ขึ้นรถ
+            // หน้าแอดมินมีของตัวเองที่ละเอียดกว่า (admin/boarding-payments) จึงไม่คิดซ้ำในรายการยาว
+            'boarding_payment' => $this->when(! $request->is('api/v1/admin/*'), function () use ($request) {
+                $boarding = app(BoardingPaymentService::class);
+                $due = $boarding->dueAmount($this->resource);
+
+                return [
+                    'due' => $due,
+                    'blocked' => $due > 0 && $boarding->blocks($this->resource),
+                    // หน้าจ่ายที่รวมทุกก้อน — ให้เฉพาะเจ้าของใบ เพื่อนร่วมใบเห็นแค่ว่ายังค้าง
+                    // ในรายการไม่สร้างลิงก์ใหม่ (ต้องเขียนฐานข้อมูลทีละใบ) เปิดใบแล้วค่อยได้
+                    'pay_url' => $due > 0 && $request->user()?->id === $this->user_id
+                        && ($this->payment_token !== null || $request->route('ref') !== null)
+                        ? $this->resource->payUrl()
+                        : null,
+                ];
+            }),
             'payment_method' => $this->payment_method,
             'payment_type' => $this->payment_type ?? 'full',
             'installment_count' => $this->installment_count,

@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\OnsiteBookingPayment;
 use App\Models\ScheduleExpense;
 use App\Models\ScheduleStaffAssignment;
 use App\Models\StaffReview;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VehicleShareStop;
+use App\Services\BoardingPaymentService;
 use App\Services\ConvoyRoomService;
 use App\Services\ConvoyService;
 use App\Services\OutstandingPaymentService;
@@ -27,9 +29,11 @@ use App\Services\StaffPermitService;
 use App\Services\StaffTodoService;
 use App\Services\VehicleLocationService;
 use App\Support\ClientRequest;
+use App\Support\MediaDisk;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
@@ -38,6 +42,7 @@ class StaffController extends Controller
 
     public function __construct(
         private OutstandingPaymentService $outstandingPaymentService,
+        private BoardingPaymentService $boardingPayments,
         private RentalHandoutService $rentalHandoutService,
         private ScheduleLedgerService $ledgerService,
         private ScheduleFinanceService $financeService,
@@ -307,7 +312,7 @@ class StaffController extends Controller
             return $this->error('คุณไม่ได้รับผิดชอบรอบเดินทางนี้', 403);
         }
 
-        $rows = $this->outstandingPaymentService->rows($schedule->id);
+        $rows = $this->withBoarding($this->outstandingPaymentService->rows($schedule->id), $schedule->id);
 
         return $this->success([
             'schedule' => [
@@ -651,6 +656,109 @@ class StaffController extends Controller
         }
 
         return $this->success($row, 'ส่งลิงก์ชำระเงินแล้ว');
+    }
+
+    /**
+     * รับเงินค้างหน้างานเข้าใบจองทันที (เงินสด หรือโอนเข้าบัญชีบริษัทพร้อมรูปสลิป)
+     */
+    public function collectOutstanding(Request $request, int $scheduleId, string $ref): JsonResponse
+    {
+        [$booking, $failure] = $this->roundBooking($request, $scheduleId, $ref);
+        if ($failure) {
+            return $failure;
+        }
+
+        $validated = $request->validate([
+            'method' => ['required', Rule::in(OnsiteBookingPayment::METHODS)],
+            'amount' => ['required', 'numeric', 'min:1', 'max:9999999'],
+            'slip' => ['nullable', 'required_if:method,'.OnsiteBookingPayment::METHOD_TRANSFER, 'image', 'max:8192'],
+            'note' => ['nullable', 'string', 'max:300'],
+            'client_request_id' => ClientRequest::RULES,
+        ], [
+            'slip.required_if' => 'โอนเข้าบัญชีบริษัทต้องแนบรูปสลิป',
+        ]);
+
+        $slipPath = $validated['method'] === OnsiteBookingPayment::METHOD_TRANSFER
+            ? $request->file('slip')->store('slips/'.date('Y/m'), MediaDisk::slipDisk())
+            : null;
+
+        try {
+            $payment = $this->boardingPayments->collect($booking, $request->user(), $validated, $slipPath);
+        } catch (\Exception $e) {
+            MediaDisk::discardSlip($slipPath);
+
+            return $this->error($e->getMessage(), 422);
+        }
+
+        // คำขอซ้ำได้รายการเดิม — รูปที่เพิ่งอัปโหลดรอบนี้ไม่มีใครใช้
+        if ($slipPath !== null && $payment->slip_path !== $slipPath) {
+            MediaDisk::discardSlip($slipPath);
+        }
+
+        $fresh = $booking->fresh();
+
+        return $this->success([
+            'payment' => $this->boardingPayments->presentPayment($payment->load(['booking.passengers', 'booking.user', 'collectedBy', 'voidedBy'])),
+            'boarding_payment' => $this->boardingPayments->status($fresh),
+        ], 'บันทึกรับเงินเข้าใบจองแล้ว');
+    }
+
+    /** ขอให้แอดมินอนุญาตให้ขึ้นรถทั้งที่ยังค้าง */
+    public function requestBoarding(Request $request, int $scheduleId, string $ref): JsonResponse
+    {
+        [$booking, $failure] = $this->roundBooking($request, $scheduleId, $ref);
+        if ($failure) {
+            return $failure;
+        }
+
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:300']]);
+
+        try {
+            $this->boardingPayments->requestAllowance($booking, $request->user(), $validated['note'] ?? null);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success($this->boardingPayments->status($booking->fresh()), 'ส่งคำขอให้แอดมินแล้ว');
+    }
+
+    /** @return array{0: ?Booking, 1: ?JsonResponse} ใบจองของรอบที่สตาฟคนนี้รับผิดชอบ หรือคำตอบที่ปฏิเสธ */
+    private function roundBooking(Request $request, int $scheduleId, string $ref): array
+    {
+        if (! $request->user()->hasRole('staff')) {
+            return [null, $this->error('สิทธิ์ไม่เพียงพอสำหรับเมนูสตาฟ', 403)];
+        }
+        if (! $this->assignedSchedule($request, $scheduleId)) {
+            return [null, $this->error('คุณไม่ได้รับผิดชอบรอบเดินทางนี้', 403)];
+        }
+
+        $booking = Booking::where('booking_ref', $ref)->where('schedule_id', $scheduleId)->first();
+
+        return $booking ? [$booking, null] : [null, $this->error('ไม่พบการจองนี้ในรอบเดินทาง', 404)];
+    }
+
+    /**
+     * ยอดที่ต้องจ่ายก่อนขึ้นรถของแต่ละแถว — ต่างจาก amount_due (ก้อนถัดไป) ตรงที่รวมทุกก้อน
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function withBoarding(Collection $rows, int $scheduleId): Collection
+    {
+        $bookings = Booking::with([
+            ...BoardingPaymentService::relations(),
+            'boardingAllowances.requestedBy', 'boardingAllowances.decidedBy',
+        ])
+            ->where('schedule_id', $scheduleId)
+            ->whereIn('booking_ref', $rows->pluck('booking_ref'))
+            ->get()
+            ->keyBy('booking_ref');
+
+        return $rows->map(fn (array $row) => $row + [
+            'boarding_payment' => $bookings->has($row['booking_ref'])
+                ? $this->boardingPayments->status($bookings[$row['booking_ref']])
+                : null,
+        ]);
     }
 
     /**

@@ -230,8 +230,14 @@ class OutstandingPaymentService
                 $this->smsService->sendBalanceDueReminder($booking);
             }
         } elseif (($extraDue = $booking->extraDueAmount()) > 0) {
-            // ยอดเพิ่มเติมจ่ายได้ในแอปเท่านั้น (ยังไม่มีหน้าลิงก์สาธารณะ) — ทวงด้วย
-            // แจ้งเตือนในแอปแทนอีเมล/SMS ที่จะพาไปหน้าที่จ่ายไม่ได้
+            if (in_array('email', $channels, true)) {
+                $this->mailService->sendBoardingPaymentDueEmail($booking, $extraDue, [
+                    ['kind' => 'extra', 'label' => 'ยอดเพิ่มเติม', 'amount' => $extraDue, 'installment_no' => null],
+                ]);
+            }
+            if (in_array('sms', $channels, true)) {
+                $this->smsService->sendBoardingPaymentDue($booking, $extraDue);
+            }
             if ($booking->user_id) {
                 SmartNotification::send(
                     $booking->user_id,

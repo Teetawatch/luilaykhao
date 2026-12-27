@@ -99,6 +99,7 @@ return [
         'deposit_paid',
         'balance_paid',
         'balance_due_reminder',
+        'boarding_payment_due',
         'installment_due_soon',
         'installment_due_today',
         'installment_overdue',

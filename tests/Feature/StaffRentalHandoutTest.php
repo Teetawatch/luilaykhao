@@ -66,6 +66,7 @@ class StaffRentalHandoutTest extends TestCase
             'qr_code' => Booking::generateQrCode(),
             'status' => $status,
             'total_amount' => 2900,
+            'paid_amount' => 2900,
             'selected_rentals' => $rentals,
             'rentals_total' => collect($rentals)->sum('total_price'),
         ]);

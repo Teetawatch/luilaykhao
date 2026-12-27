@@ -3726,5 +3726,7 @@
   "จองสำเร็จไปแล้ว": "You're already booked",
   "การจองก่อนสัญญาณขาดสำเร็จแล้ว เลขที่จอง {ref} ข้อมูลที่แก้หลังจากนั้นยังไม่ได้อยู่ในใบจองนี้ ถ้ากดจองที่หน้านี้อีกครั้งจะเป็นการจองใบใหม่": "The booking you made before the connection dropped went through. Booking number {ref}. Changes you made after that are not in it. Booking again on this page will create a new booking",
   "ดูการจอง": "View booking",
-  "อยู่หน้านี้ต่อ": "Stay here"
+  "อยู่หน้านี้ต่อ": "Stay here",
+  "ต้องชำระทุกยอดที่ถึงกำหนด (ยอดคงเหลือ ค่างวด และยอดเพิ่มเติม) ให้ครบก่อนขึ้นรถ หากยังไม่ครบ ทีมงานขอสงวนสิทธิ์ไม่ให้ขึ้นรถ โดยถือว่าผู้เดินทางขอยกเลิกเอง และไม่คืนเงินที่ชำระไว้แล้ว": "All amounts due (remaining balance, instalments and extra charges) must be paid in full before boarding. If not, our team may refuse boarding; this counts as the traveller cancelling and money already paid is not refunded.",
+  "ยังค้างชำระ ฿{money} กรุณาชำระให้ครบก่อนขึ้นรถ": "฿{money} is still unpaid. Please pay in full before boarding."
 }

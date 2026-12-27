@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AccountClaimController;
 use App\Http\Controllers\Api\V1\AdminActionQueueController;
 use App\Http\Controllers\Api\V1\AdminArticleController;
 use App\Http\Controllers\Api\V1\AdminAtRiskScheduleController;
+use App\Http\Controllers\Api\V1\AdminBoardingPaymentController;
 use App\Http\Controllers\Api\V1\AdminBroadcastController;
 use App\Http\Controllers\Api\V1\AdminCharterRequestController;
 use App\Http\Controllers\Api\V1\AdminCompensationController;
@@ -910,6 +911,11 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('staff/schedules/{id}/outstanding/{ref}/send-link', [StaffController::class, 'sendPaymentLink'])
             ->middleware('throttle:payment');
+        // จ่ายครบก่อนขึ้นรถ — รับเงินหน้างานเข้าใบจอง / ขอให้แอดมินอนุญาต (BoardingPaymentService)
+        Route::post('staff/schedules/{id}/outstanding/{ref}/collect', [StaffController::class, 'collectOutstanding'])
+            ->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('staff/schedules/{id}/outstanding/{ref}/boarding-request', [StaffController::class, 'requestBoarding'])
+            ->whereNumber('id')->middleware('throttle:30,1');
         // จุดรับหน้างาน — "รถถึงแล้ว" + รูปตรงที่จอด แล้วลูกค้าที่รออยู่ได้รู้ทันที
         Route::get('staff/schedules/{id}/pickup-points', [StaffController::class, 'pickupPoints']);
         Route::post('staff/schedules/{id}/pickup-points/{pointId}/arrived', [StaffController::class, 'markPickupArrived']);
@@ -1427,6 +1433,13 @@ Route::prefix('v1')->group(function () {
         Route::get('installments', [AdminInstallmentController::class, 'index']);
         Route::get('installments/{ref}', [AdminInstallmentController::class, 'show']);
 
+        // จ่ายครบก่อนขึ้นรถ — ใบที่ยังค้าง คำขอจากสตาฟ อนุญาตรายใบ เงินที่รับหน้างาน
+        Route::get('boarding-payments', [AdminBoardingPaymentController::class, 'index']);
+        Route::get('boarding-payments/summary', [AdminBoardingPaymentController::class, 'summary']);
+        Route::get('boarding-payments/{ref}', [AdminBoardingPaymentController::class, 'show']);
+        Route::post('bookings/{ref}/boarding-allowance', [AdminBoardingPaymentController::class, 'decide']);
+        Route::delete('bookings/{ref}/boarding-allowance', [AdminBoardingPaymentController::class, 'revoke']);
+
         // Outstanding payments — ติดตาม/ส่งลิงก์ชำระเงินให้ลูกค้าที่ยังค้างจ่าย
         Route::get('payments/outstanding', [AdminPaymentController::class, 'outstanding']);
         Route::post('payments/send-links', [AdminPaymentController::class, 'sendLinksBulk']);
@@ -1696,6 +1709,7 @@ Route::prefix('v1')->group(function () {
             Route::get('overdue', [AdminFinanceController::class, 'overdue']);
             Route::get('overdue-count', [AdminFinanceController::class, 'overdueCount']);
             // เงินหน้างาน (เก็บเงิน/ค่าลูกหาบในแชท) — เงินอยู่กับสตาฟคนไหน, รับเงินแล้ว
+            Route::post('onsite-payments/{id}/void', [AdminBoardingPaymentController::class, 'void'])->whereNumber('id');
             Route::get('onsite-money', [AdminOnsiteMoneyController::class, 'index']);
             Route::get('onsite-money/{scheduleId}', [AdminOnsiteMoneyController::class, 'show']);
             Route::post('onsite-money/{scheduleId}/handovers/{userId}/receive', [AdminOnsiteMoneyController::class, 'receive']);

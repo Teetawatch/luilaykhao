@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Payment;
 use App\Services\BalancePaymentService;
 use App\Services\BeamPaymentService;
+use App\Services\ExtraPaymentService;
 use App\Services\InstallmentPaymentService;
 use App\Services\PaymentNotAvailableException;
 use App\Services\PromptPayService;
@@ -18,7 +19,8 @@ use Illuminate\View\View;
 
 /**
  * หน้าชำระเงินแบบสาธารณะ เข้าถึงผ่าน payment_token จากลิงก์ในอีเมล
- * รองรับทั้งค่างวด (installment) และยอดส่วนที่เหลือ (balance ของการจองมัดจำ)
+ * รองรับค่างวด (installment) ยอดส่วนที่เหลือ (balance ของการจองมัดจำ) และยอดเพิ่มเติม
+ * (ใบที่แอดมินจองให้จ่ายทีหลัง / เพิ่มของหลังยืนยัน) — ทีละก้อนตามลำดับนี้จนครบ
  * ลูกค้าไม่ต้องล็อกอินหรือเปิดแอป — ดู QR PromptPay แล้วแนบสลิปได้เลย
  */
 class PublicPaymentController extends Controller
@@ -26,6 +28,7 @@ class PublicPaymentController extends Controller
     public function __construct(
         private InstallmentPaymentService $installmentPaymentService,
         private BalancePaymentService $balancePaymentService,
+        private ExtraPaymentService $extraPaymentService,
         private PromptPayService $promptPayService,
         private BeamPaymentService $beamPayments,
     ) {}
@@ -34,11 +37,19 @@ class PublicPaymentController extends Controller
     {
         $booking = $this->resolveBooking($token);
 
-        if ($booking->payment_type === 'deposit') {
+        if ($this->balancePaymentService->hasOutstandingBalance($booking)) {
             return $this->showBalance($booking);
         }
 
-        return $this->showInstallment($booking);
+        if ($booking->payment_type === 'installment' && $this->installmentPaymentService->nextDueInstallment($booking)) {
+            return $this->showInstallment($booking);
+        }
+
+        if ($booking->extraDueAmount() > 0) {
+            return $this->showExtra($booking);
+        }
+
+        return view($booking->payment_type === 'installment' ? 'payment.installment-complete' : 'payment.balance-complete', compact('booking'));
     }
 
     public function pay(Request $request, string $token): RedirectResponse
@@ -56,12 +67,7 @@ class PublicPaymentController extends Controller
             : null;
 
         // ── ยอดส่วนที่เหลือ (มัดจำ) ──
-        if ($booking->payment_type === 'deposit') {
-            if (! $this->balancePaymentService->hasOutstandingBalance($booking)) {
-                return redirect()->route('public.pay.show', $token)
-                    ->with('status', __('ชำระครบแล้ว'));
-            }
-
+        if ($this->balancePaymentService->hasOutstandingBalance($booking)) {
             $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
             try {
                 $this->balancePaymentService->recordPayment($booking, $method, $slipPath, $transferDt);
@@ -76,7 +82,24 @@ class PublicPaymentController extends Controller
         }
 
         // ── ค่างวด ──
-        $installment = $this->installmentPaymentService->nextDueInstallment($booking);
+        $installment = $booking->payment_type === 'installment'
+            ? $this->installmentPaymentService->nextDueInstallment($booking)
+            : null;
+
+        // ── ยอดเพิ่มเติม ──
+        if (! $installment && $booking->extraDueAmount() > 0) {
+            $slipPath = $request->file('slip_image')->store('slips/'.date('Y/m'), MediaDisk::slipDisk());
+            try {
+                $this->extraPaymentService->recordPayment($booking, $method, null, $slipPath, $transferDt);
+            } catch (PaymentNotAvailableException) {
+                MediaDisk::discardSlip($slipPath);
+
+                return redirect()->route('public.pay.show', $token)->with('status', __('ชำระครบแล้ว'));
+            }
+
+            return redirect()->route('public.pay.show', $token)->with('paid_balance', true);
+        }
+
         if (! $installment) {
             return redirect()->route('public.pay.show', $token)
                 ->with('status', __('ชำระครบทุกงวดแล้ว'));
@@ -97,10 +120,6 @@ class PublicPaymentController extends Controller
     {
         $installment = $this->installmentPaymentService->nextDueInstallment($booking);
 
-        if (! $installment) {
-            return view('payment.installment-complete', compact('booking'));
-        }
-
         return view('payment.installment-pay', [
             'booking' => $booking,
             'installment' => $installment,
@@ -111,14 +130,25 @@ class PublicPaymentController extends Controller
 
     private function showBalance(Booking $booking): View
     {
-        if (! $this->balancePaymentService->hasOutstandingBalance($booking)) {
-            return view('payment.balance-complete', compact('booking'));
-        }
+        return view('payment.balance-pay', [
+            'booking' => $booking,
+            'isExtra' => false,
+            'amountDue' => (float) $booking->balance_amount,
+            'qrDataUri' => $this->qrFor((float) $booking->balance_amount),
+            'beamPayment' => $this->beamChargeFor($booking, Payment::PURPOSE_BALANCE),
+        ]);
+    }
+
+    private function showExtra(Booking $booking): View
+    {
+        $due = $booking->extraDueAmount();
 
         return view('payment.balance-pay', [
             'booking' => $booking,
-            'qrDataUri' => $this->qrFor((float) $booking->balance_amount),
-            'beamPayment' => $this->beamChargeFor($booking, Payment::PURPOSE_BALANCE),
+            'isExtra' => true,
+            'amountDue' => $due,
+            'qrDataUri' => $this->qrFor($due),
+            'beamPayment' => $this->beamChargeFor($booking, Payment::PURPOSE_EXTRA),
         ]);
     }
 
@@ -162,7 +192,9 @@ class PublicPaymentController extends Controller
     private function resolveBooking(string $token): Booking
     {
         return Booking::where('payment_token', strtolower(trim($token)))
-            ->whereIn('payment_type', ['installment', 'deposit'])
+            // ใบจ่ายเต็มที่ยังไม่ยืนยันจ่ายที่หน้าจองของมันเอง — หน้านี้จะบอกผิดว่า "ชำระครบแล้ว"
+            ->where(fn ($q) => $q->whereIn('payment_type', ['installment', 'deposit'])
+                ->orWhereIn('status', ['confirmed', 'completed']))
             ->with(['schedule.trip', 'user', 'passengers', 'installmentPayments'])
             ->firstOrFail();
     }

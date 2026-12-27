@@ -56,6 +56,7 @@
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm">{{ reviewPendingCount }}</span>
               <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm">{{ transferCount }}</span>
               <span v-if="item.badge === 'vanHires' && vanHireCount" class="nav-badge calm">{{ vanHireCount }}</span>
+              <span v-if="item.badge === 'boardingPay' && boardingPayCount" class="nav-badge">{{ boardingPayCount }}</span>
             </router-link>
           </div>
 
@@ -82,6 +83,7 @@
               <span v-if="item.badge === 'reviews' && reviewPendingCount" class="nav-badge calm collapsed-badge">{{ reviewPendingCount }}</span>
               <span v-if="item.badge === 'transfers' && transferCount" class="nav-badge calm collapsed-badge">{{ transferCount }}</span>
               <span v-if="item.badge === 'vanHires' && vanHireCount" class="nav-badge calm collapsed-badge">{{ vanHireCount }}</span>
+              <span v-if="item.badge === 'boardingPay' && boardingPayCount" class="nav-badge collapsed-badge">{{ boardingPayCount }}</span>
             </router-link>
           </div>
         </div>
@@ -283,6 +285,19 @@ const loadFinanceOverdueCount = async () => {
   }
 };
 
+// สตาฟขอให้ลูกค้าที่ยังค้างชำระขึ้นรถ — ยืนรอคำตอบอยู่ข้างรถ จึงถามถี่
+const boardingPayCount = ref(0);
+let boardingPayTimer = null;
+
+const loadBoardingPayCount = async () => {
+  try {
+    const res = await api.get('/admin/boarding-payments/summary');
+    boardingPayCount.value = res.data.data.attention || 0;
+  } catch {
+    // เน็ตสะดุด/สิทธิ์ไม่พอ — รอบหน้าค่อยลองใหม่
+  }
+};
+
 // รถที่ออกไปแล้วแต่ลูกค้ามองไม่เห็นตำแหน่ง (สตาฟยังไม่เปิดแชร์/แชร์หลุด) — คนที่
 // ออฟฟิศต้องโทรตามระหว่างที่รถยังวิ่งเก็บคนอยู่ ไม่ใช่มารู้ตอนลูกค้าโทรมาถาม
 const trackingAttentionCount = ref(0);
@@ -343,6 +358,7 @@ const menuGroups = ref([
       { to: '/admin/charter-requests', icon: 'fas fa-people-group', label: 'คำขอเหมาทริป' },
       { to: '/admin/bookings', icon: 'fas fa-ticket-alt', label: 'การจอง' },
       { to: '/admin/installments', icon: 'fas fa-calendar-check', label: 'ผ่อนชำระ' },
+      { to: '/admin/boarding-payments', icon: 'fas fa-hand-holding-dollar', label: 'ค้างชำระก่อนขึ้นรถ', badge: 'boardingPay' },
       { to: '/admin/customers', icon: 'fas fa-user-friends', label: 'จัดการลูกค้า' },
       { to: '/admin/birthdate-followup', icon: 'fas fa-birthday-cake', label: 'ตามเก็บวันเกิด' },
       { to: '/admin/passport-followup', icon: 'fas fa-passport', label: 'ตามเก็บพาสปอร์ต' },
@@ -499,6 +515,8 @@ onMounted(() => {
   loadFinanceOverdueCount();
   financeTimer = setInterval(whenVisible(loadFinanceOverdueCount), 600000);
 
+  loadBoardingPayCount();
+  boardingPayTimer = setInterval(whenVisible(loadBoardingPayCount), 60000);
   loadTrackingAttention();
   trackingTimer = setInterval(whenVisible(loadTrackingAttention), 120000);
 });
@@ -513,6 +531,7 @@ onBeforeUnmount(() => {
   if (stayTimer) clearInterval(stayTimer);
   if (financeTimer) clearInterval(financeTimer);
   if (trackingTimer) clearInterval(trackingTimer);
+  if (boardingPayTimer) clearInterval(boardingPayTimer);
 });
 
 // ออกจากหน้าข้อมูลลูกค้าแล้วนับใหม่ทันที ไม่ต้องรอรอบถัดไปสองนาที — คนที่เพิ่ง

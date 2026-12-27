@@ -380,6 +380,36 @@ class SmsService
         });
     }
 
+    /**
+     * ยอดที่ต้องชำระก่อนขึ้นรถ — [daysLeft] null = ทีมงานกดส่งลิงก์เอง
+     */
+    public function sendBoardingPaymentDue(Booking $booking, float $due, ?int $daysLeft = null): ?SmsLog
+    {
+        return AppLocale::withUser($booking->user, function () use ($booking, $due, $daysLeft) {
+            $booking->loadMissing(['user', 'passengers', 'schedule.trip']);
+            $departure = $booking->schedule?->departure_date?->toDateString() ?? 'default';
+
+            return $this->queueOrSend(
+                booking: $booking,
+                type: 'boarding_payment_due',
+                dedupeKey: $daysLeft === null ? 'manual:'.now('Asia/Bangkok')->toDateString() : "{$departure}:{$daysLeft}",
+                message: $daysLeft === 1
+                    ? sprintf(
+                        __('พรุ่งนี้เดินทาง %s ยังค้างชำระ %s บาท กรุณาชำระก่อนขึ้นรถที่ %s'),
+                        $booking->booking_ref,
+                        $this->money($due),
+                        $this->payUrl($booking),
+                    )
+                    : sprintf(
+                        __('การจอง %s ยังค้างชำระ %s บาท กรุณาชำระให้ครบก่อนขึ้นรถที่ %s'),
+                        $booking->booking_ref,
+                        $this->money($due),
+                        $this->payUrl($booking),
+                    ),
+            );
+        });
+    }
+
     public function sendBalancePaid(Booking $booking): ?SmsLog
     {
         // ข้อความ SMS ในภาษาของเจ้าของการจอง (users.locale) — ลูกค้าไทยได้ข้อความเดิม
@@ -673,6 +703,7 @@ class SmsService
             'departure_reminder',
             'deposit_paid',
             'balance_due_reminder',
+            'boarding_payment_due',
             'balance_paid',
             'account_claim',
             'trip_brief',

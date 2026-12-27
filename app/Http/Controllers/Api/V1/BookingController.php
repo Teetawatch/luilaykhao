@@ -556,6 +556,11 @@ class BookingController extends Controller
             'seats',
             'passengers.pickupPoint',
             'installmentPayments',
+            // ยอดที่ต้องจ่ายก่อนขึ้นรถ (BookingResource.boarding_payment)
+            'rentalOrders',
+            'transferBookings',
+            'boardingAllowances',
+            'unappliedPayments',
             'splitShares',
             // เฉพาะรีวิวของผู้ที่กำลังดู (เจ้าของหรือเพื่อนร่วมเดินทาง) เพื่อให้ can_review เป็นรายคน
             'review' => fn ($q) => $q->where('user_id', $userId),

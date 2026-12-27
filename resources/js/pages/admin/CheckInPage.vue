@@ -101,6 +101,14 @@
       </div>
       <h2>ไม่สามารถเช็คอินได้</h2>
       <p class="error-msg">{{ result.message }}</p>
+      <div v-if="result.unpaid" class="unpaid">
+        <p><b>{{ result.unpaid.customer_name }}</b> · {{ result.unpaid.booking_ref }}</p>
+        <p v-for="i in result.unpaid.boarding.items" :key="i.label">{{ i.label }} ฿{{ Number(i.amount).toLocaleString('th-TH') }}</p>
+        <div class="unpaid-actions">
+          <button class="btn-primary" :disabled="processing" @click="allowAndCheckIn">อนุญาตและเช็คอิน</button>
+          <a v-if="result.unpaid.pay_url" class="btn-secondary" :href="result.unpaid.pay_url" target="_blank" rel="noopener">เปิดหน้าจ่ายเงิน</a>
+        </div>
+      </div>
       <button class="btn-secondary" @click="resetResult"><span class="material-symbols-rounded" style="font-size:18px;">refresh</span> ลองใหม่</button>
     </div>
 
@@ -124,9 +132,14 @@
 <script setup>
 import { ref } from 'vue';
 import { useAdminStore } from '../../stores/admin';
+import api from '../../lib/axios';
 import { apiErrorMessage } from '../../lib/apiError';
+import { useSwal } from '../../lib/swal';
+import { useToast } from '../../lib/toast';
 
 const admin = useAdminStore();
+const swal = useSwal();
+const toast = useToast();
 const mode = ref('qr');
 const qrInput = ref('');
 const refInput = ref('');
@@ -144,38 +157,55 @@ function formatTime(d) {
   return new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 }
 
-async function doCheckInQr() {
-  if (!qrInput.value || processing.value) return;
+async function submitCheckIn(input, request) {
+  const value = input.value.trim();
+  if (!value || processing.value) return;
   processing.value = true;
   result.value = null;
   try {
-    const res = await admin.checkInByQr(qrInput.value.trim());
+    const res = await request(value);
     result.value = { success: true, booking: res.data, message: res.message };
     recentCheckins.value.unshift(res.data);
     if (recentCheckins.value.length > 10) recentCheckins.value.pop();
-    qrInput.value = '';
+    input.value = '';
   } catch (e) {
-    result.value = { success: false, message: apiErrorMessage(e, 'เกิดข้อผิดพลาด') };
+    result.value = {
+      success: false,
+      message: apiErrorMessage(e, 'เกิดข้อผิดพลาด'),
+      // จ่ายไม่ครบ — ขึ้นรถไม่ได้จนกว่าจะจ่ายหรือมีคนอนุญาต (BoardingPaymentService)
+      unpaid: e.response?.data?.errors?.boarding_payment || null,
+      retry: () => submitCheckIn(input, request),
+    };
   } finally {
     processing.value = false;
   }
 }
 
-async function doCheckInRef() {
-  if (!refInput.value || processing.value) return;
+const doCheckInQr = () => submitCheckIn(qrInput, (v) => admin.checkInByQr(v));
+const doCheckInRef = () => submitCheckIn(refInput, (v) => admin.checkInByRef(v));
+
+async function allowAndCheckIn() {
+  const { unpaid, retry } = result.value;
+  const answer = await swal.confirm({
+    title: `ให้ ${unpaid.customer_name || unpaid.booking_ref} ขึ้นรถทั้งที่ค้าง ฿${Number(unpaid.boarding.due).toLocaleString('th-TH')}?`,
+    text: 'ยอดนี้ยังค้างอยู่ในใบจอง ทีมงานต้องตามเก็บต่อ',
+    icon: 'warning',
+    confirmText: 'อนุญาตและเช็คอิน',
+    input: 'text',
+    inputPlaceholder: 'เหตุผล (ไม่บังคับ)',
+    inputAttributes: { maxlength: 300 },
+  });
+  if (!answer.isConfirmed || processing.value) return;
   processing.value = true;
-  result.value = null;
   try {
-    const res = await admin.checkInByRef(refInput.value.trim());
-    result.value = { success: true, booking: res.data, message: res.message };
-    recentCheckins.value.unshift(res.data);
-    if (recentCheckins.value.length > 10) recentCheckins.value.pop();
-    refInput.value = '';
+    await api.post(`/admin/bookings/${unpaid.booking_ref}/boarding-allowance`, { decision: 'allow', reason: (answer.value || '').trim() || null });
   } catch (e) {
-    result.value = { success: false, message: apiErrorMessage(e, 'เกิดข้อผิดพลาด') };
+    toast.error(apiErrorMessage(e, 'อนุญาตไม่สำเร็จ'));
+    return;
   } finally {
     processing.value = false;
   }
+  await retry();
 }
 
 function aboardCount(booking) {
@@ -346,6 +376,10 @@ function resetResult() {
   font-size: 15px;
   margin: 0 0 16px;
 }
+
+.unpaid { max-width: 420px; margin: 0 auto 16px; padding: 14px; background: #fff; border: 1px solid #fecaca; border-radius: 12px; font-size: 14px; color: var(--color-text-dark); }
+.unpaid p { margin: 0 0 4px; }
+.unpaid-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 
 /* Recent */
 .recent-checkins {

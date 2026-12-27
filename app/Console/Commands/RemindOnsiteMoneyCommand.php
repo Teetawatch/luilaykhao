@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\ChatCollection;
+use App\Models\OnsiteBookingPayment;
 use App\Models\OnsiteMoneyReport;
 use App\Models\TripSchedule;
 use App\Services\FcmService;
@@ -29,6 +30,7 @@ class RemindOnsiteMoneyCommand extends Command
 
         $ids = ChatCollection::query()->select('schedule_id')
             ->union(OnsiteMoneyReport::query()->select('schedule_id'))
+            ->union(OnsiteBookingPayment::query()->active()->select('schedule_id'))
             ->pluck('schedule_id')
             ->unique();
 

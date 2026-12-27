@@ -85,6 +85,14 @@
               <div class="cf-ticket__perf" aria-hidden="true"></div>
 
               <div class="px-5 pb-5 sm:px-6 sm:pb-6 space-y-3">
+                <!-- ค้างชำระ = ทีมงานสแกน QR นี้ขึ้นรถให้ไม่ได้ -->
+                <div v-if="boardingDue > 0 && !booking.checked_in" class="cf-note cf-note--amber">
+                  <span class="material-symbols-rounded text-[18px]">payments</span>
+                  <span>
+                    {{ $t('ยังค้างชำระ ฿{money} กรุณาชำระให้ครบก่อนขึ้นรถ', { money: num(boardingDue) }) }}
+                    <a v-if="booking.boarding_payment.pay_url" :href="booking.boarding_payment.pay_url" class="block mt-1 font-black underline">{{ $t('ชำระเงิน') }}</a>
+                  </span>
+                </div>
                 <p class="font-mono font-black text-gray-700 text-sm tracking-widest text-center break-all">{{ booking.qr_code }}</p>
                 <button type="button" data-buddy-avoid class="cf-btn" @click="saveQR">
                   <span class="material-symbols-rounded text-[20px]">download</span>
@@ -525,6 +533,7 @@ const priceLines = computed(() => {
   return lines;
 });
 
+const boardingDue = computed(() => Number(booking.value?.boarding_payment?.due || 0));
 const hasOpenBalance = computed(() => {
   const b = booking.value;
   return b?.payment_type === 'deposit' && !b.balance_paid_at && Number(b.balance_amount) > 0 && b.status !== 'cancelled' && b.status !== 'refunded';

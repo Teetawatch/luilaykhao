@@ -525,12 +525,30 @@ class Booking extends Model
         return $this->hasMany(BookingExtraPayment::class)->latest('id');
     }
 
+    /** คำขอ/การอนุญาตให้ขึ้นรถทั้งที่ยังค้างชำระ — ดู BoardingPaymentService */
+    public function boardingAllowances(): HasMany
+    {
+        return $this->hasMany(BoardingAllowance::class)->latest('id');
+    }
+
+    /** ยอดค้างที่สตาฟรับหน้างาน (เงินสด/โอน) */
+    public function onsitePayments(): HasMany
+    {
+        return $this->hasMany(OnsiteBookingPayment::class)->latest('id');
+    }
+
     public function splitShares(): HasMany
     {
         return $this->hasMany(BookingSplitShare::class)->orderBy('id');
     }
 
     /** รายการชำระเงินผ่านเกตเวย์ (Beam) — หลายแถวได้ เพราะจ่ายกันคนละยอดคนละเวลา. */
+    /** เงินเข้า Beam แล้วแต่ยังลงยอดของใบไม่สำเร็จ */
+    public function unappliedPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->unapplied();
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->latest('id');
