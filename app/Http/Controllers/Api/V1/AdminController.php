@@ -1082,6 +1082,10 @@ class AdminController extends Controller
         $originalPassengerCount = max(1, $booking->passengers->count());
         $selectedCount = max(1, $selectedPassengers->count());
         $ratio = $selectedCount / $originalPassengerCount;
+        // null = ใบนี้ไม่มียอดแบบนั้น (จ่ายเต็ม/ผ่อน) ต้องคง null ไว้
+        $share = fn (string $field) => $booking->{$field} === null
+            ? null
+            : round(((float) $booking->{$field}) * $ratio, 2);
 
         $movedPickup = $this->resolveMovedPickup($booking, $source, $target, $pickupMap);
 
@@ -1121,6 +1125,10 @@ class AdminController extends Controller
             'is_group' => $selectedCount > 1,
             'total_amount' => round(((float) $booking->total_amount) * $ratio, 2),
             'paid_amount' => round(((float) $booking->paid_amount) * $ratio, 2),
+            // มัดจำ/ส่วนที่เหลือ/ยอดยกเว้น ต้องแบ่งด้วย — ไม่งั้นทั้งสองใบทวงส่วนที่เหลือเต็มจำนวน
+            'deposit_amount' => $share('deposit_amount'),
+            'balance_amount' => $share('balance_amount'),
+            'waived_amount' => $share('waived_amount') ?? 0,
             'discount_amount' => round(((float) $booking->discount_amount) * $ratio, 2),
             // ยอดที่จ่ายด้วยบัตรของขวัญแบ่งตามสัดส่วนเดียวกับเงินสด — ไม่งั้นทั้งสองใบ
             // ถือยอดบัตรเต็มจำนวน รายรับของรอบนับซ้ำ และคืนเข้าบัตรได้เกินที่ใช้ไปจริง
@@ -1129,10 +1137,17 @@ class AdminController extends Controller
         ], $movedPickup));
         $newBooking->save();
 
+        $rest = fn (string $field) => $booking->{$field} === null
+            ? null
+            : max(0, round(((float) $booking->{$field}) - ((float) $newBooking->{$field}), 2));
+
         $booking->update([
             'is_group' => ($originalPassengerCount - $selectedCount) > 1,
             'total_amount' => max(0, round(((float) $booking->total_amount) - ((float) $newBooking->total_amount), 2)),
             'paid_amount' => max(0, round(((float) $booking->paid_amount) - ((float) $newBooking->paid_amount), 2)),
+            'deposit_amount' => $rest('deposit_amount'),
+            'balance_amount' => $rest('balance_amount'),
+            'waived_amount' => $rest('waived_amount') ?? 0,
             'discount_amount' => max(0, round(((float) $booking->discount_amount) - ((float) $newBooking->discount_amount), 2)),
             'voucher_amount' => max(0, round(((float) $booking->voucher_amount) - ((float) $newBooking->voucher_amount), 2)),
             'voucher_restored_amount' => max(0, round(((float) $booking->voucher_restored_amount) - ((float) $newBooking->voucher_restored_amount), 2)),
@@ -2009,6 +2024,31 @@ class AdminController extends Controller
         ], "ย้ายการจองไปยัง {$targetUser->name} สำเร็จ");
     }
 
+    /**
+     * แอดมินแก้ยอดจน "ชำระแล้ว" ครบยอดเต็ม = ส่วนที่เหลือของมัดจำถูกจ่ายแล้ว ต้องปิดให้ด้วย
+     *
+     * ฟอร์มขึ้นว่า "ชำระครบแล้ว" แต่ระบบทวงจาก balance_paid_at ลูกค้าจึงยังโดนทวงซ้ำ
+     * ปิดเฉพาะเมื่อการแก้ครั้งนี้ทำให้ครบ — ใบที่ยอดขัดกันอยู่ก่อนแล้วต้องให้คนตรวจ
+     *
+     * @param  array<string, mixed>  $updates
+     * @return array<string, mixed>
+     */
+    private function balanceClosedByEdit(Booking $booking, array $updates): array
+    {
+        $value = fn (string $field) => array_key_exists($field, $updates) ? $updates[$field] : $booking->{$field};
+
+        if ($value('payment_type') !== 'deposit'
+            || filled($value('balance_paid_at'))
+            || (float) $value('paid_amount') <= 0) {
+            return [];
+        }
+
+        $due = (float) $value('total_amount') - (float) $value('paid_amount') - (float) $value('waived_amount');
+        $dueBefore = (float) $booking->total_amount - (float) $booking->paid_amount - (float) $booking->waived_amount;
+
+        return $due < 1 && $dueBefore >= 1 ? ['balance_paid_at' => now()] : [];
+    }
+
     public function updateBooking(Request $request, string $ref): JsonResponse
     {
         $data = $request->validate([
@@ -2337,6 +2377,8 @@ class AdminController extends Controller
                         }
                     }
                 }
+
+                $bookingUpdates = array_merge($bookingUpdates, $this->balanceClosedByEdit($booking, $bookingUpdates));
 
                 if ($bookingUpdates) {
                     $booking->update($bookingUpdates);

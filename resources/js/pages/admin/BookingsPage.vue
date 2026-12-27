@@ -258,6 +258,7 @@
                   <div class="payment-cell">
                     <strong>{{ formatMoney(booking.total_amount) }}</strong>
                     <span>จ่ายแล้ว {{ formatMoney(booking.paid_amount) }}</span>
+                    <span v-if="Number(booking.waived_amount) > 0">ยกเว้น {{ formatMoney(booking.waived_amount) }}</span>
                     <span>คงเหลือ {{ formatMoney(paymentBalance(booking)) }}</span>
                     <div class="payment-progress">
                       <div :style="{ width: paymentProgress(booking) + '%' }"></div>
@@ -265,7 +266,10 @@
                     <span class="payment-type" :class="booking.payment_type || 'full'">
                       {{ paymentTypeLabel(booking) }}
                     </span>
-                    <span v-if="booking.payment_type === 'deposit' && !booking.balance_paid_at && booking.balance_due_at">
+                    <span v-if="hasStaleBalance(booking)" class="payment-warning">
+                      ยอดไม่ตรง: ระบบยังทวงลูกค้า {{ formatMoney(booking.balance_amount) }}
+                    </span>
+                    <span v-else-if="booking.payment_type === 'deposit' && !booking.balance_paid_at && booking.balance_due_at">
                       ครบกำหนดส่วนที่เหลือ {{ formatDate(booking.balance_due_at) }}
                     </span>
                     <span v-if="booking.payment_method">ช่องทาง: {{ paymentMethodLabel(booking.payment_method) }}</span>
@@ -484,6 +488,10 @@
               <strong class="text-green">{{ formatMoney(detailBooking.voucher_amount) }}</strong>
               <small v-if="Number(detailBooking.gift_voucher?.restored_amount) > 0">คืนเข้าบัตรแล้ว {{ formatMoney(detailBooking.gift_voucher.restored_amount) }}</small>
             </div>
+            <div v-if="Number(detailBooking.waived_amount) > 0" class="detail-stat">
+              <span>ยกเว้นไม่เก็บ</span>
+              <strong>{{ formatMoney(detailBooking.waived_amount) }}</strong>
+            </div>
             <div class="detail-stat">
               <span>คงเหลือ</span>
               <strong :class="paymentBalance(detailBooking) > 0 ? 'text-warn' : 'text-green'">
@@ -658,6 +666,10 @@
               <span class="material-symbols-rounded">payments</span>
               การชำระเงิน
             </div>
+            <p v-if="hasStaleBalance(detailBooking)" class="payment-warning">
+              ยอดไม่ตรง: จ่ายแล้ว {{ formatMoney(detailBooking.paid_amount) }} แต่ระบบยังทวงส่วนที่เหลือ {{ formatMoney(detailBooking.balance_amount) }}
+              — ถ้ารับเงินครบแล้ว ให้ใส่ "ชำระส่วนที่เหลือเมื่อ" ในหน้าแก้ไข ถ้ายังไม่ครบ ให้แก้ช่อง "ชำระแล้ว" ให้ตรง
+            </p>
             <div class="detail-grid">
               <InfoItem label="ประเภทการชำระ" :value="paymentTypeLabel(detailBooking)" />
               <InfoItem label="ช่องทางชำระ" :value="paymentMethodLabel(detailBooking.payment_method)" />
@@ -1243,6 +1255,9 @@
                     <option value="credit_card">บัตรเครดิต</option>
                     <option value="cash">เงินสด</option>
                     <option value="manual">แอดมินสร้างให้</option>
+                    <option v-if="editForm.payment_method && !EDIT_PAYMENT_METHODS.includes(editForm.payment_method)" :value="editForm.payment_method">
+                      {{ paymentMethodLabel(editForm.payment_method) }}
+                    </option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -2473,6 +2488,15 @@ import AdminSeatHandoverSection from '../../components/AdminSeatHandoverSection.
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { guideLanguageLabel } from '../../lib/tripDuration';
 import { apiErrorMessage } from '../../lib/apiError';
+import {
+  hasStaleBalance,
+  installmentSummary,
+  paidInstallmentCount,
+  paymentBalance,
+  paymentMethodLabel,
+  paymentProgress,
+  paymentTypeLabel,
+} from '../../lib/bookingPayment';
 
 const admin = useAdminStore();
 const toast = useToast();
@@ -2701,18 +2725,21 @@ const paymentTypeOptions = [
   { value: 'installment', label: 'ผ่อนชำระ', icon: 'calendar_month' },
 ];
 
-// ยอดคงเหลือที่คำนวณสดในฟอร์มแก้ไข (ยอดรวม − ชำระแล้ว)
-const editRemaining = computed(() => {
-  const total = moneyNumber(editForm.total_amount);
-  const paid = moneyNumber(editForm.paid_amount);
-  return Math.max(total - paid, 0);
-});
+// ยอดคงเหลือที่คำนวณสดในฟอร์มแก้ไข — สูตรเดียวกับการ์ดรายการและหน้ารายละเอียด
+const editRemaining = computed(() => paymentBalance({
+  total_amount: editForm.total_amount,
+  paid_amount: editForm.paid_amount,
+  waived_amount: editBooking.value?.waived_amount,
+}));
 
 const editPaidPercent = computed(() => {
   const total = moneyNumber(editForm.total_amount);
   if (total <= 0) return moneyNumber(editForm.paid_amount) > 0 ? 100 : 0;
   return Math.min(100, Math.round((moneyNumber(editForm.paid_amount) / total) * 100));
 });
+
+// ช่องทางที่มีให้เลือกในฟอร์ม — ค่าอื่นที่ระบบบันทึกเอง (Beam ฯลฯ) ต่อท้ายให้เห็นว่าตอนนี้เป็นอะไร
+const EDIT_PAYMENT_METHODS = ['promptpay', 'mobile_banking', 'bank_transfer', 'credit_card', 'cash', 'manual'];
 
 const editStatusOptions = [
   { value: 'pending', label: 'รอดำเนินการ', icon: 'schedule' },
@@ -4038,55 +4065,6 @@ function pickupInfo(booking) {
   };
 }
 
-function paymentProgress(booking) {
-  const total = moneyNumber(booking?.total_amount);
-  if (!total) return 0;
-  return Math.min(100, Math.round((moneyNumber(booking?.paid_amount) / total) * 100));
-}
-
-function paymentBalance(booking) {
-  // มัดจำ: ยอดคงเหลือ = ยอดส่วนที่เหลือ (balance_amount) ให้ตรงกับหน้าชำระเงินของลูกค้า
-  // ชำระส่วนที่เหลือแล้ว (balance_paid_at) ถือว่าเหลือ 0
-  if (booking?.payment_type === 'deposit') {
-    if (booking.balance_paid_at) return 0;
-    const balance = moneyNumber(booking.balance_amount);
-    if (balance > 0) return balance;
-  }
-  return Math.max(0, moneyNumber(booking?.total_amount) - moneyNumber(booking?.paid_amount));
-}
-
-function paidInstallmentCount(booking) {
-  return (booking?.installment_payments || []).filter((payment) => payment.status === 'paid').length;
-}
-
-function installmentSummary(booking) {
-  if (booking?.payment_type !== 'installment') return '-';
-  return `${paidInstallmentCount(booking)} / ${booking.installment_count || booking.installment_payments?.length || 0} งวด`;
-}
-
-function paymentTypeLabel(booking) {
-  if (booking?.payment_type === 'installment') {
-    return `ผ่อนชำระ ${installmentSummary(booking)}`;
-  }
-  if (booking?.payment_type === 'deposit') {
-    return Number(booking.balance_amount) > 0 ? 'มัดจำ (ค้างยอดส่วนที่เหลือ)' : 'มัดจำ (ชำระครบแล้ว)';
-  }
-
-  return 'ชำระเต็มจำนวน';
-}
-
-function paymentMethodLabel(method) {
-  const labels = {
-    promptpay: 'พร้อมเพย์',
-    mobile_banking: 'Mobile Banking',
-    bank_transfer: 'โอนผ่านธนาคาร',
-    credit_card: 'บัตรเครดิต',
-    cash: 'เงินสด',
-    manual: 'แอดมินสร้างให้',
-  };
-  return labels[method] || method || '-';
-}
-
 function certLabel(passenger) {
   if (!passenger?.dive_cert_level && !passenger?.cert_number) return '-';
   return [passenger.dive_cert_level, passenger.cert_number].filter(Boolean).join(' / ');
@@ -5213,6 +5191,14 @@ async function rejectSlip(bookingRef, slipType, installmentNo = null) {
   border-radius: 999px;
   padding: 2px 7px;
   font-weight: 800;
+}
+
+.payment-cell .payment-warning,
+.payment-warning {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .payment-type.full {

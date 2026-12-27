@@ -865,7 +865,7 @@
                     </td>
                     <td>
                       <strong>{{ paymentTypeLabels[person.payment_type] || person.payment_type || '-' }}</strong>
-                      <span>{{ paymentMethodLabels[person.payment_method] || person.payment_method || 'ยังไม่ระบุช่องทาง' }}</span>
+                      <span>{{ person.payment_method ? paymentMethodLabel(person.payment_method) : 'ยังไม่ระบุช่องทาง' }}</span>
                       <span :class="{ 'text-low': safeNumber(person.total_amount) - safeNumber(person.paid_amount) > 0 }">
                         {{ formatCurrency(person.paid_amount) }} / {{ formatCurrency(person.total_amount) }}
                       </span>
@@ -1046,7 +1046,7 @@
                         <span v-if="entry.transfer_datetime">โอนเมื่อ {{ formatDateTime(entry.transfer_datetime) }}</span>
                         <span v-else-if="entry.paid_at">บันทึกเมื่อ {{ formatDateTime(entry.paid_at) }}</span>
                         <span v-if="entry.payment_method">
-                          {{ paymentMethodLabels[entry.payment_method] || entry.payment_method }}
+                          {{ paymentMethodLabel(entry.payment_method) }}
                         </span>
                         <span v-if="!entry.slip_url" class="slip-missing">ไม่มีสลิปแนบ</span>
                       </div>
@@ -1775,6 +1775,7 @@ import SeatMap from '../../components/SeatMap.vue';
 import { escapeHtml } from '../../lib/html';
 import { apiErrorMessage } from '../../lib/apiError';
 import { openPendingTab } from '../../lib/openTab';
+import { paymentMethodLabel } from '../../lib/bookingPayment';
 
 const admin = useAdminStore();
 
@@ -1838,14 +1839,6 @@ const paymentTypeLabels = {
   full: 'ชำระเต็มจำนวน',
   deposit: 'มัดจำ',
   installment: 'ผ่อนชำระ',
-};
-
-const paymentMethodLabels = {
-  promptpay: 'พร้อมเพย์',
-  mobile_banking: 'โอนผ่านแอปธนาคาร',
-  bank_transfer: 'โอนธนาคาร',
-  cash: 'เงินสด',
-  card: 'บัตรเครดิต',
 };
 
 const tripTypeLabels = {
