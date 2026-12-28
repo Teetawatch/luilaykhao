@@ -6,9 +6,12 @@ use App\Jobs\AwardTripMedalsJob;
 use App\Models\Booking;
 use App\Models\ChallengeCompletion;
 use App\Models\MedalKudos;
+use App\Models\PassportPin;
+use App\Models\Review;
 use App\Models\SmartNotification;
 use App\Models\Trip;
 use App\Models\TripMedal;
+use App\Models\TripPost;
 use App\Models\TripSchedule;
 use App\Models\TripTrack;
 use App\Models\User;
@@ -405,6 +408,88 @@ class MedalSocialTest extends TestCase
         $this->assertTrue($keys->every(fn ($d) => str_starts_with($d, '2026')));
     }
 
+    public function test_year_review_backgrounds_use_own_photos_before_trip_covers(): void
+    {
+        [$user, $other] = User::factory()->count(2)->create();
+        $north = $this->trip(['distance_km' => 20, 'cover_image' => 'https://cdn.test/north.jpg']);
+        $south = $this->trip(['distance_km' => 40, 'cover_image' => 'https://cdn.test/south.jpg']);
+        $old = $this->trip(['cover_image' => 'https://cdn.test/old.jpg']);
+        $northRound = $this->finishRound($north, '2026-03-10', [$user, $other]);
+        $this->finishRound($south, '2026-05-10', [$user]);
+        $oldRound = $this->finishRound($old, '2025-05-10', [$user]);
+
+        $post = fn (User $author, TripSchedule $round, string $name, string $status = TripPost::STATUS_PUBLISHED) => TripPost::create([
+            'trip_id' => $round->trip_id,
+            'schedule_id' => $round->id,
+            'user_id' => $author->id,
+            'kind' => TripPost::KIND_MOMENT,
+            'photos' => [['url' => "https://cdn.test/{$name}-1.jpg"], ['url' => "https://cdn.test/{$name}-2.jpg"]],
+            'status' => $status,
+        ]);
+        $post($user, $northRound, 'mine');
+        $post($user, $northRound, 'hidden', TripPost::STATUS_HIDDEN);
+        $post($user, $oldRound, 'last-year');
+        $post($other, $northRound, 'friend');
+
+        $pin = PassportPin::create([
+            'user_id' => $user->id, 'trip_id' => $south->id, 'title' => 'จุดชมวิว',
+            'latitude' => 8.1, 'longitude' => 99.1, 'visited_on' => '2026-05-10', 'source' => 'trip',
+        ]);
+        $pin->photos()->create(['disk' => 'public', 'path' => 'pins/a.jpg', 'url' => 'https://cdn.test/pin.jpg', 'sort_order' => 1]);
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/me/year-review?year=2026')
+            ->assertOk()
+            // วนทีละทริป รูปของตัวเองหมดแล้วค่อยเป็นรูปปก
+            ->assertJsonPath('data.photos', [
+                'https://cdn.test/mine-1.jpg',
+                'https://cdn.test/pin.jpg',
+                'https://cdn.test/mine-2.jpg',
+                'https://cdn.test/north.jpg',
+                'https://cdn.test/south.jpg',
+            ])
+            ->assertJsonPath('data.longest.photo', 'https://cdn.test/pin.jpg')
+            ->assertJsonPath('data.share_photo', 'https://cdn.test/mine-1.jpg');
+    }
+
+    public function test_year_review_never_shares_a_private_pin_photo(): void
+    {
+        $user = User::factory()->create();
+        $trip = $this->trip(['cover_image' => 'https://cdn.test/cover.jpg']);
+        $this->finishRound($trip, '2026-05-10', [$user]);
+        $pin = PassportPin::create([
+            'user_id' => $user->id, 'trip_id' => $trip->id, 'title' => 'ส่วนตัว',
+            'latitude' => 18.1, 'longitude' => 98.1, 'visited_on' => '2026-05-10', 'source' => 'trip',
+        ]);
+        $pin->photos()->create(['disk' => 'public', 'path' => 'pins/b.jpg', 'url' => 'https://cdn.test/private.jpg', 'sort_order' => 1]);
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/me/year-review?year=2026')
+            ->assertJsonPath('data.photos.0', 'https://cdn.test/private.jpg')
+            ->assertJsonPath('data.share_photo', 'https://cdn.test/cover.jpg');
+    }
+
+    public function test_year_review_uses_own_review_photos_but_not_hidden_or_on_behalf_ones(): void
+    {
+        $user = User::factory()->create();
+        $trip = $this->trip(['cover_image' => 'https://cdn.test/cover.jpg']);
+        $round = $this->finishRound($trip, '2026-05-10', [$user]);
+        $booking = Booking::where('schedule_id', $round->id)->where('user_id', $user->id)->firstOrFail();
+        $review = Review::create([
+            'user_id' => $user->id, 'booking_id' => $booking->id, 'trip_id' => $trip->id, 'rating' => 5,
+            'images' => ['https://cdn.test/review.jpg'], 'is_approved' => true,
+        ]);
+        $fetch = fn () => $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/year-review?year=2026');
+
+        $fetch()->assertJsonPath('data.share_photo', 'https://cdn.test/review.jpg');
+
+        $review->forceFill(['is_approved' => false, 'awaiting_approval' => false])->save();
+        $fetch()->assertJsonPath('data.share_photo', 'https://cdn.test/cover.jpg');
+
+        $review->forceFill(['is_approved' => true, 'reviewer_name' => 'ลูกค้าท่านอื่น'])->save();
+        $fetch()->assertJsonPath('data.photos', ['https://cdn.test/cover.jpg']);
+    }
+
     public function test_year_review_persona_prefers_hardcore_and_first_step(): void
     {
         [$hardcore, $newbie] = User::factory()->count(2)->create();
@@ -435,6 +520,8 @@ class MedalSocialTest extends TestCase
             ->assertJsonPath('data.available_years', [])
             ->assertJsonPath('data.regions', [])
             ->assertJsonPath('data.trips', [])
+            ->assertJsonPath('data.photos', [])
+            ->assertJsonPath('data.share_photo', null)
             ->assertJsonPath('data.badges', [])
             ->assertJsonPath('data.persona', null);
     }

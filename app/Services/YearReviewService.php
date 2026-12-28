@@ -47,6 +47,7 @@ class YearReviewService
         private MedalService $medals,
         private ModerationService $moderation,
         private PassportService $passport,
+        private YearReviewPhotoService $photos,
     ) {}
 
     /**
@@ -88,6 +89,8 @@ class YearReviewService
             ->unique()
             ->values();
 
+        $photos = $this->photos->forRows($user, $rows, $year, self::TIMEZONE);
+
         return [
             'year' => $year,
             'year_label' => (string) ($year + 543),
@@ -106,11 +109,17 @@ class YearReviewService
             'longest' => $longest && $longest['distance_km'] > 0 ? [
                 'name' => MedalDesign::name($longest['medal']->trip),
                 'distance_km' => round($longest['distance_km'], 1),
+                'photo' => $photos['by_medal'][$longest['medal']->id] ?? null,
             ] : null,
             'highest' => $highest ? [
                 'name' => MedalDesign::name($highest['medal']->trip),
                 'elevation_m' => (int) $highest['max_elevation_m'],
+                'photo' => $photos['by_medal'][$highest['medal']->id] ?? null,
             ] : null,
+            // พื้นหลังของสไลด์ (รูปของเจ้าของก่อน แล้วรูปปกทริป) กับรูปบนการ์ดแชร์
+            // ซึ่งไม่เอารูปจากหมุดความทรงจำที่เป็นส่วนตัว
+            'photos' => $photos['slides'],
+            'share_photo' => $photos['share'],
             // คนที่เดินจบรอบเดียวกันกับเรา (ไม่นับตัวเอง/คนที่บล็อกกัน)
             'companions_count' => $scheduleIds->isEmpty() ? 0 : TripMedal::query()
                 ->whereIn('schedule_id', $scheduleIds)
