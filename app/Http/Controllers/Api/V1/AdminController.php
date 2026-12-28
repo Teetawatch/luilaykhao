@@ -27,6 +27,7 @@ use App\Models\GalleryImage;
 use App\Models\HeroSlide;
 use App\Models\InstallmentPayment;
 use App\Models\LoyaltyReward;
+use App\Models\ParkStamp;
 use App\Models\Review;
 use App\Models\SchedulePickupPoint;
 use App\Models\ScheduleStaffAssignment;
@@ -4219,6 +4220,8 @@ class AdminController extends Controller
             return $this->error('ไม่สามารถลบผู้ใช้ที่มีการจองอยู่', 422);
         }
 
+        // ลบผ่านโมเดลให้ไฟล์รูปหน้าสมุดถูกกวาดด้วย — cascade ของฐานข้อมูลลบแค่แถว
+        ParkStamp::where('user_id', $user->id)->get()->each->delete();
         $user->delete();
 
         return $this->success(null, 'ลบผู้ใช้สำเร็จ');

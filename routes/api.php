@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\AdminGiftVoucherController;
 use App\Http\Controllers\Api\V1\AdminHolidayController;
 use App\Http\Controllers\Api\V1\AdminInstallmentController;
 use App\Http\Controllers\Api\V1\AdminIntakeController;
+use App\Http\Controllers\Api\V1\AdminNationalParkController;
 use App\Http\Controllers\Api\V1\AdminOnsiteMoneyController;
 use App\Http\Controllers\Api\V1\AdminPageContentController;
 use App\Http\Controllers\Api\V1\AdminPartnerApplicationController;
@@ -102,6 +103,7 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OnsiteMoneyController;
 use App\Http\Controllers\Api\V1\PackingController;
 use App\Http\Controllers\Api\V1\PageContentController;
+use App\Http\Controllers\Api\V1\ParkStampController;
 use App\Http\Controllers\Api\V1\PartnerApplicationController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\PartyGameController;
@@ -463,6 +465,12 @@ Route::prefix('v1')->group(function () {
         Route::delete('me/passport/pins/{id}', [PassportPinController::class, 'destroy'])->whereNumber('id');
         Route::post('me/passport/pins/{id}/photos', [PassportPinController::class, 'addPhotos'])->whereNumber('id')->middleware('throttle:40,60');
         Route::delete('me/passport/pins/{id}/photos/{photoId}', [PassportPinController::class, 'destroyPhoto'])->whereNumber(['id', 'photoId']);
+        // สมุดตราอุทยาน — ถ่ายหน้าสมุดจริงมาเก็บ คนละหนึ่งดวงต่ออุทยาน (เห็นเฉพาะเจ้าของ)
+        Route::get('me/park-stamps', [ParkStampController::class, 'index']);
+        Route::post('me/park-stamps', [ParkStampController::class, 'store'])->middleware('throttle:60,60');
+        Route::post('me/park-stamps/recognize', [ParkStampController::class, 'recognize'])->middleware('throttle:40,60');
+        Route::match(['put', 'patch'], 'me/park-stamps/{id}', [ParkStampController::class, 'update'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('me/park-stamps/{id}', [ParkStampController::class, 'destroy'])->whereNumber('id');
         // ตู้เหรียญพิชิต — เหรียญประจำตัวของทริปที่เดินจบจริง
         Route::get('me/medals', [MedalController::class, 'index']);
         Route::post('me/medals/seen', [MedalController::class, 'markSeen']);
@@ -1776,6 +1784,11 @@ Route::prefix('v1')->group(function () {
         Route::delete('categories/{id}', [CategoryController::class, 'destroy']);
 
         // คอลเลกชันทริปพิเศษ (เคาท์ดาวน์ สงกรานต์ …)
+        // รายชื่ออุทยานในสมุดตรา
+        Route::get('national-parks', [AdminNationalParkController::class, 'index']);
+        Route::post('national-parks', [AdminNationalParkController::class, 'store']);
+        Route::put('national-parks/{id}', [AdminNationalParkController::class, 'update'])->whereNumber('id');
+        Route::delete('national-parks/{id}', [AdminNationalParkController::class, 'destroy'])->whereNumber('id');
         Route::get('trip-collections', [TripCollectionController::class, 'adminIndex']);
         Route::get('trip-collections/trips', [TripCollectionController::class, 'tripOptions']);
         Route::post('trip-collections', [TripCollectionController::class, 'store']);

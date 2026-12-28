@@ -85,8 +85,10 @@ class MediaDisk
      * so it never goes near the public bucket the rest of the media library uses.
      * staff-applications/ holds freelance applicants' ID cards and portraits.
      * partner-documents/ holds sales partners' ID cards and bank-book pages.
+     * park-stamps/ holds photos of a customer's park stamp book, which carry an
+     * officer's signature.
      */
-    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/', 'staff-applications/', 'partner-documents/'];
+    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/', 'staff-applications/', 'partner-documents/', 'park-stamps/'];
 
     /**
      * A short-lived signed URL for a slip. R2 yields a native presigned URL;

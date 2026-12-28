@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\ContentTranslation;
 use App\Models\HeroSlide;
+use App\Models\NationalPark;
 use App\Models\PageContentDocument;
 use App\Models\PickupVehicleClass;
 use App\Models\Place;
@@ -67,6 +68,7 @@ class ContentTranslationService
         'announcement' => ScheduleAnnouncement::class,
         'sale-campaign' => SaleCampaign::class,
         'trip-collection' => TripCollection::class,
+        'national-park' => NationalPark::class,
         'review' => Review::class,
         'place' => Place::class,
         'stay' => Stay::class,

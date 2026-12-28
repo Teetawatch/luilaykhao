@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\ConquestMapService;
+use App\Services\ParkStampService;
 use App\Services\PassportService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,7 @@ class PassportController extends Controller
     /**
      * สมุดสะสมการเดินทาง (Passport) — สถิติตลอดชีพ + ตราสะสมของผู้ใช้ที่ล็อกอิน.
      */
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, ParkStampService $parkStamps): JsonResponse
     {
         $data = $this->passportService->forUser($request->user()->id);
 
@@ -27,6 +28,7 @@ class PassportController extends Controller
         return $this->success(array_merge($data, [
             'badges_earned_count' => $earned,
             'badges_total' => count($data['badges']),
+            'park_stamps' => $parkStamps->summaryFor($request->user()->id),
         ]));
     }
 

@@ -345,6 +345,7 @@ const menuGroups = ref([
       { to: '/admin/calendar', icon: 'fas fa-calendar', label: 'ปฏิทินทริป' },
       { to: '/admin/categories', icon: 'fas fa-tags', label: 'หมวดหมู่กิจกรรม' },
       { to: '/admin/trip-collections', icon: 'fas fa-layer-group', label: 'คอลเลกชันทริปพิเศษ' },
+      { to: '/admin/national-parks', icon: 'fas fa-stamp', label: 'สมุดตราอุทยาน' },
     ],
     isOpen: false
   },

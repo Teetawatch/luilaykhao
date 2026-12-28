@@ -2146,5 +2146,11 @@
     "การจอง %s ยังค้างชำระ %s บาท กรุณาชำระให้ครบก่อนขึ้นรถที่ %s": "Booking %s still has %s baht unpaid. Please pay in full before boarding at %s",
     "พรุ่งนี้เดินทาง — ยังมียอดค้างชำระ": "Departing tomorrow: payment still due",
     "อีก 3 วันเดินทาง — ยังมียอดค้างชำระ": "3 days to go: payment still due",
-    "อีก 7 วันเดินทาง — ยังมียอดค้างชำระ": "7 days to go: payment still due"
+    "อีก 7 วันเดินทาง — ยังมียอดค้างชำระ": "7 days to go: payment still due",
+    "ไม่พบอุทยานนี้ในสมุด ลองเลือกใหม่อีกครั้ง": "This park is not in the book. Please choose again.",
+    "คุณมีตราของอุทยานนี้อยู่แล้ว": "You already have a stamp for this park.",
+    "ผูกตราได้เฉพาะทริปที่คุณเดินทางจบแล้ว": "You can only link a stamp to a trip you have finished.",
+    "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง": "The photo could not be uploaded. Please try again.",
+    "เก็บตราแล้ว": "Stamp saved",
+    "ลบตราแล้ว": "Stamp deleted"
 }
