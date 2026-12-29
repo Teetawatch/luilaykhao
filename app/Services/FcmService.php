@@ -247,22 +247,28 @@ class FcmService
     }
 
     /**
-     * HTTP/2 so every request in a pool multiplexes over one TLS connection;
-     * PIPEWAIT makes the requests started together wait for that connection
-     * instead of each opening its own. Without HTTP/2 in libcurl the pool still
+     * HTTP/2 so every request in a pool multiplexes over one TLS connection.
+     * Guzzle 8 makes the requests started together wait for that connection by
+     * itself (its "multiplex" option defaults to WAIT, i.e. CURLOPT_PIPEWAIT) and
+     * throws on every request when the raw cURL option is passed — that silently
+     * stopped all batch pushes in 2026-12. Never pass raw CURLOPT_* here.
+     *
+     * Guzzle refuses HTTP/2 below libcurl 7.65.2; without it the pool still
      * reuses its connections, just HTTP/1.1.
      */
     private function transportOptions(): array
     {
-        if (! function_exists('curl_version') || ! defined('CURLOPT_PIPEWAIT') || ! defined('CURL_VERSION_HTTP2')) {
+        if (! function_exists('curl_version') || ! defined('CURL_VERSION_HTTP2')) {
             return [];
         }
 
-        if (((curl_version()['features'] ?? 0) & CURL_VERSION_HTTP2) === 0) {
+        $curl = curl_version();
+        if (((($curl['features'] ?? 0) & CURL_VERSION_HTTP2) === 0)
+            || version_compare($curl['version'] ?? '0', '7.65.2', '<')) {
             return [];
         }
 
-        return ['version' => 2.0, 'curl' => [CURLOPT_PIPEWAIT => 1]];
+        return ['version' => 2.0];
     }
 
     /**

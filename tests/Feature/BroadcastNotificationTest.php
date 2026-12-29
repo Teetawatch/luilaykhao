@@ -15,6 +15,7 @@ use App\Services\FcmService;
 use App\Services\MarketingPushCap;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -310,6 +311,26 @@ class BroadcastNotificationTest extends TestCase
                     fn ($reason) => str_starts_with($reason, 'cURL error 28: Operation timed out'),
                 ),
         ));
+    }
+
+    /**
+     * Http::fake() ไม่ผ่าน cURL handler ของ Guzzle — ตอนอัป Guzzle 8 มันปฏิเสธ
+     * CURLOPT_PIPEWAIT ที่เราส่งเอง push แบบกลุ่มล้มทุกเครื่องแต่เทสต์ยังเขียว (2026-12)
+     * เทสต์นี้ยิงพอร์ตที่ปิดอยู่จริง: ต้องไปถึงขั้น "ต่อไม่ติด" ไม่ใช่โดนปฏิเสธตัวเลือก
+     */
+    public function test_real_curl_handler_accepts_the_batch_transport_options(): void
+    {
+        $options = (new \ReflectionMethod(FcmService::class, 'transportOptions'))->invoke(app(FcmService::class));
+
+        $results = Http::pool(fn ($pool) => [
+            $pool->withOptions($options)->connectTimeout(2)->timeout(2)->post('http://127.0.0.1:1/send', ['a' => 1]),
+            $pool->withOptions($options)->connectTimeout(2)->timeout(2)->post('http://127.0.0.1:1/send', ['a' => 2]),
+        ], FcmService::POOL_SIZE);
+
+        $this->assertCount(2, $results);
+        foreach ($results as $result) {
+            $this->assertInstanceOf(ConnectionException::class, $result, $result instanceof \Throwable ? $result->getMessage() : '');
+        }
     }
 
     public function test_low_seats_sweep_blasts_once_per_round(): void
