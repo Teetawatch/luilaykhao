@@ -5,8 +5,12 @@ namespace Tests\Feature;
 use App\Jobs\PingHeartbeatJob;
 use App\Jobs\SendPendingSmsJob;
 use App\Jobs\SendWeatherAlertsJob;
+use App\Models\FcmToken;
+use App\Models\SmartNotification;
 use App\Models\User;
+use App\Services\FcmService;
 use App\Services\OpsHealthService;
+use App\Services\PushDeliveryHealth;
 use App\Services\SmsService;
 use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Schedule;
@@ -438,5 +442,95 @@ class OpsHealthTest extends TestCase
         (new PingHeartbeatJob)->handle();
 
         $this->assertTrue(true);
+    }
+
+    // --- Push ---
+
+    private function pushTo(int $devices): array
+    {
+        config(['services.fcm.project_id' => 'demo-project']);
+        Cache::put('fcm_access_token', 'test-token', 3600);
+
+        return User::factory()->count($devices)->create()
+            ->each(fn (User $user) => FcmToken::create([
+                'user_id' => $user->id, 'token' => 'tok-'.$user->id, 'platform' => 'android', 'is_active' => true,
+            ]))
+            ->pluck('id')->all();
+    }
+
+    public function test_batch_push_failing_for_everyone_fails_and_clears_after_the_next_good_batch(): void
+    {
+        $ids = $this->pushTo(12);
+        $broken = true;
+        Http::fake(function () use (&$broken) {
+            return $broken
+                ? Http::response(['error' => ['status' => 'PERMISSION_DENIED']], 403)
+                : Http::response(['name' => 'ok']);
+        });
+
+        SmartNotification::sendMany($ids, 'system_test', 'ทดสอบ', 'ข้อความ');
+
+        $check = $this->check($this->health(), 'push:batch');
+        $this->assertSame('fail', $check['status']);
+        $this->assertStringContainsString('0/12', $check['detail']);
+        $this->assertStringContainsString('HTTP 403 PERMISSION_DENIED', $check['detail']);
+        // รายคนเป็นคนละทาง — ต้องไม่ถูกเหมารวม
+        $this->assertSame('ok', $this->check($this->health(), 'push:single')['status']);
+
+        // ยังล้มอยู่จนกว่าจะมีชุดใหม่ที่ส่งได้ แม้ผ่านไปหลายชั่วโมง
+        Carbon::setTestNow(now()->addHours(7));
+        $this->assertSame('fail', $this->check($this->health(), 'push:batch')['status']);
+
+        $broken = false;
+        Cache::put('fcm_access_token', 'test-token', 3600);
+        SmartNotification::sendMany($ids, 'system_test', 'ทดสอบ', 'ข้อความ');
+        $this->assertSame('ok', $this->check($this->health(), 'push:batch')['status']);
+    }
+
+    public function test_single_push_failures_are_counted_on_their_own(): void
+    {
+        $ids = $this->pushTo(10);
+        Http::fake(['*' => Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401)]);
+
+        foreach ($ids as $id) {
+            app(FcmService::class)->sendToUser($id, 'ทดสอบ', 'ข้อความ');
+        }
+
+        $this->assertSame('fail', $this->check($this->health(), 'push:single')['status']);
+        $this->assertSame('ok', $this->check($this->health(), 'push:batch')['status']);
+    }
+
+    public function test_uninstalled_apps_and_a_few_failures_do_not_email_anyone(): void
+    {
+        $ids = $this->pushTo(12);
+        Http::fake(['*' => Http::response(['error' => ['details' => [['errorCode' => 'UNREGISTERED']]]], 404)]);
+        SmartNotification::sendMany($ids, 'system_test', 'ทดสอบ', 'ข้อความ');
+        $this->assertSame('ok', $this->check($this->health(), 'push:batch')['status']);
+
+        app(PushDeliveryHealth::class)->record(PushDeliveryHealth::BATCH, 0, 3, 'cURL error 28');
+        $this->assertSame('warn', $this->check($this->health(), 'push:batch')['status']);
+    }
+
+    public function test_missing_fcm_project_fails_on_production(): void
+    {
+        config(['services.fcm.project_id' => null]);
+        $this->assertSame('warn', $this->check($this->health(), 'push:batch')['status']);
+
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->assertSame('fail', $this->check($this->health(), 'push:batch')['status']);
+    }
+
+    public function test_dead_batch_push_reaches_the_admin_inbox(): void
+    {
+        $this->admin();
+        config(['services.fcm.project_id' => 'demo-project']);
+        app(PushDeliveryHealth::class)->record(PushDeliveryHealth::BATCH, 0, 55, 'cURL option rejected');
+        $this->app->instance(OpsHealthService::class, $this->health());
+
+        $this->artisan('ops:alert');
+
+        $this->assertCount(1, $this->sent);
+        $this->assertStringContainsString('Push แบบกลุ่ม', $this->sent[0]->getHtmlBody());
+        $this->assertStringContainsString('cURL option rejected', $this->sent[0]->getHtmlBody());
     }
 }

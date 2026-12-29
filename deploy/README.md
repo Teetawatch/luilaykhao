@@ -91,7 +91,7 @@ cd /var/www/luilaykhao && sudo -u www-data php artisan ops:doctor
 
 ตรวจ: Horizon, งานค้างในแต่ละคิว, scheduler ทำงานอยู่และไม่ถูกเรียกซ้อน, งานสำคัญ
 (เตือนค่างวด/ยอดคงเหลือ/ก่อนเดินทาง/คนไม่ครบ/ส่ง SMS) ทำงานจบล่าสุดเมื่อไหร่, งานล้มเหลว,
-ดิสก์, ขนาด log, ThaiBulkSMS, heartbeat และอีเมลแจ้งเตือน
+ดิสก์, ขนาด log, ThaiBulkSMS, push ที่ FCM ไม่รับ (แบบกลุ่มและรายคนแยกกัน), heartbeat และอีเมลแจ้งเตือน
 
 ### อีเมลแจ้งเตือนอัตโนมัติ (`ops:alert`)
 

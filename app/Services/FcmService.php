@@ -152,6 +152,7 @@ class FcmService
             $accessToken = $this->accessToken();
         } catch (\Throwable $e) {
             Log::warning('FCM send exception', ['message' => $e->getMessage()]);
+            $this->health()->record(PushDeliveryHealth::BATCH, 0, count($messages), $this->failureReason($e));
 
             return;
         }
@@ -210,8 +211,10 @@ class FcmService
             FcmToken::whereIn('token', $tokens)->update(['is_active' => false]);
         }
 
+        arsort($failures);
+        $this->health()->record(PushDeliveryHealth::BATCH, count($delivered), array_sum($failures), array_key_first($failures));
+
         if ($failures !== []) {
-            arsort($failures);
             Log::warning('FCM batch send had failures', [
                 'devices' => count($messages),
                 'delivered' => count($delivered),
@@ -446,6 +449,7 @@ class FcmService
             $this->recordResult($token, $response);
         } catch (\Throwable $e) {
             Log::warning('FCM send exception', ['message' => $e->getMessage()]);
+            $this->health()->record(PushDeliveryHealth::SINGLE, 0, 1, $this->failureReason($e));
         }
     }
 
@@ -586,6 +590,7 @@ class FcmService
     private function recordResult(string $token, Response $response): void
     {
         if ($response->successful()) {
+            $this->health()->record(PushDeliveryHealth::SINGLE, 1, 0);
             FcmToken::where('token', $token)->update(['last_used_at' => now()]);
 
             return;
@@ -593,12 +598,20 @@ class FcmService
 
         if ($this->isDeadToken($response->json())) {
             FcmToken::where('token', $token)->update(['is_active' => false]);
+        } else {
+            $this->health()->record(PushDeliveryHealth::SINGLE, 0, 1, $this->failureReason($response));
         }
 
         Log::warning('FCM send failed', [
             'status' => $response->status(),
             'body' => $response->json() ?: $response->body(),
         ]);
+    }
+
+    /** ยอดส่งได้/ล้ม ให้ ops:alert ส่งอีเมลเมื่อ push เงียบ */
+    private function health(): PushDeliveryHealth
+    {
+        return app(PushDeliveryHealth::class);
     }
 
     private function sendUrl(string $projectId): string

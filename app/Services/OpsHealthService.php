@@ -140,6 +140,8 @@ class OpsHealthService
         $checks[] = $this->diskCheck();
         $checks[] = $this->logSizeCheck();
         $checks[] = $this->smsCheck();
+        $checks[] = $this->pushCheck(PushDeliveryHealth::BATCH, 'Push แบบกลุ่ม (ประกาศ/ข่าวประจำวัน/ทีมงาน)');
+        $checks[] = $this->pushCheck(PushDeliveryHealth::SINGLE, 'Push รายคน (จอง/ชำระเงิน/แชท)');
         $checks[] = $this->mapsBudgetCheck();
         $checks[] = $this->chatTranslateBudgetCheck();
         $checks[] = $this->travelBuddyBudgetCheck();
@@ -366,6 +368,41 @@ class OpsHealthService
         return $this->sms->isConfigured()
             ? $this->result('sms', 'ผู้ให้บริการ SMS', self::OK, 'ThaiBulkSMS พร้อมส่ง')
             : $this->result('sms', 'ผู้ให้บริการ SMS', self::WARN, 'ยังไม่ได้ตั้งค่า ThaiBulkSMS — SMS จะค้างสถานะรอส่ง');
+    }
+
+    /**
+     * FCM รับ push ที่เราส่งไหม — ล้มยกชุดเคยเงียบอยู่หลายวันเพราะมีแค่ warning ใน log
+     * สองทางใช้โค้ดคนละชุด ทางหนึ่งปกติไม่ได้แปลว่าอีกทางปกติ
+     */
+    private function pushCheck(string $path, string $label): array
+    {
+        $key = 'push:'.$path;
+
+        if (blank(config('services.fcm.project_id'))) {
+            return $this->result($key, $label, app()->environment('production') ? self::FAIL : self::WARN,
+                'FCM_PROJECT_ID ว่าง — ไม่มี push ออกเลย');
+        }
+
+        ['accepted' => $accepted, 'failed' => $failed, 'percent' => $percent, 'reason' => $reason]
+            = app(PushDeliveryHealth::class)->recent($path);
+        $total = $accepted + $failed;
+
+        if ($total === 0) {
+            return $this->result($key, $label, self::OK, 'ยังไม่มีการส่งช่วงนี้');
+        }
+
+        $detail = 'ล่าสุด FCM รับ '.number_format($accepted).'/'.number_format($total).' เครื่อง'
+            .($failed > 0 ? " · ล้ม {$percent}%".($reason ? " ({$reason})" : '') : '');
+
+        $status = match (true) {
+            // ส่งไม่กี่เครื่องแล้วเน็ตสะดุดไม่ควรกลายเป็นอีเมล
+            $total >= (int) config('ops.push_min_devices') && $percent >= (int) config('ops.push_fail_percent') => self::FAIL,
+            $percent >= (int) config('ops.push_warn_percent') => self::WARN,
+            default => self::OK,
+        };
+
+        return $this->result($key, $label, $status,
+            $detail.($status === self::FAIL ? ' — ดู grep "FCM" storage/logs/laravel.log' : ''));
     }
 
     /**

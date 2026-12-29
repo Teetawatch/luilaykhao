@@ -34,6 +34,13 @@ return [
     'queue_wait_fail_minutes' => 15,
     'queue_size_fail' => 1000,
 
+    // push ที่ FCM ไม่รับ (นับแยกแบบกลุ่ม/รายคน — PushDeliveryHealth) ดูจากการส่งล่าสุด
+    // ย้อนไปจนครบ push_min_devices เครื่อง ไม่เกิน push_window_hours
+    'push_window_hours' => 48,
+    'push_min_devices' => 10,
+    'push_warn_percent' => 20,
+    'push_fail_percent' => 50,
+
     'disk_warn_percent' => 80,
     'disk_fail_percent' => 90,
     'log_warn_mb' => 200,
