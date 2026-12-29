@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\BookingMember;
+use App\Models\ChatDropoffChoice;
+use App\Models\ChatDropoffRound;
 use App\Models\FcmToken;
 use App\Models\LiveActivity;
 use App\Models\ScheduleAnnouncement;
@@ -114,6 +116,18 @@ class TripActivityService
     /** ถาม Google ซ้ำทุกกี่วินาทีต่อหนึ่งจุดส่ง — ถามทุกนาทีคือเผาเงินเปล่า ๆ */
     private const RETURN_ETA_REFRESH_SECONDS = 600;
 
+    /**
+     * หลังเที่ยงคืนของวันกลับ ยังตามขากลับต่อได้ถึงกี่โมง — ตรงกับปลายกรอบแชร์ตำแหน่งรถ
+     * (VehicleLocationService::sharingWindow) เลยจากนั้นไม่มีพิกัดรถเข้ามาแล้ว
+     */
+    private const RETURN_TAIL_HOURS = 6;
+
+    /** หลังเที่ยงคืน พิกัดรถเงียบเกินเท่านี้ = เลิกแชร์แล้ว ปิดการ์ด ไม่แช่ถึงเช้า (นาที) */
+    private const RETURN_TAIL_SILENT_MINUTES = 60;
+
+    /** ขั้นที่รถกำลังพาไปส่ง — สถานที่บนการ์ดคือจุดลง ไม่ใช่จุดรับ */
+    private const RETURN_STAGES = ['returning', 'dropoff_soon', 'dropoff'];
+
     /** ขั้นที่ควรทำให้เครื่องสั่น/เด้ง ไม่ใช่แค่เปลี่ยนตัวเลขเงียบ ๆ */
     private const ALERTING_STAGES = ['arriving', 'arrived', 'onboard', 'meetup', 'boarding', 'dropoff_soon', 'dropoff'];
 
@@ -155,6 +169,9 @@ class TripActivityService
     /** @var array<int, array{mid: array|null, old: array|null}> พิกัดย้อนหลังต่อคันรถ */
     private array $trackCache = [];
 
+    /** @var array<int, array<int, ChatDropoffChoice>> รอบ => [ผู้โดยสาร => จุดลงในการ์ดแชท] */
+    private array $dropoffCache = [];
+
     /**
      * ใบจองที่ "ควรมี Live Activity อยู่ตอนนี้" — ตั้งแต่ 18 ชม. ก่อนรถออก จนถึง
      * สิ้นวันกลับ นอกช่วงนี้ไม่มีอะไรน่าแสดงบนหน้าจอล็อก
@@ -172,6 +189,25 @@ class TripActivityService
             $departsAt->copy()->subHours(self::START_BEFORE_HOURS),
             $end ?? $departsAt->copy()->endOfDay(),
         );
+    }
+
+    /**
+     * หลังเที่ยงคืนของวันกลับ (ถึงหกโมงเช้า) — รถที่ออกจากดอยตอนเย็นยังส่งคนไม่ครบ
+     *
+     * อยู่นอก [isWithinWindow] โดยตั้งใจ: ช่วงนี้มีการ์ดเฉพาะคนที่รถกำลังพาไปส่งจริง
+     * ([buildState]) คนอื่นการ์ดปิดตอนเที่ยงคืนเหมือนเดิม
+     */
+    public function isReturnTail(TripSchedule $schedule): bool
+    {
+        $lastDay = $schedule->return_date ?? $schedule->departure_date;
+        if (! $lastDay || $schedule->isFlight()) {
+            return false;
+        }
+
+        $midnight = Carbon::parse($lastDay->toDateString())->addDay();
+        $now = $this->nowThai();
+
+        return $now->gte($midnight) && $now->lt($midnight->copy()->addHours(self::RETURN_TAIL_HOURS));
     }
 
     /**
@@ -240,14 +276,15 @@ class TripActivityService
         if (in_array($schedule->status, ['cancelled'], true)) {
             return null;
         }
-        if (! $this->isWithinWindow($schedule)) {
+        $returnTail = $this->isReturnTail($schedule);
+        if (! $returnTail && ! $this->isWithinWindow($schedule)) {
             return null;
         }
 
         // การ์ดเป็นของ "คน" ไม่ใช่ของใบจอง — จุดรับและการขึ้นรถของคนที่ถือเครื่องนี้
         // (ดู TripActivityViewer) ทั้งกลุ่มแจ้งไม่ไป = ไม่มีการ์ด
         $viewer = TripActivityViewer::resolve($booking, $userId, app(PickupArrivalService::class));
-        if (! $viewer) {
+        if (! $viewer || ($returnTail && ! $viewer->boarded)) {
             return null;
         }
 
@@ -331,18 +368,32 @@ class TripActivityService
         if ($stage === 'onboard') {
             // ส่งถึงจุดส่งมาพักหนึ่งแล้ว — ทริปจบจริง เก็บการ์ดออกจากหน้าจอล็อก
             // แทนที่จะแช่ "ถึงจุดส่งแล้ว" ไว้จนเที่ยงคืน
-            if ($this->returnFinished($booking, $viewer)) {
+            $dropoff = $this->dropoffStop($booking, $viewer, $schedule, $userId, $location);
+            if ($this->returnFinished($booking, $viewer, $schedule, $dropoff)) {
                 return null;
             }
 
             // ETA ไปจุดรับไม่มีความหมายแล้วหลังขึ้นรถ อย่าให้ Dynamic Island โชว์เลขค้าง
             [$etaMinutes, $distanceKm] = [null, null];
 
-            if ($leg = $this->afterBoarding($booking, $viewer, $schedule, $pickupCoords, $pickupName, $location)) {
+            $leg = $returnTail
+                ? $this->returnLeg($booking, $viewer, $schedule, $dropoff, $location)
+                : $this->afterBoarding($booking, $viewer, $schedule, $dropoff, $location);
+
+            // เที่ยงคืนแล้วและรถไม่ได้กำลังพาคนนี้ไปส่ง — วันของทริปจบแล้ว
+            if ($returnTail && $leg === null) {
+                return null;
+            }
+
+            if ($leg) {
                 [$stage, $copy, $progress, $etaMinutes, $distanceKm] = [
                     $leg['stage'], $leg, $leg['progress'], $leg['eta_minutes'] ?? null, $leg['distance_km'] ?? null,
                 ];
                 $card = [...TripActivityCard::EMPTY, ...$leg['card'] ?? []];
+
+                if (in_array($stage, self::RETURN_STAGES, true)) {
+                    $pickupName = $dropoff['name'];
+                }
             }
         }
 
@@ -651,8 +702,15 @@ class TripActivityService
     public function markDismissed(int $bookingId, int $userId): void
     {
         $now = $this->nowThai();
+        $until = $now->copy()->endOfDay();
 
-        Cache::put($this->dismissedKey($bookingId, $userId), true, max(60, (int) $now->diffInSeconds($now->copy()->endOfDay())));
+        // วันกลับ การ์ดเดินต่อหลังเที่ยงคืนได้ — ปัดทิ้งตอนสี่ทุ่มแล้วต้องไม่เด้งกลับตอนตีหนึ่ง
+        $schedule = Booking::with('schedule')->find($bookingId)?->schedule;
+        if ($schedule && $this->isLastTripDay($schedule)) {
+            $until->addHours(self::RETURN_TAIL_HOURS);
+        }
+
+        Cache::put($this->dismissedKey($bookingId, $userId), true, max(60, (int) $now->diffInSeconds($until)));
     }
 
     private function wasDismissed(int $bookingId, int $userId): bool
@@ -1562,11 +1620,11 @@ class TripActivityService
      *
      * คืน null เฉพาะช่วงที่เพิ่งสแกนตั๋ว ซึ่ง "ขึ้นรถเรียบร้อยแล้ว" คือคำตอบที่ถูก
      *
-     * @param  array{lat: float, lng: float}|null  $pickupCoords
+     * @param  array<string, mixed>|null  $dropoff  ดู [dropoffStop] (null = รอบบิน ไม่มีรถไปส่ง)
      * @param  array<string, mixed>|null  $location
      * @return array<string, mixed>|null
      */
-    private function afterBoarding(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?array $pickupCoords, ?string $pickupName, ?array $location): ?array
+    private function afterBoarding(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?array $dropoff, ?array $location): ?array
     {
         // เพิ่งสแกนตั๋วเสร็จ ปล่อยให้ "ขึ้นรถเรียบร้อยแล้ว" ค้างไว้ก่อน — มันคือคำ
         // ยืนยันที่คนเพิ่งยื่นโทรศัพท์ให้ทีมงานกำลังมองหา
@@ -1575,9 +1633,9 @@ class TripActivityService
             return null;
         }
 
-        return $this->returnLeg($booking, $viewer, $schedule, $pickupCoords, $pickupName, $location)
+        return $this->returnLeg($booking, $viewer, $schedule, $dropoff, $location)
             ?? $this->itineraryLeg($schedule)
-            ?? $this->tripDayLeg($schedule, $pickupName);
+            ?? $this->tripDayLeg($schedule, $dropoff['name'] ?? null);
     }
 
     /**
@@ -1818,7 +1876,7 @@ class TripActivityService
      *
      * @return array{stage: string, headline: string, detail: string, progress: float}|null
      */
-    private function tripDayLeg(TripSchedule $schedule, ?string $pickupName): ?array
+    private function tripDayLeg(TripSchedule $schedule, ?string $dropoffName): ?array
     {
         if (! $schedule->departure_date) {
             return null;
@@ -1852,7 +1910,7 @@ class TripActivityService
             return [
                 'stage' => 'trip_day',
                 'headline' => __('อยู่ระหว่างทริป'),
-                'detail' => $pickupName ? __('ขากลับส่งที่ :place', ['place' => $pickupName])." · {$chat}" : $chat,
+                'detail' => $dropoffName ? __('ขากลับส่งที่ :place', ['place' => $dropoffName])." · {$chat}" : $chat,
                 'progress' => $progress,
             ];
         }
@@ -1891,13 +1949,29 @@ class TripActivityService
      * จับได้ครั้งเดียวแล้วจำไว้ทั้งวัน (แวะปั๊มกลางทางแล้วรถหยุด ก็ยังขากลับอยู่)
      * และจำ "ส่งถึงแล้ว" ด้วย เพื่อให้การ์ดปิดตัวเองหลังจากนั้น
      *
-     * @param  array{lat: float, lng: float}|null  $pickupCoords
+     * จุดที่นับไปถึงคือจุดลงที่เลือกในการ์ดแชท ไม่ได้เลือก = จุดรับขาไป ([dropoffStop])
+     *
+     * @param  array<string, mixed>  $dropoff
      * @param  array<string, mixed>|null  $location
      * @return array<string, mixed>|null
      */
-    private function returnLeg(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?array $pickupCoords, ?string $pickupName, ?array $location): ?array
+    private function returnLeg(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?array $dropoff, ?array $location): ?array
     {
-        if (! $pickupCoords || ! $schedule->vehicle_id || ! $this->isLastTripDay($schedule)) {
+        // สตาฟกด "ส่งแล้ว" ให้ทุกคนในกลุ่มนี้แล้ว — แน่นอนกว่า GPS และยังตอบได้หลังการ
+        // แชร์ปิดเองเมื่อส่งครบ
+        if ($this->droppedByStaffAt($viewer, $schedule) !== null) {
+            return $this->dropoffLeg();
+        }
+
+        if ($dropoff === null) {
+            return null;
+        }
+
+        // จุดลงที่พิมพ์ชื่อไว้เฉย ๆ ไม่มีพิกัด — ใช้จุดรับเดิมดูแค่ว่า "กำลังกลับ" ไม่ใช่เวลาถึง
+        $toward = $dropoff['coords'] ?? $dropoff['toward'];
+        $returnTail = $this->isReturnTail($schedule);
+
+        if (! $toward || ! $schedule->vehicle_id || (! $returnTail && ! $this->isLastTripDay($schedule))) {
             return null;
         }
 
@@ -1910,20 +1984,33 @@ class TripActivityService
             ? $this->distanceKm(
                 (float) $location['latitude'],
                 (float) $location['longitude'],
-                $pickupCoords['lat'],
-                $pickupCoords['lng'],
+                $toward['lat'],
+                $toward['lng'],
             )
             : null;
 
-        $key = $this->returnKey($booking, $viewer);
+        $key = $this->returnKey($booking, $schedule, $dropoff);
+        $headingHome = $this->headingHomeKey($booking, $schedule);
         $leg = Cache::get($key);
 
         if (! is_array($leg)) {
-            if ($distanceKm === null || ! $this->isHeadingTo((int) $schedule->vehicle_id, $pickupCoords, $distanceKm)) {
+            // เปลี่ยนจุดลงระหว่างทาง หรือส่งคนแรกของกลุ่มแล้วไปจุดถัดไป — รู้อยู่แล้วว่า
+            // กำลังกลับ ไม่ต้องรอจับทิศทางใหม่อีกสี่สิบนาที
+            if ($distanceKm === null
+                || (! Cache::has($headingHome) && ! $this->isHeadingTo((int) $schedule->vehicle_id, $toward, $distanceKm))) {
                 return null;
             }
 
             $leg = ['start_km' => $distanceKm, 'closest_km' => $distanceKm, 'dropped_at' => null];
+        }
+
+        if ($distanceKm !== null) {
+            $leg['seen_at'] = now()->timestamp;
+        }
+
+        if ($returnTail && $leg['dropped_at'] === null
+            && now()->timestamp - (int) ($leg['seen_at'] ?? 0) > self::RETURN_TAIL_SILENT_MINUTES * 60) {
+            return null;
         }
 
         if ($leg['dropped_at'] === null && $distanceKm !== null) {
@@ -1934,48 +2021,44 @@ class TripActivityService
             $arrived = $distanceKm <= self::DROPOFF_KM;
             $passedBy = $leg['closest_km'] <= 1.0 && $distanceKm >= $leg['closest_km'] + 1.5;
 
-            if ($arrived || $passedBy) {
+            if ($dropoff['coords'] !== null && ($arrived || $passedBy)) {
                 $leg['dropped_at'] = now()->timestamp;
             }
         }
 
         Cache::put($key, $leg, now()->addDay());
+        Cache::put($headingHome, true, now()->addDay());
 
         if ($leg['dropped_at'] !== null) {
-            return [
-                'stage' => 'dropoff',
-                'headline' => __('ถึงจุดส่งแล้ว'),
-                'detail' => __('ตรวจของให้ครบก่อนลงรถ').' · '.__('ขอบคุณที่ร่วมทางกับเรา 🎒'),
-                'progress' => 1.0,
-                'card' => $this->card->steps('trip', 3),
-            ];
+            return $this->dropoffLeg();
         }
 
-        $place = $pickupName ? __('จุดส่ง :name', ['name' => $pickupName]) : __('จุดส่ง');
+        $name = $dropoff['name'];
+        $place = $name ? __('จุดส่ง :name', ['name' => $name]) : __('จุดส่ง');
         $heading = __('มุ่งหน้า:place', ['place' => $place]);
-        $card = [...$this->card->steps('trip', 2), 'place' => $pickupName];
+        $card = [...$this->card->steps('trip', 2), 'place' => $name];
         $startKm = max((float) $leg['start_km'], 0.1);
 
-        // รถหายจากสัญญาณกลางทาง — ยังขากลับอยู่ แต่อย่าเดาเวลาถึง
-        if ($distanceKm === null) {
+        // รถหายจากสัญญาณกลางทาง หรือไม่รู้พิกัดจุดลง — ยังขากลับอยู่ แต่อย่าเดาเวลาถึง
+        if ($distanceKm === null || $dropoff['coords'] === null) {
             return [
                 'stage' => 'returning',
                 'headline' => __('กำลังเดินทางกลับ'),
                 'detail' => $heading,
-                'progress' => round(max(0, 1 - min((float) $leg['closest_km'] / $startKm, 1)), 2),
+                'progress' => min(0.9, round(max(0, 1 - min((float) $leg['closest_km'] / $startKm, 1)), 2)),
                 'card' => $card,
             ];
         }
 
-        $eta = $this->returnEtaMinutes((int) $schedule->vehicle_id, $location, $pickupCoords, $distanceKm);
+        $eta = $this->dropoffEtaMinutes((int) $schedule->vehicle_id, $location, $dropoff, $distanceKm);
         $progress = round(max(0, 1 - min($distanceKm / $startKm, 1)), 2);
 
         if ($eta <= self::DROPOFF_SOON_MINUTES) {
             return [
                 'stage' => 'dropoff_soon',
                 'headline' => __('อีก :minutes นาทีถึงจุดส่ง', ['minutes' => $eta]),
-                'detail' => ($pickupName
-                    ? __('ใกล้ถึง :place แล้ว', ['place' => $pickupName])
+                'detail' => ($name
+                    ? __('ใกล้ถึง :place แล้ว', ['place' => $name])
                     : __('ใกล้ถึงจุดส่งแล้ว'))
                     .(AppLocale::isForeign() ? ' · ' : ' ').__('เก็บของให้พร้อม 🎒'),
                 'progress' => max($progress, 0.9),
@@ -2026,31 +2109,180 @@ class TripActivityService
         ];
     }
 
-    /** ส่งถึงจุดส่งมานานพอแล้วหรือยัง — ถึงแล้วการ์ดของใบจองนี้ควรปิด */
-    private function returnFinished(Booking $booking, TripActivityViewer $viewer): bool
+    /** @return array<string, mixed> */
+    private function dropoffLeg(): array
+    {
+        return [
+            'stage' => 'dropoff',
+            'headline' => __('ถึงจุดส่งแล้ว'),
+            'detail' => __('ตรวจของให้ครบก่อนลงรถ').' · '.__('ขอบคุณที่ร่วมทางกับเรา 🎒'),
+            'progress' => 1.0,
+            'card' => $this->card->steps('trip', 3),
+        ];
+    }
+
+    /**
+     * ส่งถึงจุดส่งมานานพอแล้วหรือยัง — ถึงแล้วการ์ดของใบจองนี้ควรปิด
+     *
+     * @param  array<string, mixed>  $dropoff
+     */
+    private function returnFinished(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, array $dropoff): bool
     {
         if (! $viewer->boarded) {
             return false;
         }
 
-        $leg = Cache::get($this->returnKey($booking, $viewer));
+        $leg = Cache::get($this->returnKey($booking, $schedule, $dropoff));
+        $droppedAt = $this->droppedByStaffAt($viewer, $schedule)
+            ?? (is_array($leg) ? $leg['dropped_at'] ?? null : null);
 
-        return is_array($leg)
-            && ($leg['dropped_at'] ?? null) !== null
-            && now()->timestamp - (int) $leg['dropped_at'] >= self::DROPOFF_LINGER_MINUTES * 60;
+        return $droppedAt !== null
+            && now()->timestamp - (int) $droppedAt >= self::DROPOFF_LINGER_MINUTES * 60;
     }
 
-    /** ต่อจุดส่ง ไม่ใช่ต่อใบจอง — คนในใบเดียวกันลงคนละจุดได้ */
-    private function returnKey(Booking $booking, TripActivityViewer $viewer): string
+    /**
+     * เวลาที่คนสุดท้ายของกลุ่มนี้ลงรถ ตามที่สตาฟกด "ส่งแล้ว" ในการ์ดจุดลงขากลับ —
+     * null เมื่อยังมีคนในกลุ่มอยู่บนรถ หรือรอบนี้ไม่ได้ใช้การ์ด
+     */
+    private function droppedByStaffAt(TripActivityViewer $viewer, TripSchedule $schedule): ?int
     {
-        return "trip_return_leg:{$booking->id}:{$viewer->dropoffKey()}:".$this->nowThai()->toDateString();
+        $choices = $this->dropoffChoices($schedule);
+        $times = array_map(fn (int $id) => ($choices[$id] ?? null)?->dropped_at?->timestamp, $viewer->passengerIds);
+
+        return $times === [] || in_array(null, $times, true) ? null : max($times);
+    }
+
+    /** @return array<int, ChatDropoffChoice> ผู้โดยสาร => จุดลงในการ์ดแชทใบล่าสุดของรอบ */
+    private function dropoffChoices(TripSchedule $schedule): array
+    {
+        return $this->dropoffCache[$schedule->id] ??= (function () use ($schedule) {
+            $roundId = ChatDropoffRound::where('schedule_id', $schedule->id)->max('id');
+
+            return $roundId === null
+                ? []
+                : ChatDropoffChoice::where('round_id', $roundId)->get()->keyBy('passenger_id')->all();
+        })();
+    }
+
+    /**
+     * จุดที่รถจะไปส่งคนนี้ — จุดลงที่เลือกในการ์ดแชท ไม่ได้เลือก (หรือสตาฟไม่ได้เปิด
+     * การ์ด) = จุดรับขาไป
+     *
+     * กลุ่มที่ลงคนละจุด: จุดที่รถจะถึงก่อนในบรรดาที่ยังไม่ได้ส่ง ส่งแล้วเลื่อนไปจุดถัดไป
+     *
+     * `coords` null = พิมพ์ชื่อจุดไว้โดยไม่ปักหมุด, `toward` = จุดรับเดิม ใช้ดูทิศทางและ
+     * ความเร็วของเส้นทางแทน
+     *
+     * @param  array<string, mixed>|null  $location
+     * @return array{key: string, coords: array{lat: float, lng: float}|null, name: string|null, toward: array{lat: float, lng: float}|null, typed: bool}
+     */
+    private function dropoffStop(Booking $booking, TripActivityViewer $viewer, TripSchedule $schedule, ?int $userId, ?array $location): array
+    {
+        $pickup = [
+            'key' => $viewer->dropoffKey(),
+            'coords' => $viewer->coords(),
+            'name' => $viewer->name(),
+            'toward' => $viewer->coords(),
+            'typed' => false,
+        ];
+
+        $choices = $this->dropoffChoices($schedule);
+        $stops = [];
+        $behind = $pickup;
+
+        foreach ($viewer->passengerIds as $passengerId) {
+            $choice = $choices[$passengerId] ?? null;
+            $stop = $choice ? $this->chosenStop($choice, $booking, $schedule, $userId, $pickup) : $pickup;
+
+            // สตาฟกด "ส่งแล้ว" ให้คนนี้แล้ว
+            if ($choice?->dropped_at) {
+                $behind = $stop;
+            } else {
+                $stops[$stop['key']] ??= $stop;
+            }
+        }
+
+        if (count($stops) <= 1) {
+            return $stops === [] ? $behind : reset($stops);
+        }
+
+        $droppedAt = array_map(function (array $stop) use ($booking, $schedule) {
+            $leg = Cache::get($this->returnKey($booking, $schedule, $stop));
+
+            return is_array($leg) ? $leg['dropped_at'] ?? null : null;
+        }, $stops);
+
+        $left = array_filter($stops, fn (array $stop) => $droppedAt[$stop['key']] === null);
+        if ($left === []) {
+            return $stops[array_search(max($droppedAt), $droppedAt, true)];
+        }
+
+        return collect($left)->sortBy(fn (array $stop) => $location && $stop['coords']
+            ? $this->distanceKm((float) $location['latitude'], (float) $location['longitude'], $stop['coords']['lat'], $stop['coords']['lng'])
+            : INF)->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $pickup  จุดรับขาไปของกลุ่ม — คำตอบเมื่อแถวนี้ไม่รู้จุด
+     * @return array<string, mixed>
+     */
+    private function chosenStop(ChatDropoffChoice $choice, Booking $booking, TripSchedule $schedule, ?int $userId, array $pickup): array
+    {
+        $coords = $choice->hasCoordinates() ? ['lat' => $choice->latitude, 'lng' => $choice->longitude] : null;
+        $base = ['coords' => $coords, 'toward' => $pickup['coords'], 'typed' => false];
+
+        if ($choice->pickup_point_id && $point = $schedule->pickupPoints->firstWhere('id', $choice->pickup_point_id)) {
+            return [
+                ...$base,
+                'key' => 'point:'.$point->id,
+                'name' => $point->tr('pickup_location') ?: $choice->label,
+            ];
+        }
+
+        // ไม่ได้เลือกเอง (ค่าตั้งต้น) — จุดรับขาไปที่การ์ดรู้อยู่แล้วแม่นกว่าแถวที่คัดลอกมา
+        if ($choice->chosen_by_id === null) {
+            return $pickup;
+        }
+
+        // จุดที่พิมพ์เองอาจเป็นหน้าบ้าน — เห็นชื่อเฉพาะบัญชีที่ดูแลที่นั่งนั้น
+        // (กติกาเดียวกับ ChatDropoffService) คนอื่นในใบจองเห็นแค่ "จุดส่ง"
+        $mine = $userId !== null
+            && TripActivityViewer::seatsOf($booking, $userId, fallback: false)->contains('id', $choice->passenger_id);
+
+        return [
+            ...$base,
+            'key' => $coords
+                ? 'pin:'.round($coords['lat'], 5).','.round($coords['lng'], 5)
+                : 'label:'.md5((string) $choice->label),
+            'name' => $mine ? $choice->label : null,
+            'typed' => true,
+        ];
+    }
+
+    /**
+     * ต่อจุดส่ง ไม่ใช่ต่อใบจอง — คนในใบเดียวกันลงคนละจุดได้ และผูกกับวันกลับของรอบ
+     * ไม่ใช่วันนี้ รถที่ยังวิ่งหลังเที่ยงคืนต้องเป็นขากลับครั้งเดิม
+     *
+     * @param  array<string, mixed>  $dropoff
+     */
+    private function returnKey(Booking $booking, TripSchedule $schedule, array $dropoff): string
+    {
+        return "trip_return_leg:{$booking->id}:{$dropoff['key']}:".$this->lastTripDay($schedule);
+    }
+
+    private function headingHomeKey(Booking $booking, TripSchedule $schedule): string
+    {
+        return "trip_heading_home:{$booking->id}:".$this->lastTripDay($schedule);
+    }
+
+    private function lastTripDay(TripSchedule $schedule): ?string
+    {
+        return ($schedule->return_date ?? $schedule->departure_date)?->toDateString();
     }
 
     private function isLastTripDay(TripSchedule $schedule): bool
     {
-        $last = $schedule->return_date ?? $schedule->departure_date;
-
-        return $last !== null && $last->toDateString() === $this->nowThai()->toDateString();
+        return $this->lastTripDay($schedule) === $this->nowThai()->toDateString();
     }
 
     /**
@@ -2095,6 +2327,33 @@ class TripActivityService
             'mid' => $point($rows->first(fn ($row) => $row->recorded_at->gte(now()->subMinutes(30)))),
             'old' => $point($rows->first(fn ($row) => $row->recorded_at->lte(now()->subMinutes(32)))),
         ];
+    }
+
+    /**
+     * อีกกี่นาทีถึงจุดลงของคนนี้
+     *
+     * จุดที่ลูกค้าพิมพ์เองไม่ถาม Google แยก — คนละจุดต่อคนคือถามต่อคน ใช้ความเร็วที่
+     * Google บอกสำหรับจุดรับเดิม (ถนนเส้นเดียวกัน) มาเทียบกับระยะของจุดนี้แทน
+     *
+     * @param  array<string, mixed>  $location
+     * @param  array<string, mixed>  $dropoff
+     */
+    private function dropoffEtaMinutes(int $vehicleId, array $location, array $dropoff, float $distanceKm): int
+    {
+        if (! $dropoff['typed'] || $distanceKm <= self::RETURN_GOOGLE_MIN_KM) {
+            return $this->returnEtaMinutes($vehicleId, $location, $dropoff['coords'], $distanceKm);
+        }
+
+        $toward = $dropoff['toward'];
+        $towardKm = $toward
+            ? $this->distanceKm((float) $location['latitude'], (float) $location['longitude'], $toward['lat'], $toward['lng'])
+            : 0.0;
+
+        $minutes = $towardKm > self::RETURN_GOOGLE_MIN_KM
+            ? $this->returnEtaMinutes($vehicleId, $location, $toward, $towardKm) * $distanceKm / $towardKm
+            : $this->roughReturnMinutes($distanceKm);
+
+        return max(1, (int) round($minutes));
     }
 
     /**
@@ -2160,7 +2419,12 @@ class TripActivityService
             }
         }
 
-        // ถนนจริงยาวกว่าเส้นตรงราวหนึ่งในสี่ ความเร็วเฉลี่ยรวมแวะพักบนทางหลวง
+        return $this->roughReturnMinutes($distanceKm);
+    }
+
+    /** ถนนจริงยาวกว่าเส้นตรงราวหนึ่งในสี่ ความเร็วเฉลี่ยรวมแวะพักบนทางหลวง */
+    private function roughReturnMinutes(float $distanceKm): int
+    {
         return (int) ceil(($distanceKm * 1.25) / ($distanceKm > 40 ? 70 : 50) * 60);
     }
 

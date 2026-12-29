@@ -925,6 +925,16 @@ class StaffController extends Controller
             return $this->error('มีทีมงานอีกคนกำลังแชร์ตำแหน่งรถคันนี้อยู่', 409);
         }
 
+        // ส่งครบทุกคนแล้ว — 422 ทำให้แอป (รุ่นเก่าด้วย) เลิกส่งเอง ไม่ตามพิกัดของสตาฟ
+        // กลับบ้าน ถ้ากดสวิตช์เปิดเองแปลว่ารถยังมีงาน ให้เปิดต่อได้
+        if ($this->vehicleLocations->allDropped($schedule)) {
+            if (! $takeover) {
+                return $this->error('ส่งครบทุกจุดแล้ว ระบบปิดแชร์ตำแหน่งรถให้แล้ว', 422);
+            }
+
+            $this->vehicleLocations->clearAllDropped($schedule);
+        }
+
         $location = $this->vehicleLocations->record($vehicle, $validated, $request->user()->id);
 
         return $this->success([

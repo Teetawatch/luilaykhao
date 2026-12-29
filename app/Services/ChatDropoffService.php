@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\ChatDropoffUpdated;
 use App\Events\ChatMessageSent;
 use App\Jobs\SendChatPushJob;
+use App\Jobs\SyncTripActivityJob;
 use App\Models\Booking;
 use App\Models\BookingPassenger;
 use App\Models\ChatDropoffChoice;
@@ -193,18 +194,26 @@ class ChatDropoffService
             throw new \Exception('ไม่พบผู้โดยสารในรายการจุดลง');
         }
 
+        $wasComplete = ! $dropped && $this->isComplete($round);
+
         $query->update($dropped
             ? ['dropped_at' => now(), 'dropped_by_id' => $staff->id]
             : ['dropped_at' => null, 'dropped_by_id' => null]);
 
         if ($dropped) {
-            $this->finishIfComplete($round);
+            $this->finishIfComplete($round, $staff);
+        } elseif ($wasComplete) {
+            $this->reopenAfterUndo($round);
         }
+
+        // การ์ดบนหน้าจอล็อกของคนที่เพิ่งลงต้องเปลี่ยนเป็น "ถึงจุดส่งแล้ว" ทันที
+        BookingPassenger::whereIn('id', $ids)->distinct()->pluck('booking_id')
+            ->each(fn ($bookingId) => SyncTripActivityJob::dispatch((int) $bookingId));
 
         return $this->broadcastUpdate($round);
     }
 
-    public function close(ChatDropoffRound $round): ChatDropoffRound
+    public function close(ChatDropoffRound $round, ?User $staff = null): ChatDropoffRound
     {
         $claimed = ChatDropoffRound::whereKey($round->id)->whereNull('closed_at')->update(['closed_at' => now()]);
         if ($claimed === 0) {
@@ -213,6 +222,12 @@ class ChatDropoffService
 
         $fresh = $this->broadcastUpdate($round);
         $p = $this->present($fresh);
+
+        // ส่งครบ = มือถือสตาฟเลิกเป็น GPS ของรถ ปิดการ์ดทั้งที่ยังเหลือคนไม่นับ
+        if ($p['total'] > 0 && $p['dropped_count'] >= $p['total']) {
+            $this->vehicleLocations->recordAllDropped($fresh->schedule, $staff?->id);
+        }
+
         $this->chatService->postSystem(
             $fresh->schedule,
             $p['dropped_count'] >= $p['total']
@@ -599,11 +614,35 @@ class ChatDropoffService
         ];
     }
 
-    private function finishIfComplete(ChatDropoffRound $round): void
+    private function finishIfComplete(ChatDropoffRound $round, User $staff): void
+    {
+        if ($this->isComplete($round)) {
+            $this->close($round, $staff);
+        }
+    }
+
+    private function isComplete(ChatDropoffRound $round): bool
     {
         $p = $this->present($round->fresh());
-        if ($p['total'] > 0 && $p['dropped_count'] >= $p['total']) {
-            $this->close($round);
+
+        return $p['total'] > 0 && $p['dropped_count'] >= $p['total'];
+    }
+
+    /**
+     * กด "ส่งแล้ว" ครบไปแล้วแต่กดผิดคน — การ์ดต้องกลับมาใช้ได้ ไม่งั้นคนที่ยังอยู่บน
+     * รถจะกดส่งไม่ได้อีกเลย และตำแหน่งรถที่ปิดไปก็ต้องแชร์ต่อได้
+     */
+    private function reopenAfterUndo(ChatDropoffRound $round): void
+    {
+        $this->vehicleLocations->clearAllDropped($round->schedule);
+
+        $another = ChatDropoffRound::where('schedule_id', $round->schedule_id)
+            ->whereKeyNot($round->id)
+            ->whereNull('closed_at')
+            ->exists();
+
+        if (! $another) {
+            ChatDropoffRound::whereKey($round->id)->update(['closed_at' => null]);
         }
     }
 

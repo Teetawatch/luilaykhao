@@ -37,8 +37,18 @@ class SyncTripActivitiesCommand extends Command
                 ->get()
         )->unique('id');
 
+        // รอบที่กลับเมื่อวานแต่รถยังส่งคนไม่ครบ — ถึงหกโมงเช้า คนที่ไม่ได้อยู่บนรถแล้ว
+        // การ์ดปิดตอนเที่ยงคืนเหมือนเดิม (state เป็น null)
+        $schedules = $schedules->merge(
+            TripSchedule::with('trip')
+                ->whereDate('return_date', today('Asia/Bangkok')->subDay())
+                ->whereNotIn('status', ['cancelled'])
+                ->get()
+                ->filter(fn (TripSchedule $schedule) => $activities->isReturnTail($schedule))
+        )->unique('id');
+
         $this->closeFinished($activities, $schedules->pluck('id')->all());
-        $this->retireAndroidCards($activities);
+        $this->retireAndroidCards($activities, $schedules->pluck('id')->all());
 
         $started = 0;
         $pushed = 0;
@@ -75,13 +85,17 @@ class SyncTripActivitiesCommand extends Command
     /**
      * การ์ด Android ไม่มีแถวใน live_activities ให้ [closeFinished] กวาด — รอบที่
      * กลับเมื่อวานจึงต้องสั่งเก็บแยก ส่งครั้งเดียวต่อเครื่อง (TripActivityService จำไว้)
+     * รอบที่ loop หลักยังดูแลอยู่ (ขากลับข้ามเที่ยงคืน) ไม่แตะ
+     *
+     * @param  array<int, int>  $activeScheduleIds
      */
-    private function retireAndroidCards(TripActivityService $activities): void
+    private function retireAndroidCards(TripActivityService $activities, array $activeScheduleIds): void
     {
         $yesterday = today('Asia/Bangkok')->subDay()->toDateString();
 
         Booking::with($activities->relations())
             ->whereIn('status', ['confirmed', 'pending'])
+            ->whereNotIn('schedule_id', $activeScheduleIds)
             ->whereHas('schedule', fn ($q) => $q->whereDate('return_date', $yesterday))
             ->get()
             ->each(fn (Booking $booking) => $activities->retireAndroid($booking));

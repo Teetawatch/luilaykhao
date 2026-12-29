@@ -9,6 +9,7 @@ use App\Models\ChatMessage;
 use App\Models\TripSchedule;
 use App\Services\ChatDropoffService;
 use App\Services\ChatService;
+use App\Services\VehicleLocationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,10 @@ class ChatDropoffController extends Controller
         }
 
         return $this->success(
-            $message ? $this->chatService->presentMessage($message, $user->id) : null,
+            $message ? $this->chatService->presentMessage($message, $user->id) + [
+                // ขากลับแล้วแต่ยังไม่มีใครส่งตำแหน่งรถ — แอปถามสตาฟต่อทันที
+                'share_location_prompt' => app(VehicleLocationService::class)->returnShareNeeded($schedule),
+            ] : null,
             'เปิดการ์ดจุดลงขากลับแล้ว',
             201,
         );
@@ -141,7 +145,7 @@ class ChatDropoffController extends Controller
             return $error;
         }
 
-        return $this->payload($request, $schedule, $this->dropoffs->close($round), message: 'ปิดการ์ดแล้ว');
+        return $this->payload($request, $schedule, $this->dropoffs->close($round, $request->user()), message: 'ปิดการ์ดแล้ว');
     }
 
     /**

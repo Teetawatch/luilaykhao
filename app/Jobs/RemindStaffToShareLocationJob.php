@@ -21,13 +21,15 @@ use Illuminate\Support\Facades\Log;
  * เตือนเฉพาะรอบที่ "ควรมีตำแหน่งแล้วแต่ยังไม่มี" — รอบที่สตาฟเปิดแชร์อยู่แล้ว
  * จะไม่ได้รับอะไรเลย การเตือนที่ดังทั้งที่ทำถูกแล้วคือการเตือนที่คนจะเลิกอ่าน
  *
- * สามจังหวะ แต่ละจังหวะเตือนคนละครั้งต่อวัน:
+ * สี่จังหวะ แต่ละจังหวะเตือนคนละครั้งต่อวัน:
  * - before  = ก่อนรถออก 90 นาทียังไม่มีพิกัด
  * - late    = รถออกไปแล้ว 15 นาทีแต่รอบนี้ยังไม่มีพิกัดเลย — เตือนสตาฟซ้ำ และแจ้ง
  *             แอดมิน/operator พร้อมเบอร์สตาฟ เพราะหน้างานวุ่นจนปัด push แรกทิ้ง
  *             เป็นเรื่องปกติ คนที่โทรตามได้คือคนที่ออฟฟิศ
  * - stalled = เคยส่งแล้วแต่เงียบไปนาน (การแชร์หลุดกลางทาง) — ยกเว้นสตาฟกดปิดเอง
  *             พร้อมบอกเหตุผล (ถึงที่หมายแล้ว ฯลฯ) ที่เงียบคือตั้งใจ ไม่ใช่หลุด
+ * - return  = วันสุดท้ายของทริป ถึงเวลาเดินทางกลับแล้วยังไม่มีใครแชร์ (ปกติสตาฟ
+ *             ปิดไปตั้งแต่รับครบ) — แตะแล้วแอปเปิดแชร์ให้ ไม่แจ้งแอดมิน
  */
 class RemindStaffToShareLocationJob implements ShouldQueue
 {
@@ -58,6 +60,9 @@ class RemindStaffToShareLocationJob implements ShouldQueue
     /** หลังรถออกนานแค่ไหนที่ยังคุ้มจะตาม "ยังไม่เคยเปิดเลย" (ชั่วโมง) */
     private const LATE_WINDOW_HOURS = 2;
 
+    /** หลังเวลาเดินทางกลับกี่ชั่วโมงยังคุ้มที่จะชวนเปิดแชร์ */
+    private const RETURN_WINDOW_HOURS = 6;
+
     /** ชนิดการแจ้งเตือนที่ส่งถึงแอดมิน/operator */
     public const OPS_TYPE = 'vehicle_share_missing';
 
@@ -68,6 +73,7 @@ class RemindStaffToShareLocationJob implements ShouldQueue
         // ไทยในคอลัมน์ชนิด UTC) — เทียบกับ now('Asia/Bangkok') ตรง ๆ จะเพี้ยน 7 ชม.
         $nowThai = Carbon::parse($now->format('Y-m-d H:i:s'));
         $sent = 0;
+        $handled = [];
 
         $schedules = TripSchedule::query()
             ->departingOn($now)
@@ -86,6 +92,7 @@ class RemindStaffToShareLocationJob implements ShouldQueue
                 continue;
             }
 
+            $handled[] = $schedule->id;
             $plate = trim((string) $schedule->vehicle?->license_plate);
             $tripTitle = $schedule->trip?->title ?? 'ทริปของคุณ';
 
@@ -111,33 +118,99 @@ class RemindStaffToShareLocationJob implements ShouldQueue
                 $sent += $this->alertOps($schedule, $tripTitle, $plate, $now);
             }
 
-            foreach ($schedule->activeStaff as $staff) {
-                if ($this->alreadySent($staff->id, $schedule->id, $now, $slot)) {
-                    continue;
-                }
-
-                SmartNotification::send(
-                    $staff->id,
-                    'staff_share_location',
-                    $title,
-                    $body,
-                    [
-                        'route' => 'staff_manifest',
-                        'schedule_id' => (string) $schedule->id,
-                        // หน้ารายชื่อของสตาฟเปิดมาพร้อมชื่อทริปบนหัวจอ
-                        'trip_title' => $tripTitle,
-                        'on' => $now->toDateString(),
-                        'slot' => $slot,
-                    ],
-                );
-
-                $sent++;
-            }
+            $sent += $this->notifyStaff($schedule, $slot, $title, $body, $tripTitle, $now);
         }
+
+        $sent += $this->remindReturn($now, $nowThai, $handled);
 
         if ($sent > 0) {
             Log::info('RemindStaffToShareLocationJob completed', ['sent' => $sent]);
         }
+    }
+
+    /**
+     * ขากลับ — ปกติสตาฟปิดแชร์ไปตั้งแต่รับครบวันแรก ลูกค้าและคนที่บ้านจึงไม่รู้ว่า
+     * รถถึงไหน เตือนครั้งเดียวตอนใกล้เวลาออกเดินทางกลับ
+     *
+     * @param  array<int, int>  $handled  รอบที่เพิ่งได้การเตือนจังหวะอื่นไปในนาทีนี้
+     */
+    private function remindReturn(Carbon $now, Carbon $nowThai, array $handled): int
+    {
+        $locations = app(VehicleLocationService::class);
+        $today = $now->toDateString();
+        $sent = 0;
+
+        $schedules = TripSchedule::query()
+            ->where(fn ($q) => $q->whereDate('return_date', $today)
+                ->orWhere(fn ($w) => $w->whereNull('return_date')->whereDate('departure_date', $today)))
+            ->where('status', '!=', 'cancelled')
+            ->whereNotNull('vehicle_id')
+            ->whereKeyNot($handled)
+            ->goingAhead()
+            ->with(['trip', 'vehicle', 'activeStaff'])
+            ->get();
+
+        foreach ($schedules as $schedule) {
+            $startsAt = $locations->returnStartsAt($schedule);
+
+            if (! $startsAt
+                || $nowThai->lt($startsAt)
+                || $nowThai->gt($startsAt->copy()->addHours(self::RETURN_WINDOW_HOURS))
+                || ! $locations->returnShareNeeded($schedule, $nowThai)) {
+                continue;
+            }
+
+            // เพิ่งกดปิดเองหลังออกเดินทางกลับ = ตั้งใจ (แบตหมด ฯลฯ) ไม่ตื๊อ
+            $stop = $locations->stopInEffect($schedule);
+            if ($stop && $stop->stopped_at->gte(Carbon::parse($startsAt->format('Y-m-d H:i:s'), 'Asia/Bangkok'))) {
+                continue;
+            }
+
+            $plate = trim((string) $schedule->vehicle?->license_plate);
+            $tripTitle = $schedule->trip?->title ?? 'ทริปของคุณ';
+
+            $sent += $this->notifyStaff(
+                $schedule,
+                'return',
+                "🚐 {$tripTitle} — ขากลับ เปิดแชร์ตำแหน่งรถไหม",
+                "แตะเพื่อเปิดแชร์ตำแหน่งรถ{$this->plateSuffix($plate)} ลูกค้าและคนที่บ้านจะเห็นว่ารถถึงไหนแล้ว "
+                    .'กด "ส่งแล้ว" ในการ์ดจุดลงครบทุกคน ระบบปิดแชร์ให้เอง',
+                $tripTitle,
+                $now,
+            );
+        }
+
+        return $sent;
+    }
+
+    private function notifyStaff(TripSchedule $schedule, string $slot, string $title, string $body, string $tripTitle, Carbon $now): int
+    {
+        $sent = 0;
+
+        foreach ($schedule->activeStaff as $staff) {
+            if ($this->alreadySent($staff->id, $schedule->id, $now, $slot)) {
+                continue;
+            }
+
+            SmartNotification::send(
+                $staff->id,
+                'staff_share_location',
+                $title,
+                $body,
+                [
+                    'route' => 'staff_manifest',
+                    'schedule_id' => (string) $schedule->id,
+                    // หน้ารายชื่อของสตาฟเปิดมาพร้อมชื่อทริปบนหัวจอ
+                    'trip_title' => $tripTitle,
+                    'on' => $now->toDateString(),
+                    'slot' => $slot,
+                ],
+            );
+
+            $sent++;
+        }
+
+        return $sent;
     }
 
     /**

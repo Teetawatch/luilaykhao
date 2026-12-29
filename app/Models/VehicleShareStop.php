@@ -18,6 +18,12 @@ class VehicleShareStop extends Model
         'other' => 'เหตุผลอื่น',
     ];
 
+    /**
+     * ระบบปิดให้เองเมื่อสตาฟกด "ส่งแล้ว" ครบทุกคนในการ์ดจุดลงขากลับ — ไม่อยู่ใน
+     * REASONS เพราะแอปส่งเหตุผลนี้มาเองไม่ได้
+     */
+    public const ALL_DROPPED = 'all_dropped';
+
     protected $fillable = [
         'schedule_id',
         'vehicle_id',
@@ -46,6 +52,10 @@ class VehicleShareStop extends Model
 
     public function reasonLabel(): string
     {
+        if ($this->reason === self::ALL_DROPPED) {
+            return 'ส่งครบทุกจุดแล้ว';
+        }
+
         return self::REASONS[$this->reason] ?? self::REASONS['other'];
     }
 }

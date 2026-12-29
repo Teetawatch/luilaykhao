@@ -86,6 +86,12 @@ class VehicleLocationService
      */
     public const ATTENTION_HOURS = 10;
 
+    /** ขากลับเริ่มได้เร็วสุดกี่ชั่วโมงหลังรถออก — ก่อนนั้นยังเป็นขาไป */
+    public const RETURN_AFTER_HOURS = 3;
+
+    /** รอบที่ไม่มีทั้งกำหนดการและเวลากลับ ถือว่าออกเดินทางกลับราวบ่ายโมง */
+    private const RETURN_DEFAULT_HOUR = 13;
+
     /**
      * บันทึกพิกัดหนึ่งจุด + แคช + กระจาย event
      *
@@ -714,6 +720,110 @@ class VehicleLocationService
     }
 
     /**
+     * ส่งลูกทริปครบทุกคนแล้ว — ปิดแชร์ให้เอง สตาฟไม่ต้องจำว่าต้องกลับมาปิด
+     *
+     * มีผลจนกว่าจะมีคนกดเปิดเอง ([clearAllDropped]) พิกัดที่ค้างส่งไม่ทำให้มันหลุด
+     */
+    public function recordAllDropped(TripSchedule $schedule, ?int $userId): void
+    {
+        if (! $schedule->vehicle_id || $this->allDropped($schedule)) {
+            return;
+        }
+
+        VehicleShareStop::create([
+            'schedule_id' => $schedule->id,
+            'vehicle_id' => $schedule->vehicle_id,
+            'user_id' => $userId,
+            'reason' => VehicleShareStop::ALL_DROPPED,
+            'last_location_id' => VehicleLocation::where('vehicle_id', $schedule->vehicle_id)->max('id'),
+            'stopped_at' => now(),
+        ]);
+    }
+
+    /** สตาฟยกเลิก "ส่งแล้ว" หรือกดเปิดแชร์เองหลังส่งครบ — รถยังวิ่งอยู่ */
+    public function clearAllDropped(TripSchedule $schedule): void
+    {
+        VehicleShareStop::where('schedule_id', $schedule->id)
+            ->where('reason', VehicleShareStop::ALL_DROPPED)
+            ->delete();
+    }
+
+    public function allDropped(TripSchedule $schedule): bool
+    {
+        return $this->stopInEffect($schedule)?->reason === VehicleShareStop::ALL_DROPPED;
+    }
+
+    /**
+     * ขากลับแล้วแต่ยังไม่มีใครส่งตำแหน่งรถ — ใช้ถามสตาฟว่าจะเปิดแชร์ไหม
+     *
+     * เปิดให้เองไม่ได้: มือถือเป็นของส่วนตัวของสตาฟ และเขากดปิดไปแล้วตอนรับครบ
+     */
+    public function returnShareNeeded(TripSchedule $schedule, ?Carbon $now = null): bool
+    {
+        $departsAt = $this->departsAtThai($schedule);
+        $lastDay = $schedule->return_date ?? $schedule->departure_date;
+
+        if (! $departsAt || ! $lastDay || ! $schedule->vehicle_id || $schedule->status === 'cancelled') {
+            return false;
+        }
+
+        $now ??= $this->nowThai();
+        [, $end] = $this->sharingWindow($schedule);
+
+        if ($now->lt($lastDay->copy()->startOfDay())
+            || $now->lt($departsAt->copy()->addHours(self::RETURN_AFTER_HOURS))
+            || $now->gt($end)) {
+            return false;
+        }
+
+        if ($stop = $this->stopInEffect($schedule)) {
+            return $stop->reason !== VehicleShareStop::ALL_DROPPED && $schedule->goesAhead();
+        }
+
+        // ไม่มีใครกดปิด — รถที่จอดพักอยู่ไม่ส่งพิกัดใหม่ จึงรอให้เงียบนานก่อนค่อยถาม
+        return $this->latestPoint((int) $schedule->vehicle_id, now()->subMinutes(self::STALLED_MINUTES)) === null
+            && $schedule->goesAhead();
+    }
+
+    /**
+     * เวลา (นาฬิกาไทย) ที่รอบนี้น่าจะออกเดินทางกลับ — จังหวะเตือนสตาฟให้เปิดแชร์
+     *
+     * กำหนดการวันสุดท้ายบอกไว้ใช้เวลานั้น ไม่มีก็ถอยจากเวลากลับถึง 2 ชั่วโมง
+     */
+    public function returnStartsAt(TripSchedule $schedule): ?Carbon
+    {
+        $departsAt = $this->departsAtThai($schedule);
+        $lastDay = $schedule->return_date ?? $schedule->departure_date;
+
+        if (! $departsAt || ! $lastDay) {
+            return null;
+        }
+
+        $singleDay = $lastDay->toDateString() === $schedule->departure_date?->toDateString();
+        $planned = $schedule->itineraryItems()
+            ->whereNotNull('time')
+            ->when(
+                $singleDay,
+                fn ($q) => $q->where(fn ($w) => $w->whereNull('item_date')->orWhereDate('item_date', $lastDay->toDateString())),
+                fn ($q) => $q->whereDate('item_date', $lastDay->toDateString()),
+            )
+            ->get()
+            ->filter(fn ($item) => preg_match('/^\d{1,2}:\d{2}/', (string) $item->time)
+                && preg_match('/เดินทางกลับ(?!ที่พัก|โรงแรม|แคมป์)|กลับ(กรุงเทพ|กทม|บ้าน)|ขากลับ/u', (string) $item->title)
+                && ! preg_match('/ถึง(กรุงเทพ|กทม|บ้าน|จุดส่ง)|สวัสดิภาพ/u', (string) $item->title))
+            ->map(fn ($item) => $lastDay->copy()->setTimeFromTimeString($item->time))
+            ->sort()
+            ->first();
+
+        $startsAt = $planned
+            ?? ($schedule->return_time
+                ? $lastDay->copy()->setTimeFromTimeString($schedule->return_time)->subHours(2)
+                : $lastDay->copy()->setTime(self::RETURN_DEFAULT_HOUR, 0));
+
+        return $startsAt->max($departsAt->copy()->addHours(self::RETURN_AFTER_HOURS));
+    }
+
+    /**
      * การปิดครั้งล่าสุดของรอบนี้ ถ้ายังมีผลอยู่ — null เมื่อไม่เคยปิด หรือเปิดกลับมา
      * ส่งพิกัดใหม่แล้ว (ปิดชั่วคราวแล้วเปิดต่อ ต้องกลับไปตามได้ตามปกติ)
      *
@@ -736,7 +846,8 @@ class VehicleLocationService
             ->orderByDesc('id')
             ->first();
 
-        if (! $stop || ! $schedule->vehicle_id) {
+        // ส่งครบแล้วปิดให้เอง — พิกัดที่เข้ามาทีหลังไม่ได้แปลว่ามีคนตั้งใจเปิดต่อ
+        if (! $stop || ! $schedule->vehicle_id || $stop->reason === VehicleShareStop::ALL_DROPPED) {
             return $stop;
         }
 
