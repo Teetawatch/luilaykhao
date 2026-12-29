@@ -13,6 +13,7 @@ use App\Services\VehicleLocationService;
 use App\Support\GuestBookingPresenter;
 use App\Support\MediaDisk;
 use App\Support\PhoneNumber;
+use App\Support\TrackingCrewCard;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -432,7 +433,7 @@ class VehicleTrackingController extends Controller
      */
     public function bookingTracking(Request $request, string $ref): JsonResponse
     {
-        $booking = Booking::with(['schedule.trip', 'schedule.vehicle', 'pickupPoint'])
+        $booking = Booking::with(['schedule.trip', 'schedule.vehicle', 'schedule.activeStaff', 'pickupPoint'])
             ->where('booking_ref', $ref)
             ->first();
 
@@ -488,7 +489,8 @@ class VehicleTrackingController extends Controller
             'vehicle_name' => $vehicle?->name,
             'vehicle_color' => $vehicle?->color,
             'vehicle_photo' => MediaDisk::url(is_array($vehicle?->images) ? ($vehicle->images[0] ?? null) : null),
-            'driver_photo' => MediaDisk::url($vehicle?->driver_photo),
+            // รูปรถ รุ่น/สี รูปคนขับ และสตาฟพร้อมบทบาท
+            ...TrackingCrewCard::for($schedule),
             // สตาฟกดว่ารถถึงจุดนี้แล้ว พร้อมรูปตรงที่จอด — ส่งเฉพาะที่ยัง "ตอนนี้"
             // จริง (ดู PickupArrivalService::freshArrivalFor) เพราะหน้าจอที่ได้ไป
             // จะพูดว่ารถจอดรออยู่ตรงนั้นเดี๋ยวนี้

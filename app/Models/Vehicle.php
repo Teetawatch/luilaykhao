@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\MediaDisk;
+use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -187,5 +189,34 @@ class Vehicle extends Model
     public function hasDriverPin(): bool
     {
         return $this->driverUser !== null && ! empty($this->driverUser->driver_pin_hash);
+    }
+
+    /**
+     * รูปรถบนการ์ดของลูกค้า — รูปเฉพาะคัน (ถ้าแอดมินใส่ไว้) ไม่งั้นรถตู้ใช้รูปกลางจาก
+     * /admin/settings ร่วมกันทุกคัน รถประเภทอื่นไม่ใช้รูปรถตู้ จะได้ไม่วาดรถตู้ให้คนรอเรือ
+     */
+    public function cardImageUrl(): ?string
+    {
+        return MediaDisk::url($this->cutout_image)
+            ?? ($this->type === 'van' ? SiteSettings::vanCardImageUrl() : null);
+    }
+
+    /**
+     * ["สีขาว", "Toyota Commuter"] — สิ่งที่ใช้มองหารถจากไกล ๆ ข้ามช่องที่ไม่ได้กรอก
+     *
+     * @return list<string>
+     */
+    public function traits(): array
+    {
+        $color = trim((string) $this->color);
+        if ($color !== '' && ! str_starts_with($color, 'สี')) {
+            $color = "สี{$color}";
+        }
+
+        return array_values(array_filter([
+            // สีที่แอดมินพิมพ์เป็นไทย — แปลเฉพาะสีที่รู้จัก ที่เหลือปล่อยตามที่กรอก
+            $color !== '' ? __($color) : '',
+            trim((string) $this->model),
+        ], fn (string $part) => $part !== ''));
     }
 }

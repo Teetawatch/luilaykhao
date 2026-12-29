@@ -45,6 +45,7 @@ class GuestBookingPresenter
             'driver_name' => $vehicle?->driver_name,
             'driver_phone' => $vehicle?->driver_phone,
             'license_plate' => $vehicle?->license_plate,
+            ...TrackingCrewCard::for($schedule),
             'share_url' => $full ? $booking->shareUrl() : null,
 
             // ── รายละเอียดเต็ม ──

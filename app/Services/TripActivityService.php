@@ -16,7 +16,6 @@ use App\Services\Maps\VehicleEtaService;
 use App\Support\AppLocale;
 use App\Support\MediaDisk;
 use App\Support\PickupWaitPolicy;
-use App\Support\SiteSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -2332,7 +2331,7 @@ class TripActivityService
                 ? __('รถจะถึงจุดรับภายใน')
                 : null,
             'vehicle_summary' => $showing ? $this->vehicleSummary($vehicle) : null,
-            'vehicle_image_url' => $this->vehicleImageUrl($vehicle),
+            'vehicle_image_url' => $vehicle->cardImageUrl(),
             'driver_photo_url' => MediaDisk::url($vehicle->driver_photo),
             'driver_name' => $driverName !== '' ? $driverName : null,
         ];
@@ -2370,10 +2369,7 @@ class TripActivityService
             return self::NO_ARRIVAL_CARD;
         }
 
-        $traits = array_values(array_filter(
-            explode(' · ', (string) $this->vehicleSummary($vehicle)),
-            fn (string $part) => $part !== '' && $part !== $plate,
-        ));
+        $traits = $vehicle->traits();
 
         $now = now();
         // pickupAt เป็นเวลาไทยที่ถูกอ่านเป็น UTC — แปลงเป็นเวลาจริงก่อนส่งให้นาฬิกาในเครื่อง
@@ -2433,30 +2429,11 @@ class TripActivityService
         return Carbon::createFromTimestamp((int) Cache::get($key, now()->timestamp))->utc();
     }
 
-    /**
-     * รูปรถของการ์ด — รูปเฉพาะคัน (ถ้าแอดมินใส่ไว้) ไม่งั้นรถตู้ใช้รูปกลางจาก
-     * /admin/settings ร่วมกันทุกคัน รถประเภทอื่นไม่ใช้รูปรถตู้ จะได้ไม่วาดรถตู้ให้คนรอเรือ
-     */
-    private function vehicleImageUrl(Vehicle $vehicle): ?string
-    {
-        return MediaDisk::url($vehicle->cutout_image)
-            ?? ($vehicle->type === 'van' ? SiteSettings::vanCardImageUrl() : null);
-    }
-
     /** "9กข4835 · สีขาว · Toyota Commuter" — สิ่งที่ใช้มองหารถคันจริง เรียงตามที่ตาเห็นก่อน */
     private function vehicleSummary(Vehicle $vehicle): ?string
     {
-        $color = trim((string) $vehicle->color);
-        if ($color !== '' && ! str_starts_with($color, 'สี')) {
-            $color = "สี{$color}";
-        }
-        // สีที่แอดมินพิมพ์เป็นไทย — แปลเฉพาะสีที่รู้จัก ที่เหลือปล่อยตามที่กรอก
-        $color = $color !== '' ? __($color) : '';
-
-        $parts = array_filter(
-            [trim((string) $vehicle->license_plate), $color, trim((string) $vehicle->model)],
-            fn (string $part) => $part !== '',
-        );
+        $plate = trim((string) $vehicle->license_plate);
+        $parts = [...($plate !== '' ? [$plate] : []), ...$vehicle->traits()];
 
         return $parts ? implode(' · ', $parts) : null;
     }
