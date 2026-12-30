@@ -147,6 +147,9 @@ class TripSchedule extends Model
             'shopping_seeded_at' => 'datetime',
             'force_majeure_at' => 'datetime',
             'departure_confirmed_at' => 'datetime',
+            // ปุ่ม "ออกรถ" / "รับครบ" ของสตาฟ — ดู PickupRunService
+            'pickup_run_started_at' => 'datetime',
+            'pickup_run_finished_at' => 'datetime',
             'water_plan' => 'array',
         ];
     }

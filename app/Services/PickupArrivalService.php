@@ -49,6 +49,7 @@ class PickupArrivalService
     /**
      * สตาฟกดว่ารถถึงจุดนี้แล้ว — idempotent: กดซ้ำได้ แต่แจ้งเตือนครั้งเดียว
      *
+     * @param  array{0: float, 1: float}|null  $parkedAt  ตำแหน่งของเครื่องที่กด (lat, lng)
      * @return array{notified: int, first_time: bool}
      */
     public function markArrived(
@@ -57,6 +58,7 @@ class PickupArrivalService
         User $staff,
         ?UploadedFile $photo = null,
         ?string $note = null,
+        ?array $parkedAt = null,
     ): array {
         $firstTime = $point->arrived_at === null;
         $oldPhoto = $point->arrival_photo_path;
@@ -66,6 +68,13 @@ class PickupArrivalService
             'arrival_note' => $note !== null && trim($note) !== '' ? trim($note) : $point->arrival_note,
             'arrived_by_id' => $point->arrived_by_id ?? $staff->id,
         ]);
+
+        // ที่จอดจริง — ไม่มีจากเครื่องที่กดก็ใช้พิกัดสดของรถ ไว้ดูว่ารถออกจากจุดไปหรือยัง
+        if ($firstTime || $point->parked_latitude === null) {
+            [$point->parked_latitude, $point->parked_longitude] = $parkedAt
+                ?? $this->vanPosition($schedule)
+                ?? [null, null];
+        }
 
         if ($photo) {
             $point->arrival_photo_path = $photo->store(
@@ -102,7 +111,69 @@ class PickupArrivalService
             'arrival_photo_path' => null,
             'arrival_note' => null,
             'arrived_by_id' => null,
+            'parked_latitude' => null,
+            'parked_longitude' => null,
         ]);
+    }
+
+    /** พิกัดรถเก่ากว่านี้ (นาที) ไม่ใช้ตัดสินว่ารถอยู่ที่จุดไหน */
+    private const GPS_FRESH_MINUTES = 5;
+
+    /** รถอยู่ไกลจากที่จอดเกินนี้ (เมตร) = ออกจากจุดไปแล้ว ไม่ว่าใครจะกดหรือไม่ */
+    public const LEFT_METERS = 500;
+
+    /**
+     * จุดที่กดว่าถึงแล้วและยังไม่ได้กดออก — ล่าสุดก่อน (ไม่ดูว่ารถยังอยู่จริงไหม)
+     */
+    public function arrivedPoint(TripSchedule $schedule): ?SchedulePickupPoint
+    {
+        return $schedule->pickupPoints
+            ->filter(fn (SchedulePickupPoint $p) => $p->departed_at === null
+                && $this->freshArrivalOf($p, (int) $schedule->id) !== null)
+            ->sortByDesc('arrived_at')
+            ->first();
+    }
+
+    /**
+     * จุดที่รถจอดรอลูกค้าอยู่ตอนนี้จริง ๆ — null เมื่อรถวิ่งอยู่ หรือรับครบไปแล้ว
+     *
+     * GPS บอกว่าออกไปไกลแล้วถือว่าไม่ได้จอด แม้สตาฟจะลืมกดออกจากจุด
+     */
+    public function parkedPoint(TripSchedule $schedule): ?SchedulePickupPoint
+    {
+        $point = $this->arrivedPoint($schedule);
+
+        if (! $point
+            || ($schedule->pickup_run_finished_at && $schedule->pickup_run_finished_at->gte($point->arrived_at))
+            || $this->droveAwayFrom($schedule, $point)) {
+            return null;
+        }
+
+        return $point;
+    }
+
+    /** พิกัดสดบอกว่ารถไม่ได้อยู่ที่จุดนี้แล้ว — ไม่มีพิกัดสดหรือไม่รู้ที่จอด = ตอบไม่ได้ (false) */
+    public function droveAwayFrom(TripSchedule $schedule, SchedulePickupPoint $point): bool
+    {
+        $lat = $point->parked_latitude ?? $point->latitude;
+        $lng = $point->parked_longitude ?? $point->longitude;
+        $van = $lat !== null && $lng !== null ? $this->vanPosition($schedule) : null;
+
+        return $van !== null
+            && GoogleDistanceService::haversineMeters($van[0], $van[1], (float) $lat, (float) $lng) > self::LEFT_METERS;
+    }
+
+    /** @return array{0: float, 1: float}|null พิกัดสดของรถ (lat, lng) */
+    private function vanPosition(TripSchedule $schedule): ?array
+    {
+        $latest = $schedule->vehicle_id
+            ? app(VehicleLocationService::class)->latestPoint(
+                (int) $schedule->vehicle_id,
+                now()->subMinutes(self::GPS_FRESH_MINUTES),
+            )
+            : null;
+
+        return $latest ? [(float) $latest->latitude, (float) $latest->longitude] : null;
     }
 
     /**

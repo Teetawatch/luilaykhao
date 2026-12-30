@@ -572,7 +572,11 @@ class VehicleLocationService
         $points = $schedule->pickupPoints()->count();
 
         if ($points > 0) {
-            return $schedule->pickupPoints()->whereNull('completed_at')->doesntExist();
+            // กดออกจากจุดไปแล้ว (คนที่ไม่มา = ตกรถ) ก็จบที่จุดนั้นเหมือนกัน
+            return $schedule->pickupPoints()
+                ->whereNull('completed_at')
+                ->whereNull('departed_at')
+                ->doesntExist();
         }
 
         $confirmed = Booking::where('schedule_id', $schedule->id)->where('status', 'confirmed');
@@ -828,7 +832,8 @@ class VehicleLocationService
      * ส่งพิกัดใหม่แล้ว (ปิดชั่วคราวแล้วเปิดต่อ ต้องกลับไปตามได้ตามปกติ)
      *
      * นับเฉพาะการปิดหลังรถออก: ปิดก่อนรถออกแปลว่าลูกค้าจะไม่เห็นรถทั้งวัน ยังต้อง
-     * ตามอยู่ดีไม่ว่าเหตุผลจะเป็นอะไร
+     * ตามอยู่ดีไม่ว่าเหตุผลจะเป็นอะไร ยกเว้นสตาฟกด "รับครบ" ไปแล้ว (PickupRunService)
+     * — รับครบก่อนเวลารถออกที่แอดมินกรอกไว้เป็นเรื่องปกติ
      */
     public function stopInEffect(TripSchedule $schedule): ?VehicleShareStop
     {
@@ -839,6 +844,11 @@ class VehicleLocationService
         }
 
         $departedUtc = Carbon::parse($departsAt->format('Y-m-d H:i:s'), self::TIMEZONE)->utc();
+
+        $finished = $schedule->pickup_run_finished_at;
+        if ($finished && $finished->lt($departedUtc) && $finished->gte($departedUtc->copy()->subHours(12))) {
+            $departedUtc = $finished->copy();
+        }
 
         $stop = VehicleShareStop::with('user:id,name')
             ->where('schedule_id', $schedule->id)

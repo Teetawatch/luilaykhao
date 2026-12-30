@@ -31,7 +31,10 @@ class PickupWaitService
 
     private const TIMEZONE = 'Asia/Bangkok';
 
-    public function __construct(private PickupArrivalService $arrivals) {}
+    public function __construct(
+        private PickupArrivalService $arrivals,
+        private PickupCompletionService $completions,
+    ) {}
 
     /** เวลานัดของจุดนี้เป็นเวลาจริง (pickupAt() คืนเวลาไทยที่อ่านเป็น UTC) */
     public function pickupInstant(TripSchedule $schedule, SchedulePickupPoint $point): ?Carbon
@@ -177,7 +180,9 @@ class PickupWaitService
     }
 
     /**
-     * สตาฟกด "ออกรถ" — คนที่ยังไม่ขึ้นรถที่จุดนี้ = ตกรถ
+     * สตาฟกด "ออกรถ" — คนที่ยังไม่ขึ้นรถที่จุดนี้ = ตกรถ แล้วบอกจุดถัดไปว่ารถกำลังไป
+     *
+     * ขึ้นครบทุกคนแล้วออกได้ทันที ไม่ต้องรอให้ครบเวลา
      *
      * @return array{missed: int, notified: int}
      *
@@ -194,12 +199,12 @@ class PickupWaitService
             throw new \RuntimeException('กด "รถถึงแล้ว" ที่จุดนี้ก่อน ระบบจึงจะเริ่มนับเวลารอ');
         }
 
-        if (now()->lt($deadline)) {
-            throw new \RuntimeException('ยังไม่ครบเวลารอ — ออกได้ตั้งแต่ '.self::clock($deadline).' น.');
-        }
-
         $validIds = $schedule->pickupPoints->pluck('id')->map(fn ($id) => (int) $id)->all();
         $bookings = $this->arrivals->bookingsWaitingAt($schedule, $point);
+
+        if ($bookings->isNotEmpty() && now()->lt($deadline)) {
+            throw new \RuntimeException('ยังไม่ครบเวลารอ — ออกได้ตั้งแต่ '.self::clock($deadline).' น.');
+        }
 
         $missedIds = [];
         foreach ($bookings as $booking) {
@@ -246,6 +251,15 @@ class PickupWaitService
                     ],
                 );
                 $notified++;
+            }
+        }
+
+        // คนสุดท้ายเช็คอินแล้วระบบปิดจุดและบอกจุดถัดไปไปแล้ว — ไม่ต้องบอกซ้ำ
+        if (! $point->completed_at) {
+            if ($bookings->isEmpty()) {
+                $this->completions->complete($schedule, $point);
+            } else {
+                $this->completions->announceNext($schedule, $this->completions->nextStop($schedule));
             }
         }
 

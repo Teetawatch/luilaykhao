@@ -34,6 +34,8 @@ class SchedulePickupPoint extends Model
         'price', 'map_url', 'image_url', 'latitude', 'longitude', 'notes', 'pickup_time', 'sort_order',
         'completed_at', 'arrived_at', 'arrival_photo_path', 'arrival_note', 'arrived_by_id',
         'departed_at', 'departed_by_id',
+        // ตำแหน่งรถตอนกด "ถึงจุดรับ" (PickupRunService)
+        'parked_latitude', 'parked_longitude',
         'meeting_spot', 'meeting_map_url', 'meeting_latitude', 'meeting_longitude', 'meeting_steps',
         'transit',
     ];
@@ -52,6 +54,8 @@ class SchedulePickupPoint extends Model
             'completed_at' => 'datetime',
             'arrived_at' => 'datetime',
             'departed_at' => 'datetime',
+            'parked_latitude' => 'float',
+            'parked_longitude' => 'float',
             // สถิติรถถึงจริงเทียบนัด (PickupArrivalStatsService) — บันทึกหลังรอบจบ
             'actual_arrived_at' => 'datetime',
             'arrival_recorded_at' => 'datetime',

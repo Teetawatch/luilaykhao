@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\PickupRunNeedsConfirmation;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\OnsiteBookingPayment;
@@ -14,9 +15,11 @@ use App\Models\VehicleShareStop;
 use App\Services\BoardingPaymentService;
 use App\Services\ConvoyRoomService;
 use App\Services\ConvoyService;
+use App\Services\Maps\VehicleEtaService;
 use App\Services\OutstandingPaymentService;
 use App\Services\PickupArrivalPromptService;
 use App\Services\PickupArrivalService;
+use App\Services\PickupRunService;
 use App\Services\PickupWaitService;
 use App\Services\RentalHandoutService;
 use App\Services\ScheduleFinanceService;
@@ -54,6 +57,7 @@ class StaffController extends Controller
         private StaffFeeService $staffFees,
         private ConvoyService $convoys,
         private StaffTodoService $todos,
+        private PickupRunService $pickupRuns,
     ) {}
 
     /** @return array{position: int, total: int, role: ?string, unread: int}|null */
@@ -248,6 +252,9 @@ class StaffController extends Controller
                     ),
                     // เวลาที่แอปจะเริ่มแชร์เอง (นาฬิกาไทย) — null เมื่อรอบไม่ได้กรอกเวลา
                     // รถออก แอปจะบอกว่า "เช้าวันเดินทาง" แทนการพิมพ์เวลาที่เดาเอา
+                    // ปุ่มเดียวตามจังหวะ (ออกรถ/ถึงจุดรับ/ออกจากจุดนี้/รับครบ) — null = ไม่ใช่
+                    // ช่วงรับลูกค้า ใช้สวิตช์แชร์ตำแหน่งแบบเดิม
+                    'pickup_run' => $this->pickupRuns->state($s),
                     'share_auto_starts_at' => $this->vehicleLocations
                         ->autoShareStartsAt($s)
                         ?->format('Y-m-d H:i:s'),
@@ -791,6 +798,8 @@ class StaffController extends Controller
         $validated = $request->validate([
             'photo' => ['nullable', 'image', 'max:8192'],
             'note' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
         ]);
 
         $schedule = $this->staffSchedule($request, $scheduleId);
@@ -811,9 +820,12 @@ class StaffController extends Controller
             $request->user(),
             $request->file('photo'),
             $validated['note'] ?? null,
+            isset($validated['latitude'])
+                ? [(float) $validated['latitude'], (float) $validated['longitude']]
+                : null,
         );
 
-        $schedule->unsetRelation('pickupPoints');
+        $this->pickupStateChanged($schedule);
 
         return $this->success(
             $this->pickupPayload($schedule) + ['notified' => $result['notified']],
@@ -841,7 +853,7 @@ class StaffController extends Controller
         }
 
         $this->pickupArrivals->clearArrival($schedule, $point);
-        $schedule->unsetRelation('pickupPoints');
+        $this->pickupStateChanged($schedule);
 
         return $this->success($this->pickupPayload($schedule), 'ยกเลิกการแจ้งถึงจุดนี้แล้ว');
     }
@@ -870,7 +882,7 @@ class StaffController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $schedule->unsetRelation('pickupPoints');
+        $this->pickupStateChanged($schedule);
 
         return $this->success(
             $this->pickupPayload($schedule) + $result,
@@ -878,6 +890,57 @@ class StaffController extends Controller
                 ? "ออกรถแล้ว — แจ้ง {$result['missed']} คนที่ไม่ได้ขึ้นรถแล้ว"
                 : 'ออกรถแล้ว',
         );
+    }
+
+    /** จุดรับเพิ่งเปลี่ยนสถานะ — อ่านใหม่จากฐานข้อมูล แล้วบอกจอของลูกค้าว่ารถจอดหรือวิ่ง */
+    private function pickupStateChanged(TripSchedule $schedule): void
+    {
+        $schedule->unsetRelation('pickupPoints');
+        app(VehicleEtaService::class)->syncParked($schedule);
+    }
+
+    /**
+     * ปุ่มเดียวตามจังหวะของสตาฟ — ออกรถ / ถึงจุดรับ / ออกจากจุดนี้ / รับครบ
+     *
+     * กดซ้ำ (เน็ตหลุดแล้วส่งใหม่ หรือเพื่อนสตาฟกดไปก่อน) ได้ 200 พร้อมสถานะล่าสุด
+     * ส่วนเรื่องที่ต้องให้สตาฟยืนยันก่อนตอบ 409 + errors.confirm แล้วแอปส่งใหม่พร้อม confirm
+     */
+    public function pickupRun(Request $request, int $scheduleId): JsonResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'string', Rule::in(PickupRunService::ACTIONS)],
+            'point_id' => ['nullable', 'integer'],
+            'confirm' => ['nullable', 'boolean'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+        ]);
+
+        $schedule = $this->staffSchedule($request, $scheduleId);
+
+        if (! $schedule) {
+            return $this->error('คุณไม่ได้รับผิดชอบรอบเดินทางนี้', 403);
+        }
+
+        try {
+            $message = $this->pickupRuns->perform(
+                $schedule,
+                $request->user(),
+                $validated['action'],
+                isset($validated['point_id']) ? (int) $validated['point_id'] : null,
+                (bool) ($validated['confirm'] ?? false),
+                isset($validated['latitude'])
+                    ? [(float) $validated['latitude'], (float) $validated['longitude']]
+                    : null,
+            );
+        } catch (PickupRunNeedsConfirmation $e) {
+            return $this->error($e->getMessage(), 409, ['confirm' => $e->reason]);
+        } catch (\RuntimeException $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        $this->pickupStateChanged($schedule);
+
+        return $this->success($this->pickupPayload($schedule), $message);
     }
 
     /**
@@ -935,12 +998,24 @@ class StaffController extends Controller
             $this->vehicleLocations->clearAllDropped($schedule);
         }
 
+        // เพื่อนสตาฟกด "รับครบ" จากอีกเครื่อง — เครื่องที่ส่งพิกัดอยู่ต้องหยุดตาม
+        if ($this->pickupRuns->closesSharing($schedule, $takeover)) {
+            return $this->error('รับครบแล้ว ทีมงานปิดแชร์ตำแหน่งรถแล้ว', 422);
+        }
+
         $location = $this->vehicleLocations->record($vehicle, $validated, $request->user()->id);
+
+        // ลืมกด "ออกจากจุดนี้" แต่ขึ้นครบแล้วและรถวิ่งไปแล้ว — ปิดจุดให้เอง
+        if ($this->pickupRuns->leaveIfDrivenAway($schedule, $request->user(), $location)) {
+            $this->pickupStateChanged($schedule);
+        }
 
         return $this->success([
             'vehicle_id' => $vehicle->id,
             'license_plate' => $vehicle->license_plate,
             'recorded_at' => $location->recorded_at->toIso8601String(),
+            // เพื่อนสตาฟกด "ถึงจุดรับ" จากอีกเครื่องได้ — เครื่องที่ส่งพิกัดต้องรู้ด้วย
+            'parked' => $this->pickupRuns->parkedPayload($schedule),
         ], 'อัปเดตตำแหน่งรถแล้ว');
     }
 
@@ -983,6 +1058,11 @@ class StaffController extends Controller
         }
 
         $stop = $this->vehicleLocations->recordStop($schedule, $request->user(), $validated['reason']);
+
+        // แอปรุ่นก่อนปิดด้วยเหตุผลนี้แทนปุ่ม "รับครบ" — ปุ่มตามจังหวะต้องจบไปด้วยกัน
+        if (in_array($validated['reason'], ['arrived', 'all_aboard'], true)) {
+            $this->pickupRuns->markFinished($schedule);
+        }
 
         return $this->success([
             'reason' => $stop->reason,
@@ -1032,6 +1112,7 @@ class StaffController extends Controller
             'points' => $points,
             // แอปเด้งถาม "รถถึงแล้วหรือยัง" ที่จุดนี้ — ปิดเองไม่ได้จนกว่าจะตอบ
             'arrival_prompt' => app(PickupArrivalPromptService::class)->promptFor($schedule, $counts),
+            'pickup_run' => $this->pickupRuns->state($schedule),
         ];
     }
 

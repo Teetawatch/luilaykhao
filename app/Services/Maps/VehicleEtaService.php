@@ -99,6 +99,7 @@ class VehicleEtaService
                 'vehicle_id' => (int) $schedule->vehicle_id,
                 'active' => false,
                 'reason' => $reason,
+                'parked' => $this->parked($schedule),
                 'updated_at' => now()->toIso8601String(),
             ];
 
@@ -157,10 +158,42 @@ class VehicleEtaService
 
         // รถยังไม่ขยับพอ: เวลาเดินทางเท่าเดิม แค่นับจากตอนนี้ (ไม่เสียค่า API)
         if ($sameStops && now()->diffInSeconds(Carbon::parse($prev['updated_at']), true) >= $refresh) {
-            return $this->reanchor($prev);
+            return $this->reanchor(['parked' => $this->parked($schedule)] + $prev);
+        }
+
+        // ลืมกดออกจากจุดแต่ GPS บอกว่ารถไปแล้ว — จอของลูกค้าต้องไม่ค้างว่า "จอดรออยู่"
+        if ($prev && ($prev['parked'] ?? null) !== ($parked = $this->parked($schedule))) {
+            $prev = ['parked' => $parked] + $prev;
+            $this->store($prev);
         }
 
         return ['outcome' => 'unchanged', 'snapshot' => $prev];
+    }
+
+    /**
+     * สตาฟเพิ่งกดถึงจุด/ออกจากจุด — บอกจอของลูกค้าทันทีว่ารถจอดหรือวิ่งต่อแล้ว โดยไม่
+     * เสียคำขอ Google (เวลาถึงของแต่ละจุดคิดใหม่ตามรอบปกติของ [refreshAll])
+     */
+    public function syncParked(TripSchedule $schedule): void
+    {
+        $snapshot = $this->snapshot($schedule->id);
+        $parked = $this->parked($schedule);
+
+        if (! $snapshot || ($snapshot['parked'] ?? null) === $parked) {
+            return;
+        }
+
+        $this->store(['parked' => $parked] + $snapshot);
+    }
+
+    /** @return array{pickup_point_id: int, name: string}|null จุดที่รถจอดรอลูกค้าอยู่ */
+    private function parked(TripSchedule $schedule): ?array
+    {
+        $point = $this->pickups->parkedPoint($schedule);
+
+        return $point
+            ? ['pickup_point_id' => (int) $point->id, 'name' => $this->pickups->label($point)]
+            : null;
     }
 
     /**
@@ -199,6 +232,8 @@ class VehicleEtaService
             'refresh_seconds' => $this->refreshSeconds(),
             'route_id' => $snapshot['route_id'] ?? null,
             'origin' => $snapshot['origin'] ?? null,
+            // รถจอดรอลูกค้าอยู่ที่จุดไหน — null = กำลังวิ่ง
+            'parked' => $snapshot['parked'] ?? null,
             'stops' => [],
         ];
 
@@ -445,6 +480,7 @@ class VehicleEtaService
             'computed_at' => $now,
             'updated_at' => $now,
             'origin' => $origin,
+            'parked' => $this->parked($schedule),
             'stops_key' => $pending->pluck('pickup_point_id')->implode(','),
             'route_id' => substr(md5($source.$now.implode('|', array_column($stops, 'polyline'))), 0, 12),
             'stops' => $stops,

@@ -21,6 +21,8 @@ use App\Services\DriverLoginCodeService;
 use App\Services\PassengerCheckInService;
 use App\Services\PickupArrivalPromptService;
 use App\Services\PickupArrivalService;
+use App\Services\PickupCompletionService;
+use App\Services\PickupRunService;
 use App\Services\PickupWaitService;
 use App\Services\TripDepartureService;
 use App\Support\CareNote;
@@ -1022,6 +1024,8 @@ class DriverController extends Controller
             'bookings' => $manifest,
             // แอปสตาฟเด้งถาม "รถถึงจุดนี้แล้วหรือยัง" — ไม่กด นาฬิการอ/ปุ่มออกรถไม่ทำงาน
             'arrival_prompt' => app(PickupArrivalPromptService::class)->promptFor($schedule),
+            // ปุ่มเดียวของวันเดินทาง (ออกรถ/ถึงจุดรับ/ออกจากจุดนี้/รับครบ)
+            'pickup_run' => app(PickupRunService::class)->state($schedule),
         ], 'รายชื่อผู้โดยสาร');
     }
 
@@ -1403,7 +1407,7 @@ class DriverController extends Controller
             ], 'ยกเลิกการรับจุดนี้แล้ว');
         }
 
-        $result = $this->markPickupCompleted($schedule, $point);
+        $result = app(PickupCompletionService::class)->complete($schedule, $point);
 
         return $this->success([
             'point_id' => $point->id,
@@ -1463,68 +1467,10 @@ class DriverController extends Controller
                 continue;
             }
 
-            $result = $this->markPickupCompleted($schedule, $point);
+            $result = app(PickupCompletionService::class)->complete($schedule, $point);
         }
 
         return $result;
-    }
-
-    /**
-     * Mark a pickup point completed (idempotent). On the transition into
-     * completed, notify passengers waiting at the next pending point that the
-     * van is on its way. Returns ['next' => ?array, 'notified' => int].
-     */
-    private function markPickupCompleted(TripSchedule $schedule, SchedulePickupPoint $point): array
-    {
-        $justCompleted = ! $point->completed_at;
-        if ($justCompleted) {
-            $point->update(['completed_at' => now()]);
-        }
-
-        $next = $schedule->pickupPoints
-            ->whereNull('completed_at')
-            ->sortBy('sort_order')
-            ->first();
-
-        if (! $next) {
-            return ['next' => null, 'notified' => 0];
-        }
-
-        $nextLabel = $next->pickup_location ?: $next->region_label ?: 'จุดรับถัดไป';
-        $notified = 0;
-
-        // Only fire notifications on the transition into completed.
-        if ($justCompleted) {
-            $tripTitle = $schedule->trip?->title ?? 'ทริปของคุณ';
-            $bookings = Booking::where('schedule_id', $schedule->id)
-                ->where('status', 'confirmed')
-                ->whereNotNull('user_id')
-                ->where('pickup_point_id', $next->id)
-                ->get(['id', 'booking_ref', 'user_id', 'pickup_status', 'pickup_status_at']);
-
-            foreach ($bookings as $booking) {
-                $body = "รถทริป \"{$tripTitle}\" กำลังมุ่งหน้าไปยังจุดรับ \"{$nextLabel}\" กรุณาเตรียมตัวให้พร้อม";
-                $data = ['booking_ref' => $booking->booking_ref, 'schedule_id' => $schedule->id];
-
-                // ยังไม่ได้บอกทีมงานว่าอยู่ไหน — ชวนกดในแชท (แถบรออยู่เหนือช่องพิมพ์)
-                // แตะแล้วแอปพาเข้าห้องแชทแทนใบจอง ไม่ยิง push เพิ่มเพื่อถามแยก
-                if ($booking->freshPickupStatus() === null) {
-                    $body .= ' · กดบอกทีมงานในแชทได้ว่าคุณอยู่ไหน';
-                    $data['ask_status'] = '1';
-                }
-
-                SmartNotification::send(
-                    $booking->user_id,
-                    'pickup_approaching',
-                    'รถกำลังมารับคุณ 🚐',
-                    $body,
-                    $data,
-                );
-                $notified++;
-            }
-        }
-
-        return ['next' => ['id' => $next->id, 'label' => $nextLabel], 'notified' => $notified];
     }
 
     /** Pickup-point completion statuses for a schedule, ordered by route. */
