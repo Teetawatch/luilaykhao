@@ -60,13 +60,18 @@ class MapsUsageMeter
         return false;
     }
 
-    /** คำขอที่ยิงออกไปแล้ว — Google คิดเงินแม้คำตอบจะเป็น error ฝั่งข้อมูล */
-    public function record(string $sku, int $units = 1, bool $ok = true): void
+    /**
+     * คำขอที่ยิงออกไปแล้ว — Google คิดเงินแม้คำตอบจะเป็น error ฝั่งข้อมูล
+     *
+     * `$noRoute` = Google ตอบปกติแต่ขับรถไปไม่ถึง (หมุดบนเกาะ) ยังนับใน failures ด้วย
+     */
+    public function record(string $sku, int $units = 1, bool $ok = true, bool $noRoute = false): void
     {
         $this->bump($sku, [
             'units' => max(1, $units),
             'requests' => 1,
             'failures' => $ok ? 0 : 1,
+            'no_routes' => ! $ok && $noRoute ? 1 : 0,
         ]);
     }
 
@@ -105,6 +110,8 @@ class MapsUsageMeter
             $free = (int) ($info['free'] ?? 0);
             $caps = config("maps.caps.{$sku}", []);
             $billable = max(0, $used - $free);
+            $failures = (int) $mine->sum('failures');
+            $noRoutes = (int) $mine->sum('no_routes');
 
             $cacheHits = 0;
             for ($d = $month->copy(); $d->lte($end); $d->addDay()) {
@@ -116,7 +123,10 @@ class MapsUsageMeter
                 'label' => $info['label'] ?? $sku,
                 'units' => $used,
                 'requests' => (int) $mine->sum('requests'),
-                'failures' => (int) $mine->sum('failures'),
+                'failures' => $failures,
+                // failures แยกสองแบบ: หมุดที่ขับรถไปไม่ถึง กับคำขอที่พังจริง
+                'no_routes' => $noRoutes,
+                'errors' => max(0, $failures - $noRoutes),
                 'blocked' => (int) $mine->sum('blocked'),
                 'cache_hits' => $cacheHits,
                 'today' => (int) $mine->where('date', $today->toDateString())->sum('units'),

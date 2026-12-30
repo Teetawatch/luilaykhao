@@ -301,7 +301,7 @@ class DistanceController extends Controller
             ->all();
 
         $route = count($routedPoints) >= 2
-            ? $this->distanceService->getMultiStopRoute($routedPoints)
+            ? $this->distanceService->getMultiStopRoute($routedPoints, ['schedule_id' => $schedule->id])
             : null;
 
         // ไม่มีคีย์/หาเส้นทางไม่ได้ → polyline ว่าง ให้แอปลากเส้นตรงระหว่างจุดเอง

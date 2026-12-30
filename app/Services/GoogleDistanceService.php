@@ -18,6 +18,12 @@ use Illuminate\Support\Facades\Cache;
  */
 class GoogleDistanceService
 {
+    /** Google ตอบว่าขับรถไปไม่ถึง (หมุดบนเกาะ) — ถามซ้ำก็ได้คำตอบเดิมจนกว่าพิกัดจะเปลี่ยน */
+    private const NO_ROUTE_TTL = 24 * 3600;
+
+    /** Google ล่ม/ต่อไม่ติด/ติดโควตาต่อนาที — พักก่อนลองใหม่ */
+    private const ERROR_TTL = 300;
+
     public function __construct(
         private ?GoogleRoutesClient $routes = null,
         private ?MapsUsageMeter $meter = null,
@@ -33,9 +39,10 @@ class GoogleDistanceService
      * key เปลี่ยนเอง ≤12 จุด (10 intermediates) = Essentials, มากกว่านั้น = Pro
      *
      * @param  array<int, array{lat: float, lng: float}>  $points  เรียงตามลำดับจอด อย่างน้อย 2 จุด
+     * @param  array<string, mixed>  $logContext  ลง log คู่กับพิกัดเมื่อ Google หาเส้นทางไม่ได้
      * @return array{polyline:string, distance:int, duration:int, legs:array<int,array{distance:int,duration:int}>}|null
      */
-    public function getMultiStopRoute(array $points): ?array
+    public function getMultiStopRoute(array $points, array $logContext = []): ?array
     {
         if (! $this->routes->configured() || count($points) < 2) {
             return null;
@@ -53,8 +60,13 @@ class GoogleDistanceService
         ], $points);
         $cacheKey = 'schedule-route:v2:'.md5(json_encode($coords));
 
-        return $this->remember($cacheKey, 24 * 3600, MapsUsageMeter::ROUTES_ESSENTIALS, function () use ($coords) {
-            $route = $this->routes->route($coords[0], end($coords), array_slice($coords, 1, -1));
+        return $this->remember($cacheKey, 24 * 3600, MapsUsageMeter::ROUTES_ESSENTIALS, function () use ($coords, $logContext) {
+            $route = $this->routes->route(
+                $coords[0],
+                end($coords),
+                array_slice($coords, 1, -1),
+                logContext: $logContext,
+            );
             if (! $route) {
                 return null;
             }
@@ -224,8 +236,8 @@ class GoogleDistanceService
     }
 
     /**
-     * แคชเฉพาะคำตอบที่ใช้ได้ — คำตอบ null (ชนเพดาน/Google ล่ม) ไม่แคช จะได้ลองใหม่
-     * ครั้งหน้า แต่ก็ไม่ถี่เกินเพราะเพดาน/อัตราจำกัดของ endpoint คุมอยู่แล้ว
+     * แคชคำตอบที่ใช้ได้ และจำคำตอบ null แยกไว้อีก key ตามสาเหตุ — เดิมไม่จำเลย ทริปเกาะ
+     * จึงถาม Google ใหม่ทุกครั้งที่ลูกค้าเปิดแอป ชนเพดานไม่ต้องจำ เพราะไม่ได้ยิงออกไปอยู่แล้ว
      */
     private function remember(string $key, int $ttl, string $sku, callable $compute): mixed
     {
@@ -236,9 +248,27 @@ class GoogleDistanceService
             return $cached;
         }
 
+        $missKey = 'maps-miss:'.$key;
+        if (Cache::has($missKey)) {
+            $this->meter->cacheHit($sku);
+
+            return null;
+        }
+
         $value = $compute();
         if ($value !== null) {
             Cache::put($key, $value, $ttl);
+
+            return $value;
+        }
+
+        $missTtl = match ($this->routes->lastError()['reason'] ?? null) {
+            'no_route' => self::NO_ROUTE_TTL,
+            'connection', 'http' => self::ERROR_TTL,
+            default => 0,
+        };
+        if ($missTtl > 0) {
+            Cache::put($missKey, true, $missTtl);
         }
 
         return $value;

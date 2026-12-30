@@ -315,7 +315,15 @@
             วันนี้ {{ sku.today.toLocaleString() }}/{{ sku.daily_cap.toLocaleString() }} ·
             ตอบจากแคช {{ sku.cache_hits.toLocaleString() }}
             <span v-if="sku.blocked" class="sku-blocked">· ถูกกันเพราะชนเพดาน {{ sku.blocked.toLocaleString() }}</span>
-            <span v-if="sku.failures" class="sku-blocked">· ล้มเหลว {{ sku.failures.toLocaleString() }}</span>
+            <span
+              v-if="sku.no_routes"
+              title="Google ตอบว่าขับรถไปไม่ถึง เช่น หมุดอยู่บนเกาะ — แอปลากเส้นตรงแทน"
+            >· ไม่มีเส้นทาง {{ sku.no_routes.toLocaleString() }}</span>
+            <span
+              v-if="sku.errors"
+              class="sku-blocked"
+              title="ต่อ Google ไม่ติด หมดเวลา หรือ Google ตอบ error — รัน php artisan maps:check เพื่อดูสาเหตุ"
+            >· ระบบผิดพลาด {{ sku.errors.toLocaleString() }}</span>
           </div>
         </div>
       </div>

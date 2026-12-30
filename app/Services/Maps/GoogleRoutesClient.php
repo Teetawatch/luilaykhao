@@ -22,6 +22,7 @@ class GoogleRoutesClient
 {
     /**
      * สาเหตุที่คำขอล่าสุดได้ null — ให้ `maps:check` บอกคนตั้งค่าได้ว่าพังตรงไหน
+     * และให้ [GoogleDistanceService] รู้ว่าควรจำผลนั้นไว้นานแค่ไหน
      *
      * @var array{reason: string, sku?: string, http?: int, status?: ?string, message?: ?string}|null
      */
@@ -46,6 +47,7 @@ class GoogleRoutesClient
      * @param  array{lat: float, lng: float}  $origin
      * @param  array{lat: float, lng: float}  $destination
      * @param  array<int, array{lat: float, lng: float}>  $intermediates  สูงสุด 25
+     * @param  array<string, mixed>  $logContext  บอกว่าใครถาม (เช่น schedule_id) เมื่อไม่มีเส้นทาง
      * @return array{distance: int, duration: int, static_duration: int, polyline: string, legs: array<int, array{distance: int, duration: int, static_duration: int, polyline: string}>, sku: string}|null
      */
     public function route(
@@ -54,6 +56,7 @@ class GoogleRoutesClient
         array $intermediates = [],
         bool $trafficAware = false,
         bool $legPolylines = false,
+        array $logContext = [],
     ): ?array {
         $this->lastError = null;
 
@@ -117,10 +120,12 @@ class GoogleRoutesClient
         }
 
         $route = $response->successful() ? ($response->json('routes.0') ?? null) : null;
-        $this->meter->record($sku, 1, is_array($route));
+        // หาเส้นทางไม่ได้ Google ตอบ 200 พร้อม {} — ไม่ใช่ error แต่ก็ไม่มีเส้นให้ใช้
+        $noRoute = ! is_array($route) && $response->successful() && is_array($response->json());
+        $this->meter->record($sku, 1, is_array($route), $noRoute);
 
         if (! is_array($route)) {
-            if (! $response->successful()) {
+            if (! $noRoute) {
                 $this->lastError = [
                     'reason' => 'http',
                     'http' => $response->status(),
@@ -133,6 +138,12 @@ class GoogleRoutesClient
                 ]);
             } else {
                 $this->lastError = ['reason' => 'no_route'];
+                Log::warning('Google Routes API found no driving route', $logContext + [
+                    'points' => array_map(
+                        fn ($p) => round((float) $p['lat'], 6).','.round((float) $p['lng'], 6),
+                        [$origin, ...$intermediates, $destination],
+                    ),
+                ]);
             }
 
             return null;
@@ -164,6 +175,8 @@ class GoogleRoutesClient
      */
     public function matrix(array $origin, array $destinations): ?array
     {
+        $this->lastError = null;
+
         if (! $this->configured() || $destinations === []) {
             return null;
         }
@@ -173,6 +186,8 @@ class GoogleRoutesClient
         $sku = MapsUsageMeter::MATRIX_ESSENTIALS;
 
         if (! $this->meter->allow($sku, $units)) {
+            $this->lastError = ['reason' => 'cap_reached', 'sku' => $sku];
+
             return null;
         }
 
@@ -192,6 +207,7 @@ class GoogleRoutesClient
                 ]);
         } catch (\Throwable $e) {
             $this->meter->record($sku, $units, false);
+            $this->lastError = ['reason' => 'connection', 'message' => $e->getMessage()];
             Log::error('Google Route Matrix error', ['error' => $e->getMessage()]);
 
             return null;
@@ -200,6 +216,7 @@ class GoogleRoutesClient
         $this->meter->record($sku, $units, $response->successful());
 
         if (! $response->successful() || ! is_array($response->json())) {
+            $this->lastError = ['reason' => 'http', 'http' => $response->status()];
             Log::error('Google Route Matrix HTTP error', ['status' => $response->status()]);
 
             return null;
