@@ -80,6 +80,7 @@ class ChatTranslationController extends Controller
             // object เสมอ — ว่างก็ {} ไม่ใช่ [] ให้แอปอ่านเป็น map ได้ทุกครั้ง
             'translations' => (object) $result['translations'],
             'pending' => $result['pending'],
+            'same_language' => $result['same_language'],
         ]);
     }
 

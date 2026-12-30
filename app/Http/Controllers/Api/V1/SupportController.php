@@ -310,6 +310,7 @@ class SupportController extends Controller
 
         return [
             'available' => ChatTranslationService::autoEnabled(),
+            'manual' => ChatTranslationService::manualEnabled(),
             'enabled' => $customer?->chat_auto_translate !== false,
             'lang' => $customerLang,
             'chosen' => isset(ChatTranslationService::LANGUAGES[(string) $customer?->chat_translate_lang]),
@@ -322,6 +323,25 @@ class SupportController extends Controller
         $conversation = $this->support->conversationFor($request->user());
 
         return $this->backlog($request, $conversation);
+    }
+
+    /** ลูกค้ากด "แปลภาษา" ใต้ข้อความหนึ่งของทีมงาน — ใช้ได้แม้ปิดแปลอัตโนมัติ */
+    public function translate(Request $request, int $messageId): JsonResponse
+    {
+        $validated = $request->validate([
+            'lang' => ['required', 'string', Rule::in(array_keys(ChatTranslationService::LANGUAGES))],
+        ]);
+
+        $conversation = $this->support->conversationFor($request->user());
+        $message = SupportMessage::where('conversation_id', $conversation->id)->findOrFail($messageId);
+
+        try {
+            $result = $this->translations->translate($message, $validated['lang']);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success($result, 'แปลแล้ว');
     }
 
     /** ค่าแปลแชทเดือนนี้เทียบเพดาน (ห้องรวม + แชทส่วนตัว + ซัพพอร์ต) */
@@ -355,6 +375,7 @@ class SupportController extends Controller
             'lang' => $validated['lang'],
             'translations' => (object) $result['translations'],
             'pending' => $result['pending'],
+            'same_language' => $result['same_language'],
         ]);
     }
 

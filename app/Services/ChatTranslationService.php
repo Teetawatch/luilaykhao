@@ -80,6 +80,16 @@ class ChatTranslationService
     }
 
     /**
+     * กดแปลเองทีละข้อความได้ไหม (`auto_translate.manual`) — แอปโชว์ปุ่ม "แปลภาษา"
+     * ใต้ข้อความตามนี้ ไม่ขึ้นกับสวิตช์แปลอัตโนมัติ หยุดเมื่องบเดือนนี้ครบ 100%
+     */
+    public static function manualEnabled(): bool
+    {
+        return filled(config('services.anthropic.key'))
+            && app(ChatTranslationMeter::class)->percentOfCap() < 100;
+    }
+
+    /**
      * ภาษาที่ผู้ใช้อยากอ่านแชทห้องนี้: ที่เลือกเองในแอป → ภาษาแอป (en/zh) →
      * ดูจากสัญชาติ/ผู้เดินทางในใบจอง (ChatService::viewerLikelyForeign) → ไทย
      * ไม่ดูภาษาเครื่อง เหตุผลเดียวกับป้าย "ทีมงานพูดไทย"
@@ -361,7 +371,7 @@ class ChatTranslationService
      * (`chat.message.translated`) และใน payload ข้อความรอบถัดไป
      *
      * @param  array<int, int>  $messageIds
-     * @return array{translations: array<int, array{text: string, source_lang: ?string}>, pending: array<int, int>}
+     * @return array{translations: array<int, array{text: string, source_lang: ?string}>, pending: array<int, int>, same_language: array<int, int>}
      */
     public function backlog(TripSchedule $schedule, User $viewer, string $lang, array $messageIds): array
     {
@@ -387,7 +397,7 @@ class ChatTranslationService
      * (ผู้เรียกตรวจสิทธิ์และจำกัดห้องมาแล้ว)
      *
      * @param  array<int, int>  $messageIds
-     * @return array{translations: array<int, array{text: string, source_lang: ?string}>, pending: array<int, int>}
+     * @return array{translations: array<int, array{text: string, source_lang: ?string}>, pending: array<int, int>, same_language: array<int, int>}
      */
     public function backlogFrom(Builder $query, string $kind, string $lang, array $messageIds): array
     {
@@ -399,6 +409,7 @@ class ChatTranslationService
 
         $translations = [];
         $missing = [];
+        $sameLanguage = [];
 
         foreach ($messages as $message) {
             $body = trim((string) $message->body);
@@ -410,6 +421,9 @@ class ChatTranslationService
             if ($row && $row->body_hash === sha1($body)) {
                 if (! $row->same_language) {
                     $translations[$message->id] = ['text' => $row->text, 'source_lang' => $row->source_lang];
+                } else {
+                    // เป็นภาษานี้อยู่แล้ว — บอกแอปว่าจบแล้ว ไม่ต้องรอและไม่ต้องมีปุ่มแปล
+                    $sameLanguage[] = $message->id;
                 }
 
                 continue;
@@ -432,7 +446,7 @@ class ChatTranslationService
             }
         }
 
-        return ['translations' => $translations, 'pending' => $pending];
+        return ['translations' => $translations, 'pending' => $pending, 'same_language' => $sameLanguage];
     }
 
     /**

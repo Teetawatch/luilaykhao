@@ -708,6 +708,7 @@ Route::prefix('v1')->group(function () {
         Route::post('schedules/{id}/chat/private/messages', [ChatPrivateController::class, 'store'])->middleware('throttle:chat');
         Route::delete('schedules/{id}/chat/private/messages/{messageId}', [ChatPrivateController::class, 'destroy']);
         Route::post('schedules/{id}/chat/private/read', [ChatPrivateController::class, 'read'])->middleware('throttle:60,1');
+        Route::post('schedules/{id}/chat/private/messages/{messageId}/translate', [ChatPrivateController::class, 'translate'])->whereNumber('messageId')->middleware('throttle:chat-translate');
         Route::post('schedules/{id}/chat/private/translations', [ChatPrivateController::class, 'translations'])->middleware('throttle:chat-translate-batch');
         // โทรในแอป (เสียง) ลูกทริป ↔ ทีมงานของรอบ — ChatCallService
         Route::post('schedules/{id}/chat/calls', [ChatCallController::class, 'store'])->middleware('throttle:10,1');
@@ -796,6 +797,7 @@ Route::prefix('v1')->group(function () {
         Route::post('support/messages', [SupportController::class, 'send'])->middleware('throttle:chat');
         Route::post('support/read', [SupportController::class, 'markRead']);
         Route::get('support/unread-count', [SupportController::class, 'unreadCount']);
+        Route::post('support/messages/{messageId}/translate', [SupportController::class, 'translate'])->whereNumber('messageId')->middleware('throttle:chat-translate');
         Route::post('support/translations', [SupportController::class, 'translations'])->middleware('throttle:chat-translate-batch');
         // น้องนำทาง → "คุยกับทีมงาน": ส่งบทสนทนาเข้าห้องศูนย์ช่วยเหลือ
         Route::post('buddy/handoff', [TravelBuddyController::class, 'handoff'])->middleware('throttle:chat');

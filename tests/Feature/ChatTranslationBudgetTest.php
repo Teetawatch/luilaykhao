@@ -151,6 +151,7 @@ class ChatTranslationBudgetTest extends TestCase
         $this->fakeAnswer('See you in the lobby.');
 
         $this->assertFalse(ChatTranslationService::autoEnabled());
+        $this->assertTrue(ChatTranslationService::manualEnabled());
         $this->assertSame([], app(ChatTranslationService::class)->autoTargets($message));
 
         $this->actingAs($this->member($schedule), 'sanctum')
@@ -165,6 +166,7 @@ class ChatTranslationBudgetTest extends TestCase
         $schedule = $this->schedule();
         $message = $this->message($schedule, 'เจอกันที่ล็อบบี้');
         Http::fake();
+        $this->assertFalse(ChatTranslationService::manualEnabled());
 
         $this->actingAs($this->member($schedule), 'sanctum')
             ->postJson($this->translateUrl($message), ['lang' => 'en'])

@@ -76,6 +76,7 @@ class ChatPrivateController extends Controller
             // แปลอัตโนมัติ: ภาษาที่ผู้ชมอ่าน (ค่าเดียวกับห้องรวม ตั้งที่ me/chat-translation)
             'auto_translate' => [
                 'available' => ChatTranslationService::autoEnabled(),
+                'manual' => ChatTranslationService::manualEnabled(),
                 'enabled' => $request->user()->chat_auto_translate !== false,
                 'lang' => app(ChatTranslationService::class)->preferredLanguage($request->user(), $schedule),
                 'chosen' => isset(ChatTranslationService::LANGUAGES[(string) $request->user()->chat_translate_lang]),
@@ -107,13 +108,41 @@ class ChatPrivateController extends Controller
                 $validated['lang'],
                 array_values(array_unique(array_map('intval', $validated['message_ids']))),
             )
-            : ['translations' => [], 'pending' => []];
+            : ['translations' => [], 'pending' => [], 'same_language' => []];
 
         return $this->success([
             'lang' => $validated['lang'],
             'translations' => (object) $result['translations'],
             'pending' => $result['pending'],
+            'same_language' => $result['same_language'],
         ]);
+    }
+
+    /** กด "แปลภาษา" ใต้ข้อความหนึ่งในเธรด — ใช้ได้แม้ปิดแปลอัตโนมัติ */
+    public function translate(Request $request, int $scheduleId, int $messageId): JsonResponse
+    {
+        $validated = $request->validate([
+            'user_id' => ['nullable', 'integer'],
+            'lang' => ['required', 'string', Rule::in(array_keys(ChatTranslationService::LANGUAGES))],
+        ]);
+
+        $schedule = TripSchedule::findOrFail($scheduleId);
+        [$customer, , $error] = $this->resolveCustomer($request, $schedule);
+        if ($error) {
+            return $error;
+        }
+
+        $thread = $this->private->thread($schedule, $customer->id);
+        abort_if($thread === null, 404);
+        $message = ChatPrivateMessage::where('thread_id', $thread->id)->findOrFail($messageId);
+
+        try {
+            $result = app(ChatTranslationService::class)->translate($message, $validated['lang']);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+
+        return $this->success($result, 'แปลแล้ว');
     }
 
     public function store(Request $request, int $scheduleId): JsonResponse

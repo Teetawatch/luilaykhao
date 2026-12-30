@@ -7,6 +7,7 @@ use App\Events\SupportMessageTranslated;
 use App\Jobs\TranslateChatBacklogJob;
 use App\Models\Booking;
 use App\Models\BookingPassenger;
+use App\Models\ChatPrivateMessage;
 use App\Models\ConversationMessageTranslation;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
@@ -193,6 +194,86 @@ class ChatConversationAutoTranslateTest extends TestCase
         $this->actingAs($other, 'sanctum')
             ->postJson($this->privateUrl('translations'), ['user_id' => $guest->id, 'lang' => 'th', 'message_ids' => [1]])
             ->assertForbidden();
+    }
+
+    // ── กดแปลทีละข้อความ (ปุ่ม "แปลภาษา" ใต้ข้อความ) ─────────────────────
+
+    public function test_traveller_can_tap_translate_on_a_private_message_with_auto_off(): void
+    {
+        $this->fakeTranslation('Yes, we have it.');
+        $guest = $this->traveller(['locale' => 'en', 'chat_auto_translate' => false]);
+        $id = $this->actingAs($this->staff, 'sanctum')
+            ->postJson($this->privateUrl(), ['user_id' => $guest->id, 'body' => 'มีครับ'])
+            ->json('data.message.id');
+        Http::assertNothingSent();
+
+        $this->actingAs($guest, 'sanctum')->getJson($this->privateUrl())
+            ->assertJsonPath('data.auto_translate.enabled', false)
+            ->assertJsonPath('data.auto_translate.manual', true);
+        $this->actingAs($guest, 'sanctum')
+            ->postJson($this->privateUrl("messages/{$id}/translate"), ['lang' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.text', 'Yes, we have it.')
+            ->assertJsonPath('data.same_language', false);
+    }
+
+    public function test_tapping_translate_never_reaches_another_travellers_thread(): void
+    {
+        Http::fake();
+        config(['services.anthropic.chat_auto_translate' => false]);
+        $guest = $this->traveller(['locale' => 'en']);
+        $other = $this->traveller(['locale' => 'en']);
+        $id = $this->actingAs($guest, 'sanctum')
+            ->postJson($this->privateUrl(), ['body' => 'Private question'])
+            ->json('data.message.id');
+        $url = $this->privateUrl("messages/{$id}/translate");
+
+        // ยังไม่มีเธรดของตัวเอง / มีเธรดของตัวเองแล้ว / ระบุเจ้าของเธรด
+        $this->actingAs($other, 'sanctum')->postJson($url, ['lang' => 'th'])->assertNotFound();
+        $this->actingAs($other, 'sanctum')->postJson($this->privateUrl(), ['body' => 'Hello'])->assertCreated();
+        $this->actingAs($other, 'sanctum')->postJson($url, ['lang' => 'th'])->assertNotFound();
+        $this->actingAs($other, 'sanctum')->postJson($url, ['lang' => 'th', 'user_id' => $guest->id])->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    public function test_customer_can_tap_translate_on_a_support_message_only_in_their_own_box(): void
+    {
+        $this->fakeTranslation('Hello, how can we help?');
+        config(['services.anthropic.chat_auto_translate' => false]);
+        $customer = User::factory()->create(['locale' => 'en']);
+        $this->actingAs($customer, 'sanctum')->getJson('/api/v1/support/conversation')
+            ->assertJsonPath('data.auto_translate.available', false)
+            ->assertJsonPath('data.auto_translate.manual', true);
+        $welcome = SupportMessage::where('sender_role', 'system')->value('id');
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson("/api/v1/support/messages/{$welcome}/translate", ['lang' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.text', 'Hello, how can we help?');
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson("/api/v1/support/messages/{$welcome}/translate", ['lang' => 'en'])
+            ->assertNotFound();
+    }
+
+    public function test_batch_tells_which_messages_are_already_in_the_readers_language(): void
+    {
+        Bus::fake([TranslateChatBacklogJob::class]);
+        $guest = $this->traveller(['locale' => 'en', 'chat_auto_translate' => false]);
+        $id = $this->actingAs($guest, 'sanctum')
+            ->postJson($this->privateUrl(), ['body' => 'OK krub'])
+            ->json('data.message.id');
+        ConversationMessageTranslation::query()->delete();
+        ConversationMessageTranslation::create([
+            'translatable_type' => (new ChatPrivateMessage)->getMorphClass(), 'translatable_id' => $id,
+            'lang' => 'th', 'body_hash' => sha1('OK krub'), 'text' => 'OK krub', 'source_lang' => 'th', 'same_language' => true,
+        ]);
+
+        $this->actingAs($this->staff, 'sanctum')
+            ->postJson($this->privateUrl('translations'), ['user_id' => $guest->id, 'lang' => 'th', 'message_ids' => [$id]])
+            ->assertOk()
+            ->assertJsonPath('data.same_language', [$id])
+            ->assertJsonPath('data.pending', []);
     }
 
     // ── กล่องแชทซัพพอร์ต ────────────────────────────────────────────────

@@ -914,6 +914,7 @@ class ChatController extends Controller
             // แปลอัตโนมัติ: ภาษาที่คนนี้อ่าน (เลือกเองหรือที่เซิร์ฟเวอร์เดา) + เปิด/ปิด
             'auto_translate' => [
                 'available' => ChatTranslationService::autoEnabled(),
+                'manual' => ChatTranslationService::manualEnabled(),
                 'enabled' => $user->chat_auto_translate !== false,
                 'lang' => app(ChatTranslationService::class)->preferredLanguage($user, $schedule),
                 'chosen' => isset(ChatTranslationService::LANGUAGES[(string) $user->chat_translate_lang]),
