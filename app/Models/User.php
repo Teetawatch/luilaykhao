@@ -22,7 +22,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'first_name', 'last_name', 'first_name_en', 'last_name_en', 'email', 'phone', 'password', 'driver_pin_hash', 'staff_day_rate', 'staff_trusted_override', 'staff_paid_outside', 'staff_payout_account', 'staff_bio', 'staff_trails', 'staff_skills', 'avatar', 'title', 'nickname', 'public_handle', 'public_profile_enabled', 'public_bio', 'id_card', 'name_en', 'nationality', 'locale', 'passport_no', 'passport_expires_at', 'birth_date', 'birthdate_token', 'blood_group', 'emergency_contact', 'emergency_relation', 'emergency_phone', 'allergies', 'health_notes', 'self_reported_max_distance_km', 'self_reported_max_elevation_m', 'hiking_baseline_updated_at', 'social_provider', 'social_id', 'referral_code', 'referred_by', 'social_handles'])]
 // social_handles แสดงเฉพาะคนที่แลกคอนแทคกันแล้ว (TripContactService) — ห้ามหลุดไปกับ toArray()
-#[Hidden(['password', 'driver_pin_hash', 'remember_token', 'social_handles', 'receive_promptpay_id', 'staff_payout_account'])]
+#[Hidden(['password', 'driver_pin_hash', 'remember_token', 'social_handles', 'receive_promptpay_id', 'staff_payout_account', 'cover_photo'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -276,6 +276,12 @@ class User extends Authenticatable
     public function staffReviewsGiven(): HasMany
     {
         return $this->hasMany(StaffReview::class, 'reviewer_user_id');
+    }
+
+    /** รูปปกโปรไฟล์ที่เจ้าตัวตั้งเอง — null = ยังไม่ได้ตั้ง */
+    public function coverPhotoUrl(): ?string
+    {
+        return MediaDisk::url($this->cover_photo);
     }
 
     public function getAvatarUrlAttribute(): string

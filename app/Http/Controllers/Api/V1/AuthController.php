@@ -11,6 +11,7 @@ use App\Models\PassportPin;
 use App\Models\User;
 use App\Services\Auth\QrLoginService;
 use App\Services\MailService;
+use App\Services\ProfileCoverService;
 use App\Services\ReferralService;
 use App\Support\AccountLinks;
 use App\Support\AppLinks;
@@ -239,6 +240,7 @@ class AuthController extends Controller
 
         // Remove the stored avatar so no personal media is left behind.
         $this->deleteAvatarFile($user->avatar);
+        app(ProfileCoverService::class)->deleteFile($user->cover_photo);
         // รูปในหมุดความทรงจำก็เป็นรูปส่วนตัว — ลบผ่านโมเดลให้ไฟล์ถูกกวาดด้วย
         // (cascade ของฐานข้อมูลลบแค่แถว)
         PassportPin::where('user_id', $user->id)->get()->each->delete();

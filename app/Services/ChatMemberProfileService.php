@@ -60,8 +60,8 @@ class ChatMemberProfileService
             return null;
         }
 
-        /** @var User $user */
-        $user = $member['user'];
+        // รายชื่อห้องโหลดผู้ใช้มาแค่บางคอลัมน์ — หน้านี้ต้องใช้รูปปกกับปีที่สมัครด้วย
+        $user = User::with('loyaltyAccount:id,user_id,tier')->findOrFail($userId);
         $role = (string) $member['role'];
         $isMe = (int) $viewer->id === $userId;
         $blocked = ! $isMe && $this->moderation->hasBlockBetween($viewer, $userId);
@@ -108,6 +108,8 @@ class ChatMemberProfileService
 
         return [
             ...$profile,
+            // รูปปกที่เจ้าตัวตั้งเอง — null = แอปใช้รูปทริปล่าสุดใน places แทน
+            'cover_url' => $user->coverPhotoUrl(),
             'intro' => $this->intro($schedule, $user->id),
             'stats' => [
                 'trips_count' => $passport['stats']['trips_count'],

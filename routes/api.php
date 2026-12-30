@@ -119,6 +119,7 @@ use App\Http\Controllers\Api\V1\PickupVehicleClassController;
 use App\Http\Controllers\Api\V1\PlaceController;
 use App\Http\Controllers\Api\V1\PlaceSearchController;
 use App\Http\Controllers\Api\V1\PrivateTourController;
+use App\Http\Controllers\Api\V1\ProfileCoverController;
 use App\Http\Controllers\Api\V1\PromotionController;
 use App\Http\Controllers\Api\V1\PublicAlbumController;
 use App\Http\Controllers\Api\V1\PublicArticleController;
@@ -486,6 +487,9 @@ Route::prefix('v1')->group(function () {
         // โปรไฟล์นักเดินทางสาธารณะ — เจ้าตัวเปิด/ปิดและตั้งคำแนะนำตัวเอง
         Route::get('me/public-profile', [PublicProfileSettingsController::class, 'show']);
         Route::put('me/public-profile', [PublicProfileSettingsController::class, 'update']);
+        // รูปปกโปรไฟล์ที่เพื่อนในห้องแชททริปเห็น
+        Route::post('me/cover-photo', [ProfileCoverController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('me/cover-photo', [ProfileCoverController::class, 'destroy'])->middleware('throttle:20,1');
 
         // ค่าอ้างอิงที่ผู้ใช้กรอกเอง สำหรับประเมิน "ทริปนี้ไหวไหม" ก่อนมีประวัติ
         Route::post('me/hiking-baseline', [TripReadinessController::class, 'updateBaseline']);

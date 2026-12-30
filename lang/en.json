@@ -2152,5 +2152,9 @@
     "ผูกตราได้เฉพาะทริปที่คุณเดินทางจบแล้ว": "You can only link a stamp to a trip you have finished.",
     "อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง": "The photo could not be uploaded. Please try again.",
     "เก็บตราแล้ว": "Stamp saved",
-    "ลบตราแล้ว": "Stamp deleted"
+    "ลบตราแล้ว": "Stamp deleted",
+    "เปลี่ยนรูปปกแล้ว": "Cover photo updated",
+    "ลบรูปปกแล้ว": "Cover photo removed",
+    "เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น": "This photo can't be opened. Please choose another one.",
+    "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง": "The photo could not be saved. Please try again."
 }
