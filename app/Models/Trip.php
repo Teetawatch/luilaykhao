@@ -247,6 +247,29 @@ class Trip extends Model
         return $this->destination_type === 'international';
     }
 
+    /**
+     * ทริปต่างประเทศนี้ไปยังไง — สรุปจากรอบที่เปิดขายอยู่ ไม่มีช่องให้กรอก
+     * เพราะพาหนะเป็นเรื่องของรอบ และประเทศเดียวกันมีทั้งนั่งรถและบิน (ลาว)
+     *
+     * ต้องโหลด `schedules` มาก่อน (ไม่ lazy-load เพราะถูกเรียกในรายการ)
+     *
+     * @return list<string> คีย์ของ TripSchedule::TRAVEL_MODES ตามลำดับ — ว่าง = ทริปในประเทศ
+     *                      หรือยังไม่มีรอบเปิด (ไม่ต้องขึ้นป้าย ห้ามเดา)
+     */
+    public function travelModes(): array
+    {
+        if (! $this->isInternational() || ! $this->relationLoaded('schedules')) {
+            return [];
+        }
+
+        $modes = $this->schedules
+            ->filter(fn (TripSchedule $s) => $s->status === 'open' && ! $s->isPrivate() && ! $s->hasDeparted())
+            ->map(fn (TripSchedule $s) => $s->travelMode())
+            ->all();
+
+        return array_values(array_intersect(array_keys(TripSchedule::TRAVEL_MODES), $modes));
+    }
+
     /** จุดรับแบบเดิม — ลูกค้าเลือกจากจุดรับที่ตั้งไว้ในแต่ละรอบ */
     public const PICKUP_POINTS = 'points';
 

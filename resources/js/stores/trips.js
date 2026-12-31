@@ -17,6 +17,8 @@ export const useTripsStore = defineStore('trips', {
       // ปลายทางย่อยใต้แท็บด้านบน — ภาคไทยคู่กับ domestic, รหัสประเทศคู่กับ international
       region: '',
       country: '',
+      // วิธีไปทริปต่างประเทศ: '' = ทุกแบบ, 'road' = นั่งรถ (รวมเรือ), 'air' = เครื่องบิน
+      travel: '',
       // จังหวัด (คีย์ ThaiProvinces เช่น chiang-mai) — ทริปในประเทศเท่านั้น
       province: '',
       difficulty: '',
@@ -43,6 +45,7 @@ export const useTripsStore = defineStore('trips', {
         if (this.filters.destination) params.destination = this.filters.destination;
         if (this.filters.region) params.region = this.filters.region;
         if (this.filters.country) params.country = this.filters.country;
+        if (this.filters.travel) params.travel = this.filters.travel;
         if (this.filters.province) params.province = this.filters.province;
         if (this.filters.difficulty) params.difficulty = this.filters.difficulty;
         if (this.filters.search) params.search = this.filters.search;
@@ -121,7 +124,7 @@ export const useTripsStore = defineStore('trips', {
     },
 
     clearFilters() {
-      this.filters = { type: '', private: false, destination: '', region: '', country: '', province: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', month: '', min_price: '', max_price: '', sort: 'popular' };
+      this.filters = { type: '', private: false, destination: '', region: '', country: '', travel: '', province: '', difficulty: '', search: '', date: '', min_days: '', max_days: '', month: '', min_price: '', max_price: '', sort: 'popular' };
     },
   },
 });

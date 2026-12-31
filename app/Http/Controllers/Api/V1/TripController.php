@@ -68,6 +68,12 @@ class TripController extends Controller
         if ($request->filled('country')) {
             $query->where('country_code', strtoupper($request->country));
         }
+        // นั่งรถ / เครื่องบิน — มีรอบที่เปิดขายแบบนั้นอย่างน้อยหนึ่งรอบ
+        // ทริปที่มีทั้งสองแบบจึงเจอได้จากทั้งสองตัวกรอง
+        $transports = TripSchedule::TRAVEL_FILTERS[$request->string('travel')->toString()] ?? null;
+        if ($transports !== null) {
+            $query->whereHas('schedules', fn ($q) => $q->onSale()->whereIn('transport_type', $transports));
+        }
         // ภาคของไทย — คู่ขนานกับ country สำหรับทริปในประเทศ
         if ($request->filled('region')) {
             $query->where('region', $request->region);
@@ -268,6 +274,14 @@ class TripController extends Controller
                 'international' => [
                     'count' => (int) $international->sum('total'),
                     'countries' => $countries,
+                    // จำนวนทริปที่ไปได้ด้วยแต่ละวิธี — หน้าจอโชว์ตัวกรองเมื่อมีครบทั้งสองแบบ
+                    'travel' => collect(TripSchedule::TRAVEL_FILTERS)
+                        ->map(fn ($transports) => Trip::query()
+                            ->where('status', 'active')
+                            ->where('destination_type', 'international')
+                            ->whereHas('schedules', fn ($q) => $q->onSale()->whereIn('transport_type', $transports))
+                            ->count())
+                        ->all(),
                 ],
             ];
         });

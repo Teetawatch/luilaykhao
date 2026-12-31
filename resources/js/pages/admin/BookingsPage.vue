@@ -227,7 +227,7 @@
                   <div class="info-lines">
                     <strong>{{ formatScheduleRange(booking.schedule) }}</strong>
                     <span>{{ vehicleName(booking) }}</span>
-                    <span v-if="booking.schedule?.transport_type">ประเภทเดินทาง: {{ booking.schedule.transport_type }}</span>
+                    <span v-if="booking.schedule?.transport_type">ประเภทเดินทาง: {{ transportLabel(booking.schedule.transport_type) }}</span>
                     <span v-if="pickupInfo(booking)">จุดรับ: {{ pickupInfo(booking).regionLabel }} • {{ pickupInfo(booking).location }}</span>
                     <span v-if="booking.custom_pickup" class="cp-list-flag">
                       <span class="material-symbols-rounded">add_location_alt</span>
@@ -4102,10 +4102,13 @@ function passengerNames(booking) {
     .join(', ');
 }
 
+const TRANSPORT_LABELS = { van: 'รถตู้', boat: 'เรือ', bus: 'รถบัส', flight: 'เครื่องบิน' };
+const transportLabel = (type) => TRANSPORT_LABELS[type] || type || '';
+
 function vehicleName(booking) {
   const vehicle = booking?.schedule?.vehicle;
   if (typeof vehicle === 'string') return vehicle;
-  return vehicle?.name || booking?.schedule?.transport_type || '-';
+  return vehicle?.name || transportLabel(booking?.schedule?.transport_type) || '-';
 }
 
 function formatScheduleRange(schedule) {

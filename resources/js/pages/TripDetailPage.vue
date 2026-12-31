@@ -93,6 +93,12 @@
               <span class="flex items-center gap-1.5">
                 <span class="material-symbols-rounded text-[19px]">location_on</span>{{ trip.location }}
               </span>
+              <template v-if="tripTravelLabel(trip)">
+                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-rounded text-[19px]">{{ tripTravelIcon(trip) }}</span>{{ tripTravelLabel(trip) }}
+                </span>
+              </template>
               <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
               <span class="flex items-center gap-1.5">
                 <span class="material-symbols-rounded text-[19px]">schedule</span>{{ tripDurationLabel(trip) }}
@@ -760,7 +766,10 @@
                 <h2 class="ed-title">{{ $t('นโยบายการยกเลิกและคืนเงิน') }}</h2>
               </header>
               <p class="text-[var(--color-text-muted)] font-medium mb-6 sm:mb-8">
-                <template v-if="trip.is_international">
+                <template v-if="trip.is_international && tripNeedsNoFlight(trip)">
+                  {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ กรุณาอ่านก่อนจอง') }}
+                </template>
+                <template v-else-if="trip.is_international">
                   {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ เพราะตั๋วเครื่องบินออกเป็นชื่อผู้เดินทางและคืนเงินไม่ได้') }}
                 </template>
                 <template v-else>
@@ -1090,6 +1099,7 @@
                     v-else
                     :schedules="schedules"
                     :selected-schedule="selectedSchedule"
+                    :show-travel="tripHasMixedTravel(trip)"
                     @select="selectSchedule"
                     @preview-seats="openSeatMapPreview"
                   />
@@ -1111,6 +1121,7 @@
                     v-else
                     :schedules="schedulesForRegion"
                     :selected-schedule="selectedSchedule"
+                    :show-travel="tripHasMixedTravel(trip)"
                     :is-trekking="true"
                     :selected-region="selectedRegion"
                     @select="selectSchedule"
@@ -1956,6 +1967,10 @@
                         </span>
                       </div>
 
+                      <p v-if="tripHasMixedTravel(trip) && scheduleTravelLabel(s)" class="mt-1.5 flex items-center gap-1 text-xs md:text-sm font-bold text-[var(--color-text-mid)]">
+                        <span class="material-symbols-rounded text-[16px] text-gray-400">{{ scheduleTravelIcon(s) }}</span>{{ scheduleTravelLabel(s) }}
+                      </p>
+
                       <!-- Region Badges -->
                       <div v-if="isTrekking && s.pickup_points?.length" class="flex flex-wrap gap-1 mt-2">
                         <span v-for="reg in [...new Set(s.pickup_points.map(p => p.region_label))]" :key="reg" class="text-[9px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-md uppercase tracking-tighter">
@@ -2253,6 +2268,9 @@ import {
 } from '../lib/scheduleHelpers';
 import { thaiShort } from '../lib/thaiDate';
 import { tripDurationLabel, tripHoursLabel, guideLanguageLabels } from '../lib/tripDuration';
+import {
+  scheduleTravelIcon, scheduleTravelLabel, tripHasMixedTravel, tripNeedsNoFlight, tripTravelIcon, tripTravelLabel,
+} from '../lib/tripTravel';
 import { picksRegionFirst } from '../lib/pickupZone';
 import { loadErrorKind } from '../lib/apiError';
 import LoadErrorState from '../components/LoadErrorState.vue';
@@ -2483,7 +2501,7 @@ const seatMapPreviewLoading = ref(false);
 const isTrekking = computed(() => trip.value?.type === 'trekking');
 // ขั้น "เลือกภูมิภาคที่ขึ้นรถ" ก่อนเลือกรอบ — ทริปรับที่โรงแรมข้ามไป (ไม่มีภูมิภาคให้เลือก
 // หน้าจะค้างที่ "จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง") แล้วไปปักหมุดที่พักในหน้าจองแทน
-const picksRegion = computed(() => picksRegionFirst(trip.value));
+const picksRegion = computed(() => picksRegionFirst(trip.value, schedules.value));
 // ภาษาที่ไกด์พูดได้ (แอดมินติ๊กไว้) — ว่าง = ไม่แสดงแถวนี้
 const guideLanguages = computed(() => guideLanguageLabels(trip.value));
 const selectedModalRegion = ref(null);

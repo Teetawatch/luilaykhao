@@ -49,6 +49,14 @@ test('ทริปหมวดอื่นไม่มีขั้นเลื�
   assert.equal(picksRegionFirst(undefined), false);
 });
 
+test('มีรอบบิน = ไม่บังคับเลือกภูมิภาคก่อน ไม่งั้นรอบบินที่ไม่มีจุดรับจะหายไปหรือหน้าค้าง', () => {
+  const van = { transport_type: 'van' };
+  const flight = { transport_type: 'flight' };
+  assert.equal(picksRegionFirst(trekking, [van]), true);
+  assert.equal(picksRegionFirst(trekking, [van, flight]), false);
+  assert.equal(picksRegionFirst(trekking, [flight]), false);
+});
+
 // ── หน้าจอง ─────────────────────────────────────────────────────────
 test('ทริปรับที่โรงแรมมีขั้นปักหมุดที่พักทุกหมวด', () => {
   assert.equal(hasPickupStep(trekkingHotel), true);
@@ -71,7 +79,7 @@ test('จอยทริปและรอบที่บินไปไม่�
 // ── หน้าเว็บใช้กติกาเดียวกันจริง ───────────────────────────────────────
 test('หน้ารายละเอียดทริปใช้ picksRegionFirst คุมขั้นภูมิภาค ขั้นเลือกรอบ และปุ่มจอง', () => {
   const page = read('resources/js/pages/TripDetailPage.vue');
-  assert.match(page, /const picksRegion = computed\(\(\) => picksRegionFirst\(trip\.value\)\)/);
+  assert.match(page, /const picksRegion = computed\(\(\) => picksRegionFirst\(trip\.value, schedules\.value\)\)/);
   // ขั้นภูมิภาค (ที่มีข้อความ "จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง") ขึ้นเฉพาะ picksRegion
   assert.match(page, /<!-- ── Step 1: Region Selection \(Trekking only\) ── -->\s*<div v-if="picksRegion"/);
   // ไม่เลือกภูมิภาค = ได้ปฏิทินรอบทันที

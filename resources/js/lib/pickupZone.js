@@ -32,9 +32,12 @@ export function isHotelPickup(trip) {
  * ภูมิภาคสร้างจากจุดรับของรอบ — ทริปรับที่โรงแรมมักไม่มีจุดรับเลย ถ้าบังคับขั้นนี้
  * หน้าจะค้างที่ "จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง" และกดจองไม่ได้
  * ทริปรับที่โรงแรมจึงเลือกรอบได้ทันที แล้วไปปักหมุดที่พัก (หรือเลือกจุดรับ) ในหน้าจอง
+ * ทริปที่มีรอบบินก็เช่นกัน: รอบบินไม่มีจุดรับ ถ้ากรองตามภูมิภาคก่อน รอบนั้นจะหายไปจากหน้า
  */
-export function picksRegionFirst(trip) {
-  return trip?.type === 'trekking' && !isHotelPickup(trip);
+export function picksRegionFirst(trip, schedules = []) {
+  return trip?.type === 'trekking'
+    && !isHotelPickup(trip)
+    && !schedules.some((s) => s?.transport_type === 'flight');
 }
 
 /**

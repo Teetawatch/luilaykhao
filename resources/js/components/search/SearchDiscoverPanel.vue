@@ -35,7 +35,7 @@
         <span v-else class="sdp-thumb sdp-thumb--sm sdp-thumb--empty"><span class="material-symbols-rounded icon-20">image</span></span>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[14px] font-bold text-text-dark" v-html="highlight(trip.title)"></span>
-          <span class="block truncate text-[12.5px] text-text-muted">{{ trip.is_international ? trip.country_label || trip.location : trip.location }}</span>
+          <span class="block truncate text-[12.5px] text-text-muted">{{ trip.is_international ? tripPlaceLabel(trip) : trip.location }}</span>
         </span>
         <span v-if="trip.min_price || trip.price_per_person" class="sdp-price">
           {{ $t('฿{money}', { money: money(trip.min_price || trip.price_per_person) }) }}
@@ -142,6 +142,7 @@ import { $t, LOCALE } from '@/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import api from '../../lib/axios';
 import { tripCardImage } from '../../lib/tripImage';
+import { tripPlaceLabel } from '../../lib/tripTravel';
 import { clearSearchHistory, readSearchHistory } from '../../lib/searchHistory';
 import { moneyWhole as money } from '../../lib/money';
 import { escapeHtml } from '../../lib/html';

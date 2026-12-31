@@ -108,6 +108,9 @@ class TripResource extends JsonResource
             'border_pass_fee' => $this->border_pass_fee !== null ? (float) $this->border_pass_fee : null,
             'country_code' => $this->country_code,
             'country_label' => $this->countryLabel(),
+            // ไปยังไง: ["road"] นั่งรถ, ["air"] บิน, ["road","air"] มีทั้งสองแบบ — สรุปจาก
+            // รอบที่เปิดอยู่ เฉพาะทริปต่างประเทศ (ว่าง = ไม่ต้องขึ้นป้าย)
+            'travel_modes' => $this->whenLoaded('schedules', fn () => $this->resource->travelModes()),
             'destination_timezone' => $this->destinationTimezone(),
             // ต่างจากไทยกี่นาที (บวก = ปลายทางเร็วกว่า) — แอปไม่มีฐานข้อมูล
             // เขตเวลา IANA ติดมาด้วย (ไม่ได้ลง package timezone) จะคำนวณจากชื่อ

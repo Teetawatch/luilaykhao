@@ -41,6 +41,22 @@ class TripSchedule extends Model
 
     public const TRANSPORT_FLIGHT = 'flight';
 
+    /**
+     * พาหนะ → วิธีไปที่ลูกค้าเข้าใจ (รถตู้กับรถบัสคือ "นั่งรถไป" เหมือนกัน)
+     * ลำดับในนี้คือลำดับที่ป้ายเรียง: รถ เรือ เครื่องบิน
+     */
+    public const TRAVEL_MODES = [
+        'road' => ['van', 'bus'],
+        'boat' => ['boat'],
+        'air' => [self::TRANSPORT_FLIGHT],
+    ];
+
+    /** ตัวกรอง "นั่งรถ / เครื่องบิน" ของทริปต่างประเทศ — เรือนับเป็นฝั่งที่ไม่ต้องบิน */
+    public const TRAVEL_FILTERS = [
+        'road' => ['van', 'bus', 'boat'],
+        'air' => [self::TRANSPORT_FLIGHT],
+    ];
+
     public const REVIEW_AVAILABLE_TIMEZONE = 'Asia/Bangkok';
 
     /** นาฬิกาที่ใช้ตัดสินว่ารถออกไปแล้วหรือยัง (ดู hasDeparted()) */
@@ -1234,6 +1250,26 @@ class TripSchedule extends Model
     public function isFlight(): bool
     {
         return $this->transport_type === self::TRANSPORT_FLIGHT;
+    }
+
+    /** วิธีไปของรอบนี้: road | boat | air (null = พาหนะที่ไม่รู้จัก) */
+    public function travelMode(): ?string
+    {
+        foreach (self::TRAVEL_MODES as $mode => $types) {
+            if (in_array($this->transport_type, $types, true)) {
+                return $mode;
+            }
+        }
+
+        return null;
+    }
+
+    /** Scope: รอบที่ลูกค้าจองได้ตอนนี้ — เปิดรับ ยังไม่ออก และไม่ใช่ทัวร์ส่วนตัวของคนอื่น */
+    public function scopeOnSale(Builder $query): Builder
+    {
+        return $query->withoutPrivate()
+            ->where($query->qualifyColumn('status'), 'open')
+            ->notDeparted();
     }
 
     /**

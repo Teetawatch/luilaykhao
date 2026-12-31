@@ -91,6 +91,21 @@
         </div>
       </section>
 
+      <!-- ไปยังไง: ขึ้นเมื่อมีทั้งทริปนั่งรถและทริปบินให้เลือกจริง -->
+      <section v-if="showTravelFilter" class="mt-4 flex flex-wrap items-center gap-2" role="group" :aria-label="$t('เดินทางโดย')">
+        <span class="mr-1 text-sm font-bold text-[var(--color-text-muted)]">{{ $t('เดินทางโดย') }}</span>
+        <button v-for="option in travelOptions" :key="option.value" type="button"
+          @click="selectTravel(option.value)"
+          :aria-pressed="tripsStore.filters.travel === option.value"
+          class="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-bold transition-colors duration-300 cursor-pointer"
+          :class="tripsStore.filters.travel === option.value
+            ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-white'
+            : 'bg-white border-gray-200 text-[var(--color-text-mid)] hover:border-[var(--color-accent)]'">
+          <span v-if="option.icon" class="material-symbols-rounded text-[18px]">{{ option.icon }}</span>
+          {{ option.label }}
+        </button>
+      </section>
+
       <div class="mt-6 sm:mt-8 flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-12">
 
         <!-- ══════════════════════════════════════════
@@ -339,9 +354,9 @@ const resultsTop = ref(null);
 /* ── ตัวเลือกคงที่ ────────────────────────────────────────── */
 
 const destinationTabs = [
-  { value: '', label: $t('ทั้งหมด'), icon: 'public' },
+  { value: '', label: $t('ทั้งหมด'), icon: 'apps' },
   { value: 'domestic', label: $t('ในประเทศ'), icon: 'landscape' },
-  { value: 'international', label: $t('ต่างประเทศ'), icon: 'flight_takeoff' },
+  { value: 'international', label: $t('ต่างประเทศ'), icon: 'public' },
 ];
 
 const difficulties = [
@@ -391,8 +406,8 @@ const categories = computed(() => tripOnlyCategories(categoriesStore.categories)
 })));
 
 /* ── พาดหัวที่เปลี่ยนตามแท็บ ───────────────────────────────
-   แต่ละปลายทางมีสิ่งที่ต้องรู้ก่อนต่างกัน (ต่างประเทศต้องมีพาสปอร์ต) จึงเขียน
-   ไว้ตรงนี้เลย แทนที่จะให้ไปเจอตอนกดจองแล้วค่อยรู้ */
+   แต่ละปลายทางมีสิ่งที่ต้องรู้ก่อนต่างกัน จึงเขียนไว้ตรงนี้เลย แทนที่จะให้ไปเจอตอนกดจอง
+   ต่างประเทศห้ามเหมาว่าบินหรือใช้พาสปอร์ตทุกทริป — ลาวนั่งรถไปได้และใช้ใบผ่านแดนได้ */
 const heroCopy = computed(() => {
   const dest = tripsStore.filters.destination;
   if (tripsStore.filters.private) {
@@ -420,7 +435,7 @@ const heroCopy = computed(() => {
     return {
       eyebrow: $t('ต่างประเทศ · ใบอนุญาต {licenceNo}', { licenceNo: licenceNo() }),
       title: $t('ข้ามพรมแดนไปเดินเขากับเรา'),
-      subtitle: $t('ทริปต่างประเทศต้องใช้พาสปอร์ตที่เหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง และนัดเจอกันที่สนามบินแทนจุดขึ้นรถ'),
+      subtitle: $t('บางทริปนั่งรถถึงเลย บางทริปต้องบินไป ดูวิธีเดินทาง เอกสารที่ต้องใช้ และจุดนัดพบได้ในหน้าของแต่ละทริป'),
     };
   }
   return {
@@ -466,9 +481,7 @@ const subRail = computed(() => {
 
   if (showCountries) {
     return {
-      label: tripsStore.filters.destination === 'international'
-        ? $t('เลือกประเทศ')
-        : (showProvincePill.value ? $t('เลือกปลายทาง') : $t('บินไปกับเรา')),
+      label: showProvincePill.value ? $t('เลือกปลายทาง') : $t('เลือกประเทศ'),
       active: tripsStore.filters.country,
       items: facets.international.countries.map(c => ({
         key: c.code, label: c.name, flag: c.flag, count: c.count,
@@ -483,6 +496,21 @@ const subRail = computed(() => {
       key: r.key, label: r.label, icon: regionIcons[r.key] || 'place', count: r.count,
     })),
   };
+});
+
+/* ── วิธีเดินทางของทริปต่างประเทศ ─────────────────────────── */
+
+const travelOptions = [
+  { value: '', label: $t('ทั้งหมด'), icon: '' },
+  { value: 'road', label: $t('นั่งรถ'), icon: 'directions_bus' },
+  { value: 'air', label: $t('เครื่องบิน'), icon: 'flight' },
+];
+
+const showTravelFilter = computed(() => {
+  if (tripsStore.filters.destination !== 'international') return false;
+  const travel = tripsStore.destinations?.international?.travel;
+  // กำลังกรองอยู่ต้องเห็นปุ่มเสมอ ไม่งั้นเอาออกไม่ได้
+  return Boolean(tripsStore.filters.travel) || (travel?.road > 0 && travel?.air > 0);
 });
 
 /* ── ตัวกรองที่เปิดอยู่ ───────────────────────────────────── */
@@ -500,6 +528,13 @@ const activeFilters = computed(() => {
       key: 'country',
       label: country ? `${country.flag} ${country.name}` : f.country,
       clear: () => { f.country = ''; applyFilters(); },
+    });
+  }
+  if (f.travel) {
+    chips.push({
+      key: 'travel',
+      label: travelOptions.find(o => o.value === f.travel)?.label || f.travel,
+      clear: () => selectTravel(''),
     });
   }
   if (f.province) {
@@ -598,7 +633,7 @@ function applyFilters(page = 1) {
 function syncUrl() {
   const f = tripsStore.filters;
   const query = {};
-  for (const key of ['destination', 'region', 'province', 'country', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days', 'month', 'min_price', 'max_price']) {
+  for (const key of ['destination', 'region', 'province', 'country', 'travel', 'type', 'difficulty', 'search', 'date', 'min_days', 'max_days', 'month', 'min_price', 'max_price']) {
     if (f[key]) query[key] = f[key];
   }
   if (f.private) query.private = '1';
@@ -613,7 +648,14 @@ function selectDestination(value) {
   tripsStore.filters.destination = value;
   tripsStore.filters.region = '';
   tripsStore.filters.country = '';
+  tripsStore.filters.travel = '';
   tripsStore.filters.province = '';
+  applyFilters();
+}
+
+function selectTravel(value) {
+  if (tripsStore.filters.travel === value) return;
+  tripsStore.filters.travel = value;
   applyFilters();
 }
 
@@ -640,6 +682,7 @@ function selectProvince(key) {
   f.province = key;
   f.region = '';
   f.country = '';
+  f.travel = '';
   if (key) f.destination = 'domestic';
   applyFilters();
 }
@@ -762,6 +805,9 @@ onMounted(() => {
   if (['domestic', 'international'].includes(q.destination)) f.destination = q.destination;
   // ลิงก์ ?province=… อย่างเดียว (เช่นจากหน้าสถานที่) = ทริปในประเทศ
   if (f.province && !f.destination) f.destination = 'domestic';
+  // ลิงก์ ?travel=road อย่างเดียว = ทริปต่างประเทศ (ในประเทศไม่มีตัวกรองนี้)
+  f.travel = ['road', 'air'].includes(q.travel) && f.destination !== 'domestic' ? q.travel : '';
+  if (f.travel) f.destination = 'international';
   f.private = Boolean(q.private);
 
   searchTerm.value = f.search;

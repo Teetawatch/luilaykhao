@@ -439,6 +439,10 @@
                     <span class="material-symbols-rounded">info</span>
                     รอบเครื่องบินจะไม่มีผังที่นั่งให้ลูกค้าเลือก — กรอกเลขที่นั่งจริงให้แต่ละคนได้ที่หน้าแก้ไขการจอง
                   </p>
+                  <p v-if="tripById(form.trip_id)?.is_international" class="sf-callout sf-callout--warn">
+                    <span class="material-symbols-rounded">public</span>
+                    <span>{{ travelCheckText(form.transport_type) }}</span>
+                  </p>
                 </div>
 
                 <div class="form-group">
@@ -1527,6 +1531,10 @@
                   <option value="flight">เครื่องบิน</option>
                 </select>
               </div>
+              <p v-if="tripById(batchForm.trip_id)?.is_international" class="sf-callout sf-callout--warn full-width">
+                <span class="material-symbols-rounded">public</span>
+                <span>{{ travelCheckText(batchForm.transport_type) }}</span>
+              </p>
               <div class="form-group">
                 <label>ยานพาหนะ</label>
                 <VehicleSelect v-model="batchForm.vehicle_id" :vehicles="vehicleOptions" empty-label="ไม่ระบุ" />
@@ -1792,6 +1800,10 @@
               <label>วันกลับใหม่ *</label>
               <input v-model="copyScheduleForm.return_date" type="date" required />
             </div>
+            <p v-if="tripById(copyScheduleForm.trip_id)?.is_international" class="sf-callout sf-callout--warn full-width">
+              <span class="material-symbols-rounded">public</span>
+              <span>{{ travelCheckText(copyScheduleSource?.transport_type) }}</span>
+            </p>
           </div>
           <label class="checkbox-filter" style="margin-top:4px;">
             <input type="checkbox" v-model="copyScheduleForm.include_pickups" />
@@ -2562,6 +2574,12 @@ const isSameDayTrip = (trip) => !!trip && (
   Number(trip.duration_days) === 1 || trip.duration_hours_min != null || trip.duration_hours_max != null
 );
 const isHotelPickupTrip = (trip) => trip?.pickup_mode === 'hotel';
+
+// ป้าย "เดินทางโดยรถ/เครื่องบิน" ของทริปต่างประเทศสรุปจากพาหนะของรอบ และฟอร์มตั้งต้นที่รถตู้
+// ลืมเปลี่ยน = ทริปที่ต้องบินขึ้นว่านั่งรถไป
+const TRAVEL_WORDS = { van: 'เดินทางโดยรถ', bus: 'เดินทางโดยรถ', boat: 'เดินทางโดยเรือ', flight: 'เดินทางโดยเครื่องบิน' };
+const travelCheckText = (type) =>
+  `ทริปต่างประเทศ — ตรวจประเภทพาหนะให้ตรงกับรอบจริง ตอนนี้ลูกค้าจะเห็นรอบนี้เป็น "${TRAVEL_WORDS[type] || 'ไม่ระบุ'}"`;
 
 const formTripTitle = computed(() => tripOptions.value.find((t) => t.id === form.trip_id)?.title || '');
 
@@ -6215,6 +6233,11 @@ onMounted(async () => {
 .sf-callout--info {
   background: #eff6ff;
   color: #1e40af;
+}
+
+.sf-callout--warn {
+  background: #fffbeb;
+  color: #92400e;
 }
 
 /* ── Status select tinted by value ── */

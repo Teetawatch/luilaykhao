@@ -229,6 +229,9 @@
               >expand_more</span>
             </div>
           </div>
+          <p v-if="showTravel && scheduleTravelLabel(s)" class="mt-1.5 flex items-center gap-1 text-[12px] font-bold text-[var(--color-text-mid)]">
+            <span class="material-symbols-rounded text-[16px] text-gray-400">{{ scheduleTravelIcon(s) }}</span>{{ scheduleTravelLabel(s) }}
+          </p>
           <div class="mt-2 flex items-center justify-between gap-2">
             <span
               class="inline-flex items-center gap-1 text-[11px] font-bold leading-none px-2 py-1 rounded-md border whitespace-nowrap min-w-0"
@@ -301,12 +304,15 @@ import {
   getSortedPickupPoints,
 } from '../lib/scheduleHelpers';
 import { getThaiHoliday } from '../lib/thaiHolidays';
+import { scheduleTravelIcon, scheduleTravelLabel } from '../lib/tripTravel';
 
 const props = defineProps({
   schedules: { type: Array, default: () => [] },
   selectedSchedule: { type: Object, default: null },
   isTrekking: { type: Boolean, default: false },
   selectedRegion: { type: String, default: null },
+  // ทริปที่บางรอบนั่งรถ บางรอบบิน — บอกวิธีไปที่ตัวรอบ
+  showTravel: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select', 'preview-seats']);

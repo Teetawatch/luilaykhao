@@ -44,7 +44,7 @@
     <div class="flex flex-1 flex-col p-4 md:p-5">
       <p class="flex items-center gap-1 text-[13px] font-semibold text-[var(--color-accent)]">
         <span class="material-symbols-rounded icon-16">location_on</span>
-        <span class="truncate">{{ trip.country_label || trip.location || typeLabel }}</span>
+        <span class="truncate">{{ tripPlaceLabel(trip) || typeLabel }}</span>
       </p>
       <h3 class="pkg-title mt-1.5 text-[17px] font-bold leading-snug text-[var(--color-text-dark)]">
         {{ trip.title }}
@@ -84,6 +84,7 @@ import { computed } from 'vue';
 import { useWishlistStore } from '../stores/wishlist';
 import { tripCardImage } from '../lib/tripImage';
 import { tripHoursLabel } from '../lib/tripDuration';
+import { tripPlaceLabel } from '../lib/tripTravel';
 import { thaiDayMonth } from '../lib/thaiDate';
 import { bangkokToday } from '../lib/bangkokDate';
 import { tripScarcityLevel, tripSeatsLeft } from '../lib/scheduleHelpers';
