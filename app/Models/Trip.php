@@ -8,6 +8,7 @@ use App\Support\MedalDesign;
 use App\Support\PickupZone;
 use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
+use App\Support\TripLodgingPlan;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
 use App\Support\TripWaterPlan;
@@ -25,7 +26,7 @@ class Trip extends Model
     use HasContentTranslations, HasFactory;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan', 'water_plan', 'package_label'];
+    protected array $translatableContent = ['title', 'location', 'description', 'departure_point', 'checkin_bring', 'highlights', 'inclusions', 'exclusions', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items', 'document_requirements', 'meal_plan', 'water_plan', 'lodging_plan', 'package_label'];
 
     /**
      * Match the DB column default in-memory too, so freshly-created models
@@ -39,6 +40,7 @@ class Trip extends Model
         'destination_type' => 'domestic',
         'pickup_mode' => 'points',
         'private_enabled' => false,
+        'pickup_wait_enabled' => true,
         'private_daily_limit' => 1,
         'private_min_days_ahead' => 1,
     ];
@@ -57,6 +59,7 @@ class Trip extends Model
         'status', 'cover_image', 'cover_video', 'thumbnail_image', 'gallery', 'videos', 'inclusions', 'exclusions', 'is_featured',
         'highlights', 'is_women_only', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items',
         'document_requirements', 'checkin_bring', 'meal_plan', 'water_plan',
+        'lodging_plan', 'pickup_wait_enabled',
         'route_track', 'permit_form_id',
         // ทริปต่างประเทศต้องเตรียมอะไรบ้าง (วีซ่า ประกัน บัตรขาเข้า) — TravelReadinessService
         'travel_prep',
@@ -120,6 +123,8 @@ class Trip extends Model
             'document_requirements' => 'array',
             'meal_plan' => 'array',
             'water_plan' => 'array',
+            'lodging_plan' => 'array',
+            'pickup_wait_enabled' => 'boolean',
         ];
     }
 
@@ -134,6 +139,7 @@ class Trip extends Model
             'document_requirements' => $this->documentRequirements(),
             'meal_plan' => TripMealPlan::normalize($this->meal_plan, $this->duration_days),
             'water_plan' => TripWaterPlan::normalize($this->water_plan),
+            'lodging_plan' => TripLodgingPlan::normalize($this->lodging_plan),
             default => $this->getAttribute($field),
         };
     }
@@ -183,6 +189,26 @@ class Trip extends Model
         $plan = TripWaterPlan::normalize($this->water_plan);
 
         return $plan === null ? null : TripWaterPlan::text($this->tr('water_plan', $plan));
+    }
+
+    /**
+     * ที่พักรายคืนค่าเริ่มต้นของทุกรอบ — รู้รอบแล้วให้ถาม TripSchedule::lodging()
+     * null = แอดมินยังไม่ได้ระบุ
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lodging(?CarbonInterface $startDate = null): ?array
+    {
+        $plan = TripLodgingPlan::normalize($this->lodging_plan);
+
+        return $plan === null ? null : TripLodgingPlan::present($this->tr('lodging_plan', $plan), $startDate);
+    }
+
+    public function lodgingText(?CarbonInterface $startDate = null): ?string
+    {
+        $plan = TripLodgingPlan::normalize($this->lodging_plan);
+
+        return $plan === null ? null : TripLodgingPlan::text($this->tr('lodging_plan', $plan), $startDate);
     }
 
     /**

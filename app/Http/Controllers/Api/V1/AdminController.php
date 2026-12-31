@@ -76,6 +76,7 @@ use App\Support\SlipStatus;
 use App\Support\ThaiDate;
 use App\Support\TransitLines;
 use App\Support\TripDocumentRequirements;
+use App\Support\TripLodgingPlan;
 use App\Support\TripMealPlan;
 use App\Support\TripRentalItems;
 use App\Support\TripWaterPlan;
@@ -389,6 +390,10 @@ class AdminController extends Controller
             $data['water_plan'] = TripWaterPlan::normalize($data['water_plan']);
         }
 
+        if (array_key_exists('lodging_plan', $data)) {
+            $data['lodging_plan'] = TripLodgingPlan::normalize($data['lodging_plan']);
+        }
+
         return $data;
     }
 
@@ -411,17 +416,24 @@ class AdminController extends Controller
         $request->validate([
             'trip_ids' => ['required', 'array'],
             'trip_ids.*' => ['exists:trips,id'],
-            'field' => ['required', 'string', 'in:highlights,itinerary,preparations,inclusions,exclusions,must_know,meal_plan'],
+            'field' => ['required', 'string', 'in:highlights,itinerary,preparations,inclusions,exclusions,must_know,meal_plan,lodging_plan,pickup_wait_enabled'],
             // ตารางมื้ออาหารที่ปิดไว้ (null) ก็คัดลอกไปปิดทริปอื่นได้
-            'value' => [$request->input('field') === 'meal_plan' ? 'present' : 'required'],
+            'value' => match ($request->input('field')) {
+                'meal_plan', 'lodging_plan' => ['present'],
+                'pickup_wait_enabled' => ['required', 'boolean'],
+                default => ['required'],
+            },
         ]);
 
         $trips = Trip::whereIn('id', $request->trip_ids)->get();
         foreach ($trips as $trip) {
             // ทริปปลายทางมีจำนวนวันของตัวเอง — ตัดตารางให้พอดีทีละทริป
-            $value = $request->field === 'meal_plan'
-                ? TripMealPlan::normalize($request->value, $trip->duration_days)
-                : $request->value;
+            $value = match ($request->field) {
+                'meal_plan' => TripMealPlan::normalize($request->value, $trip->duration_days),
+                'lodging_plan' => TripLodgingPlan::normalize($request->value),
+                'pickup_wait_enabled' => $request->boolean('value'),
+                default => $request->value,
+            };
 
             $trip->update([
                 $request->field => $value,
@@ -582,6 +594,9 @@ class AdminController extends Controller
         if (array_key_exists('water_plan', $attributes)) {
             $attributes['water_plan'] = TripWaterPlan::normalize($attributes['water_plan']);
         }
+        if (array_key_exists('lodging_plan', $attributes)) {
+            $attributes['lodging_plan'] = TripLodgingPlan::normalize($attributes['lodging_plan']);
+        }
         $create = fn () => TripSchedule::create($attributes);
         $schedule = $request->boolean('notify_customers', true)
             ? $create()
@@ -695,6 +710,9 @@ class AdminController extends Controller
 
         if (array_key_exists('water_plan', $validated)) {
             $validated['water_plan'] = TripWaterPlan::normalize($validated['water_plan']);
+        }
+        if (array_key_exists('lodging_plan', $validated)) {
+            $validated['lodging_plan'] = TripLodgingPlan::normalize($validated['lodging_plan']);
         }
 
         // ลูกค้าของรอบนี้กำลังเลือกรอบใหม่อยู่ — เปิดรอบเดิมกลับมาจะมีใบจองสองสถานะ

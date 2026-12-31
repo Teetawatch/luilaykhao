@@ -9,6 +9,7 @@ use App\Support\PickupZone;
 use App\Support\ThaiProvinces;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripItinerary;
+use App\Support\TripLodgingPlan;
 use App\Support\TripMealPlan;
 use App\Support\TripWaterPlan;
 use Illuminate\Foundation\Http\FormRequest;
@@ -175,6 +176,10 @@ class StoreTripRequest extends FormRequest
             'meal_plan.note' => ['nullable', 'string', 'max:'.TripMealPlan::GENERAL_NOTE_MAX],
             // น้ำดื่มที่แจก (ค่าเริ่มต้นของทุกรอบ) — null = ยังไม่ระบุ ดู TripWaterPlan
             ...TripWaterPlan::rules(),
+            // ที่พักรายคืน (ค่าเริ่มต้นของทุกรอบ) — null = ยังไม่ระบุ ดู TripLodgingPlan
+            ...TripLodgingPlan::rules(),
+            // ใช้กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" กับทริปนี้ไหม ดู PickupWaitPolicy
+            'pickup_wait_enabled' => ['sometimes', 'boolean'],
         ];
     }
 }

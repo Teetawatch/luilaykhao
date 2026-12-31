@@ -73,7 +73,7 @@ class SendTripReminderNotificationsJob implements ShouldQueue
                     $body .= $facts !== '' ? " · {$facts}" : '';
                     $body .= ' อย่าลืมเช็กรายการสิ่งที่ต้องเตรียมให้พร้อม';
                     // กติการถรอได้ไม่เกิน N นาที — ย้ำคืนก่อนเดินทาง (รอบที่มีรถมารับเท่านั้น)
-                    if (! $booking->is_join_trip && ! $booking->schedule?->isFlight()) {
+                    if (! $booking->is_join_trip && PickupWaitPolicy::appliesTo($booking->schedule)) {
                         $body .= ' · '.PickupWaitPolicy::reminderText();
                     }
 

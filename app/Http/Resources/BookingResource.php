@@ -240,7 +240,11 @@ class BookingResource extends JsonResource
                 fn () => app(HolidayRushService::class)->forBooking($this->resource),
             ),
             // กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" — ใบจอง/คู่มือวันเดินทางย้ำก่อนวันเดินทาง
-            'pickup_wait' => $this->when(! $this->forStaffList, fn () => PickupWaitPolicy::payload()),
+            'pickup_wait' => $this->when(! $this->forStaffList, fn () => PickupWaitPolicy::payloadFor(
+                $this->resource->relationLoaded('schedule') && $this->schedule?->relationLoaded('trip')
+                    ? $this->schedule->trip
+                    : null,
+            )),
             'status' => $this->status,
             'can_review' => $this->status === 'confirmed'
                 && $this->relationLoaded('schedule')

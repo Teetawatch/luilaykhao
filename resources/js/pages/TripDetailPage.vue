@@ -103,6 +103,12 @@
               <span class="flex items-center gap-1.5">
                 <span class="material-symbols-rounded text-[19px]">schedule</span>{{ tripDurationLabel(trip) }}
               </span>
+              <template v-if="lodging">
+                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
+                <a href="#lodging" class="flex items-center gap-1.5 hover:text-white" @click.prevent="scrollToPageSection('lodging')">
+                  <span class="material-symbols-rounded text-[19px]">hotel</span>{{ lodging.label }}
+                </a>
+              </template>
               <template v-if="trip.meals">
                 <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
                 <a href="#meals" class="flex items-center gap-1.5 hover:text-white" @click.prevent="scrollToPageSection('meals')">
@@ -573,6 +579,17 @@
               <div class="rounded-[2rem] border border-gray-100 bg-white p-5 sm:p-8">
                 <FlightPlanDetails :plan="flightRound.flight_plan" />
                 <p class="mt-5 text-sm text-[var(--color-text-muted)]">{{ $t('แต่ละรอบอาจใช้เที่ยวบินต่างกัน สายการบินอาจเปลี่ยนเวลาได้ ทีมงานจะแจ้งทันทีที่มีการเปลี่ยนแปลง') }}</p>
+              </div>
+            </section>
+
+            <!-- ที่พักรายคืน — คืนแรกนอนที่ไหน คืนที่สองนอนที่ไหน (TripLodgingPlan) ของรอบที่เลือกก่อน -->
+            <section v-if="lodging" id="lodging" v-reveal class="scroll-mt-32">
+              <header class="ed-head mb-6 sm:mb-8">
+                <span class="ed-kicker">{{ selectedSchedule?.lodging ? $t('รอบ {date}', { date: thaiLong(selectedSchedule.departure_date) }) : lodging.label }}</span>
+                <h2 class="ed-title">{{ $t('คืนไหนนอนที่ไหน') }}</h2>
+              </header>
+              <div class="rounded-[2rem] border border-gray-100 bg-white overflow-hidden">
+                <TripLodgingStays :lodging="lodging" />
               </div>
             </section>
 
@@ -1324,6 +1341,15 @@
                   <div>
                     <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ไกด์พูดภาษา') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ guideLanguages.join(' · ') }}</p>
+                  </div>
+                </div>
+                <div v-if="lodging" class="flex items-center gap-4 text-base">
+                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">hotel</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ที่พักรายคืน') }}</p>
+                    <p class="font-extrabold text-[var(--color-text-dark)]">{{ lodging.summary }}</p>
                   </div>
                 </div>
                 <div v-if="trip.meals" class="flex items-center gap-4 text-base">
@@ -2281,6 +2307,7 @@ import {
 import { thaiLong, thaiShort } from '../lib/thaiDate';
 import { hasFlightPlan } from '../lib/flightPlan';
 import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
+import TripLodgingStays from '../components/TripLodgingStays.vue';
 import { tripDurationLabel, tripHoursLabel, guideLanguageLabels } from '../lib/tripDuration';
 import {
   scheduleTravelIcon, scheduleTravelLabel, tripHasMixedTravel, tripNeedsNoFlight, tripTravelIcon, tripTravelLabel,
@@ -2376,6 +2403,8 @@ useHead({
 
 const schedules = ref([]);
 const selectedSchedule = ref(null);
+// ที่พักของรอบที่เลือก (มีวันที่จริง) ก่อน ยังไม่เลือกรอบ = ของทริป
+const lodging = computed(() => selectedSchedule.value?.lodging ?? trip.value?.lodging ?? null);
 // ตัวเลือกที่ต้องเลือกตอนจอง — ราคาของรอบที่เลือก หรือราคาต่ำสุดถ้ายังไม่เลือกรอบ
 const tripOptionGroups = computed(() => optionOverview(schedules.value, selectedSchedule.value));
 function tripOptionPrice(choice) {
@@ -2926,6 +2955,7 @@ const pageSections = computed(() => {
   if (trip.value?.preparations?.length) out.push({ id: 'prepare', label: $t('เตรียมตัว') });
   if (highlights.value.length) out.push({ id: 'highlights', label: $t('จุดเด่น') });
   if (flightRound.value) out.push({ id: 'flights', label: $t('เที่ยวบิน') });
+  if (lodging.value) out.push({ id: 'lodging', label: $t('ที่พักรายคืน') });
   if (trip.value?.meals) out.push({ id: 'meals', label: $t('อาหาร') });
   if (tripOptionGroups.value.length) out.push({ id: 'options', label: $t('ตัวเลือก') });
   if (trip.value?.inclusions?.length || trip.value?.exclusions?.length) out.push({ id: 'included', label: $t('ราคารวม') });

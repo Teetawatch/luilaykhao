@@ -107,6 +107,12 @@
           </template>
         </template>
 
+        <!-- ── ที่พักรายคืน (คำมาจาก TripLodgingPlan ฝั่งเซิร์ฟเวอร์) ─────────── -->
+        <template v-else-if="active === 'lodging'">
+          <p v-if="!info.lodging" class="text-sm text-[var(--color-text-muted)] text-center py-7 sm:py-10">{{ pendingCopy('lodging') }}</p>
+          <TripLodgingStays v-else :lodging="info.lodging" compact />
+        </template>
+
         <!-- ── อาหาร (คำและตัวเลขมาจาก TripMealPlan ฝั่งเซิร์ฟเวอร์) ───────── -->
         <template v-else-if="active === 'meals'">
           <p v-if="!info.meals" class="text-sm text-[var(--color-text-muted)] text-center py-7 sm:py-10">{{ pendingCopy('meals') }}</p>
@@ -181,6 +187,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import api from '../lib/axios';
 import PersonRow from './TripInfoPersonRow.vue';
 import TransitStops from './pickup/TransitStops.vue';
+import TripLodgingStays from './TripLodgingStays.vue';
 import { apiErrorMessage } from '../lib/apiError';
 
 const props = defineProps({
@@ -193,6 +200,7 @@ defineEmits(['close']);
 const tabs = [
   { key: 'itinerary', label: $t('กำหนดการ'), icon: 'route' },
   { key: 'pickup', label: $t('จุดรับ'), icon: 'pin_drop' },
+  { key: 'lodging', label: $t('ที่พักรายคืน'), icon: 'hotel' },
   { key: 'meals', label: $t('อาหาร'), icon: 'restaurant' },
   { key: 'crew', label: $t('รถและทีมงาน'), icon: 'directions_bus' },
 ];

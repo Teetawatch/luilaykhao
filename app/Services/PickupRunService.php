@@ -107,11 +107,13 @@ class PickupRunService
 
         $atPoint = $phase === 'parked' ? ($waiting[(int) $point->id] ?? 0) : 0;
         $deadline = $phase === 'parked' ? $this->waits->deadlineFor($schedule, $point) : null;
+        // ทริปที่ไม่ใช้กติกาเวลารอไม่มีนาฬิกา แต่เลยเวลานัดแล้วสตาฟยังออกรถได้
+        $leavable = $phase === 'parked' ? $this->waits->leavableAt($schedule, $point) : null;
 
         return [
             'phase' => $phase,
             'action' => $action,
-            'ready' => $atPoint === 0 || ($deadline !== null && ! now()->lt($deadline)),
+            'ready' => $atPoint === 0 || ($leavable !== null && ! now()->lt($leavable)),
             'point' => $point ? $this->presentPoint($point, $numbers, $waiting) + [
                 'arrived_at' => $point->arrived_at?->toIso8601String(),
                 'has_photo' => $point->arrival_photo_path !== null,
@@ -124,6 +126,8 @@ class PickupRunService
             'waiting_elsewhere' => $this->waitingElsewhere($schedule, $waiting, $phase === 'parked' ? $point : null),
             'wait_deadline' => $deadline?->toIso8601String(),
             'wait_deadline_label' => $deadline ? PickupWaitService::clock($deadline) : null,
+            'leavable_at' => $leavable?->toIso8601String(),
+            'leavable_at_label' => $leavable ? PickupWaitService::clock($leavable) : null,
             // ลำดับจริงหน้างานไม่ตรงกับในระบบได้ — สตาฟเลือกจุดอื่นเองได้
             'choices' => $pending->map(fn ($p) => $this->presentPoint($p, $numbers, $waiting))->values()->all(),
         ];
@@ -358,10 +362,10 @@ class PickupRunService
     private function departFrom(TripSchedule $schedule, SchedulePickupPoint $point, User $staff, bool $confirmed): int
     {
         $waiting = $this->arrivals->waitingCounts($schedule)[(int) $point->id] ?? 0;
-        $deadline = $this->waits->deadlineFor($schedule, $point);
+        $leavable = $this->waits->leavableAt($schedule, $point);
 
         // ยังไม่ครบเวลา depart() ปฏิเสธเอง — ถามยืนยันเฉพาะตอนที่ออกได้จริง
-        if ($waiting > 0 && ! $confirmed && $deadline && ! now()->lt($deadline)) {
+        if ($waiting > 0 && ! $confirmed && $leavable && ! now()->lt($leavable)) {
             throw new PickupRunNeedsConfirmation(
                 'missed',
                 "ยังมี {$waiting} คนไม่ได้เช็คอินที่{$this->arrivals->label($point)} ถ้าออกรถ ระบบจะบันทึกว่าไม่ได้ขึ้นรถและแจ้งลูกค้าทันที",

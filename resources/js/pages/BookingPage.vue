@@ -55,6 +55,13 @@
                 {{ $t('จอยทริป (ไปเจอกันที่จุดนัดพบ)') }}
               </span>
             </template>
+            <template v-if="schedule.lodging">
+              <span class="text-gray-200">·</span>
+              <span class="flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-gray-400 text-[18px]">hotel</span>
+                {{ schedule.lodging.label }}
+              </span>
+            </template>
             <template v-if="schedule.trip?.meals">
               <span class="text-gray-200">·</span>
               <span class="flex items-center gap-1.5">
@@ -1387,6 +1394,17 @@
                       <p class="text-gray-500 text-sm font-medium mb-3">{{ $t('เที่ยวบินและจุดนัดพบ') }}</p>
                       <FlightPlanDetails :plan="schedule.flight_plan" />
                     </div>
+                    <!-- ที่พักรายคืน — ต้องรู้ก่อนจ่ายเงิน -->
+                    <div v-if="schedule.lodging" class="flex justify-between items-start gap-4 py-3 border-b border-gray-50">
+                      <span class="text-gray-500 text-sm font-medium shrink-0">{{ $t('ที่พักรายคืน') }}</span>
+                      <ul class="min-w-0 space-y-1.5 text-right text-sm">
+                        <li v-for="stay in schedule.lodging.stays" :key="stay.from">
+                          <span class="block text-gray-500 font-medium">{{ stay.label }}</span>
+                          <span class="block text-gray-900 font-bold">{{ stay.title }}</span>
+                          <span v-if="stay.pending_label" class="block text-amber-800 font-medium">{{ stay.pending_label }}</span>
+                        </li>
+                      </ul>
+                    </div>
                     <!-- กันลูกค้าเข้าใจผิดว่าค่าอาหารรวมหมด ทั้งที่บางมื้อต้องจ่ายเอง -->
                     <div v-if="schedule.trip?.meals" class="flex justify-between items-start gap-4 py-3 border-b border-gray-50">
                       <span class="text-gray-500 text-sm font-medium shrink-0">{{ $t('อาหาร') }}</span>
@@ -2234,8 +2252,9 @@ const travelDocumentOptions = [
 // รอบที่บินไปไม่มีรถวิ่งรับเช่นกัน — การบินเป็นคุณสมบัติของ "รอบ" ไม่ใช่ของทริป
 // (ทริปในประเทศก็บินได้) จึงต้องเช็คแยกจาก is_international
 const isFlightSchedule = computed(() => schedule.value?.transport_type === 'flight');
-// กติการถรอที่จุดรับ — เฉพาะรอบที่มีรถมารับ (รอบเครื่องบิน/จอยทริปไปเจอกันเอง)
-const showPickupWaitRule = computed(() => !isFlightSchedule.value && !isJoinTrip.value);
+// กติการถรอที่จุดรับ — เฉพาะทริปที่แอดมินใช้กติกานี้ (pickup_wait เป็น null = ไม่ใช้)
+// และรอบที่มีรถมารับ (รอบเครื่องบิน/จอยทริปไปเจอกันเอง)
+const showPickupWaitRule = computed(() => !!schedule.value?.trip?.pickup_wait && !isFlightSchedule.value && !isJoinTrip.value);
 const pickupWaitRuleText = computed(() => $t('รถรอที่จุดรับได้ไม่เกิน {minutes} นาทีหลังเวลานัด เพื่อไม่ให้ผู้เดินทางท่านอื่นต้องรอ', { minutes: POLICY.pickupMaxWaitMinutes }));
 // ขั้นตอนเลือกจุดรับมีเฉพาะรอบที่รถไปรับ — รอบที่บินไปนัดเจอที่สนามบิน (backend
 // ยกเว้นให้ตรงกัน) ส่วนทริปต่างประเทศที่ขับรถตู้ไป (ลาว/กัมพูชา) ต้องเลือกจุดรับ

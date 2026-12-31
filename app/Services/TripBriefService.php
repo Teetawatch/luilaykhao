@@ -195,6 +195,8 @@ class TripBriefService
                 'meals' => $trip?->meals($schedule?->departure_date),
                 // น้ำดื่มที่แจก (ของรอบ > ของทริป) — null = ยังไม่ระบุ (ไม่วาดการ์ด)
                 'water' => $schedule?->water(),
+                // ที่พักรายคืนพร้อมวันที่จริง — null = ยังไม่ระบุ (ไม่วาดการ์ด)
+                'lodging' => $schedule?->lodging(),
             ],
             'when' => $this->whenBlock($schedule),
             'pickup' => $this->pickupBlock($booking, $schedule),
@@ -275,6 +277,10 @@ class TripBriefService
         // น้ำดื่มก็เหมือนกัน — ต่อท้ายเฉพาะเมื่อระบุแล้ว (มีคีย์ของตัวเอง ไม่ปนกับมื้ออาหาร)
         if (($payload['trip']['water'] ?? null) !== null) {
             $parts[] = ['water' => $payload['trip']['water']];
+        }
+        // เปลี่ยนที่พักหลังส่งใบเดินทางไปแล้ว ลูกค้าต้องรู้ — กติกาเดียวกับสองก้อนบน
+        if (($payload['trip']['lodging'] ?? null) !== null) {
+            $parts[] = ['lodging' => $payload['trip']['lodging']];
         }
 
         return sha1(json_encode($parts, JSON_UNESCAPED_UNICODE));
@@ -446,7 +452,8 @@ class TripBriefService
             'points' => $points->all(),
             'custom' => $this->customPickupArray($booking),
             // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — ใบเดินทาง/อีเมลโชว์ใต้เวลานัด
-            'wait_rule' => PickupWaitPolicy::reminderText(),
+            // null = ทริปนี้ไม่ใช้กติกา
+            'wait_rule' => PickupWaitPolicy::appliesTo($schedule) ? PickupWaitPolicy::reminderText() : null,
         ];
     }
 

@@ -169,7 +169,9 @@ class SendTripDayGuideRemindersJob implements ShouldQueue
         }
 
         // กติการถรอได้ไม่เกิน N นาที — บอกพร้อมเวลานัด ไม่ใช่ซ่อนไว้ในเงื่อนไข
-        $wait = ' · รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที';
+        $wait = PickupWaitPolicy::appliesTo($schedule)
+            ? ' · รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที'
+            : '';
 
         if ($point === null && $viewer->pin !== null) {
             return 'รถมารับตรงหมุดที่คุณปักไว้'.($time ? " {$time} น." : '')."{$wait} — {$tail}";

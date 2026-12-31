@@ -13,6 +13,7 @@ use App\Support\PickupWaitPolicy;
 use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
 use App\Support\TripDocumentRequirements;
+use App\Support\TripLodgingPlan;
 use App\Support\TripMealPlan;
 use App\Support\TripWaterPlan;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class TripResource extends JsonResource
         'exclusions', 'highlights', 'must_know', 'cancellation_policy', 'itinerary',
         'preparations', 'faqs', 'rental_items', 'document_requirements',
         'border_pass_documents', 'permit_notice', 'checkin_bring', 'meal_plan', 'meals',
-        'water_plan', 'water', 'pickup_wait',
+        'water_plan', 'water', 'lodging_plan', 'lodging', 'pickup_wait',
         'visa', 'emergency_numbers',
     ];
 
@@ -250,8 +251,14 @@ class TripResource extends JsonResource
             // หน้าทริปไม่วาดก้อนนี้ (เจ้าของอยากให้หน้าทริปบอกแค่มื้ออาหาร)
             'water_plan' => TripWaterPlan::normalize($this->water_plan),
             'water' => $trip->water(),
+            // ที่พักรายคืน (`lodging_plan` = ฟอร์มแอดมิน, `lodging` = ฉบับลูกค้า) — รอบแก้ทับได้
+            // หน้าจอที่รู้รอบแล้วอ่าน `schedule.lodging` ก่อนเสมอ
+            'lodging_plan' => TripLodgingPlan::normalize($this->lodging_plan),
+            'lodging' => $trip->lodging(),
             // กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" — หน้าทริปขึ้นใน "ข้อควรรู้"
-            'pickup_wait' => PickupWaitPolicy::payload(),
+            // null = ทริปนี้แอดมินไม่ได้ใช้กติกา (ทุกหน้าจอต้องไม่พูดถึง)
+            'pickup_wait' => PickupWaitPolicy::payloadFor($trip),
+            'pickup_wait_enabled' => (bool) $this->pickup_wait_enabled,
             'rating' => $reviewStats['rating'],
             'review_count' => $reviewStats['count'],
             'rating_breakdown' => $reviewStats['breakdown'],

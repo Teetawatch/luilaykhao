@@ -2664,7 +2664,10 @@ class TripActivityService
         $until = null;
         // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — เวลารถออก = เวลาที่ช้ากว่า
         // ระหว่างนัดกับรถถึง + N นาที นาฬิกาจึงนับถอยหลังถึงเวลารถออกแทนการนับขึ้น
-        $deadline = PickupWaitPolicy::deadline($pickupInstant, $arrivedAt);
+        // ทริปที่ไม่ใช้กติกา = ไม่มีเวลาออก นาฬิกานับขึ้น "รถรอคุณอยู่" แทน
+        $deadline = PickupWaitPolicy::appliesTo($schedule)
+            ? PickupWaitPolicy::deadline($pickupInstant, $arrivedAt)
+            : null;
         $departed = $this->arrivedPickupPoint($viewer, $schedule)?->departed_at !== null;
 
         if ($viewer->missed || $departed) {

@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Trip;
+use App\Models\TripSchedule;
 use Carbon\Carbon;
 
 /**
@@ -13,6 +15,10 @@ use Carbon\Carbon;
  *    รถมาช้า → ลูกค้าได้เต็ม N นาทีนับจากรถถึง ไม่เสียเปรียบเพราะเราช้าเอง
  *  - ครบเวลาแล้วสตาฟกด "ออกรถ" คนที่ยังไม่ขึ้นถือว่าตกรถ ไม่คืนเงินค่าทริป
  *    แต่ยังตามไปขึ้นที่จุดรับถัดไป/จุดหมายเองได้ (ค่าเดินทางเอง)
+ *
+ * แอดมินเลือกเป็นรายทริปว่าใช้กติกานี้ไหม (`trips.pickup_wait_enabled`) — ทุกจุดที่พูดถึง
+ * หรือบังคับใช้กติกาต้องถาม [appliesTo()] ก่อนเสมอ ทริปที่ไม่ใช้ = ไม่ประกาศ ไม่นับถอยหลัง
+ * และไม่อ้างกติกากับคนที่มาไม่ทัน
  *
  * ข้อความทุกประโยคผ่าน __() — แปลไว้ใน lang/en.json และ lang/zh.json
  */
@@ -26,6 +32,27 @@ class PickupWaitPolicy
     public static function minutes(): int
     {
         return max(5, (int) config('legal.policy.pickup_max_wait_minutes', 15));
+    }
+
+    /** ทริปนี้ใช้กติกาเวลารอไหม — ไม่รู้ทริป = ใช้ (ค่าตั้งต้นของทุกทริป) */
+    public static function appliesToTrip(?Trip $trip): bool
+    {
+        if (! $trip) {
+            return true;
+        }
+
+        // บางหน้าโหลดทริปแบบเลือกคอลัมน์ — คอลัมน์ที่ไม่ได้โหลดต้องไม่ถูกอ่านว่า "เปิด"
+        if (! array_key_exists('pickup_wait_enabled', $trip->getAttributes())) {
+            return (bool) (Trip::whereKey($trip->getKey())->value('pickup_wait_enabled') ?? true);
+        }
+
+        return (bool) $trip->pickup_wait_enabled;
+    }
+
+    /** รอบนี้มีรถมารับและทริปใช้กติกาเวลารอไหม (รอบเครื่องบินไปเจอกันที่สนามบิน) */
+    public static function appliesTo(?TripSchedule $schedule): bool
+    {
+        return $schedule !== null && ! $schedule->isFlight() && self::appliesToTrip($schedule->trip);
     }
 
     /** บรรทัดสั้นสำหรับหน้าทริป/หน้าสรุปก่อนจ่าย/ข้อความเตือน */
@@ -67,6 +94,12 @@ class PickupWaitPolicy
         $start = $pickupAt && $pickupAt->gt($arrivedAt) ? $pickupAt : $arrivedAt;
 
         return $start->copy()->utc()->addMinutes(self::minutes());
+    }
+
+    /** ข้อมูลที่ส่งให้แอป/เว็บของทริปนี้ — null = ไม่ใช้กติกา หน้าจอต้องไม่พูดถึง */
+    public static function payloadFor(?Trip $trip): ?array
+    {
+        return self::appliesToTrip($trip) ? self::payload() : null;
     }
 
     /** ข้อมูลที่ส่งให้แอป/เว็บวาดเอง */

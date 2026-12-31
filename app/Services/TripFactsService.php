@@ -36,6 +36,8 @@ class TripFactsService
     /** ทริปที่แอดมินยังไม่ได้ลงตารางมื้ออาหาร — ชวนถามคน ไม่เดาจาก "รวมในราคา" */
     public const PENDING_MEALS = 'ทริปนี้ยังไม่ได้ระบุมื้ออาหาร ถามทีมงานในห้องแชทได้เลยครับ';
 
+    public const PENDING_LODGING = 'ทริปนี้ยังไม่ได้ระบุที่พัก ถามทีมงานในห้องแชทได้เลยครับ';
+
     /** ยกกำหนดการมาให้ชีตคำถามด่วนกี่รายการ (ที่เหลือกดดูต่อในหน้ากำหนดการเต็ม) */
     public const ITINERARY_LIMIT = 12;
 
@@ -85,6 +87,8 @@ class TripFactsService
             'meals' => $schedule->trip?->meals($schedule->departure_date),
             // น้ำดื่มที่แจก (ของรอบ > ของทริป) — null = ยังไม่ระบุ
             'water' => $schedule->water(),
+            // ที่พักรายคืน (ของรอบ > ของทริป) — null = ยังไม่ระบุ
+            'lodging' => $schedule->lodging(),
             // "รถถึงไหนแล้ว" — สถานะสดชุดเดียวกับการ์ดบนหน้าจอล็อก (null นอกช่วงวันเดินทาง)
             'live' => $this->live($booking),
 
@@ -96,6 +100,7 @@ class TripFactsService
                 'driver' => self::PENDING_DRIVER,
                 'staff' => self::PENDING_STAFF,
                 'meals' => self::PENDING_MEALS,
+                'lodging' => self::PENDING_LODGING,
             ],
         ];
     }
@@ -425,6 +430,17 @@ class TripFactsService
         $schedule->loadMissing('trip');
 
         return $schedule->waterText();
+    }
+
+    /**
+     * ที่พักรายคืนในรูปข้อความสำหรับโพสต์ลงห้องแชท — null เมื่อยังไม่ได้ระบุ
+     * (บอทเงียบ ปล่อยให้ทีมงานตอบ)
+     */
+    public function lodgingSummaryText(TripSchedule $schedule): ?string
+    {
+        $schedule->loadMissing('trip');
+
+        return $schedule->lodgingText();
     }
 
     /**

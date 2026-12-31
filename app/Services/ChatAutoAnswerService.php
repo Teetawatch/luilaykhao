@@ -43,6 +43,9 @@ class ChatAutoAnswerService
     /** น้ำดื่ม — ตอบจากจำนวนขวดที่แอดมินระบุ (ของรอบ > ของทริป) เท่านั้น */
     public const KIND_WATER = 'water';
 
+    /** ที่พักรายคืน — ตอบจากชื่อที่แอดมินระบุ (ของรอบ > ของทริป) เท่านั้น */
+    public const KIND_LODGING = 'lodging';
+
     /** @var array<string, array<int, string>> */
     private const STRONG = [
         'itinerary' => [
@@ -80,6 +83,10 @@ class ChatAutoAnswerService
             'ต้องเตรียมน้ำไหม', 'ต้องเตรียมน้ำมั้ย', 'ต้องพกน้ำไหม', 'ต้องพกน้ำมั้ย',
             'ต้องเอาน้ำไปไหม', 'ต้องเอาน้ำไปมั้ย', 'เติมน้ำได้ไหม', 'เติมน้ำได้มั้ย',
         ],
+        'lodging' => [
+            'พักที่ไหน', 'นอนที่ไหน', 'นอนไหน', 'พักโรงแรมอะไร', 'พักโรงแรมไหน', 'โรงแรมอะไร',
+            'โรงแรมชื่ออะไร', 'ที่พักชื่ออะไร', 'ชื่อที่พัก', 'ชื่อโรงแรม', 'พักกี่คืน', 'นอนกี่คืน',
+        ],
     ];
 
     /** @var array<string, array<int, string>> */
@@ -97,6 +104,7 @@ class ChatAutoAnswerService
             'ข้าวเช้า', 'ข้าวเที่ยง', 'ข้าวเย็น', 'รวมอาหาร', 'ค่าอาหาร',
         ],
         'water' => ['น้ำดื่ม', 'ขวดน้ำ', 'แจกน้ำ', 'พกน้ำ', 'เตรียมน้ำ', 'เติมน้ำ'],
+        'lodging' => ['ที่พัก', 'โรงแรม', 'คืนแรก', 'คืนที่'],
     ];
 
     /**
@@ -109,6 +117,8 @@ class ChatAutoAnswerService
         'meals' => ['สั่ง', 'แพ้'],
         // "สั่งน้ำดื่มเพิ่ม" คือขอของจากทีมงาน (ChatSupplyRequest) ไม่ใช่ถามว่าแจกกี่ขวด
         'water' => ['สั่ง', 'ขอน้ำ', 'ขอเพิ่ม', 'เพิ่มอีก', 'หมดแล้ว'],
+        // แวะพักรถระหว่างทาง ค่าใช้จ่าย หรือรถมารับที่โรงแรม ไม่ใช่ถามว่าคืนนี้นอนที่ไหน
+        'lodging' => ['แวะพัก', 'จอดพัก', 'พักรถ', 'พักเที่ยง', 'ค่าที่พัก', 'ค่าโรงแรม', 'จองที่พัก', 'จองโรงแรม', 'รับที่โรงแรม', 'มารับ', 'ถึงที่พัก', 'ถึงโรงแรม'],
     ];
 
     /** @var array<int, string> */
@@ -119,7 +129,7 @@ class ChatAutoAnswerService
     ];
 
     /** @var array<int, string> */
-    private const ORDER = ['itinerary', 'meals', 'water', 'place', 'time', 'vehicle', 'contact'];
+    private const ORDER = ['itinerary', 'meals', 'water', 'lodging', 'place', 'time', 'vehicle', 'contact'];
 
     public function __construct(
         private TripFactsService $facts,
@@ -194,6 +204,14 @@ class ChatAutoAnswerService
             return $body === null
                 ? null
                 : ['kind' => self::KIND_WATER, 'body' => $body];
+        }
+
+        if ($topic === 'lodging') {
+            $body = $this->facts->lodgingSummaryText($schedule);
+
+            return $body === null
+                ? null
+                : ['kind' => self::KIND_LODGING, 'body' => $body];
         }
 
         if (! $this->hasRealAnswerFor($schedule, $topic)) {

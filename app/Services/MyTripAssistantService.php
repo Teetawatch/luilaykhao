@@ -240,6 +240,8 @@ class MyTripAssistantService
             'meals' => $trip->mealsText(),
             // "น้ำให้กี่ขวด" — ค่าเริ่มต้นของทริป (รอบอาจแจกต่างไป ดูบล็อกรอบ)
             'water' => $trip->waterText(),
+            // "คืนแรกนอนที่ไหน" — ค่าเริ่มต้นของทริป (รอบอาจพักคนละที่ ดูบล็อกรอบ)
+            'lodging' => $trip->lodgingText(),
             'preparations' => $trip->preparations,
             'must_know' => $trip->must_know,
             'faqs' => $trip->faqs,

@@ -729,6 +729,31 @@
         </div>
     @endif
 
+    {{-- ── ที่พักรายคืน (TripLodgingPlan) ────────────────────────── --}}
+    @if(! empty($b['trip']['lodging']))
+        @php $lodging = $b['trip']['lodging']; @endphp
+        <div class="card">
+            <div class="sec">
+                <div class="sec-label">{{ __('ที่พักระหว่างทริป') }}</div>
+                <div class="big">{{ $lodging['label'] }}</div>
+                @foreach($lodging['stays'] as $stay)
+                    <div class="item">
+                        <div class="c">
+                            <b>{{ $stay['label'] }}@if($stay['date_label']) · {{ $stay['date_label'] }}@endif</b>
+                            <span>{{ $stay['title'] }}@if($stay['detail'])<br>{{ $stay['detail'] }}@endif</span>
+                            @if($stay['pending_label'])<span>{{ $stay['pending_label'] }}</span>@endif
+                            @if($stay['note'])<span>{{ $stay['note'] }}</span>@endif
+                            @if($stay['map_url'])<span><a href="{{ $stay['map_url'] }}" target="_blank" rel="noopener">{{ __('ดูแผนที่ที่พัก') }}</a></span>@endif
+                        </div>
+                    </div>
+                @endforeach
+                @if($lodging['note'])
+                    <div class="note">{{ $lodging['note'] }}</div>
+                @endif
+            </div>
+        </div>
+    @endif
+
     {{-- ── มื้ออาหาร ───────────────────────────────────────────── --}}
     @if(! empty($b['trip']['meals']))
         @php $meals = $b['trip']['meals']; @endphp

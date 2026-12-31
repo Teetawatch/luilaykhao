@@ -450,7 +450,8 @@ class SmsService
                     .($booking->roundChangedAt() ? ':s'.$booking->schedule_id : ''),
                 // กติการถรอได้ไม่เกิน N นาที (PickupWaitPolicy) — SMS คือช่องทางเดียวที่ถึง
                 // ลูกค้าที่ไม่มีแอปและไม่ได้ใช้ LINE รอบเครื่องบิน/จอยทริปไม่มีรถมารับ ไม่ต้องบอก
-                message: $this->hasVanPickup($booking)
+                // ทริปที่แอดมินไม่ใช้กติกานี้ก็ไม่ต้องบอกเช่นกัน
+                message: $this->hasVanPickup($booking) && PickupWaitPolicy::appliesTo($booking->schedule)
                     ? sprintf(
                         __('อีก %d วันถึงทริป %s %s จุดนัดพบ %s มาก่อนเวลานัด 10 นาที รถรอไม่เกิน %d นาที ใบเดินทาง %s'),
                         $daysBefore,

@@ -400,6 +400,7 @@ class TravelBuddyService
         - seats_left: ที่นั่งว่างรวมทุกรอบที่เปิดอยู่
         - duration_hours: ทัวร์ครึ่งวัน/เดย์ทริป (ไม่มีฟิลด์นี้ = นับเป็นวัน)
         - rating / review_count: คะแนนรีวิวเฉลี่ยจากลูกค้าจริง
+        - lodging: ที่พักรายคืน (ไม่มีฟิลด์นี้ = ยังไม่ได้ระบุ ให้บอกว่าสอบถามทีมงาน ห้ามเดาชื่อ)
 
         ## นโยบายที่ตอบได้
         ยกเลิก/คืนเงิน ทริปในประเทศ:
@@ -410,6 +411,7 @@ class TravelBuddyService
         ทริปต่างประเทศที่นั่งรถไป (ไม่มีตั๋วเครื่องบิน):
         {$intlRoadPolicy}
         จุดรับ: {$wait}
+        (ทริปที่มี no_wait_limit = true ไม่ได้ใช้กติกาเวลารอข้อนี้ ห้ามพูดถึงกับทริปนั้น)
         ชำระเงิน: โอนผ่านพร้อมเพย์แล้วแนบสลิป หรือจ่ายผ่านช่องทางออนไลน์ในหน้าชำระเงิน บางรอบจ่ายมัดจำก่อนได้
 
         ## กฎการตอบ
@@ -530,6 +532,8 @@ class TravelBuddyService
             'exclusions' => $trip->exclusions,
             'meals' => $trip->mealsText(),
             'water' => $trip->waterText(),
+            'lodging' => $trip->lodgingText(),
+            'no_wait_limit' => $trip->pickup_wait_enabled ? null : true,
             'preparations' => $trip->preparations,
             'must_know' => $trip->must_know,
             'faqs' => $trip->faqs,

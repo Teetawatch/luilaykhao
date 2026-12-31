@@ -288,6 +288,12 @@
               <FlightPlanDetails :plan="booking.schedule.flight_plan" />
             </section>
 
+            <!-- ที่พักรายคืนพร้อมวันที่จริงของรอบ (TripLodgingPlan) -->
+            <section v-if="booking.schedule?.lodging" class="cf-card p-5 sm:p-6">
+              <h2 class="cf-card__title mb-4">{{ $t('คืนไหนนอนที่ไหน') }}</h2>
+              <TripLodgingStays :lodging="booking.schedule.lodging" compact />
+            </section>
+
             <!-- ทีมงานดูแลทริป: คนขับ + สตาฟ -->
             <section v-if="hasTeam" class="cf-card p-5 sm:p-6">
               <h2 class="cf-card__title flex items-center gap-2">
@@ -425,6 +431,7 @@ import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
 import GiftShareCard from '../components/GiftShareCard.vue';
 import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
+import TripLodgingStays from '../components/TripLodgingStays.vue';
 import TravelHubPanel from '../components/travel/TravelHubPanel.vue';
 import { hasFlightPlan } from '../lib/flightPlan';
 import { thaiLong as formatDate } from '../lib/thaiDate';

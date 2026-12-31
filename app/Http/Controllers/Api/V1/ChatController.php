@@ -825,7 +825,7 @@ class ChatController extends Controller
     public function room(Request $request, int $scheduleId): JsonResponse
     {
         $schedule = TripSchedule::with([
-            'trip:id,title,latitude,longitude,duration_days,meal_plan',
+            'trip:id,title,latitude,longitude,duration_days,meal_plan,lodging_plan',
             'vehicle.driver',
             'pickupPoints' => fn ($q) => $q->orderBy('sort_order'),
         ])->findOrFail($scheduleId);
@@ -880,6 +880,8 @@ class ChatController extends Controller
             'has_itinerary' => $this->itineraryService->hasItinerary($schedule),
             // ทริประบุมื้ออาหารแล้ว — แอปขึ้นชิป "อาหารกี่มื้อ" (ยังไม่ระบุ = ไม่มีอะไรให้ตอบ)
             'has_meals' => $schedule->trip?->meals() !== null,
+            // ระบุที่พักแล้ว — แอปขึ้นชิป "พักที่ไหน"
+            'has_lodging' => $schedule->lodging() !== null,
             // ช่วงวันเดินทาง (การ์ดหน้าจอล็อกเปิดอยู่) — แอปขึ้นชิป "รถถึงไหนแล้ว"
             'trip_live' => ! $schedule->isFlight() && app(TripActivityService::class)->isWithinWindow($schedule),
             'pickup_points' => $schedule->pickupPoints->map(fn ($p) => [

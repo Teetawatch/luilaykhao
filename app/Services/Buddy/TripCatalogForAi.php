@@ -64,6 +64,10 @@ class TripCatalogForAi
                     'is_women_only' => $trip->is_women_only ? true : null,
                     // "รวมอาหาร 5 มื้อ · จ่ายเอง 1 มื้อ" (null = ทริปยังไม่ได้ระบุ)
                     'meals' => $trip->meals()['summary'] ?? null,
+                    // "พัก 2 คืน · โรงแรม A · กางเต็นท์" (null = ทริปยังไม่ได้ระบุ)
+                    'lodging' => $trip->lodging()['summary'] ?? null,
+                    // ไม่มีฟิลด์นี้ = ใช้กติการถรอที่จุดรับตามปกติ
+                    'no_wait_limit' => $trip->pickup_wait_enabled ? null : true,
                     'price_from' => (float) ($trip->schedules
                         ->map(fn ($schedule) => $schedule->effective_price)
                         ->min() ?? $trip->price_per_person),

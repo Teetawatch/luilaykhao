@@ -161,7 +161,9 @@ class PickupArrivalPromptService
                 ? 'รถถึง'.$prompt['label'].'แล้วใช่ไหม?'
                 : 'ถึงเวลานัดที่'.$prompt['label'].'แล้ว รถถึงหรือยัง?';
             $body = 'กด "รถถึงแล้ว" ในแอปเพื่อแจ้งลูกค้าที่รออยู่ '.$prompt['waiting'].' คน'
-                .' และเริ่มนับเวลารอ '.PickupWaitPolicy::minutes().' นาที';
+                .(PickupWaitPolicy::appliesTo($schedule)
+                    ? ' และเริ่มนับเวลารอ '.PickupWaitPolicy::minutes().' นาที'
+                    : '');
 
             foreach ($this->participants->staffIds($schedule) as $userId) {
                 SmartNotification::send($userId, 'staff_pickup_arrival', $title, $body, [

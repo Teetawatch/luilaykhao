@@ -151,6 +151,7 @@ const FIELD_LABELS = {
   rental_items: 'อุปกรณ์ให้เช่า',
   document_requirements: 'เอกสารที่ต้องแนบ',
   meal_plan: 'มื้ออาหาร',
+  lodging_plan: 'ที่พักรายคืน',
   name: 'ชื่อ',
   display_title: 'หัวข้อที่แสดง',
   subtitle: 'คำโปรย',

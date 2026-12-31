@@ -2351,5 +2351,20 @@
     "ไต้หวัน": "Taiwan",
     "ไทย-จีนยกเว้นวีซ่าให้กันแล้ว": "Thailand and China are mutually visa-exempt",
     "ไม่ต้องขอวีซ่า": "No visa needed",
-    "ไอซ์แลนด์": "Iceland"
+    "ไอซ์แลนด์": "Iceland",
+    "โรงแรม": "Hotel",
+    "บ้านพัก": "Lodge",
+    "ที่พักบนเขา": "Mountain hut",
+    "กางเต็นท์": "Tent camping",
+    "นอนบนเรือ": "Overnight on the boat",
+    "นอนบนรถ": "Overnight on the vehicle",
+    "ที่พักระหว่างทริป": "Accommodation",
+    "พัก :count คืน": "{1} :count night|[2,*] :count nights",
+    "คืนที่ :night": "Night :night",
+    "คืนที่ :from–:to": "Nights :from–:to",
+    ":name หรือเทียบเท่า": ":name or similar",
+    "ทีมงานจะแจ้งชื่อที่พักก่อนเดินทาง": "The team will confirm the property name before departure",
+    "ที่พักระหว่างทริป · :lodging": "Accommodation · :lodging",
+    "ดูแผนที่ที่พัก": "View on map",
+    ":whoยังไม่ได้ขึ้นรถที่:place และรถออกเดินทางแล้ว กรุณาติดต่อทีมงานในแชทของทริปเพื่อนัดจุดสมทบ": ":who had not boarded at :place and the vehicle has left. Please contact the team in the trip chat to arrange where to join."
 }

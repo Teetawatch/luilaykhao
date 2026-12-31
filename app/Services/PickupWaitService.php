@@ -12,6 +12,7 @@ use App\Support\PickupWaitPolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * บังคับใช้กติกา "รถรอที่จุดรับได้ไม่เกิน N นาที" ในวันเดินทาง (ชั้น 3)
@@ -44,15 +45,43 @@ class PickupWaitService
         return $pickupAt ? Carbon::parse($pickupAt->format('Y-m-d H:i:s'), self::TIMEZONE)->utc() : null;
     }
 
-    /** เวลารถออกจากจุดนี้ — null = รถยังไม่ถึง (หรือที่กดไว้เก่าเกินจะเชื่อ) */
+    /**
+     * เวลารถออกจากจุดนี้ตามกติกา — null = รถยังไม่ถึง (หรือที่กดไว้เก่าเกินจะเชื่อ)
+     * หรือทริปนี้ไม่ได้ใช้กติกาเวลารอ
+     */
     public function deadlineFor(TripSchedule $schedule, SchedulePickupPoint $point): ?Carbon
     {
+        if (! PickupWaitPolicy::appliesTo($schedule)) {
+            return null;
+        }
+
         $fresh = $this->arrivals->freshArrivalOf($point, (int) $schedule->id);
 
         return PickupWaitPolicy::deadline(
             $this->pickupInstant($schedule, $point),
             $fresh?->arrived_at?->copy()->utc(),
         );
+    }
+
+    /**
+     * เวลาเร็วที่สุดที่สตาฟออกรถได้ทั้งที่ยังมีคนไม่ขึ้น — null = รถยังไม่ถึงจุดนี้
+     *
+     * ทริปที่ใช้กติกา = ครบเวลารอ ทริปที่ไม่ใช้ = เลยเวลานัดแล้วสตาฟตัดสินใจเอง
+     * (ห้ามล็อกไว้เฉย ๆ ไม่งั้นคนไม่มาคนเดียวรถทั้งคันไปต่อและปิดงานรับไม่ได้)
+     */
+    public function leavableAt(TripSchedule $schedule, SchedulePickupPoint $point): ?Carbon
+    {
+        if (PickupWaitPolicy::appliesTo($schedule)) {
+            return $this->deadlineFor($schedule, $point);
+        }
+
+        $arrivedAt = $this->arrivals->freshArrivalOf($point, (int) $schedule->id)?->arrived_at?->copy()->utc();
+        if (! $arrivedAt) {
+            return null;
+        }
+        $pickupAt = $this->pickupInstant($schedule, $point);
+
+        return $pickupAt && $pickupAt->gt($arrivedAt) ? $pickupAt : $arrivedAt;
     }
 
     /** "06:15" — เวลาไทยสำหรับข้อความ */
@@ -69,13 +98,15 @@ class PickupWaitService
     public function staffFields(TripSchedule $schedule, SchedulePickupPoint $point, int $waiting, int $missed = 0): array
     {
         $deadline = $point->departed_at ? null : $this->deadlineFor($schedule, $point);
+        $leavable = $point->departed_at ? null : $this->leavableAt($schedule, $point);
 
         return [
-            'wait_minutes' => PickupWaitPolicy::minutes(),
+            // null = ทริปนี้ไม่ใช้กติกาเวลารอ
+            'wait_minutes' => PickupWaitPolicy::appliesTo($schedule) ? PickupWaitPolicy::minutes() : null,
             'wait_deadline' => $deadline?->toIso8601String(),
             'wait_deadline_label' => $deadline ? self::clock($deadline) : null,
             // ออกได้เมื่อครบเวลาแล้วและยังมีคนไม่ขึ้น — ไม่มีใครรอแล้วไม่ต้องกดอะไร
-            'can_depart' => $deadline !== null && $waiting > 0 && ! now()->lt($deadline),
+            'can_depart' => $leavable !== null && $waiting > 0 && ! now()->lt($leavable),
             'departed_at' => $point->departed_at?->toIso8601String(),
             'missed_count' => $missed,
         ];
@@ -101,7 +132,7 @@ class PickupWaitService
     public function lateNote(Booking $booking): ?string
     {
         $schedule = $booking->schedule;
-        if (! $schedule || $schedule->isFlight() || $booking->is_join_trip) {
+        if (! PickupWaitPolicy::appliesTo($schedule) || $booking->is_join_trip) {
             return null;
         }
 
@@ -194,16 +225,18 @@ class PickupWaitService
             throw new \RuntimeException('จุดนี้กดออกรถไปแล้ว');
         }
 
-        $deadline = $this->deadlineFor($schedule, $point);
-        if (! $deadline) {
-            throw new \RuntimeException('กด "รถถึงแล้ว" ที่จุดนี้ก่อน ระบบจึงจะเริ่มนับเวลารอ');
+        $applies = PickupWaitPolicy::appliesTo($schedule);
+        $leavable = $this->leavableAt($schedule, $point);
+        if (! $leavable) {
+            throw new \RuntimeException('กด "รถถึงแล้ว" ที่จุดนี้ก่อน'.($applies ? ' ระบบจึงจะเริ่มนับเวลารอ' : 'จึงจะออกรถได้'));
         }
 
         $validIds = $schedule->pickupPoints->pluck('id')->map(fn ($id) => (int) $id)->all();
         $bookings = $this->arrivals->bookingsWaitingAt($schedule, $point);
 
-        if ($bookings->isNotEmpty() && now()->lt($deadline)) {
-            throw new \RuntimeException('ยังไม่ครบเวลารอ — ออกได้ตั้งแต่ '.self::clock($deadline).' น.');
+        if ($bookings->isNotEmpty() && now()->lt($leavable)) {
+            throw new \RuntimeException(($applies ? 'ยังไม่ครบเวลารอ' : 'ยังไม่ถึงเวลานัด')
+                .' — ออกได้ตั้งแต่ '.self::clock($leavable).' น.');
         }
 
         $missedIds = [];
@@ -242,7 +275,7 @@ class PickupWaitService
                     $userId,
                     'pickup_missed',
                     __('รถออกจากจุดรับแล้ว'),
-                    $this->missedBody($point, $names->all()),
+                    $this->missedBody($point, $names->all(), $applies),
                     [
                         'booking_ref' => $booking->booking_ref,
                         'schedule_id' => $schedule->id,
@@ -267,9 +300,17 @@ class PickupWaitService
     }
 
     /** @param  array<int, string>  $names */
-    private function missedBody(SchedulePickupPoint $point, array $names): string
+    private function missedBody(SchedulePickupPoint $point, array $names, bool $applies): string
     {
         $who = $names !== [] ? implode(', ', $names).' ' : '';
+
+        // ทริปที่ไม่ได้ประกาศกติกาไว้ ต้องไม่อ้างเวลารอหรือการไม่คืนเงินกับลูกค้า
+        if (! $applies) {
+            return Str::squish(__(':whoยังไม่ได้ขึ้นรถที่:place และรถออกเดินทางแล้ว กรุณาติดต่อทีมงานในแชทของทริปเพื่อนัดจุดสมทบ', [
+                'who' => $who,
+                'place' => $this->arrivals->label($point),
+            ]));
+        }
 
         return __(':whoไม่ได้ขึ้นรถที่:place รถรอครบ :minutes นาทีตามกติกาแล้วจึงออกเดินทาง หากยังต้องการไปต่อ กรุณาติดต่อทีมงานในแชทของทริปเพื่อเดินทางไปสมทบที่จุดถัดไปด้วยตนเอง (ค่าใช้จ่ายของผู้เดินทาง) กรณีนี้ไม่คืนเงินค่าทริป', [
             'who' => $who,

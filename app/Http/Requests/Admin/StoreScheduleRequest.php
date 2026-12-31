@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\TripSchedule;
+use App\Support\TripLodgingPlan;
 use App\Support\TripWaterPlan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -69,6 +70,8 @@ class StoreScheduleRequest extends FormRequest
             'return_time' => ['nullable', 'date_format:H:i'],
             // น้ำดื่มเฉพาะรอบนี้ (ช่วงร้อนแจกเพิ่ม) — null = ใช้ของทริป
             ...TripWaterPlan::rules(),
+            // รอบนี้พักคนละที่กับทริป — null = ใช้ของทริป
+            ...TripLodgingPlan::rules(),
         ];
     }
 

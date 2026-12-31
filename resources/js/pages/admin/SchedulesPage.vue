@@ -505,6 +505,25 @@
               />
             </section>
 
+            <!-- ที่พักเฉพาะรอบ — ว่าง = ใช้ค่าของทริป (App\Support\TripLodgingPlan) -->
+            <section class="sf-section">
+              <header class="sf-section-head">
+                <span class="sf-section-icon"><span class="material-symbols-rounded">hotel</span></span>
+                <div>
+                  <h3>ที่พักรอบนี้</h3>
+                  <p>ไม่ติ๊ก = ใช้ตามที่ตั้งไว้ในทริป ติ๊กเมื่อรอบนี้พักคนละที่ (เช่น โรงแรมเดิมเต็ม)</p>
+                </div>
+              </header>
+              <AdminLodgingPlanEditor
+                v-model="form.lodging_plan"
+                :expected-nights="formNights"
+                toggle-label="กำหนดที่พักเฉพาะรอบนี้"
+                :off-hint="editing && editing.lodging && !editing.lodging_plan
+                  ? `ตอนนี้ใช้ตามทริป: ${editing.lodging.summary}`
+                  : 'ตอนนี้ใช้ตามทริป (ถ้าทริปยังไม่ได้ระบุ ลูกค้าจะไม่เห็นเรื่องที่พัก)'"
+              />
+            </section>
+
             <!-- ③ แผนการบิน — รอบที่บินไปไม่มีจุดขึ้นรถ จุดนัดพบที่สนามบินคือสิ่งที่มาแทน -->
             <section class="sf-section" v-if="form.transport_type === 'flight'">
               <header class="sf-section-head">
@@ -2296,6 +2315,7 @@ import AdminCompensationModal from '../../components/AdminCompensationModal.vue'
 import AdminScheduleOptionsModal from '../../components/AdminScheduleOptionsModal.vue';
 import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
+import AdminLodgingPlanEditor, { cloneLodgingPlan, buildLodgingPlanPayload } from '../../components/AdminLodgingPlanEditor.vue';
 import { useToast } from '../../lib/toast';
 import { guideLanguageLabel } from '../../lib/tripDuration';
 import { TRANSIT_LINES, MAX_TRANSIT_STATIONS, transitLine, emptyTransitRow, buildTransitPayload } from '../../lib/transitLines';
@@ -2426,6 +2446,8 @@ const form = reactive({
   meeting_point: '', meeting_map_url: '', meeting_time: '', baggage_allowance: '', flights: [],
   // น้ำดื่มเฉพาะรอบ — null = ใช้ของทริป
   water_plan: null,
+  // ที่พักเฉพาะรอบ — null = ใช้ของทริป
+  lodging_plan: null,
 });
 
 // datetime-local (local time) → เก็บ/แสดงเทียบกับ ISO (UTC) ที่ backend ส่งมา
@@ -2445,6 +2467,13 @@ const flashEndLabel = (iso) => {
 
 // ─── เวลาออกรถจริง (departs_at) ─────────────────────────────
 // รถอาจออกคืนก่อนวันทริป เช่น ทริปเสาร์ที่ 13 แต่รถออกศุกร์ที่ 12 เวลา 23:30
+
+// จำนวนคืนตามวันไป–กลับในฟอร์ม — ใช้เตือนเมื่อกรอกที่พักไม่ครบคืน
+const formNights = computed(() => {
+  if (form.is_day_trip || !form.departure_date || !form.return_date) return 0;
+  const days = Math.round((new Date(`${form.return_date}T00:00:00`) - new Date(`${form.departure_date}T00:00:00`)) / 86400000);
+  return Math.max(0, days || 0);
+});
 
 const shiftDateStr = (dateStr, days) => {
   const d = new Date(`${dateStr}T00:00:00`);
@@ -2676,6 +2705,7 @@ const openForm = (item = null) => {
       baggage_allowance: item.flight_plan?.baggage_allowance || '',
       flights: flightsFromPlan(item.flight_plan),
       water_plan: cloneWaterPlan(item.water_plan),
+      lodging_plan: cloneLodgingPlan(item.lodging_plan),
     });
   } else {
     Object.assign(form, {
@@ -2690,6 +2720,7 @@ const openForm = (item = null) => {
       flash_sale_enabled: false, flash_sale_price: null, flash_sale_starts_at_local: '', flash_sale_ends_at_local: '',
       meeting_point: '', meeting_map_url: '', meeting_time: '', baggage_allowance: '', flights: [],
       water_plan: null,
+      lodging_plan: null,
     });
   }
   showForm.value = true;
@@ -2709,6 +2740,7 @@ const submitForm = async () => {
     data.min_seats = Number(data.min_seats) > 0 ? Number(data.min_seats) : null;
     if (!data.price_override) data.price_override = null;
     data.water_plan = buildWaterPlanPayload(data.water_plan);
+    data.lodging_plan = buildLodgingPlanPayload(data.lodging_plan);
     if (!data.deposit_enabled) {
       data.deposit_type = null;
       data.deposit_amount = null;
@@ -3104,6 +3136,7 @@ const doCopySchedule = async () => {
       join_trip_seats: src.join_trip_seats ?? null,
       // น้ำดื่มที่รอบต้นฉบับแก้ทับไว้ติดไปด้วย (null = ใช้ของทริปเหมือนเดิม)
       water_plan: buildWaterPlanPayload(cloneWaterPlan(src.water_plan)),
+      lodging_plan: buildLodgingPlanPayload(cloneLodgingPlan(src.lodging_plan)),
       notify_customers: copyScheduleForm.notify_customers,
     });
     const newId = newScheduleRes.data.data.id;

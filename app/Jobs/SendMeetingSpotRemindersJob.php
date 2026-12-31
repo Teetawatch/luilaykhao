@@ -91,7 +91,9 @@ class SendMeetingSpotRemindersJob implements ShouldQueue
             $booking->ensureBriefToken();
             $time = $guide['pickup_time'] ? ' เวลา '.substr((string) $guide['pickup_time'], 0, 5).' น.' : '';
             // กติการถรอได้ไม่เกิน N นาที — ข้อความนี้ไปถึง LINE ด้วย (คนไม่มีแอป)
-            $time .= ' (รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที)';
+            if (PickupWaitPolicy::appliesTo($booking->schedule)) {
+                $time .= ' (รถรอไม่เกิน '.PickupWaitPolicy::minutes().' นาที)';
+            }
             // นั่งรถไฟฟ้ามา — "ลง BTS อโศก ทางออก 3" บอกไปพร้อมกันเลย
             $transit = TransitLines::summary($guide['transit']);
             $train = $transit !== null ? " ลง {$transit}" : '';

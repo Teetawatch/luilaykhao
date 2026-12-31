@@ -349,6 +349,92 @@ class PickupWaitRuleTest extends TestCase
         $this->assertSame(3, SmartNotification::where('type', 'staff_pickup_arrival')->count());
     }
 
+    // ── ทริปที่แอดมินไม่ใช้กติกานี้ ─────────────────────────────────────────
+
+    public function test_a_trip_without_the_rule_never_mentions_it(): void
+    {
+        config()->set('services.thaibulksms.enabled', false);
+        [$schedule, , $booking, $customer] = $this->scenario();
+        $schedule->trip->update(['pickup_wait_enabled' => false]);
+        $customer->update(['phone' => '0999999999']);
+
+        $this->getJson('/api/v1/trips/'.$schedule->trip->slug)
+            ->assertOk()
+            ->assertJsonPath('data.pickup_wait', null);
+        $this->actingAs($customer, 'sanctum')
+            ->getJson("/api/v1/bookings/{$booking->booking_ref}")
+            ->assertOk()
+            ->assertJsonPath('data.pickup_wait', null);
+        $this->get('/t/'.$booking->fresh()->ensureBriefToken())->assertOk()->assertDontSee(PickupWaitPolicy::reminderText());
+
+        app(SmsService::class)->sendDepartureReminder($booking->fresh(), 1);
+        $sms = SmsLog::where('booking_id', $booking->id)->where('sms_type', 'departure_reminder')->sole();
+        $this->assertStringNotContainsString('รถรอไม่เกิน', $sms->message);
+    }
+
+    public function test_a_trip_without_the_rule_has_no_countdown_and_leaves_politely(): void
+    {
+        $this->travelTo($this->bangkok('05:20'));
+        [$schedule, $point, $booking, $customer, $staff] = $this->scenario();
+        $schedule->trip->update(['pickup_wait_enabled' => false]);
+
+        $this->actingAs($staff, 'sanctum')
+            ->postJson("/api/v1/staff/schedules/{$schedule->id}/pickup-points/{$point->id}/arrived")
+            ->assertOk()
+            ->assertJsonPath('data.points.0.wait_deadline', null)
+            ->assertJsonPath('data.points.0.wait_minutes', null)
+            ->assertJsonPath('data.points.0.can_depart', false);
+
+        // ก่อนเวลานัดยังทิ้งใครไม่ได้
+        $this->actingAs($staff, 'sanctum')
+            ->postJson($this->departUrl($schedule, $point))
+            ->assertStatus(422)
+            ->assertJsonFragment(['message' => 'ยังไม่ถึงเวลานัด — ออกได้ตั้งแต่ 05:30 น.']);
+
+        $this->travelTo($this->bangkok('05:41'));
+        $this->artisan('pickups:last-call')->assertSuccessful();
+        $this->assertSame(0, SmartNotification::where('type', 'pickup_last_call')->count());
+        $this->assertStringContainsString('รถรอคุณอยู่', (string) $this->cardFor($booking)['wait_title']);
+        $this->assertNull($this->cardFor($booking)['wait_until']);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson("/api/v1/bookings/{$booking->booking_ref}/pickup-status", ['status' => 'late', 'eta_minutes' => 30])
+            ->assertOk()
+            ->assertJsonPath('data.wait_note', null);
+
+        $this->actingAs($staff, 'sanctum')->postJson($this->departUrl($schedule, $point))->assertOk();
+
+        $push = SmartNotification::where('type', 'pickup_missed')->sole();
+        $this->assertStringContainsString('ติดต่อทีมงานในแชท', $push->body);
+        $this->assertStringNotContainsString('ไม่คืนเงิน', $push->body);
+        $this->assertStringNotContainsString('15 นาที', $push->body);
+    }
+
+    public function test_the_run_button_asks_before_leaving_someone_on_a_trip_without_the_rule(): void
+    {
+        $this->travelTo($this->bangkok('05:20'));
+        [$schedule, $point, , , $staff] = $this->scenario();
+        $schedule->trip->update(['pickup_wait_enabled' => false]);
+        $schedule->forceFill(['departure_confirmed_at' => now()])->save();
+        $run = fn (array $body) => $this->actingAs($staff, 'sanctum')
+            ->postJson("/api/v1/staff/schedules/{$schedule->id}/pickup-run", $body);
+
+        $run(['action' => 'start'])->assertOk();
+        $run(['action' => 'arrive', 'point_id' => $point->id])
+            ->assertOk()
+            ->assertJsonPath('data.pickup_run.ready', false)
+            ->assertJsonPath('data.pickup_run.wait_deadline', null)
+            // แอปเปิดปุ่มเองเมื่อถึงเวลานัด ไม่ต้องรอถามเซิร์ฟเวอร์รอบถัดไป
+            ->assertJsonPath('data.pickup_run.leavable_at_label', '05:30');
+
+        $this->travelTo($this->bangkok('05:32'));
+        $run(['action' => 'finish', 'point_id' => $point->id])
+            ->assertStatus(409)
+            ->assertJsonPath('errors.confirm', 'missed');
+        $run(['action' => 'finish', 'point_id' => $point->id, 'confirm' => true])->assertOk();
+        $this->assertNotNull($point->fresh()->departed_at);
+    }
+
     private function cardFor(Booking $booking): array
     {
         return app(TripActivityService::class)

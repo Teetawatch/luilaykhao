@@ -12,6 +12,7 @@ use App\Support\LoyaltyTier;
 use App\Support\SeatLayoutFactory;
 use App\Support\SiteSettings;
 use App\Support\ThaiDate;
+use App\Support\TripLodgingPlan;
 use App\Support\TripWaterPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,7 @@ class TripSchedule extends Model
     use HasContentTranslations, HasFactory;
 
     /** ช่องที่ระบบแปลให้ลูกค้าต่างชาติ (ดู ContentTranslationService) */
-    protected array $translatableContent = ['meeting_point', 'baggage_allowance', 'force_majeure_reason', 'water_plan'];
+    protected array $translatableContent = ['meeting_point', 'baggage_allowance', 'force_majeure_reason', 'water_plan', 'lodging_plan'];
 
     public const ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed'];
 
@@ -135,6 +136,8 @@ class TripSchedule extends Model
         'convoy_order',
         // น้ำดื่มเฉพาะรอบนี้ — null = ใช้ของทริป ดู waterPlan()
         'water_plan',
+        // ที่พักเฉพาะรอบนี้ — null = ใช้ของทริป ดู lodging()
+        'lodging_plan',
     ];
 
     protected function casts(): array
@@ -183,6 +186,7 @@ class TripSchedule extends Model
             'pickup_run_started_at' => 'datetime',
             'pickup_run_finished_at' => 'datetime',
             'water_plan' => 'array',
+            'lodging_plan' => 'array',
         ];
     }
 
@@ -725,9 +729,41 @@ class TripSchedule extends Model
      */
     public function translationSource(string $field): mixed
     {
-        return $field === 'water_plan'
-            ? TripWaterPlan::normalize($this->water_plan)
-            : $this->getAttribute($field);
+        return match ($field) {
+            'water_plan' => TripWaterPlan::normalize($this->water_plan),
+            'lodging_plan' => TripLodgingPlan::normalize($this->lodging_plan),
+            default => $this->getAttribute($field),
+        };
+    }
+
+    /** รอบนี้พักคนละที่กับที่ตั้งไว้ในทริป */
+    public function hasOwnLodgingPlan(): bool
+    {
+        return TripLodgingPlan::normalize($this->lodging_plan) !== null;
+    }
+
+    /**
+     * ที่พักรายคืนของรอบนี้พร้อมวันที่จริง — ของรอบเองก่อน ไม่ตั้งไว้ใช้ของทริป
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lodging(): ?array
+    {
+        $own = TripLodgingPlan::normalize($this->lodging_plan);
+
+        return $own !== null
+            ? TripLodgingPlan::present($this->tr('lodging_plan', $own), $this->departure_date)
+            : $this->trip?->lodging($this->departure_date);
+    }
+
+    /** ที่พักเป็นข้อความหลายบรรทัด (แชท/ผู้ช่วย) — null เมื่อยังไม่ได้ระบุ */
+    public function lodgingText(): ?string
+    {
+        $own = TripLodgingPlan::normalize($this->lodging_plan);
+
+        return $own !== null
+            ? TripLodgingPlan::text($this->tr('lodging_plan', $own), $this->departure_date)
+            : $this->trip?->lodgingText($this->departure_date);
     }
 
     /** รอบนี้ตั้งน้ำดื่มของตัวเองไว้ (แก้ทับค่าของทริป) */

@@ -6,6 +6,7 @@ use App\Models\BookingPassenger;
 use App\Models\TripSchedule;
 use App\Support\PaymentQuote;
 use App\Support\TranslationStore;
+use App\Support\TripLodgingPlan;
 use App\Support\TripWaterPlan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -105,6 +106,12 @@ class TripScheduleResource extends JsonResource
             'water' => $this->when(
                 $this->resource->hasOwnWaterPlan() || $this->resource->relationLoaded('trip'),
                 fn () => $this->resource->water(),
+            ),
+            // ที่พักรายคืน — กติกาเดียวกับน้ำดื่มข้างบน (ถอยไปใช้ `trip.lodging`)
+            'lodging_plan' => TripLodgingPlan::normalize($this->lodging_plan),
+            'lodging' => $this->when(
+                $this->resource->hasOwnLodgingPlan() || $this->resource->relationLoaded('trip'),
+                fn () => $this->resource->lodging(),
             ),
             'review_available_at' => ($this->return_date || $this->departure_date)
                 ? $this->reviewAvailableAt()->toISOString()

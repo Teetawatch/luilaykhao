@@ -202,6 +202,32 @@
           </template>
         </div>
 
+        <!-- รถไม่รอคนมาสาย: เลือกเป็นรายทริป (App\Support\PickupWaitPolicy::appliesTo) -->
+        <div class="card section-card" data-section="pickup-wait">
+          <div class="section-header-flex">
+            <h3 class="section-title"><span class="material-symbols-rounded">timer</span> รถไม่รอคนมาสาย</h3>
+            <div class="section-actions-mini">
+              <button type="button" @click="openCopyModal('pickup_wait_enabled')" title="ใช้ค่าเดียวกันกับทริปอื่น">
+                <span class="material-symbols-rounded">move_to_inbox</span>
+              </button>
+            </div>
+          </div>
+          <div class="toggles-list">
+            <label class="toggle-item">
+              <input type="checkbox" v-model="form.pickup_wait_enabled" />
+              <span class="toggle-content">
+                <span class="material-symbols-rounded text-amber-600">timer</span>
+                แสดงและใช้กติกา "รถรอที่จุดรับได้ไม่เกิน 15 นาที" กับทริปนี้
+              </span>
+            </label>
+          </div>
+          <p class="field-hint">
+            {{ form.pickup_wait_enabled
+              ? 'ลูกค้าเห็นกติกานี้บนหน้าทริป หน้าสรุปก่อนจ่ายเงิน ใบเดินทาง และข้อความเตือน และระบบนับเวลารอให้สตาฟที่จุดรับ'
+              : 'ลูกค้าไม่เห็นกติกานี้ และไม่มีการนับถอยหลัง หลังเวลานัดสตาฟตัดสินใจเองว่าจะรอหรือออกรถ (ต้องกดยืนยัน) ข้อความถึงคนที่มาไม่ทันจะไม่อ้างเรื่องเวลารอหรือการไม่คืนเงิน' }}
+          </p>
+        </div>
+
         <!-- ทัวร์ส่วนตัว: ลูกค้าเลือกวัน เวลา จำนวนคน แล้วจองได้ทันที (ระบบเปิดรอบเหมาให้กลุ่มเดียว) -->
         <div class="card section-card">
           <h3 class="section-title"><span class="material-symbols-rounded">groups</span> ทัวร์ส่วนตัว</h3>
@@ -550,6 +576,38 @@
               </div>
             </section>
           </div>
+        </div>
+
+        <!-- ที่พักรายคืน — "คืนแรกนอนที่ไหน" (ดู App\Support\TripLodgingPlan) -->
+        <div class="card section-card" data-section="lodging-plan">
+          <div class="section-header-flex">
+            <h3 class="section-title text-[var(--color-primary)]">
+              <span class="material-symbols-rounded">hotel</span> ที่พักรายคืน
+            </h3>
+            <div class="section-actions-mini">
+              <button type="button" @click="openCopyModal('lodging_plan')" title="คัดลอกไปยังทริปอื่น">
+                <span class="material-symbols-rounded">move_to_inbox</span>
+              </button>
+              <button type="button" @click="copySection('lodging_plan')" title="คัดลอกส่วนนี้">
+                <span class="material-symbols-rounded">content_copy</span>
+              </button>
+              <button type="button" @click="pasteSection('lodging_plan')" title="วางข้อมูล">
+                <span class="material-symbols-rounded">content_paste</span>
+              </button>
+            </div>
+          </div>
+          <p class="text-sm text-gray-400 mb-5 font-medium">
+            ลูกค้าเห็นบนหน้าทริป หน้าสรุปก่อนจ่ายเงิน ใบจอง และใบเดินทาง ทั้งเว็บและแอป
+            รอบไหนพักที่อื่น แก้เฉพาะรอบได้ที่หน้ารอบเดินทาง
+          </p>
+          <AdminLodgingPlanEditor
+            v-model="form.lodging_plan"
+            :expected-nights="Math.max(0, (Number(form.duration_days) || 1) - 1)"
+            toggle-label="ระบุที่พักของทริปนี้"
+            :off-hint="Number(form.duration_days) > 1
+              ? `ทริปนี้ค้าง ${Number(form.duration_days) - 1} คืน แต่ยังไม่ได้ระบุที่พัก ลูกค้าจึงไม่เห็นข้อมูลนี้`
+              : 'ทริปไปเช้าเย็นกลับไม่ต้องระบุ'"
+          />
         </div>
 
         <!-- มื้ออาหาร — ตอบ "กี่มื้อ มื้อไหน จ่ายเองไหม" (ดู App\Support\TripMealPlan) -->
@@ -1557,6 +1615,7 @@ import AdminTripLessonsPanel from '../../components/AdminTripLessonsPanel.vue';
 import AdminTripOptionsPanel from '../../components/AdminTripOptionsPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
+import AdminLodgingPlanEditor, { cloneLodgingPlan, buildLodgingPlanPayload } from '../../components/AdminLodgingPlanEditor.vue';
 import { apiErrorMessage } from '../../lib/apiError';
 
 const route = useRoute();
@@ -1648,6 +1707,8 @@ const form = reactive({
   difficulty: 'medium', duration_days: 1, duration_hours_min: null, duration_hours_max: null, guide_languages: [],
   package_group: '', package_label: '', package_sort: 0,
   pickup_mode: 'points', pickup_zone: [], pickup_outside_fee: null,
+  // รถไม่รอคนมาสาย — ค่าตั้งต้นเปิด แอดมินปิดเป็นรายทริป
+  pickup_wait_enabled: true,
   private_enabled: false, private_price_tiers: [], private_max_people: null,
   private_departure_times: [], private_daily_limit: 1, private_min_days_ahead: 1,
   distance_km: null, elevation_gain_m: null, max_participants: 10,
@@ -1664,6 +1725,8 @@ const form = reactive({
   meal_plan: null,
   // null = ยังไม่ระบุน้ำดื่ม (ไม่บอกลูกค้า) ดู AdminWaterPlanEditor
   water_plan: null,
+  // null = ยังไม่ระบุที่พัก (หน้าทริปไม่โชว์) ดู AdminLodgingPlanEditor
+  lodging_plan: null,
   itinerary: [],
   preparations: [],
   faqs: [],
@@ -1990,6 +2053,7 @@ const buildTripPayload = () => {
     pickup_outside_fee: form.pickup_outside_fee === '' || form.pickup_outside_fee === null || form.pickup_outside_fee === undefined
       ? null
       : Number(form.pickup_outside_fee),
+    pickup_wait_enabled: form.pickup_wait_enabled !== false,
     private_enabled: !!form.private_enabled,
     // แถวที่กรอกไม่ครบถูกทิ้ง — เซิร์ฟเวอร์จัดเรียงตามจำนวนคนให้อีกชั้น
     private_price_tiers: normalizeArray(form.private_price_tiers)
@@ -2073,6 +2137,7 @@ const buildTripPayload = () => {
     checkin_bring: String(form.checkin_bring || '').trim(),
     meal_plan: buildMealPlanPayload(),
     water_plan: buildWaterPlanPayload(form.water_plan),
+    lodging_plan: buildLodgingPlanPayload(form.lodging_plan),
     medal_name: String(form.medal_name || '').trim(),
     medal_icon: String(form.medal_icon || '').trim(),
     medal_color: String(form.medal_color || '').trim(),
@@ -2861,8 +2926,15 @@ const submitForm = async () => {
   }
 };
 
+// ค่าของส่วนหนึ่งในรูปที่ส่งให้เซิร์ฟเวอร์ — ใช้ทั้งคัดลอกในเครื่องและคัดลอกไปทริปอื่น
+const sectionPayload = (field) => {
+  if (field === 'meal_plan') return buildMealPlanPayload();
+  if (field === 'lodging_plan') return buildLodgingPlanPayload(form.lodging_plan);
+  return form[field];
+};
+
 const copySection = (field) => {
-  const data = field === 'meal_plan' ? buildMealPlanPayload() : form[field];
+  const data = sectionPayload(field);
   localStorage.setItem(`copied_trip_${field}`, JSON.stringify(data));
 };
 
@@ -2875,6 +2947,8 @@ const pasteSection = (field) => {
         form.must_know = { ...parsedData };
       } else if (field === 'meal_plan') {
         form.meal_plan = cloneMealPlan(parsedData);
+      } else if (field === 'lodging_plan') {
+        form.lodging_plan = cloneLodgingPlan(parsedData);
       } else {
         form[field] = [...parsedData];
       }
@@ -2913,7 +2987,7 @@ const confirmBulkCopy = async () => {
     await api.patch('/admin/trips/bulk-update-field', {
       trip_ids: selectedTripsIds.value,
       field: targetField.value,
-      value: targetField.value === 'meal_plan' ? buildMealPlanPayload() : form[targetField.value]
+      value: sectionPayload(targetField.value)
     });
     alert('อัปเดตข้อมูลทริปที่เลือกเรียบร้อยแล้ว');
     showCopyModal.value = false;
@@ -2988,6 +3062,7 @@ const initData = async () => {
       form.pickup_mode = trip.pickup_mode || 'points';
       form.pickup_zone = Array.isArray(trip.pickup_zone) ? trip.pickup_zone : [];
       form.pickup_outside_fee = trip.pickup_outside_fee ?? null;
+      form.pickup_wait_enabled = trip.pickup_wait_enabled !== false;
       form.private_enabled = !!trip.private_enabled;
       form.private_price_tiers = Array.isArray(trip.private_price_tiers) ? trip.private_price_tiers.map(t => ({ ...t })) : [];
       form.private_max_people = trip.private_max_people ?? null;
@@ -3048,6 +3123,7 @@ const initData = async () => {
       form.checkin_bring = trip.checkin_bring || '';
       form.meal_plan = cloneMealPlan(trip.meal_plan);
       form.water_plan = cloneWaterPlan(trip.water_plan);
+      form.lodging_plan = cloneLodgingPlan(trip.lodging_plan);
       form.medal_name = trip.medal_name || '';
       form.medal_icon = trip.medal_icon || '';
       form.medal_color = trip.medal_color || '';
