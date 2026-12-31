@@ -162,6 +162,11 @@ class SeatHandoverService
             return 'เช็คอินขึ้นรถแล้ว ส่งต่อที่นั่งไม่ได้';
         }
 
+        if ($schedule->isFlight() && $booking->hasTicketedPassenger()) {
+            return 'ออกตั๋วเครื่องบินของใบจองนี้แล้ว ส่งต่อที่นั่งไม่ได้ '
+                .'ถ้าสายการบินให้เปลี่ยนชื่อได้ ให้ทีมงานยกเลิกสถานะออกตั๋วก่อน';
+        }
+
         if (! $byStaff && $schedule->isFlight()) {
             return 'รอบที่เดินทางด้วยเครื่องบินเปลี่ยนชื่อผู้เดินทางเองไม่ได้ เพราะตั๋วออกในชื่อเดิมแล้ว '
                 .'ทักทีมงานในแชทเพื่อให้ช่วยดำเนินการได้เลยครับ';
@@ -658,7 +663,13 @@ class SeatHandoverService
                 'permit_signed_form_id' => null,
                 'permit_sign_meta' => null,
                 'permit_extra' => null,
+                // ตั๋วเครื่องบินออกในชื่อคนเดิม
+                ...TicketingService::blank(),
             ])->save();
+
+            // ตั๋ว วีซ่า กรมธรรม์ และคำตอบเรื่องเอกสารเป็นของคนเดิม ห้ามตกถึงคนใหม่
+            app(TravelWalletService::class)->purgePassenger($passenger->id);
+            app(TravelReadinessService::class)->purgePassenger($passenger->id);
 
             $seat?->update(['passenger_name' => $passenger->name]);
 

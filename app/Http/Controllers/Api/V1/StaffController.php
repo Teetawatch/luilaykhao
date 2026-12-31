@@ -15,6 +15,7 @@ use App\Models\VehicleShareStop;
 use App\Services\BoardingPaymentService;
 use App\Services\ConvoyRoomService;
 use App\Services\ConvoyService;
+use App\Services\CurrencyService;
 use App\Services\Maps\VehicleEtaService;
 use App\Services\OutstandingPaymentService;
 use App\Services\PickupArrivalPromptService;
@@ -450,7 +451,11 @@ class StaffController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $entry = $this->ledgerService->recordOnce($schedule, $request->user(), $validated, $request->file('slip'));
+        try {
+            $entry = $this->ledgerService->recordOnce($schedule, $request->user(), $validated, $request->file('slip'));
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
 
         return $this->success([
             'entry' => $this->ledgerService->present($entry->load('creator:id,name'), $request->user()->id),
@@ -500,7 +505,11 @@ class StaffController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $updated = $this->ledgerService->update($entry, $validated, $request->file('slip'), $request->user());
+        try {
+            $updated = $this->ledgerService->update($entry, $validated, $request->file('slip'), $request->user());
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
 
         return $this->success([
             'entry' => $this->ledgerService->present($updated, $request->user()->id),
@@ -612,6 +621,7 @@ class StaffController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
             'spent_at' => ['nullable', 'date'],
             'slip' => ['nullable', 'image', 'max:5120'],
+            ...CurrencyService::rules(),
         ];
     }
 

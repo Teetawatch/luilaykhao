@@ -58,6 +58,8 @@ class Trip extends Model
         'highlights', 'is_women_only', 'must_know', 'itinerary', 'preparations', 'faqs', 'rental_items',
         'document_requirements', 'checkin_bring', 'meal_plan', 'water_plan',
         'route_track', 'permit_form_id',
+        // ทริปต่างประเทศต้องเตรียมอะไรบ้าง (วีซ่า ประกัน บัตรขาเข้า) — TravelReadinessService
+        'travel_prep',
     ];
 
     protected static function booted(): void
@@ -81,6 +83,7 @@ class Trip extends Model
     {
         return [
             'price_per_person' => 'decimal:2',
+            'travel_prep' => 'array',
             'border_pass_fee' => 'decimal:2',
             'duration_days' => 'integer',
             'duration_hours_min' => 'integer',

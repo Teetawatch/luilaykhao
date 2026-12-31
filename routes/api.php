@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\AdminStaffReviewController;
 use App\Http\Controllers\Api\V1\AdminStaffTeamController;
 use App\Http\Controllers\Api\V1\AdminStayController;
 use App\Http\Controllers\Api\V1\AdminTransferController;
+use App\Http\Controllers\Api\V1\AdminTravelPrepController;
 use App\Http\Controllers\Api\V1\AdminTripLessonController;
 use App\Http\Controllers\Api\V1\AdminTripOptionController;
 use App\Http\Controllers\Api\V1\AdminUnderfilledEmailController;
@@ -82,6 +83,7 @@ use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ConvoyController;
 use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\CreatorController;
+use App\Http\Controllers\Api\V1\CurrencyRateController;
 use App\Http\Controllers\Api\V1\DistanceController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -146,6 +148,7 @@ use App\Http\Controllers\Api\V1\StaffApplicationController;
 use App\Http\Controllers\Api\V1\StaffBriefController;
 use App\Http\Controllers\Api\V1\StaffController;
 use App\Http\Controllers\Api\V1\StaffEarningController;
+use App\Http\Controllers\Api\V1\StaffFlightController;
 use App\Http\Controllers\Api\V1\StaffJobController;
 use App\Http\Controllers\Api\V1\StaffPermitController;
 use App\Http\Controllers\Api\V1\StaffPhotoController;
@@ -156,6 +159,7 @@ use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\ThaiAddressController;
 use App\Http\Controllers\Api\V1\TravelBuddyController;
 use App\Http\Controllers\Api\V1\TravelDocumentController;
+use App\Http\Controllers\Api\V1\TravelHubController;
 use App\Http\Controllers\Api\V1\TripAlertController;
 use App\Http\Controllers\Api\V1\TripAttendanceController;
 use App\Http\Controllers\Api\V1\TripCalendarController;
@@ -441,6 +445,13 @@ Route::prefix('v1')->group(function () {
         // ของลิงก์ /booking-passport/{token} ที่ส่งไปทางอีเมล
         Route::get('bookings/{ref}/travel-documents', [TravelDocumentController::class, 'show']);
         Route::post('bookings/{ref}/travel-documents', [TravelDocumentController::class, 'store']);
+
+        // เอกสารและเที่ยวบิน — ไฟลต์สด เอกสารจากทีมงาน เช็กความพร้อม การ์ดช่วยเหลือ (TravelHubService)
+        Route::get('bookings/{ref}/travel', [TravelHubController::class, 'show']);
+        Route::post('bookings/{ref}/travel/readiness', [TravelHubController::class, 'confirm'])->middleware('throttle:60,60');
+
+        // อัตราแลกเปลี่ยนแนะนำสำหรับจดค่าใช้จ่ายเป็นเงินต่างประเทศ (CurrencyService)
+        Route::get('currency-rates', [CurrencyRateController::class, 'index']);
 
         // ไฟล์เอกสารแนบที่ทริปขอ (แอดมินกำหนดรายการเองต่อทริป) — แนบตอนจอง
         // หรือตามมาแนบทีหลังก็ได้ อัปโหลดจำกัดจำนวนครั้งเพราะเป็นไฟล์ ไม่ใช่ JSON
@@ -892,6 +903,9 @@ Route::prefix('v1')->group(function () {
         Route::get('staff/schedules/my', [StaffController::class, 'mySchedules']);
         // บรีฟก่อนเดินทางของรอบ (StaffBriefService)
         Route::get('staff/schedules/{id}/brief', [StaffBriefController::class, 'show'])->whereNumber('id');
+        // เที่ยวบินของรอบ — สตาฟที่สนามบินแจ้งดีเลย์/เกตให้ทั้งรอบ (FlightStatusService)
+        Route::get('staff/schedules/{id}/flight', [StaffFlightController::class, 'show'])->whereNumber('id');
+        Route::post('staff/schedules/{id}/flight-status', [StaffFlightController::class, 'update'])->whereNumber('id')->middleware('throttle:40,60');
         // กระดานงานสตาฟ — ดูงานที่เปิดรับ / ขอรับงาน / ถอนคำขอ (StaffJobBoardService)
         Route::get('staff/jobs', [StaffJobController::class, 'index']);
         Route::post('staff/jobs/{opening}/request', [StaffJobController::class, 'request'])->whereNumber('opening')->middleware('throttle:30,60');
@@ -1698,6 +1712,22 @@ Route::prefix('v1')->group(function () {
 
         // Passport follow-up — ทริปต่างประเทศที่ยังขาดเอกสารเดินทาง + ลิงก์ให้ลูกค้ากรอกเอง
         Route::get('passport-followup', [AdminExtendedController::class, 'passportFollowup']);
+
+        // เตรียมบิน — ตั๋ว เอกสาร ความพร้อมรายคน เที่ยวบิน ที่พัก/ประกัน ของรอบที่ต้องใช้เอกสารเดินทาง
+        Route::get('travel-prep', [AdminTravelPrepController::class, 'index']);
+        Route::prefix('schedules/{id}')->whereNumber('id')->group(function () {
+            Route::get('travel-prep', [AdminTravelPrepController::class, 'show']);
+            Route::post('travel-files', [AdminTravelPrepController::class, 'storeFiles']);
+            Route::post('travel-files/notify', [AdminTravelPrepController::class, 'notifyFiles']);
+            Route::put('ticketing', [AdminTravelPrepController::class, 'ticketing']);
+            Route::put('travel-readiness', [AdminTravelPrepController::class, 'readiness']);
+            Route::put('travel-info', [AdminTravelPrepController::class, 'travelInfo']);
+            Route::put('trip-prep', [AdminTravelPrepController::class, 'tripPrep']);
+            Route::post('flight-status', [AdminTravelPrepController::class, 'flightStatus']);
+        });
+        Route::delete('travel-files/{fileId}', [AdminTravelPrepController::class, 'destroyFile'])->whereNumber('fileId');
+        Route::get('country-contacts', [AdminTravelPrepController::class, 'contacts']);
+        Route::put('country-contacts/{code}', [AdminTravelPrepController::class, 'saveContact'])->whereAlpha('code');
 
         // Customers
         Route::get('customers', [AdminExtendedController::class, 'customers']);

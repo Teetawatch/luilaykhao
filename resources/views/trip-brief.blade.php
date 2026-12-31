@@ -310,9 +310,7 @@
                 @if($b['meetup']['time_label'])
                     <div class="time">{{ $b['meetup']['time_label'] }}<small>{{ __('น.') }}</small></div>
                 @endif
-                @if($b['meetup']['point'])
-                    <div class="big" style="margin-top:8px;">{{ $b['meetup']['point'] }}</div>
-                @endif
+                <div class="big" style="margin-top:8px;">{{ $b['meetup']['point'] ?: __('ทีมงานจะแจ้งจุดนัดพบอีกครั้ง') }}</div>
                 @if($b['meetup']['date_label'])
                     <div class="sub">{{ $b['meetup']['date_label'] }}</div>
                 @endif
@@ -324,6 +322,21 @@
                 @endif
             </div>
         </div>
+
+        @if($b['meetup']['flights'])
+            <div class="card">
+                @foreach($b['meetup']['flights'] as $flight)
+                    <div class="sec">
+                        <div class="sec-label">{{ $flight['direction'] }}</div>
+                        <div class="big">{{ $flight['title'] }}</div>
+                        @if($flight['route'])<div class="sub">{{ $flight['route'] }}</div>@endif
+                        @if($flight['depart'])<div class="note">{{ __('ออก :time', ['time' => $flight['depart']]) }}</div>@endif
+                        @if($flight['arrive'])<div class="note">{{ __('ถึง :time', ['time' => $flight['arrive']]) }}</div>@endif
+                        @if($flight['status'])<div class="note"><strong>{{ $flight['status'] }}</strong></div>@endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     @elseif(! empty($b['pickup']['points']))
         <div class="card">
             @foreach($b['pickup']['points'] as $i => $row)

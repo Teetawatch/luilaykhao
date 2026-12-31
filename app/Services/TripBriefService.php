@@ -8,6 +8,7 @@ use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
 use App\Support\AppLinks;
 use App\Support\AppLocale;
+use App\Support\FlightPlan;
 use App\Support\PickupWaitPolicy;
 use App\Support\SiteSettings;
 use App\Support\TripDocumentRequirements;
@@ -500,8 +501,9 @@ class TripBriefService
         }
 
         $meetingAt = $schedule->meetingAt();
+        $flights = $this->flightRows($schedule);
 
-        if (blank($schedule->meeting_point) && ! $meetingAt) {
+        if (blank($schedule->meeting_point) && ! $meetingAt && $flights === []) {
             return null;
         }
 
@@ -511,8 +513,40 @@ class TripBriefService
             'time_label' => $meetingAt?->format('H:i'),
             'date_label' => $meetingAt ? AppLocale::fullDate($meetingAt) : null,
             'baggage' => $schedule->baggage_allowance,
-            'legs' => $schedule->flightLegs(),
+            'flights' => $flights,
         ];
+    }
+
+    /**
+     * เที่ยวบินทุกขาเป็นข้อความพร้อมพิมพ์ — เวลาเป็นเวลาท้องถิ่นของสนามบินนั้น ๆ
+     * จึงต้องมีชื่อเวลากำกับเสมอ ("เวลาไทย", "เวลาโตเกียว")
+     *
+     * @return list<array{direction: string, title: string, route: ?string, depart: ?string, arrive: ?string, status: ?string}>
+     */
+    private function flightRows(TripSchedule $schedule): array
+    {
+        $rows = [];
+
+        foreach ($schedule->flightLegs() as $direction => $legs) {
+            foreach ($legs as $leg) {
+                $state = $leg['status']['state'] ?? null;
+                $rows[] = [
+                    'direction' => $direction === 'return' ? __('ขากลับ') : __('ขาไป'),
+                    'title' => FlightPlan::label($leg) ?? __('เที่ยวบิน'),
+                    'route' => implode(' → ', array_filter([$leg['from'], $leg['to']])) ?: null,
+                    'depart' => $this->flightTime($leg['effective_depart_at'], $leg['depart_time_label']),
+                    'arrive' => $this->flightTime($leg['effective_arrive_at'], $leg['arrive_time_label']),
+                    'status' => in_array($state, ['delayed', 'cancelled'], true) ? $leg['status']['label'] : null,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    private function flightTime(?string $wallClock, string $label): ?string
+    {
+        return $wallClock ? AppLocale::shortDateTime(Carbon::parse($wallClock)).' ('.$label.')' : null;
     }
 
     /**

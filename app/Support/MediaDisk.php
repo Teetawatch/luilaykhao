@@ -86,9 +86,10 @@ class MediaDisk
      * staff-applications/ holds freelance applicants' ID cards and portraits.
      * partner-documents/ holds sales partners' ID cards and bank-book pages.
      * park-stamps/ holds photos of a customer's park stamp book, which carry an
-     * officer's signature.
+     * officer's signature. travel-files/ holds the tickets, visas and insurance
+     * policies the team hands to each traveller.
      */
-    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/', 'staff-applications/', 'partner-documents/', 'park-stamps/'];
+    public const PRIVATE_PREFIXES = ['slips/', 'booking-documents/', 'driver-documents/', 'staff-applications/', 'partner-documents/', 'park-stamps/', 'travel-files/'];
 
     /**
      * A short-lived signed URL for a slip. R2 yields a native presigned URL;

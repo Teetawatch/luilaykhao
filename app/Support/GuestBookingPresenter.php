@@ -107,7 +107,7 @@ class GuestBookingPresenter
             'meeting_time' => $schedule?->meeting_time,
             'meeting_map_url' => $schedule?->meeting_map_url,
             'baggage_allowance' => $schedule?->baggage_allowance,
-            'flights' => $schedule?->flights,
+            'flight_legs' => $schedule?->isFlight() ? $schedule->flightLegs() : null,
         ];
     }
 

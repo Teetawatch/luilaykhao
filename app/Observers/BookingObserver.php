@@ -13,9 +13,12 @@ use App\Services\CustomerIntakeService;
 use App\Services\GiftVoucherService;
 use App\Services\LoyaltyService;
 use App\Services\MissionService;
-use App\Services\TransferBookingService;
 use App\Services\PartnerService;
 use App\Services\PromotionService;
+use App\Services\TicketingService;
+use App\Services\TransferBookingService;
+use App\Services\TravelReadinessService;
+use App\Services\TravelWalletService;
 use App\Support\ClientChannel;
 use Carbon\Carbon;
 
@@ -78,6 +81,12 @@ class BookingObserver
         }
     }
 
+    /** ฐานข้อมูลลบแถวเอกสารตามใบจองให้ (cascade) แต่ไม่ลบไฟล์ — ต้องลบเองก่อน */
+    public function deleting(Booking $booking): void
+    {
+        app(TravelWalletService::class)->purgeBooking($booking);
+    }
+
     public function updated(Booking $booking): void
     {
         // เช็คอินคือเหตุการณ์ที่ลูกค้ากำลังยืนดูหน้าจอล็อกอยู่ตรงนั้น — การ์ดวันเดินทาง
@@ -96,6 +105,13 @@ class BookingObserver
         // เช็คก่อนสถานะ เพราะการโอนใบจองไม่แตะ status เลย
         if ($booking->wasChanged('user_id')) {
             $this->loyaltyService->transferForBooking($booking);
+        }
+
+        // ย้ายรอบ — ตั๋วและเอกสารเป็นของไฟลต์เดิม ใช้กับรอบใหม่ไม่ได้
+        if ($booking->wasChanged('schedule_id')) {
+            app(TicketingService::class)->clearForBooking($booking);
+            app(TravelWalletService::class)->purgeBooking($booking);
+            app(TravelReadinessService::class)->purgeBooking($booking);
         }
 
         if (! $booking->wasChanged('status')) {

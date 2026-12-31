@@ -626,6 +626,12 @@ class Booking extends Model
         return url('/gift/'.$this->gift_code);
     }
 
+    /** มีคนในใบนี้ที่ออกตั๋วเครื่องบินแล้ว — ขั้น "คืนเต็มจำนวน" ใช้ไม่ได้อีก */
+    public function hasTicketedPassenger(): bool
+    {
+        return $this->passengers->contains(fn (BookingPassenger $p) => $p->isTicketed());
+    }
+
     /**
      * ชำระเงินครบทั้งการจองแล้วหรือยัง — เงื่อนไขก่อนให้ผู้รับกดรับของขวัญ
      * (ห้ามส่งของขวัญที่ยังมียอดค้างไปให้ผู้รับแบกภาระ)

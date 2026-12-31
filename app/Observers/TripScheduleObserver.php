@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Jobs\ProcessWaitlistJob;
+use App\Models\TravelFile;
 use App\Models\TripSchedule;
 use App\Services\BroadcastNotificationService;
 use App\Services\ConvoyService;
@@ -66,6 +67,12 @@ class TripScheduleObserver
         if ($schedule->flash_sale_enabled && $flashTermsChanged) {
             $this->broadcast->broadcastFlashSale($schedule);
         }
+    }
+
+    /** แถวเอกสารหายตามรอบ (cascade) แต่ไฟล์ไม่หาย — ลบเองก่อน */
+    public function deleting(TripSchedule $schedule): void
+    {
+        TravelFile::where('schedule_id', $schedule->id)->get()->each->delete();
     }
 
     public function deleted(TripSchedule $schedule): void

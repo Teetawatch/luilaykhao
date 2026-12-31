@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Trip;
 use App\Services\BorderPassFeeService;
+use App\Services\TicketingService;
 use App\Services\TravelDocumentService;
 use App\Support\Countries;
 use App\Support\PersonName;
@@ -139,6 +140,9 @@ class TravelDocumentController extends Controller
                 'document_lock_reason' => $fees->isLocked($passenger)
                     ? $fees->lockReason($passenger, $passenger->travel_document === Trip::DOC_BORDER_PASS ? Trip::DOC_PASSPORT : Trip::DOC_BORDER_PASS)
                     : null,
+                // ออกตั๋วแล้ว = ชื่อภาษาอังกฤษแก้เองไม่ได้ (เลขเล่ม/วันหมดอายุยังแก้ได้)
+                'name_locked' => $passenger->isTicketed(),
+                'name_lock_reason' => $passenger->isTicketed() ? __(TicketingService::LOCKED_MESSAGE) : null,
                 'is_missing' => in_array($passenger->id, $missingIds, true),
                 'is_expiring' => in_array($passenger->id, $expiringIds, true),
             ])->values(),

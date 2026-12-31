@@ -30,6 +30,7 @@ use App\Jobs\PurgeEndedTripChatsJob;
 use App\Jobs\PurgeExpiredSchedulePhotosJob;
 use App\Jobs\PurgePermitSignaturesJob;
 use App\Jobs\PurgeStaleCustomerIntakesJob;
+use App\Jobs\PurgeTravelFilesJob;
 use App\Jobs\ReconcileBeamChargesJob;
 use App\Jobs\ReleaseEndedTripStaffJob;
 use App\Jobs\ReleaseForceMajeureHoldsJob;
@@ -49,6 +50,7 @@ use App\Jobs\SendReviewInvitesJob;
 use App\Jobs\SendSafeTravelsJob;
 use App\Jobs\SendStaffShiftRemindersJob;
 use App\Jobs\SendTravelDocumentRemindersJob;
+use App\Jobs\SendTravelReadinessRemindersJob;
 use App\Jobs\SendTripBriefsJob;
 use App\Jobs\SendTripDayGuideRemindersJob;
 use App\Jobs\SendTripPaymentRemindersJob;
@@ -169,6 +171,8 @@ Schedule::command('convoy:watch')->everyMinute()->withoutOverlapping();
 Schedule::job(new PurgeStaleCustomerIntakesJob)->dailyAt('03:45')->timezone('Asia/Bangkok')->withoutOverlapping();
 // สำเนาบัตรประชาชนของ Border Pass — ลบเมื่อยกเลิก หรือพ้น 7 วันหลังจบทริป
 Schedule::job(new PurgeBorderPassDocumentsJob)->dailyAt('03:50')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ตั๋ว วีซ่า กรมธรรม์ที่ส่งให้ลูกค้า — ลบเมื่อยกเลิก หรือพ้น 90 วันหลังกลับ
+Schedule::job(new PurgeTravelFilesJob)->dailyAt('03:52')->timezone('Asia/Bangkok')->withoutOverlapping();
 Schedule::job(new PurgePermitSignaturesJob)->dailyAt('03:55')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เวลารถถึงจุดรับจริงเทียบนัดของรอบที่จบแล้ว — สถิติวันปกติ/หยุดยาวที่หน้าเปิดรอบใช้เตือน
 Schedule::command('pickup-arrivals:record')->dailyAt('03:35')->timezone('Asia/Bangkok')->withoutOverlapping();
@@ -189,6 +193,8 @@ Schedule::job(new ReleasePrivateTourHoldsJob)->everyFifteenMinutes()->withoutOve
 Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ยอดค้างก่อนเดินทาง 7/3/1 วัน — จ่ายครบก่อนขึ้นรถ (หลังงานเตือนวันครบกำหนดตอน 8 โมง)
 Schedule::job(new SendTripPaymentRemindersJob)->dailyAt('10:20')->timezone('Asia/Bangkok')->withoutOverlapping();
+// เอกสารเดินทางที่ลูกค้ายังไม่ได้ทำ (วีซ่า ประกัน บัตรขาเข้า) ก่อนบิน 14/7/3/1 วัน
+Schedule::job(new SendTravelReadinessRemindersJob)->dailyAt('10:40')->timezone('Asia/Bangkok')->withoutOverlapping();
 // คอมพาร์ทเนอร์ของรอบที่กลับมาแล้วและจ่ายครบ → รอโอน
 Schedule::job(new ApprovePartnerCommissionsJob)->dailyAt('06:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง ที่ครบช่วงตรวจสอบ → รอโอน (รวมแถวเดียวต่อวัน)

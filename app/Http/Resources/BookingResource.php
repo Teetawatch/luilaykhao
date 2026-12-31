@@ -16,6 +16,7 @@ use App\Services\RentalOrderService;
 use App\Services\SeatHandoverService;
 use App\Services\TransferBookingService;
 use App\Services\TravelDocumentService;
+use App\Services\TravelHubService;
 use App\Services\TripActivityViewer;
 use App\Services\Wallet\WalletPasses;
 use App\Support\MediaDisk;
@@ -202,6 +203,11 @@ class BookingResource extends JsonResource
             'wallet_passes' => $this->when(
                 ! $this->forStaffList && $request->user() !== null && $this->relationLoaded('passengers'),
                 fn () => WalletPasses::availability(),
+            ),
+            // มีหน้า "เอกสารและเที่ยวบิน" ให้เปิดไหม (รอบที่บิน หรือไปต่างประเทศ)
+            'travel_hub' => $this->when(
+                ! $this->forStaffList && $this->relationLoaded('schedule') && $this->schedule?->relationLoaded('trip'),
+                fn () => app(TravelHubService::class)->available($this->resource),
             ),
             // "รอตรงไหน" ของคนที่กำลังดู — เพื่อนที่ผูกที่นั่งเห็นจุดของที่นั่งตัวเอง
             // (ขึ้นคนละจุดกับเจ้าของใบได้) ส่งมากับใบจองให้เปิดได้ตอนไม่มีสัญญาณ

@@ -148,6 +148,7 @@ class TripActivityService
         private FcmService $fcm,
         private TripProgressService $tripProgress,
         private TripActivityCard $card,
+        private TripActivityFlight $flight,
     ) {}
 
     /** @var array<int, User|null> ผู้ถือการ์ดต่อ id จำไว้ตลอดการซิงก์ — ใช้แค่ภาษาของเขา */
@@ -442,7 +443,10 @@ class TripActivityService
         $meetingAt = $schedule->meetingAt();
         $meetingPoint = trim((string) $schedule->tr('meeting_point')) ?: null;
         $flightLabel = $this->flightLabel($schedule);
-        $departTime = $this->departTimeLabel($schedule);
+        // เครื่องดีเลย์แล้ว ทุกอย่างบนการ์ดต้องนับไปหาเวลาใหม่
+        $flightAt = $schedule->flightDepartsAt();
+        $departsAt = $flightAt ?? $departsAt;
+        $departTime = $flightAt ? $this->card->clock($flightAt) : null;
 
         $stage = $this->flightStage($viewer, $meetingAt, $departsAt, $departTime !== null);
 
@@ -458,12 +462,25 @@ class TripActivityService
 
         $copy = $this->flightCopy($stage, $meetingAt, $departsAt, $departTime, $etaMinutes, $meetingPoint, $flightLabel);
         $progress = $this->flightProgress($stage, $meetingAt);
-        $card = $this->flightStageCard($stage, $booking, $viewer, $meetingAt, $knownDepartsAt, $meetingPoint, $flightLabel);
+        $card = $this->flightStageCard(
+            $stage, $booking, $viewer, $meetingAt, $knownDepartsAt, $meetingPoint, $flightLabel,
+            $this->flight->outboundSpot($schedule),
+        );
 
-        // ลงเครื่องแล้วกำหนดการก็เดินต่อเหมือนกัน — ไทม์ไลน์สนามบินจบที่ขึ้นเครื่อง
-        // ไม่ใช่จบที่ทริป (ไม่มีรถตู้พากลับจุดส่ง ขากลับจึงไม่มีให้ตาม)
-        if ($stage === 'onboard' && ($leg = $this->afterBoarding($booking, $viewer, $schedule, null, null, null))) {
-            [$stage, $copy, $progress, $etaMinutes] = [$leg['stage'], $leg, $leg['progress'], null];
+        // เช็คอินแล้วรอขึ้นเครื่อง · อยู่บนเครื่อง · ต่อเครื่อง · เที่ยวบินกลับ มาก่อน
+        // กำหนดการเสมอ — ลงเครื่องแล้วกำหนดการเดินต่อเอง และคนที่สตาฟลืมเช็คอินให้
+        // ก็ต้องไม่ค้างอยู่ที่ "ไปประตูขึ้นเครื่อง" จนจบทริป
+        $departed = $knownDepartsAt !== null && $this->nowThai()->gte($knownDepartsAt);
+        $justCheckedIn = $viewer->checkedInAt?->gt(now()->subMinutes(self::ONBOARD_MINUTES)) ?? false;
+        $leg = match (true) {
+            $justCheckedIn && ! $departed => null,
+            default => $this->flight->leg($schedule, $this->nowThai(), $viewer->boarded)
+                ?? ($stage === 'onboard' || $departed ? $this->afterBoarding($booking, $viewer, $schedule, null, null) : null)
+                ?? ($viewer->boarded ? null : $this->flight->cancelledOutbound($schedule)),
+        };
+
+        if ($leg) {
+            [$stage, $copy, $progress, $etaMinutes] = [$leg['stage'], $leg, $leg['progress'], $leg['eta_minutes'] ?? null];
             $card = [...TripActivityCard::EMPTY, ...$leg['card'] ?? []];
         }
 
@@ -1483,6 +1500,7 @@ class TripActivityService
         ?Carbon $departsAt,
         ?string $meetingPoint,
         ?string $flightLabel,
+        ?string $spot = null,
     ): array {
         // เช็คอินกับทีมงานแล้วยังไม่ได้แปลว่าออกเดินทาง — ขั้นที่กำลังรอคือขึ้นเครื่อง
         if ($stage === 'onboard') {
@@ -1501,6 +1519,7 @@ class TripActivityService
                 ...$this->card->steps('flight', 2),
                 ...($departsAt ? $this->timeCard($departsAt, 'เครื่องออก') : []),
                 ...$pass,
+                'place' => $spot,
                 'note' => $note($flight, __('ไปที่ประตูขึ้นเครื่องได้เลย')),
             ];
         }
@@ -1516,7 +1535,7 @@ class TripActivityService
             ...$pass,
             'place' => $meetingPoint,
             // ไม่มีเวลานัด = ตัวใหญ่บอกเวลาเครื่องออกอยู่แล้ว
-            'note' => $note($flight, $meetingAt && $departsAt
+            'note' => $note($flight, $spot, $meetingAt && $departsAt
                 ? __('เครื่องออก :time', ['time' => $this->card->clock($departsAt)])
                 : null),
         ];

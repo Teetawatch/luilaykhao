@@ -1383,6 +1383,10 @@
                       <span class="text-gray-500 text-sm font-medium">{{ $t('วันเดินทาง') }}</span>
                       <span class="text-gray-900 text-sm font-bold">{{ formatDate(schedule.departure_date) }}</span>
                     </div>
+                    <div v-if="isFlightSchedule && hasFlightPlan(schedule.flight_plan)" class="py-4 border-b border-gray-50">
+                      <p class="text-gray-500 text-sm font-medium mb-3">{{ $t('เที่ยวบินและจุดนัดพบ') }}</p>
+                      <FlightPlanDetails :plan="schedule.flight_plan" />
+                    </div>
                     <!-- กันลูกค้าเข้าใจผิดว่าค่าอาหารรวมหมด ทั้งที่บางมื้อต้องจ่ายเอง -->
                     <div v-if="schedule.trip?.meals" class="flex justify-between items-start gap-4 py-3 border-b border-gray-50">
                       <span class="text-gray-500 text-sm font-medium shrink-0">{{ $t('อาหาร') }}</span>
@@ -2066,6 +2070,8 @@
 <script setup>
 import { $t, isForeign, localePath, LOCALE } from '@/i18n';
 import TransitStops from '@/components/pickup/TransitStops.vue';
+import FlightPlanDetails from '@/components/travel/FlightPlanDetails.vue';
+import { hasFlightPlan } from '@/lib/flightPlan';
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';

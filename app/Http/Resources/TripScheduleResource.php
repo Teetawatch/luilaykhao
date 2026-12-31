@@ -152,16 +152,7 @@ class TripScheduleResource extends JsonResource
             // ส่งเป็นก้อนเดียวเพื่อให้ client เช็คที่เดียวว่ามีข้อมูลนี้ไหม
             'flight_plan' => $this->when(
                 $this->isFlight(),
-                fn () => [
-                    'meeting_point' => $this->resource->tr('meeting_point'),
-                    'meeting_map_url' => $this->meeting_map_url,
-                    'meeting_time' => $this->meeting_time,
-                    // เวลานัดพบเต็มรูปแบบ (เวลาไทย) — client ไม่ต้องเดาว่า meeting_time
-                    // อยู่วันไหนเมื่อไฟลต์ออกหลังเที่ยงคืน
-                    'meeting_at' => $this->meetingAt()?->format('Y-m-d H:i:s'),
-                    'baggage_allowance' => $this->resource->tr('baggage_allowance'),
-                    'legs' => $this->flightLegs(),
-                ],
+                fn () => $this->resource->flightPlan(),
             ),
             'vehicle' => (new VehicleResource($this->whenLoaded('vehicle')))->withDriverContact($this->withDriverContact),
             'status' => $this->status,

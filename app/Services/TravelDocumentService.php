@@ -130,6 +130,13 @@ class TravelDocumentService
                 ? (string) $row['travel_document']
                 : null;
 
+            // ออกตั๋วแล้ว ชื่อต้องตรงกับตั๋ว — ลูกค้าเปลี่ยนเองไม่ได้ (แก้เลขเล่ม/วันหมดอายุได้)
+            if (! $asTeam && ($locked = TicketingService::guard($passenger, [...$row, 'travel_document' => $choice]))) {
+                $errors[$passenger->id] = "{$passenger->name}: {$locked}";
+
+                continue;
+            }
+
             if ($choice === Trip::DOC_BORDER_PASS) {
                 if (! $asTeam && ($locked = $fees->lockReason($passenger, Trip::DOC_BORDER_PASS))) {
                     $errors[$passenger->id] = "{$passenger->name}: {$locked}";

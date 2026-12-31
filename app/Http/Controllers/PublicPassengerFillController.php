@@ -8,6 +8,7 @@ use App\Models\Trip;
 use App\Rules\ThaiName;
 use App\Services\BookingDocumentService;
 use App\Services\BorderPassFeeService;
+use App\Services\TicketingService;
 use App\Support\Countries;
 use App\Support\Nationalities;
 use App\Support\TripDocumentRequirements;
@@ -163,6 +164,10 @@ class PublicPassengerFillController extends Controller
         if ($trip?->offersBorderPass()
             && ($locked = app(BorderPassFeeService::class)->lockReason($passenger, $data['travel_document'] ?? null))) {
             return back()->withInput()->withErrors(['travel_document' => $locked]);
+        }
+
+        if ($locked = TicketingService::guard($passenger, $data)) {
+            return back()->withInput()->withErrors(['name_en' => $locked]);
         }
 
         // ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย — ล้างเลขที่คนจองอาจกรอกผิดช่องไว้

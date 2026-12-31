@@ -66,6 +66,12 @@
           <strong>{{ $meetup['point'] ?: __('ทีมงานจะแจ้งจุดนัดพบอีกครั้ง') }}</strong>
           @if($meetup['date_label'])<br />{{ $meetup['date_label'] }}@endif
           @if($meetup['baggage'])<br />{{ __('สัมภาระ: :meetup', ['meetup' => $meetup['baggage']]) }}@endif
+          @foreach($meetup['flights'] ?? [] as $flight)
+            <br /><br />{{ $flight['direction'] }} · <strong>{{ $flight['title'] }}</strong>@if($flight['status']) · {{ $flight['status'] }}@endif
+            @if($flight['route'])<br />{{ $flight['route'] }}@endif
+            @if($flight['depart'])<br />{{ __('ออก :time', ['time' => $flight['depart']]) }}@endif
+            @if($flight['arrive'])<br />{{ __('ถึง :time', ['time' => $flight['arrive']]) }}@endif
+          @endforeach
         </div>
       </div>
       @if($meetup['map_url'])

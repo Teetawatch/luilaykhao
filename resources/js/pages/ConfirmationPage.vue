@@ -281,6 +281,13 @@
               </div>
             </section>
 
+            <!-- เที่ยวบิน เอกสารเดินทาง และเบอร์ช่วยเหลือ (รอบที่บินหรือไปต่างประเทศ) -->
+            <TravelHubPanel v-if="booking.travel_hub" :booking-ref="booking.booking_ref" :passport-url="booking.passport_url || ''" />
+            <section v-else-if="hasFlightPlan(booking.schedule?.flight_plan)" class="cf-card p-5 sm:p-6">
+              <h2 class="cf-card__title mb-4">{{ $t('เที่ยวบินและจุดนัดพบ') }}</h2>
+              <FlightPlanDetails :plan="booking.schedule.flight_plan" />
+            </section>
+
             <!-- ทีมงานดูแลทริป: คนขับ + สตาฟ -->
             <section v-if="hasTeam" class="cf-card p-5 sm:p-6">
               <h2 class="cf-card__title flex items-center gap-2">
@@ -417,6 +424,9 @@ import BookingExtrasBar from '../components/BookingExtrasBar.vue';
 import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
 import GiftShareCard from '../components/GiftShareCard.vue';
+import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
+import TravelHubPanel from '../components/travel/TravelHubPanel.vue';
+import { hasFlightPlan } from '../lib/flightPlan';
 import { thaiLong as formatDate } from '../lib/thaiDate';
 import { bookedOptionLines } from '../lib/tripOptions';
 

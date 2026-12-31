@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\SaleCampaign;
 use App\Models\Trip;
 use App\Models\TripSchedule;
+use App\Support\CancellationPolicy;
 use App\Support\Countries;
 use App\Support\MedalDesign;
 use App\Support\PaymentGateway;
@@ -222,10 +223,8 @@ class TripResource extends JsonResource
             // ทริปต่างประเทศใช้นโยบายยกเลิกคนละชุด — ตั๋วเครื่องบินคืนเงินไม่ได้
             // และเปลี่ยนชื่อบนตั๋วไม่ได้ ต่างจากทริปในประเทศที่เลื่อนรอบได้จริง
             // ส่งมาที่คีย์เดิม เพื่อให้ทุกหน้าจอที่วาดนโยบายอยู่แล้วถูกต้องทันที
-            // โดยไม่ต้องรอปล่อยแอปรุ่นใหม่
-            'cancellation_policy' => self::translatedPolicy($this->isInternational()
-                ? config('payment.cancellation_policy_international')
-                : config('payment.cancellation_policy')),
+            // โดยไม่ต้องรอปล่อยแอปรุ่นใหม่ (บินไปกับนั่งรถไปคนละข้อความ — CancellationPolicy)
+            'cancellation_policy' => self::translatedPolicy(CancellationPolicy::forTrip($trip)),
             'itinerary' => $trip->tr('itinerary', $this->itinerary ?? []),
             'preparations' => $trip->tr('preparations', $this->preparations ?? []),
             'faqs' => $trip->tr('faqs', $this->faqs ?? []),
@@ -390,6 +389,12 @@ class TripResource extends JsonResource
         if (isset($policy['note'])) {
             $policy['note'] = __($policy['note']);
         }
+
+        if (isset($policy['note_road'])) {
+            $policy['note'] = trim(($policy['note'] ?? '').' '.__($policy['note_road']));
+            unset($policy['note_road']);
+        }
+        unset($policy['mixed_note']);
 
         // ป้ายสั้นบนหน้าตัวเลือก ("ยกเลิกฟรี (ล่วงหน้า 45 วัน)") — มาจากขั้นแรกของ
         // นโยบายชุดเดียวกับที่หน้าทริปแสดง null = ขั้นแรกไม่ได้คืนเต็มจำนวน

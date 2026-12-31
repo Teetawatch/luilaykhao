@@ -10,7 +10,6 @@ use App\Models\BookingTermAcceptance;
 use App\Models\GiftVoucher;
 use App\Models\LoyaltyRedemption;
 use App\Models\LoyaltyReward;
-use App\Models\Payment;
 use App\Models\Promotion;
 use App\Models\SchedulePickupPoint;
 use App\Models\ScheduleVehicleOption;
@@ -18,6 +17,7 @@ use App\Models\SmartNotification;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Support\AppLocale;
+use App\Support\CancellationPolicy;
 use App\Support\CustomPickupPricing;
 use App\Support\LegalPolicy;
 use App\Support\PaymentQuote;
@@ -1595,7 +1595,7 @@ class BookingService
         // สายการบินไม่คืนเงิน ยกเลิกก่อนเดินทาง 10 วันจึงคืน 80% ไม่ได้ เพราะเงิน
         // ก้อนนั้นจ่ายออกไปแล้วและเราเอาคืนไม่ได้
         if ($schedule?->trip?->isInternational()) {
-            return $this->internationalRefundPercent($daysUntilDeparture);
+            return $this->internationalRefundPercent($booking, (int) $daysUntilDeparture);
         }
 
         if ($daysUntilDeparture >= 7) {
@@ -1609,39 +1609,51 @@ class BookingService
     }
 
     /**
-     * บันไดคืนเงินของทริปต่างประเทศ — อ่านเส้นแบ่งจาก config ที่หน้าทริปใช้แสดง
-     * ตัวเดียวกัน (payment.cancellation_policy_international) ตัวเลขที่ลูกค้าเห็น
-     * ตอนจองกับตัวเลขที่ระบบคืนจริงจะได้ไม่หลุดจากกัน
+     * คำอธิบายยอดคืนของทริปต่างประเทศ — ต้องบอกด้วยว่าทำไม ไม่ใช่แค่กี่เปอร์เซ็นต์
+     * รอบที่นั่งรถไปไม่มีตั๋วเครื่องบินให้อ้าง เหตุผลจึงเป็นคนละเรื่องกัน
      */
-    /** คำอธิบายยอดคืนของทริปต่างประเทศ — ต้องบอกด้วยว่าทำไม ไม่ใช่แค่กี่เปอร์เซ็นต์ */
-    private function internationalPolicyNote(int $percent): string
+    private function internationalPolicyNote(Booking $booking, int $percent): string
     {
-        $policy = config('payment.cancellation_policy_international');
+        $policy = CancellationPolicy::forSchedule($booking->schedule);
         $free = (int) ($policy['free_change_days'] ?? 60);
         $partial = (int) ($policy['partial_refund_days'] ?? 45);
+        $flies = $booking->schedule->isFlight();
 
-        return match (true) {
-            $percent === 100 => "ยกเลิกก่อนเดินทาง {$free}+ วัน (ยังไม่ออกตั๋ว) คืนเต็มจำนวน",
-            $percent > 0 => "ยกเลิกก่อนเดินทาง {$partial}–{$free} วัน คืน {$percent}% "
-                .'(หักค่าตั๋วเครื่องบินและมัดจำที่ปลายทางซึ่งคืนไม่ได้)',
-            default => "ยกเลิกก่อนเดินทางน้อยกว่า {$partial} วัน ไม่คืนเงิน "
-                .'เพราะตั๋วเครื่องบินและค่าธรรมเนียมวีซ่าคืนไม่ได้',
-        };
+        if ($percent === 100) {
+            return "ยกเลิกก่อนเดินทาง {$free}+ วัน".($flies ? ' (ยังไม่ออกตั๋ว)' : '').' คืนเต็มจำนวน';
+        }
+
+        if ($percent > 0) {
+            $when = $booking->hasTicketedPassenger() ? 'ออกตั๋วเครื่องบินแล้ว' : "ยกเลิกก่อนเดินทาง {$partial}–{$free} วัน";
+
+            return "{$when} คืน {$percent}% ".($flies
+                ? '(หักค่าตั๋วเครื่องบินและมัดจำที่ปลายทางซึ่งคืนไม่ได้)'
+                : '(หักมัดจำที่ปลายทางซึ่งคืนไม่ได้)');
+        }
+
+        return "ยกเลิกก่อนเดินทางน้อยกว่า {$partial} วัน ไม่คืนเงิน ".($flies
+            ? 'เพราะตั๋วเครื่องบินและค่าธรรมเนียมวีซ่าคืนไม่ได้'
+            : 'เพราะค่าที่พัก ค่ารถ และใบอนุญาตที่ปลายทางคืนไม่ได้');
     }
 
-    private function internationalRefundPercent(int $daysUntilDeparture): int
+    /**
+     * บันไดคืนเงินของทริปต่างประเทศ — อ่านเส้นแบ่งจาก config ที่หน้าทริปใช้แสดง
+     * ตัวเดียวกัน ({@see CancellationPolicy}) ตัวเลขที่ลูกค้าเห็นตอนจองกับตัวเลขที่
+     * ระบบคืนจริงจะได้ไม่หลุดจากกัน
+     *
+     * ออกตั๋วแล้ว = ไม่มีขั้น "คืนเต็มจำนวน" อีก แม้จะยังเหลือเกิน 60 วัน: ค่าตั๋ว
+     * จ่ายออกไปแล้วตั้งแต่วันที่ออก ไม่ใช่วันที่นับถอยหลังถึง
+     */
+    private function internationalRefundPercent(Booking $booking, int $daysUntilDeparture): int
     {
-        $policy = config('payment.cancellation_policy_international');
+        $policy = CancellationPolicy::forSchedule($booking->schedule);
+        $partialPercent = (int) ($policy['partial_refund_percent'] ?? 50);
 
         if ($daysUntilDeparture >= (int) ($policy['free_change_days'] ?? 60)) {
-            return 100;
+            return $booking->hasTicketedPassenger() ? $partialPercent : 100;
         }
 
-        if ($daysUntilDeparture >= (int) ($policy['partial_refund_days'] ?? 45)) {
-            return (int) ($policy['partial_refund_percent'] ?? 50);
-        }
-
-        return 0;
+        return $daysUntilDeparture >= (int) ($policy['partial_refund_days'] ?? 45) ? $partialPercent : 0;
     }
 
     /**
@@ -1695,7 +1707,7 @@ class BookingService
             'refund_amount' => $refundAmount,
             'paid_amount' => $paidAmount,
             'policy_note' => $booking->schedule?->trip?->isInternational()
-                ? $this->internationalPolicyNote($percent)
+                ? $this->internationalPolicyNote($booking, $percent)
                 : match (true) {
                     $percent === 80 => 'ยกเลิกก่อนเดินทาง 7+ วัน คืน 80%',
                     $percent === 50 => 'ยกเลิกก่อนเดินทาง 3–6 วัน คืน 50%',

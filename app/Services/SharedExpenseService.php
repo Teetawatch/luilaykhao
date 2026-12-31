@@ -48,6 +48,7 @@ class SharedExpenseService
     public function __construct(
         private TripRosterService $roster,
         private PromptPayService $promptPay,
+        private CurrencyService $currency,
     ) {}
 
     // ── ช่วงเวลา ────────────────────────────────────────────────────────────
@@ -160,6 +161,10 @@ class SharedExpenseService
                 'title' => $e->title,
                 'category' => $e->category,
                 'amount' => $this->baht($this->satang($e->amount)),
+                // จ่ายเป็นเงินต่างประเทศ — null = จ่ายเป็นบาท (amount เป็นบาทเสมอ)
+                'currency' => $e->currency,
+                'original_amount' => $e->original_amount,
+                'exchange_rate' => $e->exchange_rate,
                 'note' => $e->note,
                 'split_mode' => $e->split_mode,
                 'payer' => $person((int) $e->payer_passenger_id),
@@ -476,7 +481,7 @@ class SharedExpenseService
                 throw new \Exception('แก้ไขได้เฉพาะคนที่บันทึกหรือคนที่ออกเงิน');
             }
 
-            [$fields, $shares] = $this->normalise($input, $people, $mine);
+            [$fields, $shares] = $this->normalise($input, $people, $mine, $expense);
             $expense->update($fields);
             $expense->shares()->delete();
             $this->writeShares($expense, $shares);
@@ -588,7 +593,7 @@ class SharedExpenseService
      *
      * @return array{0: array<string, mixed>, 1: array<int, int>} [fields, passenger_id => satang]
      */
-    private function normalise(array $input, Collection $people, Collection $mine): array
+    private function normalise(array $input, Collection $people, Collection $mine, ?TripSharedExpense $current = null): array
     {
         $title = trim((string) ($input['title'] ?? ''));
         if ($title === '') {
@@ -641,6 +646,7 @@ class SharedExpenseService
             'title' => mb_substr($title, 0, 60),
             'category' => $category,
             'amount' => $total / 100,
+            ...$this->currency->fields($input, $total / 100, $current?->only(['amount', 'currency', 'original_amount', 'exchange_rate'])),
             'payer_passenger_id' => $payer,
             'split_mode' => $mode,
             'note' => $note === '' ? null : mb_substr($note, 0, 200),

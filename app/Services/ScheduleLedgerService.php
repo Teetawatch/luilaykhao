@@ -24,7 +24,10 @@ class ScheduleLedgerService
     /** สลิปเก็บบนดิสก์ private เหมือนสลิปโอนเงิน — path ต้องขึ้นต้นด้วย slips/ */
     private const SLIP_DIR = 'slips/expenses';
 
-    public function __construct(private ExpenseAuditService $auditService) {}
+    public function __construct(
+        private ExpenseAuditService $auditService,
+        private CurrencyService $currency,
+    ) {}
 
     /**
      * รายการทั้งหมดของรอบ + ยอดสรุป
@@ -90,7 +93,8 @@ class ScheduleLedgerService
             'kind' => $kind,
             'category' => $this->normalizeCategory($kind, $data['category'] ?? null),
             'name' => trim((string) $data['name']),
-            'amount' => round((float) $data['amount'], 2),
+            'amount' => $amount = round((float) $data['amount'], 2),
+            ...$this->currency->fields($data, $amount),
             'note' => $data['note'] ?? null,
             'slip_path' => $slip ? $this->storeSlip($slip) : null,
             'spent_at' => $data['spent_at'] ?? now('Asia/Bangkok')->toDateString(),
@@ -175,6 +179,11 @@ class ScheduleLedgerService
 
         if (array_key_exists('amount', $data)) {
             $payload['amount'] = round((float) $data['amount'], 2);
+            $payload += $this->currency->fields(
+                $data,
+                $payload['amount'],
+                $entry->only(['amount', 'currency', 'original_amount', 'exchange_rate']),
+            );
         }
 
         if ($slip) {
@@ -216,6 +225,10 @@ class ScheduleLedgerService
             'category_label' => $entry->categoryLabel(),
             'name' => $entry->name,
             'amount' => (float) $entry->amount,
+            // จ่ายเป็นเงินต่างประเทศ — null = จ่ายเป็นบาท (amount เป็นบาทเสมอ)
+            'currency' => $entry->currency,
+            'original_amount' => $entry->original_amount,
+            'exchange_rate' => $entry->exchange_rate,
             'note' => $entry->note,
             'slip_url' => MediaDisk::slipUrl($entry->slip_path),
             'spent_at' => $entry->spent_at?->toDateString(),

@@ -810,6 +810,9 @@ class AdminFinanceController extends Controller
             'category_label' => $expense->categoryLabel(),
             'name' => $expense->name,
             'amount' => (float) $expense->amount,
+            'currency' => $expense->currency,
+            'original_amount' => $expense->original_amount,
+            'exchange_rate' => $expense->exchange_rate,
             'note' => $expense->note,
             // สลิปที่สตาฟถ่ายหน้างาน — signed URL อายุสั้น เหมือนสลิปโอนเงิน
             'slip_url' => MediaDisk::slipUrl($expense->slip_path),

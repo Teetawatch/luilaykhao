@@ -579,19 +579,37 @@
                     </div>
                     <div class="form-group">
                       <label>ต้นทาง</label>
-                      <input v-model="leg.from" type="text" placeholder="BKK" />
+                      <input v-model="leg.from" type="text" placeholder="BKK" list="flight-airports" />
                     </div>
                     <div class="form-group">
                       <label>ปลายทาง</label>
-                      <input v-model="leg.to" type="text" placeholder="KTM" />
+                      <input v-model="leg.to" type="text" placeholder="KTM" list="flight-airports" />
                     </div>
                     <div class="form-group">
-                      <label>ออก</label>
+                      <label>ออก <span class="sf-optional">{{ clockLabel(leg.from, leg.from_timezone) || 'เวลาท้องถิ่นต้นทาง' }}</span></label>
                       <input v-model="leg.depart_at_local" type="datetime-local" />
+                      <select v-if="leg.from && !airportOf(leg.from)" v-model="leg.from_timezone" class="flight-leg-zone"
+                        aria-label="เขตเวลาต้นทาง">
+                        <option value="">ไม่รู้จักสนามบินนี้ เลือกเขตเวลา</option>
+                        <option v-for="z in timezoneOptions" :key="z.tz" :value="z.tz">{{ z.label }}</option>
+                      </select>
                     </div>
                     <div class="form-group">
-                      <label>ถึง <span class="sf-optional">เวลาท้องถิ่นปลายทาง</span></label>
+                      <label>ถึง <span class="sf-optional">{{ clockLabel(leg.to, leg.to_timezone) || 'เวลาท้องถิ่นปลายทาง' }}</span></label>
                       <input v-model="leg.arrive_at_local" type="datetime-local" />
+                      <select v-if="leg.to && !airportOf(leg.to)" v-model="leg.to_timezone" class="flight-leg-zone"
+                        aria-label="เขตเวลาปลายทาง">
+                        <option value="">ไม่รู้จักสนามบินนี้ เลือกเขตเวลา</option>
+                        <option v-for="z in timezoneOptions" :key="z.tz" :value="z.tz">{{ z.label }}</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>อาคารผู้โดยสาร</label>
+                      <input v-model="leg.terminal" type="text" maxlength="40" placeholder="1" />
+                    </div>
+                    <div class="form-group">
+                      <label>เคาน์เตอร์เช็คอิน</label>
+                      <input v-model="leg.checkin_counter" type="text" maxlength="60" placeholder="H" />
                     </div>
                     <div class="form-group full-width">
                       <label>หมายเหตุ</label>
@@ -600,6 +618,12 @@
                   </div>
                 </div>
 
+                <datalist id="flight-airports">
+                  <option v-for="a in airportOptions" :key="a.code" :value="a.code">{{ a.label }}</option>
+                </datalist>
+                <p v-if="form.flights.length" class="sf-help">
+                  กรอกเวลาตามที่พิมพ์บนตั๋ว ระบบบอกลูกค้าให้เองว่าเป็นเวลาของเมืองไหน ดีเลย์หรือเปลี่ยนเกตแจ้งที่เมนู "เตรียมบิน"
+                </p>
                 <button type="button" class="sf-add-btn" @click="addFlightLeg">
                   <span class="material-symbols-rounded">add</span>
                   เพิ่มขาบิน
@@ -2276,6 +2300,7 @@ import { useToast } from '../../lib/toast';
 import { guideLanguageLabel } from '../../lib/tripDuration';
 import { TRANSIT_LINES, MAX_TRANSIT_STATIONS, transitLine, emptyTransitRow, buildTransitPayload } from '../../lib/transitLines';
 import { apiErrorMessage } from '../../lib/apiError';
+import { airportOf, airportOptions, clockLabel, timezoneOptions } from '../../lib/airports';
 const toast = useToast();
 const route = useRoute();
 
@@ -2447,6 +2472,8 @@ const buildDepartsAt = (departureDate, time, nightBefore) => {
 const flightsFromPlan = (plan) => {
   const legs = [...(plan?.legs?.outbound || []), ...(plan?.legs?.return || [])];
   return legs.map((leg) => ({
+    // id ผูกสถานะที่แจ้งสด (ดีเลย์/เกต) ไว้กับขานี้ ต้องส่งกลับไปเสมอ
+    id: leg.id || null,
     direction: leg.direction || 'outbound',
     airline: leg.airline || '',
     flight_no: leg.flight_no || '',
@@ -2454,6 +2481,11 @@ const flightsFromPlan = (plan) => {
     to: leg.to || '',
     depart_at_local: (leg.depart_at || '').slice(0, 16).replace(' ', 'T'),
     arrive_at_local: (leg.arrive_at || '').slice(0, 16).replace(' ', 'T'),
+    // สนามบินในทะเบียนรู้เขตเวลาเองอยู่แล้ว เก็บเฉพาะที่ต้องเลือกมือ
+    from_timezone: airportOf(leg.from) ? '' : leg.from_timezone || '',
+    to_timezone: airportOf(leg.to) ? '' : leg.to_timezone || '',
+    terminal: leg.terminal || '',
+    checkin_counter: leg.checkin_counter || '',
     note: leg.note || '',
   }));
 };
@@ -2462,7 +2494,8 @@ const addFlightLeg = () => {
   form.flights.push({
     direction: form.flights.some((l) => l.direction === 'outbound') ? 'return' : 'outbound',
     airline: '', flight_no: '', from: '', to: '',
-    depart_at_local: '', arrive_at_local: '', note: '',
+    depart_at_local: '', arrive_at_local: '', note: '', id: null,
+    from_timezone: '', to_timezone: '', terminal: '', checkin_counter: '',
   });
 };
 
@@ -2718,6 +2751,7 @@ const submitForm = async () => {
       data.flights = (data.flights || [])
         .filter((leg) => leg.flight_no || leg.airline || leg.from || leg.to)
         .map((leg) => ({
+          id: leg.id || null,
           direction: leg.direction || 'outbound',
           airline: leg.airline || null,
           flight_no: leg.flight_no || null,
@@ -2727,6 +2761,10 @@ const submitForm = async () => {
           // ไม่ผ่าน toISOString() ที่จะเลื่อนเวลาไปตาม timezone ของเบราว์เซอร์
           depart_at: leg.depart_at_local ? `${leg.depart_at_local.replace('T', ' ')}:00` : null,
           arrive_at: leg.arrive_at_local ? `${leg.arrive_at_local.replace('T', ' ')}:00` : null,
+          from_timezone: airportOf(leg.from) ? null : leg.from_timezone || null,
+          to_timezone: airportOf(leg.to) ? null : leg.to_timezone || null,
+          terminal: leg.terminal || null,
+          checkin_counter: leg.checkin_counter || null,
           note: leg.note || null,
         }));
     } else {
@@ -6016,6 +6054,7 @@ onMounted(async () => {
 }
 
 .sf-help--block { margin-top: 12px; color: #6b7280; }
+.flight-leg-zone { margin-top: 6px; }
 
 .sf-preview {
   display: flex;
@@ -6099,7 +6138,7 @@ onMounted(async () => {
 }
 
 .sf-seg--sm { padding: 3px; }
-.sf-seg--sm label { padding: 5px 10px; font-size: 12px; }
+.sf-seg--sm label { padding: 5px 10px; font-size: 12px; white-space: nowrap; }
 .sf-seg--sm label .material-symbols-rounded { font-size: 15px; }
 
 /* ── Transport tiles ── */

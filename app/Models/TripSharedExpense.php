@@ -19,13 +19,15 @@ class TripSharedExpense extends Model
 
     protected $fillable = [
         'schedule_id', 'created_by_id', 'payer_passenger_id', 'title', 'category',
-        'amount', 'split_mode', 'note',
+        'amount', 'currency', 'original_amount', 'exchange_rate', 'split_mode', 'note',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'original_amount' => 'float',
+            'exchange_rate' => 'float',
         ];
     }
 

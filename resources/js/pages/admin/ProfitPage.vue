@@ -302,6 +302,7 @@
                 </td>
                 <td class="num" :class="e.kind === 'income' ? 'money-green' : 'money-orange'">
                   {{ e.kind === 'income' ? '+' : '−' }}{{ formatMoney(e.amount) }}
+                  <small v-if="e.currency" class="exp-meta">{{ Number(e.original_amount).toLocaleString('th-TH') }} {{ e.currency }} × {{ e.exchange_rate }}</small>
                 </td>
                 <td class="exp-note">{{ e.note || '-' }}</td>
                 <td>

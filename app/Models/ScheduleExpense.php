@@ -44,13 +44,15 @@ class ScheduleExpense extends Model
 
     protected $fillable = [
         'schedule_id', 'expense_template_id', 'kind', 'category', 'name',
-        'amount', 'note', 'slip_path', 'spent_at', 'created_by', 'client_request_id', 'deleted_by',
+        'amount', 'currency', 'original_amount', 'exchange_rate', 'note', 'slip_path', 'spent_at', 'created_by', 'client_request_id', 'deleted_by',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'original_amount' => 'float',
+            'exchange_rate' => 'float',
             'spent_at' => 'date',
         ];
     }
@@ -110,6 +112,7 @@ class ScheduleExpense extends Model
             'category' => $this->category,
             'name' => $this->name,
             'amount' => (float) $this->amount,
+            ...($this->currency ? $this->only(['currency', 'original_amount', 'exchange_rate']) : []),
             'note' => $this->note,
             'spent_at' => $this->spent_at?->toDateString(),
             'has_slip' => (bool) $this->slip_path,

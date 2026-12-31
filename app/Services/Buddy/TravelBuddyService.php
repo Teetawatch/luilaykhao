@@ -380,6 +380,9 @@ class TravelBuddyService
         $intlPolicy = collect(config('payment.cancellation_policy_international.tiers', []))
             ->map(fn ($tier) => '- '.($tier['range'] ?? '').': '.($tier['detail'] ?? ''))
             ->implode("\n");
+        $intlRoadPolicy = collect(config('payment.cancellation_policy_international_road.tiers', []))
+            ->map(fn ($tier) => '- '.($tier['range'] ?? '').': '.($tier['detail'] ?? ''))
+            ->implode("\n");
         $wait = PickupWaitPolicy::termsText();
 
         return <<<PROMPT
@@ -402,8 +405,10 @@ class TravelBuddyService
         ยกเลิก/คืนเงิน ทริปในประเทศ:
         {$policy}
         {$policyNote}
-        ทริปต่างประเทศ:
+        ทริปต่างประเทศที่บินไป:
         {$intlPolicy}
+        ทริปต่างประเทศที่นั่งรถไป (ไม่มีตั๋วเครื่องบิน):
+        {$intlRoadPolicy}
         จุดรับ: {$wait}
         ชำระเงิน: โอนผ่านพร้อมเพย์แล้วแนบสลิป หรือจ่ายผ่านช่องทางออนไลน์ในหน้าชำระเงิน บางรอบจ่ายมัดจำก่อนได้
 

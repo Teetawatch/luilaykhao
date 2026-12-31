@@ -6,6 +6,7 @@ use App\Models\Concerns\HasNameParts;
 use App\Services\BookingDocumentService;
 use App\Services\BorderPassFeeService;
 use App\Services\PermitSignatureService;
+use App\Services\TravelWalletService;
 use App\Support\PermitFormFields;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,7 +35,9 @@ class BookingPassenger extends Model
      * endpoint (รวมฝั่งที่เพื่อนร่วมใบจองเปิดดูได้) จึงซ่อนไว้ก่อน แล้วค่อยส่งออก
      * เฉพาะคนที่มีสิทธิ์ผ่าน CheckInPassService
      */
-    protected $hidden = ['qr_code', 'pass_token', 'permit_signature_path', 'permit_sign_meta', 'permit_extra'];
+    protected $hidden = ['qr_code', 'pass_token', 'permit_signature_path', 'permit_sign_meta', 'permit_extra',
+        // มี PNR กับนามสกุลก็เข้าไปแก้ตั๋วที่เว็บสายการบินได้ — ส่งออกผ่าน TravelWalletService เท่านั้น
+        'ticket_pnr', 'ticket_no', 'ticketed_by'];
 
     protected function casts(): array
     {
@@ -60,6 +63,9 @@ class BookingPassenger extends Model
             'permit_extra' => 'encrypted:array',
             'custom_pickup_lat' => 'float',
             'custom_pickup_lng' => 'float',
+            'ticketed_at' => 'datetime',
+            'ticket_pnr' => 'encrypted',
+            'ticket_no' => 'encrypted',
         ];
     }
 
@@ -90,6 +96,9 @@ class BookingPassenger extends Model
                 }
             }
         });
+
+        // ไฟล์ตั๋ว/วีซ่าของคนนี้ — cascade ในฐานข้อมูลลบแค่แถว ไม่ลบไฟล์
+        static::deleting(fn (BookingPassenger $passenger) => app(TravelWalletService::class)->purgePassenger($passenger->id));
 
         // เลิกใช้ Border Pass (เปลี่ยนไปใช้พาสปอร์ต) = สำเนาบัตรประชาชนที่แนบไว้
         // หมดหน้าที่ทันที ไม่ต้องรอรอบลบหลังจบทริป
@@ -168,6 +177,12 @@ class BookingPassenger extends Model
         return $this->ownPickupPin() ?? $booking->pickupPin();
     }
 
+    /** ออกตั๋วเครื่องบินแล้ว — ชื่อถูกล็อก และเงื่อนไขคืนเงินเปลี่ยน (TicketingService) */
+    public function isTicketed(): bool
+    {
+        return $this->ticketed_at !== null;
+    }
+
     /** ขึ้นรถแล้ว */
     public function isCheckedIn(): bool
     {
@@ -243,6 +258,12 @@ class BookingPassenger extends Model
     public function options(): HasMany
     {
         return $this->hasMany(BookingPassengerOption::class)->orderBy('id');
+    }
+
+    /** เอกสารเดินทางที่ทีมงานส่งให้คนนี้ (ตั๋ว วีซ่า ประกัน) — คนละทิศกับ documents() */
+    public function travelFiles(): HasMany
+    {
+        return $this->hasMany(TravelFile::class, 'booking_passenger_id');
     }
 
     /** เอกสารที่ผู้เดินทางคนนี้แนบมา */

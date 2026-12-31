@@ -98,6 +98,14 @@ class StoreScheduleRequest extends FormRequest
             'flights.*.depart_at' => ['nullable', 'date'],
             'flights.*.arrive_at' => ['nullable', 'date'],
             'flights.*.note' => ['nullable', 'string', 'max:255'],
+            // id ของขา — ฟอร์มส่งกลับมาเหมือนเดิม ขาใหม่ไม่ต้องส่ง (TripSchedule เติมให้)
+            'flights.*.id' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
+            // เวลาในขาบินเป็นเวลาท้องถิ่นของสนามบิน เขตเวลาหาจากรหัส (BKK, NRT) เอง
+            // สองช่องนี้ใช้เฉพาะสนามบินที่ไม่อยู่ในทะเบียน
+            'flights.*.from_timezone' => ['nullable', 'timezone'],
+            'flights.*.to_timezone' => ['nullable', 'timezone'],
+            'flights.*.terminal' => ['nullable', 'string', 'max:40'],
+            'flights.*.checkin_counter' => ['nullable', 'string', 'max:60'],
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TripSchedule;
 use App\Models\TripSharedExpense;
 use App\Models\TripSharedSettlement;
+use App\Services\CurrencyService;
 use App\Services\SharedExpenseService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -132,6 +133,7 @@ class SharedExpenseController extends Controller
             'shares.*.passenger_id' => ['required_with:shares', 'integer'],
             'shares.*.amount' => ['required_with:shares', 'numeric', 'min:0', 'max:'.SharedExpenseService::MAX_AMOUNT],
             'note' => ['nullable', 'string', 'max:200'],
+            ...CurrencyService::rules(),
         ]);
     }
 

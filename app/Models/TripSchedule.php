@@ -7,6 +7,7 @@ use App\Jobs\SendDriverAssignmentPushJob;
 use App\Models\Concerns\HasContentTranslations;
 use App\Services\SaleCampaignService;
 use App\Support\AppLocale;
+use App\Support\FlightPlan;
 use App\Support\LoyaltyTier;
 use App\Support\SeatLayoutFactory;
 use App\Support\SiteSettings;
@@ -126,6 +127,8 @@ class TripSchedule extends Model
         'is_charter', 'private_user_id', 'private_hold_until', 'photo_token', 'custom_route',
         // รอบที่บินไป — จุดนัดพบที่สนามบิน + ขาบิน + น้ำหนักกระเป๋า
         'meeting_point', 'meeting_map_url', 'meeting_time', 'baggage_allowance', 'flights',
+        // โรงแรม + กรมธรรม์ของรอบ เห็นเฉพาะคนในรอบ (TravelHelpService) ห้ามใส่ใน resource สาธารณะ
+        'travel_info',
         // งบค่าใช้จ่ายที่ตั้งไว้ต่อรอบ (การปิดงบไม่ mass-assign — ผ่าน ScheduleFinanceService)
         'finance_budget',
         // ลำดับคันในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) ดู ConvoyService
@@ -166,6 +169,8 @@ class TripSchedule extends Model
             'rally_nudged_at' => 'datetime',
             'custom_route' => 'array',
             'flights' => 'array',
+            'flight_status' => 'array',
+            'travel_info' => 'encrypted:array',
             'finance_closed_at' => 'datetime',
             'finance_budget' => 'decimal:2',
             'photo_views_count' => 'integer',
@@ -187,6 +192,14 @@ class TripSchedule extends Model
         static::saving(function (self $schedule) {
             if ($schedule->private_user_id !== null) {
                 $schedule->is_charter = true;
+            }
+
+            // ทุกขาบินต้องมี id — สถานะไฟลต์ที่สตาฟแจ้งเกาะอยู่กับ id นี้ (FlightPlan)
+            if ($schedule->isDirty('flights')) {
+                $schedule->flights = FlightPlan::normalize(
+                    $schedule->flights,
+                    is_array($previous = $schedule->getOriginal('flights')) ? $previous : null,
+                );
             }
         });
 
@@ -1323,19 +1336,50 @@ class TripSchedule extends Model
 
     /**
      * ขาบินของรอบนี้ แยกเป็นขาไป/ขากลับ ในรูปที่ client เอาไปวาดได้เลย
+     * พร้อมเขตเวลา เวลาต่อเครื่อง และสถานะสด ({@see FlightPlan::present()})
      *
-     * @return array{outbound: array<int, array<string, mixed>>, return: array<int, array<string, mixed>>}
+     * @return array{outbound: list<array<string, mixed>>, return: list<array<string, mixed>>}
      */
     public function flightLegs(): array
     {
-        $legs = collect($this->flights ?? [])
-            ->filter(fn ($leg) => is_array($leg))
-            ->values();
+        return FlightPlan::present($this);
+    }
 
+    /**
+     * จุดนัดพบที่สนามบิน + ขาบิน — ก้อนเดียวที่ทุก client วาด
+     *
+     * @return array<string, mixed>
+     */
+    public function flightPlan(): array
+    {
         return [
-            'outbound' => $legs->where('direction', '!=', 'return')->values()->all(),
-            'return' => $legs->where('direction', 'return')->values()->all(),
+            'meeting_point' => $this->tr('meeting_point'),
+            'meeting_map_url' => $this->meeting_map_url,
+            'meeting_time' => $this->meeting_time,
+            // เวลานัดพบเต็มรูปแบบ (เวลาไทย) — client ไม่ต้องเดาว่า meeting_time
+            // อยู่วันไหนเมื่อไฟลต์ออกหลังเที่ยงคืน
+            'meeting_at' => $this->meetingAt()?->format('Y-m-d H:i:s'),
+            'baggage_allowance' => $this->tr('baggage_allowance'),
+            'legs' => $this->flightLegs(),
         ];
+    }
+
+    /**
+     * เวลาเครื่องขาไปออกจริงตอนนี้ (เวลาไทย) — ดีเลย์แล้วใช้เวลาใหม่ ไม่ใช่เวลาในแผน
+     * null = ยังไม่เคยกรอกเวลา ห้ามเติมเที่ยงคืนแทน
+     */
+    public function flightDepartsAt(): ?Carbon
+    {
+        $first = $this->flightLegs()['outbound'][0] ?? null;
+
+        // เฉพาะตอนมีสถานะสดเท่านั้นที่ทับเวลาออกของรอบ: departs_at คือเวลาที่ทั้งระบบ
+        // (เตือน แชท หน้าต่างการ์ด) ใช้ร่วมกัน เลขในขาบินที่กรอกไม่ตรงต้องไม่ชนะ
+        if ($first && filled($first['status']['depart_at'] ?? null)) {
+            return FlightPlan::thaiMoment($first, 'depart_at_thai') ?? $this->departs_at?->copy();
+        }
+
+        return $this->departs_at?->copy()
+            ?? ($first ? FlightPlan::thaiMoment($first, 'depart_at_thai') : null);
     }
 
     /**

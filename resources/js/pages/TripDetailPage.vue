@@ -564,6 +564,18 @@
               </div>
             </section>
 
+            <!-- เที่ยวบิน — ของรอบที่เลือกอยู่ ยังไม่เลือกก็ใช้รอบบินรอบแรกที่มีข้อมูล -->
+            <section v-if="flightRound" id="flights" v-reveal class="scroll-mt-32">
+              <header class="ed-head mb-6 sm:mb-8">
+                <span class="ed-kicker">{{ $t('รอบ {date}', { date: thaiLong(flightRound.departure_date) }) }}</span>
+                <h2 class="ed-title">{{ $t('เที่ยวบินและจุดนัดพบ') }}</h2>
+              </header>
+              <div class="rounded-[2rem] border border-gray-100 bg-white p-5 sm:p-8">
+                <FlightPlanDetails :plan="flightRound.flight_plan" />
+                <p class="mt-5 text-sm text-[var(--color-text-muted)]">{{ $t('แต่ละรอบอาจใช้เที่ยวบินต่างกัน สายการบินอาจเปลี่ยนเวลาได้ ทีมงานจะแจ้งทันทีที่มีการเปลี่ยนแปลง') }}</p>
+              </div>
+            </section>
+
             <!--
               มื้ออาหาร — ลูกค้าถามสามข้อเสมอ: กี่มื้อ มื้อไหน ต้องจ่ายเองไหม
               ทั้งคำและตัวเลขมาจากเซิร์ฟเวอร์ (TripMealPlan) หน้านี้แค่วาด
@@ -2266,7 +2278,9 @@ import {
   formatDate,
   getSortedPickupPoints,
 } from '../lib/scheduleHelpers';
-import { thaiShort } from '../lib/thaiDate';
+import { thaiLong, thaiShort } from '../lib/thaiDate';
+import { hasFlightPlan } from '../lib/flightPlan';
+import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
 import { tripDurationLabel, tripHoursLabel, guideLanguageLabels } from '../lib/tripDuration';
 import {
   scheduleTravelIcon, scheduleTravelLabel, tripHasMixedTravel, tripNeedsNoFlight, tripTravelIcon, tripTravelLabel,
@@ -2882,6 +2896,12 @@ async function shareTrip() {
 
 // ─── มื้ออาหาร ──
 // ลำดับคอลัมน์ต้องตรงกับ TripMealPlan::MEALS
+const flightRound = computed(() => {
+  const chosen = selectedSchedule.value;
+  if (chosen) return hasFlightPlan(chosen.flight_plan) ? chosen : null;
+  return schedules.value.find((s) => hasFlightPlan(s.flight_plan)) || null;
+});
+
 const mealColumns = [
   { key: 'breakfast', label: $t('เช้า') },
   { key: 'lunch', label: $t('กลางวัน') },
@@ -2905,6 +2925,7 @@ const pageSections = computed(() => {
   if (itinerarySectors.value.length > 0) out.push({ id: 'itinerary', label: $t('กำหนดการ') });
   if (trip.value?.preparations?.length) out.push({ id: 'prepare', label: $t('เตรียมตัว') });
   if (highlights.value.length) out.push({ id: 'highlights', label: $t('จุดเด่น') });
+  if (flightRound.value) out.push({ id: 'flights', label: $t('เที่ยวบิน') });
   if (trip.value?.meals) out.push({ id: 'meals', label: $t('อาหาร') });
   if (tripOptionGroups.value.length) out.push({ id: 'options', label: $t('ตัวเลือก') });
   if (trip.value?.inclusions?.length || trip.value?.exclusions?.length) out.push({ id: 'included', label: $t('ราคารวม') });
