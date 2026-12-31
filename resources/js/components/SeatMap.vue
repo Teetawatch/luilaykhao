@@ -55,185 +55,127 @@
       </span>
     </div>
 
-    <!-- Vehicle layout — รถมองจากด้านบน หัวรถอยู่บน คนขับฝั่งขวาแบบรถไทย
-         ขอบข้าง px-3 เผื่อกระจกข้างกับล้อที่ยื่นออกนอกตัวถัง ไม่ให้ล้นจอมือถือ -->
-    <div class="mx-auto px-3" :class="isBus ? 'max-w-sm' : 'max-w-[22rem]'">
-      <div class="relative">
-        <!-- กระจกข้าง — อยู่ระดับกระจกบังลม ใต้ตัวถัง โผล่ออกมาแค่ปีก -->
-        <div class="absolute -left-2.5 w-4 h-5 rounded-l-[10px] rounded-r-sm bg-gray-300 pointer-events-none"
-          :style="{ top: (isBus ? 20 : 42) + 'px' }"></div>
-        <div class="absolute -right-2.5 w-4 h-5 rounded-r-[10px] rounded-l-sm bg-gray-300 pointer-events-none"
-          :style="{ top: (isBus ? 20 : 42) + 'px' }"></div>
+    <!-- ผังที่นั่งแบบแปลน — กรอบเรียบ หัวรถอยู่บน คนขับฝั่งขวาแบบรถไทย
+         ตั้งใจไม่วาดชิ้นส่วนรถ (กระจก ล้อ ไฟ) ให้ผังดูเป็นทางการและเห็นที่นั่งชัด -->
+    <div class="mx-auto" :class="isBus ? 'max-w-[22.5rem]' : 'max-w-[20.5rem]'">
+      <div class="bg-white border border-gray-300 rounded-2xl overflow-hidden">
+        <!-- หัวรถ -->
+        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 text-center text-[11px] font-bold text-gray-500 leading-tight">
+          {{ layoutConfig.front_label }}
+        </div>
 
-        <!-- ล้อ — เพลาหน้าข้างห้องคนขับ เพลาหลังใกล้แถวท้าย โผล่พ้นตัวถังนิดเดียว
-             พอให้รู้ว่าเป็นรถ ไม่แย่งสายตาไปจากที่นั่ง -->
-        <div class="absolute -left-1.5 w-3 h-12 rounded-md bg-gray-500 pointer-events-none" :style="{ top: (isBus ? 70 : 80) + 'px' }"></div>
-        <div class="absolute -right-1.5 w-3 h-12 rounded-md bg-gray-500 pointer-events-none" :style="{ top: (isBus ? 70 : 80) + 'px' }"></div>
-        <div class="absolute -left-1.5 bottom-[108px] w-3 h-12 rounded-md bg-gray-500 pointer-events-none"></div>
-        <div class="absolute -right-1.5 bottom-[108px] w-3 h-12 rounded-md bg-gray-500 pointer-events-none"></div>
-
-        <!-- Body shell -->
-        <div class="relative z-10 bg-white border-2 border-gray-200 overflow-hidden" :style="{ borderRadius: shellRadius }">
-
-          <!-- ฝากระโปรงหน้า + ไฟหน้า (รถบัสหน้าตัด ไม่มีฝากระโปรง) -->
-          <div class="relative pointer-events-none" :class="isBus ? 'h-3' : 'h-8'">
-            <template v-if="!isBus">
-              <div class="absolute top-3 left-[13%] w-8 h-2.5 rounded-full bg-amber-50 border border-amber-200 -rotate-[14deg]"></div>
-              <div class="absolute top-3 right-[13%] w-8 h-2.5 rounded-full bg-amber-50 border border-amber-200 rotate-[14deg]"></div>
-              <div class="absolute top-4 left-1/2 -translate-x-1/2 w-12 h-1 rounded-full bg-gray-100"></div>
-            </template>
-            <template v-else>
-              <div class="absolute top-1 left-3 w-6 h-1.5 rounded-full bg-amber-100"></div>
-              <div class="absolute top-1 right-3 w-6 h-1.5 rounded-full bg-amber-100"></div>
-            </template>
-          </div>
-
-          <!-- กระจกบังลม — รถตู้โค้งรับหัวรถ รถบัสเป็นผนังกระจกเรียบ -->
-          <div class="relative h-9 overflow-hidden border pointer-events-none"
-            :class="[
-              isBus ? 'mx-2.5' : 'mx-4',
-              isWomenOnly ? 'bg-gradient-to-b from-pink-200/80 to-pink-50 border-pink-200/70' : 'bg-gradient-to-b from-sky-200/80 to-sky-50 border-sky-200/70',
-            ]"
-            :style="{ borderRadius: isBus ? '14px 14px 6px 6px' : '48% 48% 10px 10px / 26px 26px 8px 8px' }">
-            <div class="absolute -top-3 left-[22%] w-5 h-16 bg-white/50 rotate-[28deg]"></div>
-            <div class="absolute -top-3 left-[30%] w-1.5 h-16 bg-white/40 rotate-[28deg]"></div>
-          </div>
-
-          <!-- Front cabin: staff + front passenger (left) · label · driver (right) -->
-          <div class="flex items-end justify-between px-4 pt-4 pb-4">
-            <!-- Left group: staff then front passenger seat -->
-            <div class="flex items-end gap-2 shrink-0">
-              <!-- Staff -->
-              <div v-if="layoutConfig.show_staff" class="flex flex-col items-center gap-1 shrink-0">
-                <div class="w-12 h-12 rounded-2xl flex items-center justify-center border-2"
-                  :class="isWomenOnly ? 'bg-pink-50 border-pink-200' : 'bg-accent-tint border-accent/25'">
-                  <span class="material-symbols-rounded text-[20px]"
-                    :class="isWomenOnly ? 'text-[#db2777]' : 'text-[var(--color-accent)]'"
-                    style="font-variation-settings:'FILL' 1,'wght' 400">{{ layoutConfig.staff_icon }}</span>
-                </div>
-                <span class="text-[10px] font-bold" :class="isWomenOnly ? 'text-[#db2777]' : 'text-[var(--color-accent)]'">{{ $t('สตาฟ') }}</span>
+        <!-- แถวคนขับ — กว้างเท่าแถวที่นั่งที่กว้างที่สุด สตาฟกับคนขับจึงตรงกับคอลัมน์ริมสุด -->
+        <div v-if="layoutConfig.show_staff || frontPassengerSeat || layoutConfig.show_driver"
+          class="mx-auto py-4 flex items-start justify-between" :style="{ width: gridPx + 'px' }">
+          <!-- Left group: staff then front passenger seat -->
+          <div class="flex items-start shrink-0" :style="{ gap: gapPx + 'px' }">
+            <!-- Staff -->
+            <div v-if="layoutConfig.show_staff" class="flex flex-col items-center gap-1 shrink-0">
+              <div class="rounded-2xl flex items-center justify-center border-2 bg-gray-100 border-gray-200" :style="seatBoxStyle">
+                <span class="material-symbols-rounded text-gray-500" :style="cabinIconStyle">{{ layoutConfig.staff_icon }}</span>
               </div>
-
-              <!-- Front passenger seat -->
-              <button
-                v-if="frontPassengerSeat"
-                :disabled="readonly || isBlocked(frontPassengerSeat)"
-                @click="handleSeatClick(frontPassengerSeat)"
-                class="group flex flex-col items-center gap-1 transition-all duration-200 shrink-0"
-                :class="readonly ? 'cursor-default' : isBlocked(frontPassengerSeat) ? 'cursor-not-allowed' : 'cursor-pointer'"
-                :title="seatTitle(frontPassengerSeat)"
-              >
-                <div class="relative w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-200 border-2"
-                  :class="seatBgClass(frontPassengerSeat)">
-                  <span class="material-symbols-rounded text-[20px] transition-all duration-200"
-                    :class="seatIconClass(frontPassengerSeat)"
-                    style="font-variation-settings:'FILL' 1,'wght' 400">event_seat</span>
-                  <!-- ที่นั่งคู่คนขับวาดแยกจาก SeatButton จึงต้องติดไอคอนมุมเองด้วย -->
-                  <span v-if="seatBadge(frontPassengerSeat)"
-                    class="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
-                    :class="seatBadge(frontPassengerSeat).class">
-                    <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 1,'wght' 500;font-size:11px">{{ seatBadge(frontPassengerSeat).icon }}</span>
-                  </span>
-                </div>
-                <span class="text-[10px] font-extrabold leading-none transition-colors" :class="seatLabelClass(frontPassengerSeat)">
-                  {{ frontPassengerSeat.label ?? frontPassengerSeat.id }}
-                </span>
-                <span v-if="seatStatusLabel(frontPassengerSeat)"
-                  class="text-[9px] font-bold -mt-0.5" :class="seatStatusLabel(frontPassengerSeat).class">
-                  {{ seatStatusLabel(frontPassengerSeat).text }}
-                </span>
-              </button>
+              <span class="text-[10px] font-bold leading-none text-gray-500">{{ $t('สตาฟ') }}</span>
             </div>
 
-            <!-- Front label -->
-            <div class="flex-1 flex justify-center self-center px-1">
-              <span class="px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase transition-colors duration-300 text-center"
-                :class="isWomenOnly ? 'bg-pink-50 text-[#db2777] border border-pink-100' : 'bg-accent-tint text-[var(--color-accent)] border border-accent/15'">
-                {{ layoutConfig.front_label }}
+            <!-- Front passenger seat -->
+            <button
+              v-if="frontPassengerSeat"
+              :disabled="readonly || isBlocked(frontPassengerSeat)"
+              @click="handleSeatClick(frontPassengerSeat)"
+              class="group flex flex-col items-center gap-1 transition-all duration-200 shrink-0"
+              :class="readonly ? 'cursor-default' : isBlocked(frontPassengerSeat) ? 'cursor-not-allowed' : 'cursor-pointer'"
+              :title="seatTitle(frontPassengerSeat)"
+            >
+              <div class="relative rounded-2xl flex items-center justify-center transition-all duration-200 border-2"
+                :class="seatBgClass(frontPassengerSeat)" :style="seatBoxStyle">
+                <span class="material-symbols-rounded transition-all duration-200"
+                  :class="seatIconClass(frontPassengerSeat)" :style="cabinIconStyle">event_seat</span>
+                <!-- ที่นั่งคู่คนขับวาดแยกจาก SeatButton จึงต้องติดไอคอนมุมเองด้วย -->
+                <span v-if="seatBadge(frontPassengerSeat)"
+                  class="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
+                  :class="seatBadge(frontPassengerSeat).class">
+                  <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 1,'wght' 500;font-size:11px">{{ seatBadge(frontPassengerSeat).icon }}</span>
+                </span>
+              </div>
+              <span class="text-[10px] font-extrabold leading-none transition-colors" :class="seatLabelClass(frontPassengerSeat)">
+                {{ frontPassengerSeat.label ?? frontPassengerSeat.id }}
               </span>
-            </div>
-
-            <!-- Driver -->
-            <div v-if="layoutConfig.show_driver" class="flex flex-col items-center gap-1 shrink-0">
-              <div class="w-12 h-12 rounded-2xl bg-gray-100 border-2 border-gray-200 flex items-center justify-center">
-                <span class="material-symbols-rounded text-xl text-gray-500" style="font-variation-settings:'FILL' 0,'wght' 300">{{ layoutConfig.driver_icon }}</span>
-              </div>
-              <span class="text-[10px] font-bold text-gray-400">{{ $t('คนขับ') }}</span>
-            </div>
-            <div v-else class="w-12 shrink-0"></div>
+              <span v-if="seatStatusLabel(frontPassengerSeat)"
+                class="text-[9px] font-bold -mt-0.5" :class="seatStatusLabel(frontPassengerSeat).class">
+                {{ seatStatusLabel(frontPassengerSeat).text }}
+              </span>
+            </button>
           </div>
 
-          <!-- ห้องโดยสาร — พื้นสีอ่อนแยกจากห้องคนขับ ขนาดที่นั่งคิดจากความกว้างจริงของพื้นนี้ -->
-          <div ref="floorEl" class="mx-2 rounded-[1.25rem] bg-gray-50 ring-1 ring-inset ring-gray-100 py-4 px-1.5">
-            <div class="space-y-3">
-              <div
-                v-for="(rowDef, rowIdx) in bodyRows"
-                :key="rowIdx"
-                class="flex items-stretch"
-              >
-                <!-- เลขแถว — มีเมื่อรถยาวจนนับเองไม่ไหว -->
-                <div class="shrink-0 flex items-center justify-end" :style="{ width: gutterPx + 'px' }">
-                  <span v-if="showRowNumbers" class="w-4 text-[10px] font-black text-gray-300 text-center">
-                    {{ rowDef.row }}
-                  </span>
-                </div>
+          <!-- Driver -->
+          <div v-if="layoutConfig.show_driver" class="flex flex-col items-center gap-1 shrink-0">
+            <div class="rounded-2xl bg-gray-100 border-2 border-gray-200 flex items-center justify-center" :style="seatBoxStyle">
+              <span class="material-symbols-rounded text-gray-500" :style="cabinIconStyle">{{ layoutConfig.driver_icon }}</span>
+            </div>
+            <span class="text-[10px] font-bold leading-none text-gray-500">{{ $t('คนขับ') }}</span>
+          </div>
+        </div>
 
-                <div class="flex-1 flex items-center justify-center" :style="{ gap: gapPx + 'px' }">
-                  <!-- Left group -->
-                  <div class="flex" :style="{ gap: gapPx + 'px' }">
-                    <template v-for="seatId in rowDef.left" :key="seatId">
-                      <SeatButton :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
-                        @click="handleSeatClick(getSeat(seatId))" />
-                    </template>
-                  </div>
+        <!-- ห้องโดยสาร — ขนาดที่นั่งคิดจากความกว้างจริงของพื้นนี้ -->
+        <div ref="floorEl" class="mx-3 py-4 border-t border-gray-200">
+          <div class="space-y-3">
+            <div
+              v-for="(rowDef, rowIdx) in bodyRows"
+              :key="rowIdx"
+              class="flex items-stretch"
+            >
+              <!-- เลขแถว — มีเมื่อรถยาวจนนับเองไม่ไหว -->
+              <div class="shrink-0 flex items-center justify-end" :style="{ width: gutterPx + 'px' }">
+                <span v-if="showRowNumbers" class="w-4 text-[10px] font-black text-gray-300 text-center">
+                  {{ rowDef.row }}
+                </span>
+              </div>
 
-                  <!-- Center group (แถวหลังนั่งเรียงกลาง ไม่มีทางเดินคั่น) -->
-                  <div v-if="rowDef.center && rowDef.center.length > 0" class="flex" :style="{ gap: gapPx + 'px' }">
-                    <template v-for="seatId in rowDef.center" :key="seatId">
-                      <SeatButton :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
-                        @click="handleSeatClick(getSeat(seatId))" />
-                    </template>
-                  </div>
-
-                  <!-- ทางเดิน — มีเมื่อมีที่นั่งอยู่ทั้งสองฝั่งจริง ๆ ไม่งั้นแถวจะถูกดันเบี้ยว -->
-                  <template v-if="rowDef.right.length">
-                    <div class="flex items-center justify-center shrink-0" :style="{ width: aislePx + 'px' }">
-                      <div v-if="rowDef.hasAisle" class="w-px bg-gray-200 rounded-full"
-                        :style="{ height: seatPx + 'px' }"></div>
-                    </div>
-
-                    <!-- Right group -->
-                    <div class="flex" :style="{ gap: gapPx + 'px' }">
-                      <template v-for="seatId in rowDef.right" :key="seatId">
-                        <SeatButton :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
-                          @click="handleSeatClick(getSeat(seatId))" />
-                      </template>
-                    </div>
+              <div class="flex-1 flex items-center justify-center" :style="{ gap: gapPx + 'px' }">
+                <!-- Left group -->
+                <div v-if="rowDef.left.length || rowDef.right.length" class="flex" :style="{ gap: gapPx + 'px' }">
+                  <template v-for="(seatId, slot) in rowDef.left" :key="slot">
+                    <SeatButton v-if="seatId" :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
+                      @click="handleSeatClick(getSeat(seatId))" />
+                    <div v-else class="shrink-0" :style="{ width: seatPx + 'px' }"></div>
                   </template>
                 </div>
 
-                <!-- ถ่วงให้แถวอยู่กึ่งกลางลำตัวรถจริง ๆ ไม่ใช่กึ่งกลางของพื้นที่ที่เหลือ -->
-                <div class="shrink-0" :style="{ width: gutterPx + 'px' }"></div>
+                <!-- Center group (แถวหลังนั่งเรียงกลาง ไม่มีทางเดินคั่น) -->
+                <div v-if="rowDef.center && rowDef.center.length > 0" class="flex" :style="{ gap: gapPx + 'px' }">
+                  <template v-for="seatId in rowDef.center" :key="seatId">
+                    <SeatButton :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
+                      @click="handleSeatClick(getSeat(seatId))" />
+                  </template>
+                </div>
+
+                <!-- ทางเดิน — มีเมื่อมีที่นั่งอยู่ทั้งสองฝั่งจริง ๆ ไม่งั้นแถวจะถูกดันเบี้ยว -->
+                <template v-if="rowDef.right.length">
+                  <div class="flex items-center justify-center shrink-0" :style="{ width: aislePx + 'px' }">
+                    <div v-if="rowDef.hasAisle" class="w-px bg-gray-200 rounded-full"
+                      :style="{ height: seatPx + 'px' }"></div>
+                  </div>
+
+                  <!-- Right group -->
+                  <div class="flex" :style="{ gap: gapPx + 'px' }">
+                    <template v-for="(seatId, slot) in rowDef.right" :key="slot">
+                      <SeatButton v-if="seatId" :seat="getSeat(seatId)" :seat-id="seatId" :size="seatPx" :is-women-only="isWomenOnly"
+                        @click="handleSeatClick(getSeat(seatId))" />
+                      <div v-else class="shrink-0" :style="{ width: seatPx + 'px' }"></div>
+                    </template>
+                  </div>
+                </template>
               </div>
+
+              <!-- ถ่วงให้แถวอยู่กึ่งกลางลำตัวรถจริง ๆ ไม่ใช่กึ่งกลางของพื้นที่ที่เหลือ -->
+              <div class="shrink-0" :style="{ width: gutterPx + 'px' }"></div>
             </div>
           </div>
+        </div>
 
-          <!-- ท้ายรถ: ช่องเก็บสัมภาระ -->
-          <div class="mx-2 mt-2 rounded-2xl border-2 border-dashed border-gray-200 px-3 py-2.5 flex items-center justify-center gap-1.5">
-            <span class="material-symbols-rounded text-[16px] text-gray-300 shrink-0" style="font-variation-settings:'FILL' 1,'wght' 400">luggage</span>
-            <span class="text-gray-400 text-[10px] font-black tracking-widest uppercase text-center leading-tight">
-              {{ layoutConfig.rear_label }}
-            </span>
-          </div>
-
-          <!-- กระจกหลัง + ไฟท้าย -->
-          <div class="relative h-7 pointer-events-none">
-            <div class="absolute top-2 inset-x-[18%] h-3 border"
-              :class="isWomenOnly ? 'bg-gradient-to-t from-pink-200/70 to-pink-50 border-pink-200/70' : 'bg-gradient-to-t from-sky-200/70 to-sky-50 border-sky-200/70'"
-              style="border-radius: 4px 4px 12px 12px"></div>
-            <div class="absolute top-1.5 left-2.5 w-2 h-4 rounded-full bg-rose-200"></div>
-            <div class="absolute top-1.5 right-2.5 w-2 h-4 rounded-full bg-rose-200"></div>
-          </div>
+        <!-- ท้ายรถ -->
+        <div class="px-4 py-2.5 bg-gray-50 border-t border-gray-200 text-center text-[11px] font-bold text-gray-500 leading-tight">
+          {{ layoutConfig.rear_label }}
         </div>
       </div>
     </div>
@@ -295,12 +237,6 @@ const layoutConfig = computed(() => {
 });
 
 const isBus = computed(() => layoutConfig.value.layout_kind === 'bus');
-
-// รถตู้หัวมนรับฝากระโปรง ท้ายมนน้อยกว่า · รถบัสเป็นกล่องเหลี่ยมมุมมน
-const shellRadius = computed(() =>
-  isBus.value ? '28px 28px 22px 22px' : '72px 72px 30px 30px / 60px 60px 30px 30px'
-);
-
 
 // ─── Own seats ────────────────────────────────────────────────────
 // ที่นั่งที่ผู้ใช้คนนี้ถืออยู่เอง (ล็อกไว้ หรืออยู่ในใบจองของตัวเอง) — ต้องแยกให้ออก
@@ -409,8 +345,26 @@ const allRows = computed(() => {
     if (!left.length && !right.length && !center.length) continue;
     result.push({ row: r, left, right, center, hasAisle: hasAisle && right.length > 0 });
   }
-  return result;
+  return alignToColumns(result);
 });
+
+// แถวที่มีที่นั่งไม่ครบ (ช่วงประตู / แถวก่อนท้าย) เว้นช่องที่ขาดไว้เป็น null ที่นั่งจึงตรง
+// คอลัมน์กับแถวอื่น — คิดเฉพาะแถวที่มีทางเดิน แถวหลังที่นั่งยาวไม่ได้อิงคอลัมน์
+function alignToColumns(rows) {
+  const column = (seatId) => seatId.replace(/\d+$/, '');
+  const aisleRows = rows.filter(row => row.right.length);
+  const slotsFor = (side) => {
+    const used = new Set(aisleRows.flatMap(row => row[side].map(column)));
+    return (props.seatMap.columns ?? []).filter(col => used.has(col));
+  };
+  const slots = { left: slotsFor('left'), right: slotsFor('right') };
+
+  return rows.map((row) => {
+    if (!row.right.length) return row;
+    const fill = (side) => slots[side].map(col => row[side].find(id => column(id) === col) ?? null);
+    return { ...row, left: fill('left'), right: fill('right') };
+  });
+}
 
 const bodyRows = computed(() => allRows.value);
 
@@ -460,6 +414,24 @@ const seatPx = computed(() => {
 
   return Math.max(32, Math.min(48, Math.floor(budget / n)));
 });
+
+// ความกว้างของแถวที่กว้างที่สุดตามที่วาดจริง — แถวคนขับใช้ค่าเดียวกันให้ขอบตรงกัน
+// ไม่แคบกว่าสามช่อง เพราะแถวนั้นมีได้ทั้งสตาฟ ที่นั่งคู่คนขับ และคนขับ
+const gridPx = computed(() => {
+  const width = (seats) => seats * seatPx.value + Math.max(0, seats - 1) * gapPx.value;
+
+  return bodyRows.value.reduce((widest, row) => {
+    const aisle = row.right.length ? aislePx.value + gapPx.value : 0;
+    return Math.max(widest, width(row.left.length + row.center.length + row.right.length) + aisle);
+  }, width(3));
+});
+
+const seatBoxStyle = computed(() => ({ width: `${seatPx.value}px`, height: `${seatPx.value}px` }));
+
+const cabinIconStyle = computed(() => ({
+  fontVariationSettings: "'FILL' 1, 'wght' 400",
+  fontSize: `${Math.round(seatPx.value * 0.46)}px`,
+}));
 
 function getSeat(id) {
   return props.seatMap?.seats?.find(s => s.id === id) || null;

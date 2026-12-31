@@ -365,7 +365,7 @@
                     <span class="material-symbols-rounded text-accent text-[22px]" style="font-variation-settings:'FILL' 1">airline_seat_recline_extra</span>
                     {{ $t('เลือกที่นั่งของคุณ') }}
                   </h2>
-                  <p class="text-sm text-gray-500 font-medium">{{ $t('แตะที่นั่งสีขาวเพื่อเลือก · แตะซ้ำเพื่อยกเลิก') }}</p>
+                  <p class="text-sm text-gray-500 font-medium">{{ $t('แตะที่นั่งว่างเพื่อเลือก · แตะซ้ำเพื่อยกเลิก') }}</p>
                 </div>
                 <!-- Live seat counter -->
                 <div v-if="seatsStore.seatMap" class="shrink-0 text-right">
