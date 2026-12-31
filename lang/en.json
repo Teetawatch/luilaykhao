@@ -2162,5 +2162,13 @@
     "ท้ายรถ (ห้องน้ำ / สัมภาระ)": "Rear of vehicle (toilet / luggage)",
     "หัวเรือ": "Front of boat",
     "ท้ายเรือ": "Back of boat",
-    "ท้ายรถ": "Rear of vehicle"
+    "ท้ายรถ": "Rear of vehicle",
+    "\":choice\" รอบนี้เหลือ :left ที่ กรุณาเลือกใหม่": "Only :left left of \":choice\" on this departure. Please choose again.",
+    "\":choice\" เต็มแล้วในรอบนี้ กรุณาเลือกตัวเลือกอื่น": "\":choice\" is fully booked on this departure. Please choose another option.",
+    "กรุณาเลือก \":group\" ของผู้เดินทางคนที่ :number": "Please choose \":group\" for traveller :number.",
+    "ตัวเลือกที่เลือกไว้ไม่เปิดให้เลือกในรอบนี้แล้ว กรุณาเลือกใหม่": "An option you chose is no longer available on this departure. Please choose again.",
+    "ทริปนี้ต้องเลือกตัวเลือกของผู้เดินทางแต่ละคนก่อนจอง กรุณาอัปเดตแอปเป็นรุ่นล่าสุด หรือจองผ่านเว็บไซต์": "Each traveller must choose their options before booking this trip. Please update the app to the latest version, or book on our website.",
+    "ทริปนี้มีตัวเลือกให้เลือกรายคน จึงยังเปิดห้องจองกลุ่มไม่ได้ กรุณาจองให้ทุกคนในใบเดียว": "This trip has options for each traveller, so a group room is not available yet. Please book everyone in one booking.",
+    "รอบที่เลือกไม่มีตัวเลือก \":choice\" ที่จองไว้ กรุณาเลือกรอบอื่น หรือติดต่อทีมงาน": "The departure you chose does not offer \":choice\", which you booked. Please choose another departure or contact our team.",
+    "เลือก \":group\" ได้คนละหนึ่งข้อเท่านั้น": "Each traveller can choose only one option for \":group\"."
 }

@@ -30,6 +30,11 @@ class BookingPassengerResource extends JsonResource
             // ค่าทำ Border Pass ที่คิดกับคนนี้ · ทีมงานยื่นทำแล้ว (= เปลี่ยนเอกสารเองไม่ได้ ค่าทำไม่คืน)
             'border_pass_fee' => $this->border_pass_fee !== null ? (float) $this->border_pass_fee : null,
             'border_pass_submitted' => $this->border_pass_submitted_at !== null,
+            // ตัวเลือกของทริปที่คนนี้เลือก (ราคารวมใน total_amount แล้ว)
+            'options' => $this->whenLoaded(
+                'options',
+                fn () => $this->options->map(fn ($option) => $option->present())->all()
+            ),
             'phone' => $this->phone,
             'email' => $this->email,
             'blood_group' => $this->blood_group,

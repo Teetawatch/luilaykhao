@@ -418,6 +418,7 @@ import RallyCard from '../components/RallyCard.vue';
 import AppInviteCard from '../components/AppInviteCard.vue';
 import GiftShareCard from '../components/GiftShareCard.vue';
 import { thaiLong as formatDate } from '../lib/thaiDate';
+import { bookedOptionLines } from '../lib/tripOptions';
 
 const route = useRoute();
 const toast = useToast();
@@ -516,6 +517,12 @@ const priceLines = computed(() => {
   const b = booking.value;
   if (!b) return [];
   const lines = [];
+  for (const line of bookedOptionLines(b.passengers)) {
+    lines.push({
+      label: `${line.group}: ${line.name} ×${line.count}`,
+      value: line.price > 0 ? `+${baht(line.price * line.count)}` : $t('ไม่บวกเพิ่ม'),
+    });
+  }
   for (const addon of b.selected_addons || []) {
     lines.push({ label: addon.name, value: `+${baht(addon.total_price)}` });
   }

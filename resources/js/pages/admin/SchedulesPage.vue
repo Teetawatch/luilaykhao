@@ -254,6 +254,10 @@
                         <span class="material-symbols-rounded">lock</span>
                       </button>
                       <span class="action-divider"></span>
+                      <button v-if="sch.has_trip_options" class="btn-icon" @click="optionsSchedule = sch"
+                        title="ตัวเลือกของรอบนี้ (ตั๋วเครื่องบิน / เอทีวี …) — ใครเลือกอะไร และราคาเฉพาะรอบ">
+                        <span class="material-symbols-rounded">rule</span>
+                      </button>
                       <button class="btn-icon btn-clone" @click="openCopyScheduleModal(sch)" title="คัดลอกรอบเดินทาง">
                         <span class="material-symbols-rounded">file_copy</span>
                       </button>
@@ -282,6 +286,7 @@
     </div>
 
     <AdminCompensationModal :schedule="compSchedule" @close="compSchedule = null" />
+    <AdminScheduleOptionsModal :schedule="optionsSchedule" @close="optionsSchedule = null" @saved="fetchData()" />
     <AdminScheduleCrewModal :schedule="crewSchedule" :vehicles="vehicleOptions"
       @close="crewSchedule = null" @saved="onCrewSaved" />
 
@@ -2252,6 +2257,7 @@ import { useAdminStore } from '../../stores/admin';
 import api from '../../lib/axios';
 import VehicleSelect from '../../components/VehicleSelect.vue';
 import AdminCompensationModal from '../../components/AdminCompensationModal.vue';
+import AdminScheduleOptionsModal from '../../components/AdminScheduleOptionsModal.vue';
 import AdminScheduleCrewModal from '../../components/AdminScheduleCrewModal.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { useToast } from '../../lib/toast';
@@ -2979,6 +2985,8 @@ const forceMajeureModal = ref(null);
 const openForceMajeure = (sch, kind = 'force_majeure') => forceMajeureModal.value?.open(sch, kind);
 // ชดเชยลูกค้าทั้งรอบ — null = ปิดหน้าต่าง (AdminCompensationModal)
 const compSchedule = ref(null);
+// ตัวเลือกของทริปในรอบนี้ — null = ปิดหน้าต่าง (AdminScheduleOptionsModal)
+const optionsSchedule = ref(null);
 // เตรียมรถและทีม — null = ปิดหน้าต่าง (AdminScheduleCrewModal)
 const crewSchedule = ref(null);
 const onCrewSaved = ({ vehicleCreated }) => {

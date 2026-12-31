@@ -602,6 +602,30 @@
               </div>
             </section>
 
+            <!-- ตัวเลือกที่ต้องเลือกตอนจอง (ตั๋วเครื่องบิน / เอทีวี …) -->
+            <section v-if="tripOptionGroups.length" id="options" v-reveal class="scroll-mt-32">
+              <header class="ed-head mb-6 sm:mb-8">
+                <span class="ed-kicker">{{ $t('เลือกตอนจอง') }}</span>
+                <h2 class="ed-title">{{ $t('ตัวเลือกของทริปนี้') }}</h2>
+              </header>
+              <p class="text-sm md:text-base text-[var(--color-text-mid)] mb-5">{{ $t('ผู้เดินทางแต่ละคนเลือกต่างกันได้ ราคาด้านล่างบวกเพิ่มจากราคาทริปต่อคน') }}</p>
+              <div class="rounded-[2rem] border border-gray-100 bg-white divide-y divide-gray-100">
+                <div v-for="group in tripOptionGroups" :key="group.id" class="p-6 md:p-8">
+                  <h4 class="text-lg font-black text-[var(--color-text-dark)]">{{ group.name }}</h4>
+                  <p v-if="group.description" class="text-sm text-[var(--color-text-mid)] mt-1">{{ group.description }}</p>
+                  <ul class="mt-4 space-y-3">
+                    <li v-for="choice in group.choices" :key="choice.id" class="flex items-start justify-between gap-4 text-[15px] md:text-base">
+                      <span class="min-w-0 font-medium text-[var(--color-text-dark)]">
+                        {{ choice.name }}
+                        <span v-if="choice.note" class="block text-sm text-gray-500">{{ choice.note }}</span>
+                      </span>
+                      <span class="shrink-0 font-bold text-[var(--color-text-dark)]">{{ tripOptionPrice(choice) }}</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
             <!-- Inclusions / Exclusions -->
             <section id="included" v-reveal class="scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
@@ -1189,7 +1213,7 @@
 
                   <!-- ตั้งกลุ่มไปด้วยกัน — เฉพาะรอบที่ยังจองได้ตามปกติ -->
                   <GroupPlanCreateCard
-                    v-if="canBookSelectedSchedule() && !selectedSchedule.is_charter"
+                    v-if="canBookSelectedSchedule() && !selectedSchedule.is_charter && !selectedSchedule.option_groups?.length"
                     :schedule-id="selectedSchedule.id"
                     :available-seats="selectedSchedule.available_seats ?? 20"
                     class="mt-4" />
@@ -2205,6 +2229,7 @@ import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import WaitlistJoinCard from '../components/WaitlistJoinCard.vue';
 import TripReadinessCard from '../components/TripReadinessCard.vue';
 import GroupPlanCreateCard from '../components/GroupPlanCreateCard.vue';
+import { optionOverview } from '../lib/tripOptions';
 import PrivateTourCard from '../components/PrivateTourCard.vue';
 import HalfDayOptionsSheet from '../components/HalfDayOptionsSheet.vue';
 import ReviewMediaLightbox from '../components/ReviewMediaLightbox.vue';
@@ -2319,6 +2344,13 @@ useHead({
 
 const schedules = ref([]);
 const selectedSchedule = ref(null);
+// ตัวเลือกที่ต้องเลือกตอนจอง — ราคาของรอบที่เลือก หรือราคาต่ำสุดถ้ายังไม่เลือกรอบ
+const tripOptionGroups = computed(() => optionOverview(schedules.value, selectedSchedule.value));
+function tripOptionPrice(choice) {
+  if (!choice.price && !choice.from) return $t('ไม่บวกเพิ่ม');
+  const amount = choice.price.toLocaleString();
+  return choice.from ? $t('เริ่มต้น +฿{amount} / คน', { amount }) : $t('+฿{amount} / คน', { amount });
+}
 const activeIconPicker = ref(null);
 const openDays = ref(['0-0']); // Default open first item of first sector
 const openFaq = ref(null);
@@ -2856,6 +2888,7 @@ const pageSections = computed(() => {
   if (trip.value?.preparations?.length) out.push({ id: 'prepare', label: $t('เตรียมตัว') });
   if (highlights.value.length) out.push({ id: 'highlights', label: $t('จุดเด่น') });
   if (trip.value?.meals) out.push({ id: 'meals', label: $t('อาหาร') });
+  if (tripOptionGroups.value.length) out.push({ id: 'options', label: $t('ตัวเลือก') });
   if (trip.value?.inclusions?.length || trip.value?.exclusions?.length) out.push({ id: 'included', label: $t('ราคารวม') });
   out.push({ id: 'reviews', label: $t('รีวิว') });
   return out;

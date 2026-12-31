@@ -10,6 +10,7 @@ use App\Models\ContentTranslation;
 use App\Models\Place;
 use App\Models\Trip;
 use App\Models\TripSchedule;
+use App\Services\TripOptionService;
 use App\Services\WeatherService;
 use App\Support\AppLocale;
 use App\Support\ContentLocale;
@@ -528,6 +529,7 @@ class TripController extends Controller
         $lite = $trip->withoutRelations();
         $trip->schedules->each(fn ($s) => $s->setRelation('trip', $lite));
         $trip->schedules->each(fn ($s) => $this->weatherService->attach($s, $trip));
+        app(TripOptionService::class)->attach($trip->schedules);
 
         // แพ็กเกจในกลุ่มเดียวกัน (ทัวร์ครึ่งวันแบบ Klook) — ราคาเริ่มต้นของแต่ละแพ็กเกจ
         // จากรอบที่ยังเปิดขาย (ทริปนี้ใช้รอบที่โหลดมาแล้ว) ไม่มีรอบ = ราคาตั้งต้นของทริป
@@ -644,6 +646,7 @@ class TripController extends Controller
         $lite = $trip->withoutRelations();
         $schedules->each(fn ($s) => $s->setRelation('trip', $lite));
         $schedules->each(fn ($s) => $this->weatherService->attach($s, $trip));
+        app(TripOptionService::class)->attach($schedules);
 
         // ผู้เรียกรู้ทริปจาก slug อยู่แล้ว — ไม่วาดทริปเต็มตัวซ้ำทุกรอบ (ต้องตรงกับ
         // รอบที่ฝังใน show() ทุกช่อง เพราะแอป/เว็บใช้แทนกันได้)

@@ -808,6 +808,7 @@
                         <span v-if="person.travel_document === 'border_pass'" class="tiny-chip border-pass">ทำ Border Pass{{ person.border_pass_submitted ? ' · ยื่นแล้ว' : '' }}</span>
                       </div>
                       <span v-if="person.customer_name" class="cell-owner">ผู้จอง: {{ person.customer_name }}</span>
+                      <span v-for="option in person.options || []" :key="option.group_name" class="cell-owner">{{ option.group_name }}: {{ option.choice_name }}</span>
                     </td>
                     <td>
                       <strong :class="{ 'join-text': person.booking_type === 'join_trip' }">{{ person.booking_type_label }}</strong>
@@ -998,10 +999,14 @@
                   </div>
                 </div>
 
-                <div v-if="safeNumber(booking.rentals_total) > 0 || safeNumber(booking.addons_total) > 0" class="payment-split-strip">
+                <div v-if="safeNumber(booking.rentals_total) > 0 || safeNumber(booking.addons_total) > 0 || safeNumber(booking.options_total) > 0" class="payment-split-strip">
                   <span class="split-pill">
                     ค่าทริป
                     <strong>{{ formatCurrency(bookingTripAmount(booking)) }}</strong>
+                  </span>
+                  <span v-if="safeNumber(booking.options_total) > 0" class="split-pill">
+                    ตัวเลือก
+                    <strong>{{ formatCurrency(booking.options_total) }}</strong>
                   </span>
                   <span v-if="safeNumber(booking.addons_total) > 0" class="split-pill">
                     รายการเสริม
@@ -2050,11 +2055,12 @@ const detailPayments = computed(() => {
     totals.rentals += rentals;
     totals.trip += booking.trip_amount !== undefined && booking.trip_amount !== null
       ? safeNumber(booking.trip_amount)
-      : total - addons - rentals;
+      : total - addons - rentals - safeNumber(booking.options_total);
+    totals.options += safeNumber(booking.options_total);
     totals.rentalBookings += rentals > 0 ? 1 : 0;
 
     return totals;
-  }, { total: 0, paid: 0, outstanding: 0, unpaidBookings: 0, trip: 0, addons: 0, rentals: 0, rentalBookings: 0 });
+  }, { total: 0, paid: 0, outstanding: 0, unpaidBookings: 0, trip: 0, addons: 0, options: 0, rentals: 0, rentalBookings: 0 });
 });
 
 const manifestTypeOptions = computed(() => [
@@ -2467,7 +2473,8 @@ function bookingTripAmount(booking) {
     return safeNumber(booking.trip_amount);
   }
 
-  return safeNumber(booking?.total_amount) - safeNumber(booking?.addons_total) - safeNumber(booking?.rentals_total);
+  return safeNumber(booking?.total_amount) - safeNumber(booking?.addons_total) - safeNumber(booking?.rentals_total)
+    - safeNumber(booking?.options_total);
 }
 
 /* ค่าทริปล้วน = ยอดรวม − ของเสริม − ค่าเช่าอุปกรณ์ */
@@ -2476,7 +2483,7 @@ function getTripOnlyAmount(sch) {
     return safeNumber(sch.trip_total_amount);
   }
 
-  return getTotalAmount(sch) - scheduleAddonsTotal(sch) - getRentalsAmount(sch);
+  return getTotalAmount(sch) - scheduleAddonsTotal(sch) - getRentalsAmount(sch) - safeNumber(sch?.options_total_amount);
 }
 
 function fullPassengerName(person) {
@@ -2973,6 +2980,7 @@ const exportColumns = [
   { key: 'health_notes', label: 'โรคประจำตัว', value: (p) => p.health_notes || '' },
   { key: 'seat_labels', label: 'ที่นั่ง', value: (p) => (p.seat_labels || []).join(' ') },
   { key: 'pickup', label: 'จุดรับ', value: (p) => [p.pickup_region, p.pickup_location].filter(Boolean).join(' - ') },
+  { key: 'options', label: 'ตัวเลือก', value: (p) => (p.options || []).map((o) => `${o.group_name}: ${o.choice_name}`).join(', ') },
   { key: 'booking_ref', label: 'รหัสจอง', value: (p) => p.booking_ref || '' },
   { key: 'booking_type_label', label: 'ประเภท', value: (p) => p.booking_type_label || '' },
   { key: 'trip', label: 'ทริป', value: (p, sch) => sch.trip_title || '' },

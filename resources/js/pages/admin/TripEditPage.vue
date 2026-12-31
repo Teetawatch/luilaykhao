@@ -42,6 +42,9 @@
       <button type="button" role="tab" :aria-selected="contentTab === 'lessons'" :class="['content-tab', { on: contentTab === 'lessons' }]" @click="contentTab = 'lessons'">
         <span class="material-symbols-rounded">menu_book</span> บทเรียน
       </button>
+      <button type="button" role="tab" :aria-selected="contentTab === 'options'" :class="['content-tab', { on: contentTab === 'options' }]" @click="contentTab = 'options'">
+        <span class="material-symbols-rounded">rule</span> ตัวเลือก
+      </button>
     </div>
 
     <div v-if="isEdit && !loading && contentTab === 'english'" class="card section-card">
@@ -54,6 +57,11 @@
 
     <div v-if="isEdit && !loading && contentTab === 'lessons'" class="card section-card">
       <AdminTripLessonsPanel :trip-id="Number(route.params.id)" />
+    </div>
+
+    <!-- v-show: สลับแท็บไปดูเนื้อหาแล้วกลับมา สิ่งที่พิมพ์ค้างไว้ต้องยังอยู่ -->
+    <div v-if="isEdit && !loading" v-show="contentTab === 'options'" class="card section-card">
+      <AdminTripOptionsPanel ref="optionsPanel" :trip-id="Number(route.params.id)" />
     </div>
 
     <div class="edit-grid" v-if="!loading" v-show="contentTab === 'thai'">
@@ -1546,6 +1554,7 @@ import MediaLibrary from '../../components/MediaLibrary.vue';
 import AdminContentTranslationPanel from '../../components/AdminContentTranslationPanel.vue';
 import AdminReviewSummaryPanel from '../../components/AdminReviewSummaryPanel.vue';
 import AdminTripLessonsPanel from '../../components/AdminTripLessonsPanel.vue';
+import AdminTripOptionsPanel from '../../components/AdminTripOptionsPanel.vue';
 import AdminPickupZoneEditor from '../../components/AdminPickupZoneEditor.vue';
 import AdminWaterPlanEditor, { cloneWaterPlan, buildWaterPlanPayload } from '../../components/AdminWaterPlanEditor.vue';
 import { apiErrorMessage } from '../../lib/apiError';
@@ -1557,7 +1566,7 @@ const categoriesStore = useCategoriesStore();
 
 const isEdit = computed(() => !!route.params.id);
 // แท็บ English โหลดคำแปลล่าสุดทุกครั้งที่เปิด (บันทึกไทยแล้วงานแปลวิ่งในคิว)
-const contentTab = ref(['english', 'reviews', 'lessons'].includes(route.query.tab) ? route.query.tab : 'thai');
+const contentTab = ref(['english', 'reviews', 'lessons', 'options'].includes(route.query.tab) ? route.query.tab : 'thai');
 const backRouteName = 'admin-trips';
 const loading = ref(false);
 const submitting = ref(false);
@@ -2817,6 +2826,8 @@ const handleVideoSelect = async (event) => {
   }
 };
 
+const optionsPanel = ref(null);
+
 const submitForm = async () => {
   const payload = buildTripPayload();
   if (newTripNoticeApplies.value) payload.notify_customers = notifyCustomers.value;
@@ -2831,6 +2842,11 @@ const submitForm = async () => {
   submitting.value = true;
   submitError.value = '';
   try {
+    // ปุ่มนี้ออกจากหน้าเมื่อเสร็จ — ตัวเลือกที่แก้ค้างไว้ต้องบันทึกไปด้วย ไม่ผ่านก็อยู่หน้าเดิมให้แก้
+    if (optionsPanel.value?.dirty && !(await optionsPanel.value.save())) {
+      contentTab.value = 'options';
+      return;
+    }
     if (isEdit.value) {
       await admin.updateTrip(route.params.id, payload);
     } else {

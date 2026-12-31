@@ -21,6 +21,8 @@ use App\Models\StayRoomType;
 use App\Models\TransferService;
 use App\Models\Trip;
 use App\Models\TripCollection;
+use App\Models\TripOptionChoice;
+use App\Models\TripOptionGroup;
 use App\Models\TripSchedule;
 use App\Models\User;
 use App\Models\VanHirePackage;
@@ -62,6 +64,8 @@ class ContentTranslationService
         'schedule' => TripSchedule::class,
         'pickup-point' => SchedulePickupPoint::class,
         'vehicle-option' => ScheduleVehicleOption::class,
+        'option-group' => TripOptionGroup::class,
+        'option-choice' => TripOptionChoice::class,
         'vehicle-class' => PickupVehicleClass::class,
         'category' => Category::class,
         'hero-slide' => HeroSlide::class,

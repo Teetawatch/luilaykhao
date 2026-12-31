@@ -404,6 +404,8 @@
                   </select>
                   <small class="field-note">ราคาต่อคนคิดตามจุดที่คนนี้ขึ้น</small>
                 </label>
+                <AdminPassengerOptions v-if="optionGroups.length" v-model="passenger.option_choice_ids"
+                  :groups="optionGroups" style="grid-column: 1 / -1" />
                 <label class="form-field full">
                   <span>การแพ้อาหาร / อื่นๆ</span>
                   <input v-model.trim="passenger.allergies" placeholder="เช่น แพ้อาหารทะเล, ไม่ทานเนื้อ" />
@@ -844,6 +846,11 @@
               <small>{{ formatCurrency(line.price) }} × {{ line.count }}</small>
               <strong>{{ formatCurrency(line.price * line.count) }}</strong>
             </div>
+            <div v-for="line in optionBreakdown" :key="`option-${line.key}`" class="price-line">
+              <span>{{ line.group }}: {{ line.name }}</span>
+              <small>{{ formatCurrency(line.price) }} × {{ line.count }}</small>
+              <strong>{{ formatCurrency(line.price * line.count) }}</strong>
+            </div>
             <!-- ค่าเช่าเป็นบรรทัดของตัวเอง ไม่ใช่ตัวเลขที่โผล่ในยอดรวมโดยไม่มีที่มา -->
             <div v-for="line in rentalBreakdown" :key="line.key" class="price-line">
               <span>{{ line.name }}</span>
@@ -931,6 +938,8 @@ import { useToast } from '../../lib/toast';
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { nationalityOptions } from '../../lib/nationalities';
 import { apiErrorMessage } from '../../lib/apiError';
+import { optionLines, optionsTotal } from '../../lib/tripOptions';
+import AdminPassengerOptions from '../../components/AdminPassengerOptions.vue';
 
 const toast = useToast();
 
@@ -1198,10 +1207,16 @@ const priceForPassenger = (passenger) => {
   return (own ? Number(own.price || 0) : pricePerPerson.value) + vehicleAdjustment.value;
 };
 
+// ตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี …) — เลือกแยกรายคน เว้นว่างได้ถ้ายังไม่ได้ถามลูกค้า
+const optionGroups = computed(() => selectedSchedule.value?.option_groups || []);
+const optionIds = computed(() => passengers.value.map((passenger) => passenger.option_choice_ids || []));
+const optionBreakdown = computed(() => optionLines(optionGroups.value, optionIds.value));
+
 // บวกทีละคน ไม่ใช่คูณราคาเดียว — ในใบเดียวกันแต่ละคนขึ้นคนละจุดได้ และราคาจุดรับ
 // คือราคาต่อคนของโซนนั้น ไม่ใช่ค่าบริการที่บวกเพิ่ม
 const totalAmount = computed(
   () => passengers.value.reduce((sum, passenger) => sum + priceForPassenger(passenger), 0)
+    + optionsTotal(optionGroups.value, optionIds.value)
     + rentalsTotal.value,
 );
 
@@ -1525,6 +1540,7 @@ function newPassenger() {
     passport_no: '',
     passport_expires_at: '',
     travel_document: '',
+    option_choice_ids: [],
   };
 }
 
@@ -1723,6 +1739,12 @@ function clearPassengerPickups() {
   });
 }
 
+function clearPassengerOptions() {
+  passengers.value.forEach((passenger) => {
+    passenger.option_choice_ids = [];
+  });
+}
+
 /** ตั้งจำนวนอุปกรณ์เช่าหนึ่งรายการ — 0 คือไม่เช่า ไม่ใช่การลบแถวทิ้ง */
 function setRental(key, value) {
   const quantity = Math.max(0, Math.min(50, Math.round(Number(value) || 0)));
@@ -1743,6 +1765,7 @@ async function onTripChange() {
   form.pickup_point_id = '';
   form.vehicle_option_id = '';
   clearPassengerPickups();
+  clearPassengerOptions();
   resetSeats();
   // แคตตาล็อกอุปกรณ์เป็นของทริป — จำนวนที่ค้างไว้คือ key ของทริปเดิม
   rentalQuantities.value = {};
@@ -1764,6 +1787,7 @@ async function onScheduleChange() {
   form.vehicle_option_id = '';
   // จุดรับเป็นของรอบ ไม่ใช่ของทริป — ค้างไว้ข้ามรอบคือส่ง id ของรอบอื่นไปให้เซิร์ฟเวอร์
   clearPassengerPickups();
+  clearPassengerOptions();
   form.is_join_trip = false;
   resetSeats();
   if (!form.schedule_id) return;
@@ -1991,7 +2015,7 @@ function buildBookingPayload() {
     appendFormValue(fd, 'hold_note', form.hold_note);
   }
 
-  passengers.value.forEach(({ key, ...passenger }, index) => {
+  passengers.value.forEach(({ key, option_choice_ids: optionChoiceIds = [], ...passenger }, index) => {
     // ทริปที่ไม่ได้เก็บพาสปอร์ต (ในประเทศ/ฉบับจริงหน้างาน) ไม่ส่งช่องเอกสารไปเลย
     // ยกเว้นชาวต่างชาติในทริปในประเทศ ที่ใช้ชื่ออังกฤษ + เลขพาสปอร์ตทำประกัน
     const thai = isThaiPassenger(passenger);
@@ -2005,6 +2029,7 @@ function buildBookingPayload() {
     Object.entries(passenger).forEach(([field, value]) => {
       appendFormValue(fd, `passengers[${index}][${field}]`, value);
     });
+    optionChoiceIds.forEach((id) => appendFormValue(fd, `passengers[${index}][option_choice_ids][]`, id));
   });
 
   if (!form.is_join_trip) {

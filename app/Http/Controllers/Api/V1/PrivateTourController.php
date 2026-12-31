@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\TripScheduleResource;
 use App\Models\Trip;
 use App\Services\PrivateTourService;
+use App\Services\TripOptionService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class PrivateTourController extends Controller
         }
 
         $schedule->load(['vehicle', 'pickupPoints', 'vehicleOptions']);
+        app(TripOptionService::class)->attach([$schedule]);
 
         return $this->success(new TripScheduleResource($schedule), __('กันคิวทัวร์ส่วนตัวไว้ให้ :minutes นาที', [
             'minutes' => PrivateTourService::HOLD_MINUTES,

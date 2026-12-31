@@ -34,6 +34,11 @@ class GroupPlanService
             throw new \Exception('รอบเดินทางนี้ไม่เปิดรับจอง');
         }
 
+        // ห้องกลุ่มไม่มีช่องเลือกตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี) — บอกตั้งแต่ก่อนเปิดห้อง
+        if (app(TripOptionService::class)->scheduleHasOptions($schedule)) {
+            throw new \Exception(__('ทริปนี้มีตัวเลือกให้เลือกรายคน จึงยังเปิดห้องจองกลุ่มไม่ได้ กรุณาจองให้ทุกคนในใบเดียว'));
+        }
+
         $schedule->syncBookedSeats();
         if ($schedule->available_seats < $seatCount) {
             throw new \Exception('ที่นั่งว่างไม่พอสำหรับกลุ่มขนาดนี้');

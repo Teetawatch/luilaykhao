@@ -18,6 +18,7 @@ use App\Http\Resources\VehicleResource;
 use App\Jobs\ProcessWaitlistJob;
 use App\Models\Booking;
 use App\Models\BookingPassenger;
+use App\Models\BookingPassengerOption;
 use App\Models\BookingSeat;
 use App\Models\CharterRequest;
 use App\Models\CustomerIntake;
@@ -64,6 +65,7 @@ use App\Services\SmsService;
 use App\Services\StaffAssignmentService;
 use App\Services\TripAlertService;
 use App\Services\TripBriefService;
+use App\Services\TripOptionService;
 use App\Services\VehicleDriverService;
 use App\Support\ClientChannel;
 use App\Support\GoogleMapsUrl;
@@ -555,6 +557,10 @@ class AdminController extends Controller
         $rounds = $schedules->getCollection();
         TripSchedule::syncBookedSeatsFor($rounds);
         Trip::loadListStats($rounds->pluck('trip')->filter()->unique('id'));
+        // หน้าจองแทนลูกค้า/แก้ใบจอง เลือกตัวเลือกของทริปจากรายการนี้
+        app(TripOptionService::class)->attach($rounds);
+        $withOptions = app(TripOptionService::class)->tripIdsWithOptions($rounds->pluck('trip_id')->unique()->all());
+        $rounds->each(fn (TripSchedule $round) => $round->tripHasOptions = in_array($round->trip_id, $withOptions, true));
 
         // ทุกหน้าที่ใช้รายการนี้อ่านแค่ชื่อ/รูป/พิกัดของทริป — ไม่ส่งเนื้อหายาวซ้ำทุกรอบ
         return $this->paginated($schedules->through(fn ($s) => (new TripScheduleResource($s))->briefTrip()->withDriverContact()));
@@ -1083,6 +1089,19 @@ class AdminController extends Controller
         $originalPassengerCount = max(1, $booking->passengers->count());
         $selectedCount = max(1, $selectedPassengers->count());
         $ratio = $selectedCount / $originalPassengerCount;
+
+        // ตัวเลือกของทริปราคาไม่เท่ากันรายคน — หารหัวเท่ากันจะทำให้คนที่ไม่ซื้อตั๋วเครื่องบิน
+        // แบกค่าตั๋วของเพื่อนไปด้วย จึงแบ่งเฉพาะค่าทริปตามหัว แล้วบวกตัวเลือกของคนที่ย้าย
+        $movedOptions = 0.0;
+        if ((float) $booking->options_total > 0) {
+            $movedOptions = round((float) BookingPassengerOption::whereIn('booking_passenger_id', $selectedPassengers->pluck('id'))->sum('price'), 2);
+            $gross = (float) $booking->total_amount + (float) $booking->voucher_amount + (float) $booking->discount_amount;
+            if ($gross > 0) {
+                $tripOnly = max(0, $gross - (float) $booking->options_total);
+                $ratio = min(1, ($tripOnly * $ratio + $movedOptions) / $gross);
+            }
+        }
+
         // null = ใบนี้ไม่มียอดแบบนั้น (จ่ายเต็ม/ผ่อน) ต้องคง null ไว้
         $share = fn (string $field) => $booking->{$field} === null
             ? null
@@ -1135,6 +1154,7 @@ class AdminController extends Controller
             // ถือยอดบัตรเต็มจำนวน รายรับของรอบนับซ้ำ และคืนเข้าบัตรได้เกินที่ใช้ไปจริง
             'voucher_amount' => round(((float) $booking->voucher_amount) * $ratio, 2),
             'voucher_restored_amount' => round(((float) $booking->voucher_restored_amount) * $ratio, 2),
+            'options_total' => $movedOptions,
         ], $movedPickup));
         $newBooking->save();
 
@@ -1152,6 +1172,7 @@ class AdminController extends Controller
             'discount_amount' => max(0, round(((float) $booking->discount_amount) - ((float) $newBooking->discount_amount), 2)),
             'voucher_amount' => max(0, round(((float) $booking->voucher_amount) - ((float) $newBooking->voucher_amount), 2)),
             'voucher_restored_amount' => max(0, round(((float) $booking->voucher_restored_amount) - ((float) $newBooking->voucher_restored_amount), 2)),
+            'options_total' => max(0, round(((float) $booking->options_total) - $movedOptions, 2)),
         ]);
 
         foreach ($booking->installmentPayments as $payment) {
@@ -1642,7 +1663,8 @@ class AdminController extends Controller
             'schedule.pickupPoints',
             'schedule.staff',
             'user',
-            'passengers',
+            'passengers.options.group',
+            'passengers.options.choice',
             'seats',
             'installmentPayments',
             'pickupPoint',
@@ -1711,6 +1733,8 @@ class AdminController extends Controller
             'user',
             // จุดรับรายคน — แสดงและแก้ได้ทีละคนในหน้าจัดการการจอง
             'passengers.pickupPoint',
+            'passengers.options.group',
+            'passengers.options.choice',
             'seats',
             'installmentPayments',
             'pickupPoint',
@@ -2118,6 +2142,9 @@ class AdminController extends Controller
             'passengers.*.cert_number' => ['nullable', 'string', 'max:255'],
             'passengers.*.weight' => ['nullable', 'numeric', 'min:0'],
             'passengers.*.halal_food' => ['nullable', 'boolean'],
+            // ตัวเลือกของทริปที่คนนี้เลือก (TripOptionService) — ว่างได้ แปลว่ายังไม่ระบุ
+            'passengers.*.option_choice_ids' => ['nullable', 'array', 'max:20'],
+            'passengers.*.option_choice_ids.*' => ['integer'],
             // จุดรับรายคน — คนในกลุ่มเดียวกันขึ้นคนละจุดได้ (ว่าง = ตามจุดของการจอง)
             'passengers.*.pickup_point_id' => ['nullable', 'exists:schedule_pickup_points,id'],
             // หมุดรายคน — ส่ง lat/lng ว่าง = ลบหมุดของคนนี้ ไม่ส่งคีย์มาเลย = ไม่แตะ
@@ -2395,6 +2422,7 @@ class AdminController extends Controller
 
                 if (array_key_exists('passengers', $data)) {
                     $keptIds = [];
+                    $optionIdsByPassenger = [];
                     foreach ($data['passengers'] ?? [] as $passengerData) {
                         $passengerId = $passengerData['id'] ?? null;
                         $payload = [
@@ -2448,9 +2476,14 @@ class AdminController extends Controller
                             $passenger = $booking->passengers()->create($payload);
                         }
                         $keptIds[] = $passenger->id;
+                        // ไม่ส่งช่องนี้มา = ไม่แตะ / ส่งค่าว่างมา = ล้างให้เป็น "ยังไม่ระบุ"
+                        if (array_key_exists('option_choice_ids', $passengerData)) {
+                            $optionIdsByPassenger[$passenger->id] = $passengerData['option_choice_ids'] ?? [];
+                        }
                     }
 
                     $booking->passengers()->whereNotIn('id', $keptIds ?: [0])->delete();
+                    $this->applyPassengerOptions($booking, $optionIdsByPassenger, $data);
                 }
 
                 // ปักหมุดเองเป็นระดับการจอง — ล้างจุดรับรายคนที่ค้างจากจุดตายตัวเดิม
@@ -2692,13 +2725,52 @@ class AdminController extends Controller
             'schedule.pickupPoints',
             'schedule.staff',
             'user',
-            'passengers',
+            'passengers.options.group',
+            'passengers.options.choice',
             'seats',
             'installmentPayments',
             'pickupPoint',
         ])->where('booking_ref', $ref)->firstOrFail();
 
         return $this->success(new BookingResource($booking), 'อัปเดตข้อมูลการจองสำเร็จ');
+    }
+
+    /**
+     * เปลี่ยนตัวเลือกของทริปให้ผู้เดินทางหลังจอง — ส่วนต่างราคาบวก/ลบเข้ายอดใบจองเมื่อ
+     * คำขอนี้ไม่ได้ส่งยอดรวมมาเอง (หน้าแก้ใบจองส่งยอดที่แอดมินเห็นและยืนยันแล้วมาเสมอ)
+     *
+     * @param  array<int, list<int>>  $choiceIdsByPassenger
+     */
+    private function applyPassengerOptions(Booking $booking, array $choiceIdsByPassenger, array $data): void
+    {
+        $options = app(TripOptionService::class);
+        if ($choiceIdsByPassenger === []) {
+            // ลบผู้เดินทางออก ตัวเลือกของคนนั้นหายไปด้วย
+            $options->syncTotal($booking);
+
+            return;
+        }
+
+        $schedule = TripSchedule::lockForUpdate()->findOrFail($booking->schedule_id);
+        try {
+            $delta = $options->change($booking, $schedule, $choiceIdsByPassenger);
+        } catch (\Exception $e) {
+            throw new \RuntimeException($e->getMessage(), previous: $e);
+        }
+
+        if (abs($delta) < 0.01) {
+            return;
+        }
+        $updates = [];
+        if (! array_key_exists('total_amount', $data)) {
+            $updates['total_amount'] = max(0, round((float) $booking->total_amount + $delta, 2));
+        }
+        if (! array_key_exists('balance_amount', $data) && $booking->balance_amount !== null) {
+            $updates['balance_amount'] = max(0, round((float) $booking->balance_amount + $delta, 2));
+        }
+        if ($updates) {
+            $booking->update($updates);
+        }
     }
 
     /**
@@ -2778,6 +2850,9 @@ class AdminController extends Controller
             'passengers.*.cert_number' => ['nullable', 'string', 'max:255'],
             'passengers.*.weight' => ['nullable', 'numeric', 'min:0'],
             'passengers.*.halal_food' => ['nullable', 'boolean'],
+            // ตัวเลือกของทริปที่คนนี้เลือก (TripOptionService) — ว่างได้ แปลว่ายังไม่ระบุ
+            'passengers.*.option_choice_ids' => ['nullable', 'array', 'max:20'],
+            'passengers.*.option_choice_ids.*' => ['integer'],
             // จุดรับรายคน — กลุ่มเดียวกันขึ้นคนละจุดเป็นเรื่องปกติ
             'passengers.*.pickup_point_id' => ['nullable', 'integer'],
             'seat_ids' => ['nullable', 'array'],
@@ -3017,6 +3092,16 @@ class AdminController extends Controller
         );
         $borderPassTotal = round(array_sum($borderPassFees), 2);
         $totalAmount += $borderPassTotal;
+
+        // ตัวเลือกของทริป — ทีมงานจองแทนโดยยังไม่ระบุได้ แล้วค่อยแก้ในใบจองทีหลัง
+        $tripOptions = app(TripOptionService::class);
+        try {
+            $optionPicks = $tripOptions->resolve($schedule, $passengers->all(), required: false);
+        } catch (\Exception $e) {
+            return $this->error($e->getMessage(), 422);
+        }
+        $optionsTotal = $tripOptions->total($optionPicks);
+        $totalAmount += $optionsTotal;
         $installmentCount = null;
         $installmentIntervalDays = null;
         $installmentDueDates = [];
@@ -3068,7 +3153,7 @@ class AdminController extends Controller
                 $depositAmount, $balanceAmount, $balanceDueAt,
                 $isPaid, $paymentRef, $slipPath, $transferDt, $isJoinTrip, $passengers, $seatIds,
                 $holdUntil, $passengerPickups, $vehicleOption, $selectedRentals, $rentalsTotal,
-                $borderPassFees, $borderPassTotal
+                $borderPassFees, $borderPassTotal, $tripOptions, $optionPicks, $optionsTotal
             ) {
                 // ล็อกรอบเดินทางแล้วตรวจที่นั่งซ้ำใต้ lock — ทำให้ check-แล้ว-insert เป็น atomic
                 // กัน race กับการจองอื่น (ของลูกค้า/แอดมินคนอื่น) ที่ทำให้ชน unique constraint
@@ -3085,6 +3170,13 @@ class AdminController extends Controller
                     if ($occupied->isNotEmpty()) {
                         throw new \RuntimeException('ที่นั่ง '.$occupied->join(', ').' ถูกจองแล้ว');
                     }
+                }
+
+                // ตัวเลือกที่จำกัดจำนวนอาจถูกคนอื่นจองไประหว่างนี้ — ตรวจอีกครั้งใต้ lock
+                try {
+                    $tripOptions->resolve($lockedSchedule, $passengers->all(), required: false);
+                } catch (\Exception $e) {
+                    throw new \RuntimeException($e->getMessage(), previous: $e);
                 }
 
                 $booking = Booking::create([
@@ -3119,12 +3211,13 @@ class AdminController extends Controller
                     'selected_rentals' => $selectedRentals ?: null,
                     'rentals_total' => $rentalsTotal,
                     'border_pass_total' => $borderPassTotal,
+                    'options_total' => $optionsTotal,
                     'hold_until' => $holdUntil,
                     'hold_note' => $holdUntil ? $request->input('hold_note') : null,
                     'hold_by_id' => $holdUntil ? $request->user()?->id : null,
                 ]);
 
-                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $schedule, $borderPassFees) {
+                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $schedule, $borderPassFees, $tripOptions, $optionPicks) {
                     // Border Pass / ฉบับจริงหน้างาน — ทริปตัดสินว่าเก็บช่องพาสปอร์ตไหม
                     $documents = $schedule->trip->applyTravelDocument([
                         'nationality' => filled($passenger['nationality'] ?? null) ? strtoupper($passenger['nationality']) : 'TH',
@@ -3160,6 +3253,7 @@ class AdminController extends Controller
                     // คิดไว้ใน total_amount แล้ว — ใส่ยอดก่อนบันทึก ตัวคิดเงินจะได้ไม่บวกซ้ำ
                     $model->border_pass_fee = ($borderPassFees[$index] ?? 0) > 0 ? $borderPassFees[$index] : null;
                     $model->save();
+                    $tripOptions->store($model, $optionPicks[$index] ?? []);
 
                     return $model;
                 });
@@ -3208,7 +3302,7 @@ class AdminController extends Controller
             return $this->error($e->getMessage(), 422);
         }
 
-        $booking->load(['schedule.trip', 'schedule.vehicle', 'pickupPoint', 'user', 'passengers.pickupPoint', 'seats', 'installmentPayments']);
+        $booking->load(['schedule.trip', 'schedule.vehicle', 'pickupPoint', 'user', 'passengers.pickupPoint', 'passengers.options.group', 'passengers.options.choice', 'seats', 'installmentPayments']);
 
         if ($request->boolean('send_email', true) && $user->email && ! $user->hasPlaceholderEmail()) {
             app(MailService::class)->sendBookingCreatedEmail($booking);

@@ -76,7 +76,7 @@ class Booking extends Model
         'pickup_status', 'pickup_status_at', 'pickup_status_eta_minutes',
         'pickup_note', 'pickup_note_at', 'pickup_mates_hidden',
         'terms_accepted_at', 'terms_version',
-        'total_amount', 'selected_addons', 'addons_total', 'selected_rentals', 'rentals_total', 'transfers_total', 'border_pass_total', 'paid_amount', 'waived_amount', 'payment_method',
+        'total_amount', 'selected_addons', 'addons_total', 'options_total', 'selected_rentals', 'rentals_total', 'transfers_total', 'border_pass_total', 'paid_amount', 'waived_amount', 'payment_method',
         'payment_type', 'installment_count', 'installment_interval_days',
         'deposit_amount', 'balance_amount', 'balance_due_at', 'balance_paid_at',
         'balance_payment_ref', 'balance_slip_path', 'balance_transfer_datetime',
@@ -108,6 +108,7 @@ class Booking extends Model
         return [
             'total_amount' => 'decimal:2',
             'addons_total' => 'decimal:2',
+            'options_total' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'waived_amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',

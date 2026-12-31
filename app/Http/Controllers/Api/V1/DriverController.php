@@ -25,6 +25,7 @@ use App\Services\PickupCompletionService;
 use App\Services\PickupRunService;
 use App\Services\PickupWaitService;
 use App\Services\TripDepartureService;
+use App\Services\TripOptionService;
 use App\Support\CareNote;
 use App\Support\SeatLayoutFactory;
 use App\Traits\ApiResponse;
@@ -893,7 +894,7 @@ class DriverController extends Controller
         }
 
         $bookings = Booking::with([
-            'user', 'pickupPoint', 'passengers.pickupPoint', 'seats',
+            'user', 'pickupPoint', 'passengers.pickupPoint', 'passengers.options.group', 'passengers.options.choice', 'seats',
             ...BoardingPaymentService::relations(),
             'boardingAllowances.requestedBy', 'boardingAllowances.decidedBy',
         ])
@@ -924,6 +925,11 @@ class DriverController extends Controller
                     'checked_in' => $passenger->isCheckedIn(),
                     'checked_in_at' => $passenger->checked_in_at?->toIso8601String(),
                     'not_going' => $passenger->isNotGoing(),
+                    // ตัวเลือกที่คนนี้เลือกไว้ (ตั๋วเครื่องบิน / เอทีวี) — ไม่มีราคา หน้างานไม่ต้องใช้
+                    'options' => $passenger->options->map(fn ($option) => [
+                        'group_name' => $option->group_name,
+                        'choice_name' => $option->choice_name,
+                    ])->all(),
                 ])
                 ->values();
 
@@ -1011,6 +1017,8 @@ class DriverController extends Controller
                     ->filter(fn (Booking $booking) => filled($booking->selected_addons))
                     ->count(),
             ],
+            // ใครเลือกอะไรในรอบนี้ — จับคู่คนขับเอทีวี/แจกตั๋วจากรายชื่อนี้
+            'option_groups' => app(TripOptionService::class)->roundSummary($schedule, ['confirmed']),
             'pickup_groups' => $this->buildPickupGroups(
                 $bookings,
                 $this->callTargets($request->user(), $schedule, $bookings),
@@ -1309,6 +1317,11 @@ class DriverController extends Controller
                     'allergies' => $passenger->allergies,
                     'health_notes' => $passenger->health_notes,
                     'halal_food' => (bool) $passenger->halal_food,
+                    // ตัวเลือกของทริปที่คนนี้เลือก (ตั๋วเครื่องบิน / เอทีวี …)
+                    'options' => $passenger->options->map(fn ($option) => [
+                        'group_name' => $option->group_name,
+                        'choice_name' => $option->choice_name,
+                    ])->all(),
                     'blood_group' => $passenger->blood_group,
                     'emergency_contact' => $passenger->emergency_contact,
                     'emergency_phone' => $passenger->emergency_phone,

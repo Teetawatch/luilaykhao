@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1\AdminStaffTeamController;
 use App\Http\Controllers\Api\V1\AdminStayController;
 use App\Http\Controllers\Api\V1\AdminTransferController;
 use App\Http\Controllers\Api\V1\AdminTripLessonController;
+use App\Http\Controllers\Api\V1\AdminTripOptionController;
 use App\Http\Controllers\Api\V1\AdminUnderfilledEmailController;
 use App\Http\Controllers\Api\V1\AdminVanHireController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
@@ -1770,6 +1771,11 @@ Route::prefix('v1')->group(function () {
         Route::get('trips/{id}/lessons', [AdminTripLessonController::class, 'index'])->whereNumber('id');
         Route::post('trips/{id}/lessons', [AdminTripLessonController::class, 'store'])->whereNumber('id');
         Route::put('trip-lessons/{id}', [AdminTripLessonController::class, 'update'])->whereNumber('id');
+        // กลุ่มตัวเลือกที่ลูกค้าต้องเลือกตอนจอง (ตั๋วเครื่องบิน / เอทีวี) — TripOptionService
+        Route::get('trips/{id}/option-groups', [AdminTripOptionController::class, 'index'])->whereNumber('id');
+        Route::put('trips/{id}/option-groups', [AdminTripOptionController::class, 'update'])->whereNumber('id');
+        Route::get('schedules/{id}/options', [AdminTripOptionController::class, 'schedule'])->whereNumber('id');
+        Route::put('schedules/{id}/options', [AdminTripOptionController::class, 'updateSchedule'])->whereNumber('id');
         Route::get('reviews/summary', [AdminExtendedController::class, 'adminReviewSummary']);
         Route::post('reviews/approve-pending', [AdminExtendedController::class, 'adminApprovePendingReviews']);
         Route::post('reviews/{id}/reply', [AdminExtendedController::class, 'adminReplyReview']);

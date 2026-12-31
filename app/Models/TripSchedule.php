@@ -86,6 +86,17 @@ class TripSchedule extends Model
         'photo_views_count' => 0,
     ];
 
+    /**
+     * กลุ่มตัวเลือกของรอบนี้พร้อมราคาและจำนวนที่เหลือ — null = ยังไม่ได้ถาม
+     * (TripOptionService::attach เป็นคนใส่ ไม่ใช่คอลัมน์)
+     *
+     * @var list<array<string, mixed>>|null
+     */
+    public ?array $optionGroups = null;
+
+    /** ทริปมีตัวเลือกไหม แม้รอบนี้จะปิดทุกข้อ — ปุ่มตั้งค่าในหน้ารอบของแอดมิน */
+    public ?bool $tripHasOptions = null;
+
     protected $fillable = [
         'trip_id', 'departure_date', 'departs_at', 'return_date', 'return_time',
         'total_seats', 'booked_seats', 'min_seats', 'transport_type',

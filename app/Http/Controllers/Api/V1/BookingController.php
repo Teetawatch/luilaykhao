@@ -87,7 +87,7 @@ class BookingController extends Controller
 
             if ($existing && in_array($existing->status, self::LIVE_STATUSES, true)) {
                 return $this->success(
-                    new BookingResource($existing->load(['passengers.pickupPoint', 'seats', 'schedule.trip'])),
+                    new BookingResource($existing->load(['passengers.pickupPoint', 'passengers.options.group', 'passengers.options.choice', 'seats', 'schedule.trip'])),
                     'สร้างการจองสำเร็จ',
                 );
             }
@@ -239,6 +239,8 @@ class BookingController extends Controller
                 'pickupPoint',
                 'seats',
                 'passengers.pickupPoint',
+                'passengers.options.group',
+                'passengers.options.choice',
                 // ที่นั่งของใคร — meeting_guide ราย viewer (TripActivityViewer)
                 'members',
                 // เอกสารแนบที่ทริปขอ — หน้ารายละเอียดคือที่ที่ลูกค้าตามมาแนบทีหลัง
@@ -555,6 +557,8 @@ class BookingController extends Controller
             'pickupPoint',
             'seats',
             'passengers.pickupPoint',
+            'passengers.options.group',
+            'passengers.options.choice',
             'installmentPayments',
             // ยอดที่ต้องจ่ายก่อนขึ้นรถ (BookingResource.boarding_payment)
             'rentalOrders',

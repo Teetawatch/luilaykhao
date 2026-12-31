@@ -7,6 +7,7 @@ use App\Http\Resources\TripScheduleResource;
 use App\Models\ScheduleVehicleOption;
 use App\Models\TripSchedule;
 use App\Services\SeatLockService;
+use App\Services\TripOptionService;
 use App\Services\WeatherService;
 use App\Support\SeatLayoutFactory;
 use App\Support\SeatTraits;
@@ -30,6 +31,7 @@ class ScheduleController extends Controller
             ->findOrFail($id);
         $schedule->syncBookedSeats();
         $this->weatherService->attach($schedule);
+        app(TripOptionService::class)->attach([$schedule]);
 
         return $this->success(new TripScheduleResource($schedule));
     }

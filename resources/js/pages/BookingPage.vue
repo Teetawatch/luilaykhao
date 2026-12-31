@@ -726,6 +726,15 @@
                 </div>
               </div>
 
+              <!-- ตัวเลือกของทริปต้องเลือกตอนซื้อ เพราะมีผลกับราคาที่ผู้ให้จ่าย -->
+              <div v-if="optionGroups.length" class="mt-5 space-y-5">
+                <div v-for="(p, i) in passengers" :key="`gift-option-${i}`" :id="`gift-option-${i}`">
+                  <p v-if="passengers.length > 1" class="text-sm font-extrabold text-gray-900 mb-2">{{ $t('ผู้เดินทางคนที่ {v}', { v: i + 1 }) }}</p>
+                  <TripOptionPicker v-model="p.option_choice_ids" :groups="optionGroups" :all-ids="optionIds" :index="i"
+                    :errors="optionErrors(i)" />
+                </div>
+              </div>
+
               <!-- ขั้นตอนหลังจอง -->
               <ol class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <li v-for="(s, si) in giftSteps" :key="si" class="flex items-start gap-2.5 rounded-2xl bg-gray-50 px-3.5 py-3">
@@ -943,6 +952,10 @@
                     <span class="material-symbols-rounded text-[14px]">error</span>{{ showErr(i, 'pickup_point_id') }}
                   </p>
                 </div>
+
+                <!-- ตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี …) — แต่ละคนเลือกต่างกันได้ -->
+                <TripOptionPicker v-if="optionGroups.length" v-model="p.option_choice_ids" class="mb-6"
+                  :groups="optionGroups" :all-ids="optionIds" :index="i" :errors="optionErrors(i)" />
 
                 <!-- ข้อมูลส่วนตัว -->
                 <h4 class="bk-group-title">
@@ -1457,6 +1470,10 @@
                         <span class="font-bold text-gray-900">{{ $t('฿{passengerTicketPrice}', { passengerTicketPrice: passengerTicketPrice(p).toLocaleString() }) }}</span>
                       </div>
                     </template>
+                    <div v-for="line in selectedOptionLines" :key="`option-${line.key}`" class="flex justify-between items-start gap-3 text-sm">
+                      <span class="text-gray-500 font-medium min-w-0">{{ line.group }}: {{ line.name }} ×{{ line.count }}</span>
+                      <span class="font-bold text-gray-900 shrink-0">{{ optionLineLabel(line) }}</span>
+                    </div>
                     <div v-for="addon in selectedAddonItems" :key="addon.index" class="flex justify-between items-center text-sm text-amber-700">
                       <span class="flex items-center gap-2 min-w-0">
                         <img v-if="addon.image_url" :src="addon.image_url" :alt="addon.name" class="w-7 h-7 rounded-md object-cover shrink-0 border border-amber-100" />
@@ -1680,6 +1697,10 @@
                   <span class="shrink-0 text-accent font-bold">×{{ seatCount }}</span>
                 </span>
                 <span class="font-bold shrink-0">{{ $t('{v}฿{v2}', { v: vehicleAdjustment > 0 ? '+' : '-', v2: (Math.abs(vehicleAdjustment) * seatCount).toLocaleString() }) }}</span>
+              </div>
+              <div v-for="line in selectedOptionLines" :key="`option-${line.key}`" class="flex justify-between items-start gap-3 text-sm">
+                <span class="text-gray-500 font-medium min-w-0">{{ line.group }}: {{ line.name }} ×{{ line.count }}</span>
+                <span class="text-gray-900 font-bold shrink-0">{{ optionLineLabel(line) }}</span>
               </div>
               <div v-for="addon in selectedAddonItems" :key="addon.index" class="flex justify-between items-center text-sm text-amber-700">
                 <span class="font-bold flex items-center gap-2 min-w-0">
@@ -2061,6 +2082,8 @@ import { hasPickupStep, isHotelPickup, pickupZoneCheck } from '../lib/pickupZone
 import { guideLanguageLabel } from '../lib/tripDuration';
 import PickupVehicleGuide from '../components/PickupVehicleGuide.vue';
 import VehicleOptionPicker from '../components/VehicleOptionPicker.vue';
+import TripOptionPicker from '../components/TripOptionPicker.vue';
+import { chosenIn, keepAvailable, leftFor, optionLines, optionsTotal } from '../lib/tripOptions';
 import PartnerCodeField from '../components/PartnerCodeField.vue';
 import EmergencyRelationPicker from '../components/EmergencyRelationPicker.vue';
 import Swal from 'sweetalert2';
@@ -2450,8 +2473,43 @@ const rentalOptions = computed(() => {
 const passengers = ref([{
   title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', passport_later: false, travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
   health_notes: '', emergency_contact: '', emergency_relation: '', emergency_phone: '',
-  dive_cert_level: '', cert_number: '', weight: null, halal_food: null, pickup_point_id: null
+  dive_cert_level: '', cert_number: '', weight: null, halal_food: null, pickup_point_id: null, option_choice_ids: []
 }]);
+
+// ── ตัวเลือกของทริป (กลุ่มละหนึ่งข้อต่อคน) ───────────────────────────────
+const optionGroups = computed(() => schedule.value?.option_groups || []);
+const optionIds = computed(() => passengers.value.map((p) => p.option_choice_ids || []));
+const selectedOptionLines = computed(() => optionLines(optionGroups.value, optionIds.value));
+const tripOptionsTotal = computed(() => optionsTotal(optionGroups.value, optionIds.value));
+const optionLineLabel = (line) => (line.price > 0
+  ? $t('+฿{toLocaleString}', { toLocaleString: (line.price * line.count).toLocaleString() })
+  : $t('ไม่บวกเพิ่ม'));
+
+/** ข้อความเตือนของแต่ละกลุ่ม — ขึ้นหลังกดถัดไปครั้งแรก เหมือนช่องอื่น */
+function optionErrors(i) {
+  if (!attempted.value) return {};
+  return Object.fromEntries(optionGroups.value
+    .filter((group) => !chosenIn(group, optionIds.value[i]))
+    .map((group) => [group.id, $t('กรุณาเลือก {group}', { group: group.name })]));
+}
+
+/** ข้อที่ปิด/เต็มไปแล้วหลุดออกเอง ลูกค้าจะเห็นว่าต้องเลือกใหม่ */
+function dropUnavailableOptions() {
+  passengers.value.forEach((p) => { p.option_choice_ids = keepAvailable(optionGroups.value, p.option_choice_ids); });
+}
+
+/** เซิร์ฟเวอร์ไม่รับจอง — คนอื่นอาจเพิ่งเลือกข้อเดียวกันจนเต็ม ดึงจำนวนล่าสุดมาแสดง */
+async function refreshTripOptions() {
+  if (!optionGroups.value.length) return;
+  try {
+    const res = await api.get(`/schedules/${route.params.scheduleId}`);
+    schedule.value.option_groups = res.data.data?.option_groups || [];
+    dropUnavailableOptions();
+    if (isStepValid.value) return;
+    attempted.value = true;
+    step.value = isTrekking.value ? 2 : 1;
+  } catch { /* ข้อความผิดพลาดของการจองขึ้นแล้ว */ }
+}
 
 // ฟอร์มที่กรอกค้าง: sessionStorage ของแท็บนี้ + ร่าง 7 วันใน localStorage (ไม่มีเลขบัตร/พาสปอร์ต)
 // — ที่เก็บอยู่ใน lib/bookingDraft.js
@@ -2522,6 +2580,7 @@ function applyFormData(data) {
     // ร่างที่บันทึกก่อนมีช่องชื่อ/นามสกุลแยก — แยกจากชื่อเต็มให้
     passengers.value = data.passengers.map(p => ({ id_card: '', passport_no: '', ...p, ...nameFields(p), ...nameEnFields(p) }));
     passengers.value.forEach(syncBirthParts);
+    dropUnavailableOptions();
     passengerCount.value = data.passengerCount ?? data.passengers.length;
   }
   bookingFor.value = data.bookingFor || 'self';
@@ -2612,7 +2671,8 @@ watch(passengerCount, (n) => {
       title: '', name: '', first_name: '', last_name: '', nickname: '', id_card: '', name_en: '', first_name_en: '', last_name_en: '', nationality: DEFAULT_NATIONALITY, passport_no: '', passport_expires_at: '', passport_later: false, travel_document: '', birth_date: '', birth_day: '', birth_month: '', birth_year: '', phone: '', email: '', blood_group: '', allergies: '',
       health_notes: '', emergency_contact: '', emergency_relation: '', emergency_phone: '',
       dive_cert_level: '', cert_number: '', weight: null, halal_food: null,
-      pickup_point_id: selectedPickup.value?.id ?? null
+      pickup_point_id: selectedPickup.value?.id ?? null,
+      option_choice_ids: []
     });
   }
   if (passengers.value.length > n) passengers.value.length = n;
@@ -2666,6 +2726,15 @@ function autoFillFromProfile(index) {
 
 // ครอบครัว/คู่เดินทางมักใช้ผู้ติดต่อฉุกเฉิน จุดขึ้นรถ และตัวเลือกอาหารชุดเดียวกัน
 // คัดลอกเฉพาะช่องที่ "ใช้ร่วมกันได้จริง" — ไม่แตะชื่อ/เลขบัตร/เบอร์ส่วนตัว
+/** ตัวเลือกของคนที่ 1 ที่ยังเหลือพอให้คนนี้เลือกด้วย — กลุ่มที่ไม่พอคงของเดิมไว้ */
+function copyableOptions(source, index) {
+  return optionGroups.value.map((group) => {
+    const wanted = chosenIn(group, source);
+    const fits = wanted && !wanted.is_sold_out && leftFor(wanted, optionIds.value, index) !== 0;
+    return (fits ? wanted : chosenIn(group, optionIds.value[index]))?.id;
+  }).filter(Boolean);
+}
+
 function copyFromFirst(index) {
   const first = passengers.value[0];
   if (!first || index === 0) return;
@@ -2677,6 +2746,7 @@ function copyFromFirst(index) {
     emergency_phone: first.emergency_phone || '',
     halal_food: first.halal_food,
     pickup_point_id: first.pickup_point_id ?? passengers.value[index].pickup_point_id,
+    option_choice_ids: copyableOptions(first.option_choice_ids, index),
   };
   toast.success($t('คัดลอกข้อมูลที่ใช้ร่วมกันจากคนที่ 1 แล้ว'));
 }
@@ -3039,6 +3109,9 @@ function computePassengerErrors(p, i) {
   if (!hasText(p.health_notes)) errors.health_notes = $t('กรุณากรอกหมายเหตุสุขภาพ (หากไม่มีให้พิมพ์ "ไม่มี")');
   // เมื่อผู้ใช้ปักหมุดจุดรับเอง (customPickup) ถือว่าเลือกจุดรับแล้ว ไม่ต้องบังคับจุดที่กำหนดไว้
   if (pickupPoints.value.length && !p.pickup_point_id && !customPickup.value) errors.pickup_point_id = $t('กรุณาเลือกจุดขึ้นรถ');
+  optionGroups.value.forEach((group) => {
+    if (!chosenIn(group, p.option_choice_ids)) errors[`option_${group.id}`] = $t('กรุณาเลือก {group}', { group: group.name });
+  });
   // เอกสารแนบไม่นับเป็นช่องที่ต้องกรอก — หลายคนยังไม่มีเอกสารในมือตอนจอง
   // จองก่อนแล้วตามมาแนบที่หน้ารายละเอียดการจองได้ ("บังคับ" = ต้องมีก่อนเดินทาง)
   return errors;
@@ -3091,6 +3164,9 @@ const giftErrors = computed(() => {
   if (!hasText(giftRecipient.value)) errors.recipient = $t('กรุณากรอกชื่อผู้รับของขวัญ');
   if (!hasText(giftFrom.value)) errors.from = $t('กรุณากรอกชื่อผู้ให้');
   if (pickupPoints.value.length && !customPickup.value && !giftPickupId.value) errors.pickup = $t('กรุณาเลือกจุดขึ้นรถ');
+  passengers.value.forEach((p, i) => optionGroups.value.forEach((group) => {
+    if (!chosenIn(group, p.option_choice_ids)) errors[`option_${i}_${group.id}`] = $t('กรุณาเลือก {group}', { group: group.name });
+  }));
   return errors;
 });
 
@@ -3249,7 +3325,7 @@ const hasVariedPickupPrices = computed(() => {
   return prices.some(price => price !== prices[0]);
 });
 
-const subtotalAmount = computed(() => passengersSubtotal.value + addonsTotal.value + rentalsTotal.value);
+const subtotalAmount = computed(() => passengersSubtotal.value + tripOptionsTotal.value + addonsTotal.value + rentalsTotal.value);
 
 const discountAmount = computed(() => {
   const promo = promotionData.value;
@@ -3467,10 +3543,11 @@ async function offerToSaveTravellers(bookingRef) {
 function giftPassengersPayload(usingCustomPickup) {
   const recipient = giftRecipient.value.trim();
   const pickupId = usingCustomPickup || isJoinTrip.value ? null : giftPickupId.value;
-  return passengers.value.map((_, i) => ({
+  return passengers.value.map((p, i) => ({
     name: i === 0 ? recipient : $t('ผู้ร่วมทริปของ{recipient} คนที่ {i}', { recipient, i: i + 1 }),
     ...(i === 0 ? { nickname: recipient } : {}),
     pickup_point_id: pickupId,
+    option_choice_ids: p.option_choice_ids || [],
   }));
 }
 
@@ -3576,6 +3653,7 @@ async function createBooking() {
         weight: p.weight || null,
         // ปักหมุดเองเป็นระดับการจอง — ไม่ผูกจุดรับรายคน ไม่งั้นหน้าสตาฟจะจัดกลุ่มเข้าจุดตายตัว
         pickup_point_id: usingCustomPickup ? null : (p.pickup_point_id || null),
+        option_choice_ids: p.option_choice_ids || [],
       })),
     };
     // จุดรับที่ลูกค้าปักหมุดเอง (ส่งเมื่อไม่ได้เลือกจุดที่กำหนด) — รอแอดมินยืนยันราคา
@@ -3633,6 +3711,7 @@ async function createBooking() {
     if (e instanceof AlreadyBookedError) return showAlreadyBooked(e.bookingRef);
     bookingError.value = apiErrorMessage(e, $t('ไม่สามารถสร้างการจองได้'));
     toast.error(bookingError.value);
+    await refreshTripOptions();
   } finally {
     bookingLoading.value = false;
   }

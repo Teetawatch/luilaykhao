@@ -55,6 +55,8 @@ class AdminExtendedController extends Controller
             'trip.permitForm',
             'vehicle',
             'bookings.passengers.pickupPoint',
+            'bookings.passengers.options.group',
+            'bookings.passengers.options.choice',
             'bookings.seats',
             'bookings.pickupPoint',
             'bookings.user',
@@ -118,6 +120,8 @@ class AdminExtendedController extends Controller
             // (ของเรามีอยู่แล้ว) ผู้จัดจึงอ่านกำไรของรอบได้จากบรรทัดนี้ตรง ๆ
             $rentalsTotalAmount = (float) $activeBookings->sum(fn ($booking) => (float) $booking->rentals_total);
             $addonsTotalAmount = (float) $activeBookings->sum(fn ($booking) => (float) $booking->addons_total);
+            // ตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี) — มักเป็นเงินที่จ่ายต่อ จึงแยกจากค่าทริป
+            $optionsTotalAmount = (float) $activeBookings->sum(fn ($booking) => (float) $booking->options_total);
 
             // จัดกลุ่มด้วย key ไม่ใช่ชื่อ — ชื่ออุปกรณ์ในแคตตาล็อกถูกแก้ได้ แต่ใบจอง
             // เก่าถือ snapshot ชื่อเดิมไว้ (รายการที่ไม่มี key เลยถอยไปใช้ชื่อ)
@@ -193,6 +197,7 @@ class AdminExtendedController extends Controller
                             'cert_number' => $passenger->cert_number,
                             'weight' => $passenger->weight,
                             'halal_food' => (bool) $passenger->halal_food,
+                            'options' => $passenger->options->map(fn ($option) => $option->present())->all(),
                             'seat_labels' => $booking->is_join_trip ? [] : $seatLabels,
                             'pickup_region' => $hasCustomPickup
                                 ? ($pin['scope'] === 'passenger' ? 'ปักหมุดรายคน' : 'ลูกค้าปักหมุดเอง')
@@ -212,6 +217,7 @@ class AdminExtendedController extends Controller
                             'total_amount' => (float) $booking->total_amount,
                             'paid_amount' => (float) $booking->paid_amount,
                             'addons_total' => (float) $booking->addons_total,
+                            'options_total' => (float) $booking->options_total,
                             'rentals_total' => (float) $booking->rentals_total,
                             'border_pass_total' => (float) $booking->border_pass_total,
                             'trip_amount' => self::tripOnlyAmount($booking),
@@ -259,9 +265,10 @@ class AdminExtendedController extends Controller
                 'total_passengers' => $regularPassengersCount + $joinTripPassengersCount,
                 'total_amount' => $regularTotalAmount + $joinTripTotalAmount,
                 'addons_total_amount' => round($addonsTotalAmount, 2),
+                'options_total_amount' => round($optionsTotalAmount, 2),
                 'rentals_total_amount' => round($rentalsTotalAmount, 2),
                 'trip_total_amount' => round(
-                    $regularTotalAmount + $joinTripTotalAmount - $addonsTotalAmount - $rentalsTotalAmount,
+                    $regularTotalAmount + $joinTripTotalAmount - $addonsTotalAmount - $optionsTotalAmount - $rentalsTotalAmount,
                     2,
                 ),
                 'passenger_manifest' => $passengerManifest,
@@ -316,6 +323,7 @@ class AdminExtendedController extends Controller
         return round(
             (float) $booking->total_amount
                 - (float) $booking->addons_total
+                - (float) $booking->options_total
                 - (float) $booking->rentals_total
                 - (float) $booking->transfers_total
                 - (float) $booking->border_pass_total,
@@ -378,6 +386,7 @@ class AdminExtendedController extends Controller
                 'paid_amount' => $paid,
                 'outstanding_amount' => max(0, round($total - $paid, 2)),
                 'addons_total' => (float) $booking->addons_total,
+                'options_total' => (float) $booking->options_total,
                 'rentals_total' => (float) $booking->rentals_total,
                 'border_pass_total' => (float) $booking->border_pass_total,
                 'trip_amount' => self::tripOnlyAmount($booking),

@@ -635,6 +635,29 @@
             </div>
           </section>
 
+          <section v-if="detailOptionLines.length" class="detail-section">
+            <div class="section-heading">
+              <span class="material-symbols-rounded">rule</span>
+              ตัวเลือกของทริป
+            </div>
+            <div class="addon-list">
+              <div v-for="line in detailOptionLines" :key="line.key" class="addon-row">
+                <span class="addon-icon">
+                  <span class="material-symbols-rounded">check_circle</span>
+                </span>
+                <div class="addon-info">
+                  <strong>{{ line.group }}: {{ line.name }}</strong>
+                  <span class="addon-meta">{{ formatMoney(line.price) }} / คน × {{ line.count }}</span>
+                </div>
+                <strong class="addon-total">{{ formatMoney(line.price * line.count) }}</strong>
+              </div>
+              <div class="addon-summary">
+                <span>รวมค่าตัวเลือก</span>
+                <strong>{{ formatMoney(detailBooking.options_total) }}</strong>
+              </div>
+            </div>
+          </section>
+
           <section v-if="detailBooking.selected_rentals?.length" class="detail-section">
             <div class="section-heading">
               <span class="material-symbols-rounded">camping</span>
@@ -911,6 +934,7 @@
                 </div>
                 <div class="passenger-info-grid">
                   <InfoItem label="จุดรับ" :value="passengerPickupLabel(passenger)" />
+                  <InfoItem v-for="option in passenger.options || []" :key="option.group_name" :label="option.group_name" :value="option.choice_name" />
                   <InfoItem label="โทร" :value="passenger.phone || '-'" />
                   <InfoItem label="อีเมล" :value="passenger.email || '-'" />
                   <InfoItem label="บัตรประชาชน" :value="passenger.id_card || '-'" />
@@ -1802,6 +1826,12 @@
                       </div>
                     </div>
 
+                    <template v-if="editOptionGroups.length">
+                      <p class="bk-group-label">ตัวเลือกของทริป</p>
+                      <AdminPassengerOptions v-model="passenger.option_choice_ids" :groups="editOptionGroups"
+                        :held="heldOptions(passenger)" />
+                    </template>
+
                     <p class="bk-group-label">ผู้ติดต่อฉุกเฉิน</p>
                     <div class="form-grid">
                       <div class="form-group">
@@ -2488,6 +2518,8 @@ import AdminSeatHandoverSection from '../../components/AdminSeatHandoverSection.
 import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { guideLanguageLabel } from '../../lib/tripDuration';
 import { apiErrorMessage } from '../../lib/apiError';
+import { bookedOptionLines, chosenIn } from '../../lib/tripOptions';
+import AdminPassengerOptions from '../../components/AdminPassengerOptions.vue';
 import {
   hasStaleBalance,
   installmentSummary,
@@ -2700,6 +2732,7 @@ const rentalsBaseline = ref(0);
 // ส่วนต่างต่อคนของคันที่สะท้อนอยู่ในช่องยอดรวมแล้ว — ใช้คิดผลต่างเวลาย้ายคัน
 const vehicleAdjustmentBaseline = ref(0);
 const suppressRentalTotalSync = ref(false);
+const optionsBaseline = ref(0);
 
 const allTrips = ref([]);
 const availableSchedules = ref([]);
@@ -2862,6 +2895,30 @@ const editVehicleOptions = computed(() => {
 
   return list;
 });
+
+// ตัวเลือกของทริปในใบที่เปิดดู — ราคาคือราคาที่ตกลงไว้ตอนจอง ไม่ใช่ราคาปัจจุบัน
+const detailOptionLines = computed(() => bookedOptionLines(detailBooking.value?.passengers));
+
+// แก้ตัวเลือกได้เฉพาะตอนอยู่รอบเดิม — ย้ายรอบแล้วเซิร์ฟเวอร์พาของเดิมไปพร้อมราคาที่ตกลงไว้
+const editOptionGroups = computed(() => {
+  if (editForm.schedule_id !== editBooking.value?.schedule?.id) return [];
+  const schedule = editScheduleOptions.value.find((s) => s.id === editForm.schedule_id);
+  return schedule?.option_groups || [];
+});
+
+function heldOptions(passenger) {
+  return (editBooking.value?.passengers || []).find((p) => p.id === passenger.id)?.options || [];
+}
+
+/** ค่าตัวเลือกทั้งใบตามที่เลือกในฟอร์ม — ข้อที่ถืออยู่เดิมคิดราคาเดิม */
+const editOptionsTotal = computed(() => editForm.passengers.reduce((sum, passenger) => {
+  const held = heldOptions(passenger);
+  return sum + (passenger.option_choice_ids || []).reduce((s, id) => {
+    const kept = held.find((option) => option.choice_id === id);
+    const fresh = editOptionGroups.value.map((group) => chosenIn(group, [id])).find(Boolean);
+    return s + moneyNumber(kept ? kept.price : fresh?.price);
+  }, 0);
+}, 0));
 
 // จุดรับของรอบเดินทางที่กำลังเลือกอยู่ใน modal แก้ไข
 const editPickupPoints = computed(() => {
@@ -3181,6 +3238,8 @@ function onEditScheduleChange() {
     if (!editPickupPoints.value.some((p) => p.id === passenger.pickup_point_id)) {
       passenger.pickup_point_id = '';
     }
+    // ย้ายรอบ = พาตัวเลือกเดิมไป ทิ้งข้อที่เพิ่งเปลี่ยนแต่ยังไม่บันทึก
+    passenger.option_choice_ids = heldOptions(passenger).map((option) => option.choice_id).filter(Boolean);
   });
 }
 
@@ -3281,6 +3340,7 @@ function resetEditForm() {
   nextTick(() => {
     suppressRentalTotalSync.value = false;
     rentalsBaseline.value = editRentalsTotal.value;
+    optionsBaseline.value = editOptionsTotal.value;
   });
   Object.assign(editForm, {
     status: 'pending',
@@ -3421,6 +3481,7 @@ function mapPassengerToForm(passenger = {}, seatId = '') {
     cert_number: passenger.cert_number || '',
     weight: passenger.weight || '',
     halal_food: passenger.halal_food === true ? true : passenger.halal_food === false ? false : null,
+    option_choice_ids: (passenger.options || []).map((option) => option.choice_id).filter(Boolean),
   };
 }
 
@@ -3491,21 +3552,26 @@ function removeRental(index) {
 
 // ค่าเช่าอุปกรณ์เป็นส่วนหนึ่งของยอดรวม — แอดมินเพิ่ม/ลดของ ยอดที่ต้องเก็บก็ต้องขยับตาม
 // ปรับเป็นส่วนต่างเพื่อไม่ทับยอดที่แอดมินพิมพ์เองไว้ในช่องยอดรวม
-watch(editRentalsTotal, (next) => {
+watch(editRentalsTotal, (next) => shiftTotalBy(next, rentalsBaseline));
+
+// ค่าตัวเลือกก็เป็นส่วนหนึ่งของยอดรวมเหมือนกัน
+watch(editOptionsTotal, (next) => shiftTotalBy(next, optionsBaseline));
+
+function shiftTotalBy(next, baseline) {
   if (suppressRentalTotalSync.value) {
-    rentalsBaseline.value = next;
+    baseline.value = next;
     return;
   }
 
-  const delta = round2(next - rentalsBaseline.value);
-  rentalsBaseline.value = next;
+  const delta = round2(next - baseline.value);
+  baseline.value = next;
   if (!delta) return;
 
   editForm.total_amount = Math.max(round2(moneyNumber(editForm.total_amount) + delta), 0);
   if (editForm.payment_type === 'deposit' && editForm.balance_amount !== '') {
     editForm.balance_amount = Math.max(round2(moneyNumber(editForm.balance_amount) + delta), 0);
   }
-});
+}
 
 function round2(value) {
   return Math.round(value * 100) / 100;
@@ -3645,9 +3711,15 @@ function buildEditFormData() {
 
   editForm.passengers.forEach((passenger, index) => {
     Object.entries(passenger).forEach(([key, value]) => {
-      if (['local_key', 'seat_id', 'custom_pickup'].includes(key)) return;
+      if (['local_key', 'seat_id', 'custom_pickup', 'option_choice_ids'].includes(key)) return;
       appendForm(fd, `passengers[${index}][${key}]`, value);
     });
+    // ไม่ส่งคีย์นี้เลย = เซิร์ฟเวอร์ไม่แตะตัวเลือก ส่งค่าว่าง = ล้างที่เลือกไว้
+    if (editOptionGroups.value.length) {
+      const ids = passenger.option_choice_ids || [];
+      if (ids.length) ids.forEach((id) => appendForm(fd, `passengers[${index}][option_choice_ids][]`, id));
+      else appendForm(fd, `passengers[${index}][option_choice_ids]`, '');
+    }
     // ส่งคีย์หมุดรายคนเสมอ — ค่าว่าง = ลบหมุดของคนนี้
     const pin = passenger.custom_pickup;
     appendForm(fd, `passengers[${index}][custom_pickup_label]`, pin?.label);

@@ -496,6 +496,19 @@
                  </div>
                </div>
 
+               <div v-if="optionLines.length" class="p-4 bg-gray-50 rounded-2xl border border-gray-100 pay-rise">
+                 <div class="flex items-center gap-2 mb-3">
+                   <span class="material-symbols-rounded text-accent text-xl">rule</span>
+                   <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest leading-none">{{ $t('ตัวเลือกของทริป') }}</p>
+                 </div>
+                 <div class="space-y-2">
+                   <div v-for="line in optionLines" :key="line.key" class="flex justify-between gap-3 text-sm">
+                     <span class="font-bold text-gray-800 min-w-0">{{ line.group }}: {{ line.name }} ×{{ line.count }}</span>
+                     <span class="font-black text-gray-900 shrink-0">{{ line.price > 0 ? $t('+฿{Number}', { Number: (line.price * line.count).toLocaleString() }) : $t('ไม่บวกเพิ่ม') }}</span>
+                   </div>
+                 </div>
+               </div>
+
                <div v-if="booking.selected_addons?.length" class="p-4 bg-amber-50/70 rounded-2xl border border-amber-100 pay-rise">
                  <div class="flex items-center gap-2 mb-3">
                    <span class="material-symbols-rounded text-amber-600 text-xl">add_task</span>
@@ -716,6 +729,7 @@ import { copyText } from '../lib/clipboard';
 import LoadErrorState from '../components/LoadErrorState.vue';
 // ยอดเงินบาท — เต็มบาทไม่มีทศนิยม มีสตางค์โชว์ไม่เกินสองตำแหน่ง (แบบเดียวกับแอป)
 import { money } from '../lib/money';
+import { bookedOptionLines } from '../lib/tripOptions';
 
 const route = useRoute();
 const router = useRouter();
@@ -781,6 +795,7 @@ const paymentWindowSeconds = computed(() => {
 const paymentWindowMinutes = computed(() => Math.max(1, Math.round(paymentWindowSeconds.value / 60)));
 
 const booking = ref(null);
+const optionLines = computed(() => bookedOptionLines(booking.value?.passengers));
 const loading = ref(true);
 /** 'not_found' | 'forbidden' | 'network' — ตั้งเมื่อโหลดการจองไม่ได้เท่านั้น */
 const loadError = ref(null);

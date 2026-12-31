@@ -62,6 +62,11 @@ class IntakeBookingService
             return 'รอบนี้เป็นรอบเหมา ทีมงานจะเปิดการจองให้';
         }
 
+        // ฟอร์มนี้ไม่มีช่องเลือกตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี) — ทีมงานถามแล้วเปิดใบให้
+        if (app(TripOptionService::class)->scheduleHasOptions($schedule)) {
+            return 'ทริปนี้มีตัวเลือกให้เลือกรายคน ทีมงานจะติดต่อกลับเพื่อสอบถามและเปิดการจองให้';
+        }
+
         if (! $schedule->acceptsBookingType($intake->booking_type)) {
             return 'รอบนี้ปิดรับแล้ว ทีมงานจะติดต่อกลับเรื่องรอบอื่นหรือคิวรอที่นั่ง';
         }

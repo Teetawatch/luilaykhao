@@ -276,6 +276,13 @@ class TripScheduleResource extends JsonResource
                 $this->relationLoaded('vehicleOptions'),
                 fn () => $this->offersVehicleChoice()
             ),
+            // กลุ่มตัวเลือกที่ผู้เดินทางแต่ละคนต้องเลือก (ตั๋วเครื่องบิน / เอทีวี) — ราคาบวก
+            // เพิ่มต่อคน หลังทับค่าเฉพาะรอบแล้ว · ว่าง = ทริปนี้ไม่มีอะไรให้เลือก
+            'option_groups' => $this->when(
+                $this->resource->optionGroups !== null,
+                fn () => $this->resource->optionGroups
+            ),
+            'has_trip_options' => $this->when($this->resource->tripHasOptions !== null, fn () => $this->resource->tripHasOptions),
             // ผูกรอบกลับเข้าไปในแต่ละจุดขึ้นรถก่อน เพื่อให้ราคาหลังหักแคมเปญ
             // คิดได้โดยไม่ต้องยิง query ถามรอบซ้ำทีละจุด
             'pickup_points' => $this->whenLoaded(

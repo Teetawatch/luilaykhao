@@ -262,12 +262,35 @@ class GuestBookingPresenter
             'flexi_surcharge' => $booking->flexi_surcharge !== null ? (float) $booking->flexi_surcharge : null,
             'addons' => self::lineItems($booking->selected_addons),
             'addons_total' => (float) $booking->addons_total,
+            'options' => self::optionLines($booking),
+            'options_total' => (float) $booking->options_total,
             'rentals' => self::lineItems($booking->selected_rentals),
             'rentals_total' => (float) $booking->rentals_total,
             'installments' => self::installments($booking),
             'refund_status' => $booking->refund_status,
             'refund_amount' => $booking->refund_amount !== null ? (float) $booking->refund_amount : null,
         ];
+    }
+
+    /**
+     * ตัวเลือกของผู้เดินทางรวมเป็นบรรทัดต่อข้อ — ไม่บอกว่าใครเลือกอะไร
+     *
+     * @return list<array{name: string, quantity: int, total_price: float}>
+     */
+    private static function optionLines(Booking $booking): array
+    {
+        $booking->loadMissing('passengers.options.group', 'passengers.options.choice');
+
+        return $booking->passengers->flatMap->options
+            ->map(fn ($option) => $option->present())
+            ->groupBy(fn ($row) => $row['group_name'].': '.$row['choice_name'])
+            ->map(fn ($rows, $name) => [
+                'name' => (string) $name,
+                'quantity' => $rows->count(),
+                'total_price' => round((float) $rows->sum('price'), 2),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

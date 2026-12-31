@@ -47,6 +47,7 @@ class BookingService
         private SeatLayoutGuard $seatLayoutGuard,
         private CoinService $coinService,
         private LoyaltyService $loyaltyService,
+        private TripOptionService $tripOptions,
     ) {}
 
     public function createBooking(
@@ -480,7 +481,12 @@ class BookingService
                 ? (float) $vehicleOption->price_adjustment * $participantCount
                 : 0.0;
 
-            $totalAmount = $passengersSubtotal + $vehicleAdjustment + $addonsTotal + $rentalsTotal;
+            // ตัวเลือกของทริปที่แต่ละคนเลือก (ตั๋วเครื่องบิน / เอทีวี) — ตรวจและนับที่
+            // เหลือใต้ล็อกของรอบ คิดเงินแบบเดียวกับรายการเสริม
+            $optionPicks = $this->tripOptions->resolve($schedule, $passengers);
+            $optionsTotal = $this->tripOptions->total($optionPicks);
+
+            $totalAmount = $passengersSubtotal + $vehicleAdjustment + $addonsTotal + $optionsTotal + $rentalsTotal;
 
             // ... rest of the logic remains the same until Booking::create
             // I need to include the rest of the logic here because I'm replacing a large block.
@@ -654,6 +660,7 @@ class BookingService
                 'total_amount' => $totalAmount,
                 'selected_addons' => $selectedAddonSnapshots,
                 'addons_total' => $addonsTotal,
+                'options_total' => $optionsTotal,
                 'selected_rentals' => $selectedRentalSnapshots,
                 'rentals_total' => $rentalsTotal,
                 'border_pass_total' => $borderPassTotal,
@@ -719,11 +726,12 @@ class BookingService
                 $passenger = new BookingPassenger([
                     'booking_id' => $booking->id,
                     'pickup_point_id' => $resolvedPickupPoint?->id,
-                    ...$schedule->trip->applyTravelDocument(array_diff_key($passengerData, ['pickup_point_id' => null])),
+                    ...$schedule->trip->applyTravelDocument(array_diff_key($passengerData, ['pickup_point_id' => null, 'option_choice_ids' => null])),
                 ]);
                 // คิดไว้ใน total_amount แล้ว — ใส่ยอดก่อนบันทึก ตัวคิดเงินจะได้ไม่บวกซ้ำ
                 $passenger->border_pass_fee = ($borderPassFees[$index] ?? 0) > 0 ? $borderPassFees[$index] : null;
                 $passenger->save();
+                $this->tripOptions->store($passenger, $optionPicks[$index] ?? []);
             }
 
             // Create seats if seat-based and NOT join trip
@@ -762,7 +770,7 @@ class BookingService
                 $schedule->increment('join_trip_booked_seats', $participantCount);
             }
 
-            $booking->load(['passengers.pickupPoint', 'seats', 'schedule.trip']);
+            $booking->load(['passengers.pickupPoint', 'passengers.options', 'seats', 'schedule.trip']);
 
             return $booking;
         });
@@ -1262,6 +1270,9 @@ class BookingService
                     throw new \Exception('ที่นั่งที่ว่างในรอบปลายทางถูกกันไว้ให้ผู้ที่รอคิวก่อนหน้า');
                 }
             }
+
+            // ตัวเลือกที่ถืออยู่ (ตั๋วเครื่องบิน / เอทีวี) ต้องมีในรอบใหม่และยังไม่เต็ม
+            $this->tripOptions->assertFits($booking, $target);
 
             // ประเภทรถผูกกับรอบ — ใบที่ย้ายรอบจึงต้องหาคันของรอบปลายทางที่ชื่อ
             // ตรงกัน ไม่เจอก็ปล่อยว่าง (ราคายังคงเดิมตามกติกาการย้ายรอบ และสำเนา

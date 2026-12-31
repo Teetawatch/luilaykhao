@@ -3761,5 +3761,15 @@
   "แนะนำจากตำแหน่งในผังที่นั่ง ไม่ได้รับประกันว่าจะไม่{motion}": "Based on where the seat is in the plan. We can't guarantee you won't get {motion}",
   "เมาเรือง่าย": "I get seasick",
   "เมารถง่าย": "I get carsick",
-  "ลุกสะดวก": "Easy to get up"
+  "ลุกสะดวก": "Easy to get up",
+  "เหลือ {n} สิทธิ์": "{n} left",
+  "ไม่บวกเพิ่ม": "No extra charge",
+  "กรุณาเลือก {group}": "Please choose {group}",
+  "เลือกตอนจอง": "Choose when booking",
+  "ตัวเลือกของทริปนี้": "Options for this trip",
+  "ตัวเลือกของทริป": "Trip options",
+  "ตัวเลือก": "Options",
+  "ผู้เดินทางแต่ละคนเลือกต่างกันได้ ราคาด้านล่างบวกเพิ่มจากราคาทริปต่อคน": "Each traveller can choose differently. The prices below are added to the trip price per person.",
+  "เริ่มต้น +฿{amount} / คน": "From +฿{amount} / person",
+  "+฿{amount} / คน": "+฿{amount} / person"
 }

@@ -307,6 +307,8 @@ class BookingResource extends JsonResource
             // ชื่อรายการที่แช่ไว้ตอนจองเป็นไทย — หน้าอังกฤษหาคำแปลจากทริป (ข้อความไทยตรงกัน)
             'selected_addons' => $this->tripText('must_know', $this->selected_addons ?? []),
             'addons_total' => $this->addons_total,
+            // ตัวเลือกของผู้เดินทางรวมทั้งใบ (อยู่ใน total_amount แล้ว) รายคนอยู่ที่ passengers.options
+            'options_total' => (float) $this->options_total,
             'selected_rentals' => $this->tripText('rental_items', $this->selected_rentals ?? []),
             'rentals_total' => $this->rentals_total,
             // ค่าทำ Border Pass รวมทั้งใบ (อยู่ใน total_amount แล้ว)

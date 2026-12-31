@@ -239,6 +239,12 @@ class BookingPassenger extends Model
         return $this->belongsTo(SchedulePickupPoint::class, 'pickup_point_id');
     }
 
+    /** ตัวเลือกของทริปที่คนนี้เลือกไว้ (ดู TripOptionService) */
+    public function options(): HasMany
+    {
+        return $this->hasMany(BookingPassengerOption::class)->orderBy('id');
+    }
+
     /** เอกสารที่ผู้เดินทางคนนี้แนบมา */
     public function documents(): HasMany
     {

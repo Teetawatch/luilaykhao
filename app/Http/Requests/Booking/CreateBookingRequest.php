@@ -276,6 +276,10 @@ class CreateBookingRequest extends FormRequest
             'passengers.*.emergency_relation' => ['nullable', 'string', 'max:50'],
             'passengers.*.emergency_phone' => [$passengerRequired, 'string', 'max:20', 'regex:/^\+?[0-9][0-9 -]{7,19}$/'],
             'passengers.*.pickup_point_id' => ['nullable', 'integer', 'exists:schedule_pickup_points,id'],
+            // ตัวเลือกของทริปที่คนนี้เลือก (ตั๋วเครื่องบิน / เอทีวี) — ครบทุกกลุ่มไหม ยังรับได้ไหม
+            // ตรวจใน TripOptionService ใต้ล็อกของรอบ
+            'passengers.*.option_choice_ids' => ['nullable', 'array', 'max:20'],
+            'passengers.*.option_choice_ids.*' => ['integer', 'min:1'],
             'passengers.*.dive_cert_level' => ['nullable', 'string'],
             'passengers.*.cert_number' => ['nullable', 'string'],
             'passengers.*.weight' => ['nullable', 'numeric', 'min:0'],

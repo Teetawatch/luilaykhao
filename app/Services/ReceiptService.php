@@ -242,10 +242,11 @@ class ReceiptService
      */
     private function buildSnapshot(Booking $booking, string $kind, float $amount): array
     {
-        $booking->loadMissing(['user', 'passengers', 'schedule.trip']);
+        $booking->loadMissing(['user', 'passengers.options', 'schedule.trip']);
 
         $total = (float) $booking->total_amount;
         $addonsTotal = (float) $booking->addons_total;
+        $optionsTotal = (float) $booking->options_total;
         $rentalsTotal = (float) $booking->rentals_total;
         // รถรับส่งที่สั่งเพิ่ม (สนามบิน/โรงแรม) — ราคาเต็มต่อเที่ยว ไม่โดนส่วนลดค่าทริป
         $transfersTotal = (float) $booking->transfers_total;
@@ -258,7 +259,7 @@ class ReceiptService
         $paxCount = $booking->passengers->count() ?: 1;
 
         // ยอดค่าทริปก่อนรวมของเสริม/เช่า/ส่วนลด (แกะกลับจากยอดรวมสุทธิ)
-        $ticketsGross = round($total + $voucher - $addonsTotal - $rentalsTotal - $transfersTotal - $borderPassTotal - $flexi + $discount, 2);
+        $ticketsGross = round($total + $voucher - $addonsTotal - $optionsTotal - $rentalsTotal - $transfersTotal - $borderPassTotal - $flexi + $discount, 2);
 
         $items = [];
         $items[] = [
@@ -268,6 +269,18 @@ class ReceiptService
             'unit' => 'ท่าน',
             'amount' => $ticketsGross,
         ];
+        // ตัวเลือกที่แต่ละคนเลือก (ตั๋วเครื่องบิน / เอทีวี) — ข้อเดียวกันราคาเดียวกันรวมบรรทัด
+        // ข้อที่ไม่คิดเงินไม่ลงใบเสร็จ
+        $paidOptions = $booking->passengers->flatMap->options->filter(fn ($option) => (float) $option->price > 0);
+        foreach ($paidOptions->groupBy(fn ($option) => $option->group_name.'|'.$option->choice_name.'|'.$option->price) as $rows) {
+            $items[] = [
+                'label' => $rows->first()->group_name.': '.$rows->first()->choice_name,
+                'detail' => null,
+                'qty' => $rows->count(),
+                'unit' => 'ท่าน',
+                'amount' => round((float) $rows->sum('price'), 2),
+            ];
+        }
         foreach ((array) $booking->selected_addons as $a) {
             $items[] = [
                 'label' => 'ตัวเลือกเสริม: '.($a['name'] ?? '-'),
@@ -324,7 +337,7 @@ class ReceiptService
             ],
             'items' => $items,
             'summary' => [
-                'subtotal' => round($ticketsGross + $addonsTotal + $rentalsTotal + $transfersTotal + $borderPassTotal + $flexi, 2),
+                'subtotal' => round($ticketsGross + $addonsTotal + $optionsTotal + $rentalsTotal + $transfersTotal + $borderPassTotal + $flexi, 2),
                 'discount' => $discount,
                 'total' => round($total + $voucher, 2),
                 'gift_voucher' => $voucher,

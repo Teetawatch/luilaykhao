@@ -216,7 +216,7 @@ class PaymentController extends Controller
             return $refused;
         }
 
-        $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers']);
+        $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers.options.group', 'passengers.options.choice']);
 
         return $this->success([
             'status' => 'confirmed',
@@ -294,7 +294,7 @@ class PaymentController extends Controller
             return $refused;
         }
 
-        $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers', 'installmentPayments']);
+        $booking = $booking->fresh()->load(['seats', 'schedule.trip', 'passengers.options.group', 'passengers.options.choice', 'installmentPayments']);
 
         return $this->success([
             'status' => 'confirmed',

@@ -642,6 +642,7 @@ class PartnerService
             + (float) $booking->voucher_amount
             - (float) $booking->waived_amount
             - (float) $booking->addons_total
+            - (float) $booking->options_total
             - (float) $booking->rentals_total
             - (float) $booking->transfers_total
             - (float) $booking->border_pass_total;
