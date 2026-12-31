@@ -392,7 +392,8 @@
             </div>
 
             <!-- Seat Map -->
-            <SeatMap :seat-map="seatsStore.seatMap" :is-women-only="schedule.trip?.is_women_only" />
+            <SeatAdvisor :seat-map="seatsStore.seatMap" @highlight="seatHighlights = $event" />
+            <SeatMap :seat-map="seatsStore.seatMap" :is-women-only="schedule.trip?.is_women_only" :highlights="seatHighlights" />
 
             <!-- Error -->
             <p v-if="seatError" role="alert" class="flex items-center gap-2 text-red-600 text-sm p-4 bg-red-50 border border-red-100 rounded-2xl">
@@ -2053,6 +2054,7 @@ import { useBookingStore } from '../stores/booking';
 import DocumentGuideButton from '../components/DocumentGuideButton.vue';
 import DocumentFilePicker from '../components/DocumentFilePicker.vue';
 import SeatMap from '../components/SeatMap.vue';
+import SeatAdvisor from '../components/SeatAdvisor.vue';
 import CountdownTimer from '../components/CountdownTimer.vue';
 import CustomPickupModal from '../components/CustomPickupModal.vue';
 import { hasPickupStep, isHotelPickup, pickupZoneCheck } from '../lib/pickupZone';
@@ -2176,6 +2178,7 @@ const promotionData = ref(null);
 const promotionLoading = ref(false);
 const promotionError = ref('');
 
+const seatHighlights = ref({});
 const hasSeatMap = computed(() => {
   if (isJoinTrip.value) return false;
   if (!vehicleAllowsSeatMap.value) return false;

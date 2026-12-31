@@ -2156,5 +2156,11 @@
     "เปลี่ยนรูปปกแล้ว": "Cover photo updated",
     "ลบรูปปกแล้ว": "Cover photo removed",
     "เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น": "This photo can't be opened. Please choose another one.",
-    "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง": "The photo could not be saved. Please try again."
+    "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง": "The photo could not be saved. Please try again.",
+    "หน้ารถ": "Front of vehicle",
+    "ท้ายรถ (สำหรับเก็บสัมภาระ)": "Rear of vehicle (luggage)",
+    "ท้ายรถ (ห้องน้ำ / สัมภาระ)": "Rear of vehicle (toilet / luggage)",
+    "หัวเรือ": "Front of boat",
+    "ท้ายเรือ": "Back of boat",
+    "ท้ายรถ": "Rear of vehicle"
 }

@@ -117,7 +117,8 @@ class OwnSeatVisibilityTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.total_seats', 12)
             ->assertJsonPath('data.available_seats', 10)
-            ->assertJsonPath('data.booked_seats', 2);
+            ->assertJsonPath('data.booked_seats', 2)
+            ->assertJsonPath('data.seats.0.traits.position', 'beside_driver');
     }
 
     public function test_free_seats_carry_the_ownership_flags_as_false(): void

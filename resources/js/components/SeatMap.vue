@@ -87,7 +87,8 @@
               :title="seatTitle(frontPassengerSeat)"
             >
               <div class="relative rounded-2xl flex items-center justify-center transition-all duration-200 border-2"
-                :class="seatBgClass(frontPassengerSeat)" :style="seatBoxStyle">
+                :class="[seatBgClass(frontPassengerSeat), highlightClass(frontPassengerSeat)]" :style="seatBoxStyle">
+                <span v-if="highlightOf(frontPassengerSeat)" :class="HIGHLIGHT_BADGE">{{ highlightOf(frontPassengerSeat) }}</span>
                 <span class="material-symbols-rounded transition-all duration-200"
                   :class="seatIconClass(frontPassengerSeat)" :style="cabinIconStyle">event_seat</span>
                 <!-- ที่นั่งคู่คนขับวาดแยกจาก SeatButton จึงต้องติดไอคอนมุมเองด้วย -->
@@ -180,6 +181,19 @@
       </div>
     </div>
 
+    <!-- ลักษณะของที่นั่งที่เพิ่งเลือก — ตรึงไว้เหนือแถบล่าง ผังยาวแค่ไหนแตะแล้วก็เห็นทันที -->
+    <div v-if="detailSeat" aria-live="polite" class="sticky bottom-24 lg:bottom-4 z-10">
+      <div class="flex items-start gap-3 px-4 py-3 bg-white rounded-2xl border border-gray-300">
+        <span class="shrink-0 min-w-10 h-10 px-2 rounded-xl flex items-center justify-center text-sm font-black text-white"
+          :class="isWomenOnly ? 'bg-[#db2777]' : 'bg-[var(--color-accent)]'">{{ detailSeat.label ?? detailSeat.id }}</span>
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-gray-900 leading-snug">{{ seatFacts(detailSeat).join(' · ') }}</p>
+          <p class="text-xs font-medium leading-snug mt-0.5"
+            :class="detailSeat.traits.sway === 'high' ? 'text-amber-700' : 'text-gray-600'">{{ seatAdvice(detailSeat, isBoat) }}</p>
+        </div>
+      </div>
+    </div>
+
     <!-- Availability summary -->
     <div v-if="!readonly" class="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-2xl border border-gray-100">
       <div class="flex items-center gap-2">
@@ -206,6 +220,7 @@
 import { $t } from '@/i18n';
 import { computed, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useSeatsStore } from '../stores/seats';
+import { seatAdvice, seatFacts } from '../lib/seatLabels';
 
 const seatsStore = useSeatsStore();
 
@@ -214,6 +229,8 @@ const props = defineProps({
   isWomenOnly: { type: Boolean, default: false },
   showNames: { type: Boolean, default: false },
   readonly: { type: Boolean, default: false },
+  // ที่นั่งที่ตัวช่วยแนะนำ { seatId: หมายเลขตัวเลือก } — ตรงกับเลขในรายการแนะนำ
+  highlights: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(['seat-click']);
@@ -237,6 +254,7 @@ const layoutConfig = computed(() => {
 });
 
 const isBus = computed(() => layoutConfig.value.layout_kind === 'bus');
+const isBoat = computed(() => layoutConfig.value.layout_kind === 'boat');
 
 // ─── Own seats ────────────────────────────────────────────────────
 // ที่นั่งที่ผู้ใช้คนนี้ถืออยู่เอง (ล็อกไว้ หรืออยู่ในใบจองของตัวเอง) — ต้องแยกให้ออก
@@ -449,6 +467,25 @@ function handleSeatClick(seat) {
   emit('seat-click', seat);
 }
 
+// ─── Seat details ─────────────────────────────────────────────────
+// อ่านจากผังล่าสุดเสมอ ที่นั่งที่เก็บไว้ใน session อาจเป็นข้อมูลก่อนมี traits
+const detailSeat = computed(() => {
+  if (props.readonly) return null;
+  const seat = getSeat(seatsStore.selectedSeats.at(-1)?.id);
+  return seat?.traits ? seat : null;
+});
+
+// ─── Recommended seats ────────────────────────────────────────────
+const HIGHLIGHT_BADGE = 'absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full flex items-center justify-center bg-gray-900 text-white text-[11px] font-black leading-none';
+
+function highlightOf(seat) {
+  return (seat && props.highlights[seat.id]) || null;
+}
+
+function highlightClass(seat) {
+  return highlightOf(seat) ? 'outline-2 outline-offset-0 outline-gray-900' : '';
+}
+
 // คำกำกับใต้ที่นั่งเหลือไว้เฉพาะที่นั่งของตัวเอง — เขียน "จองแล้ว" ใต้ที่นั่ง
 // ทุกที่ที่คนอื่นจองไป คือคำเดิมสิบรอบบนหน้าจอเดียว สถานะที่เหลือใช้สีกับไอคอนมุมบอก
 function seatStatusLabel(seat) {
@@ -477,7 +514,7 @@ function seatTitle(seat) {
   if (seat?.status === 'booked') return $t('จองแล้ว');
   if (isOwnLock(seat)) return $t('คุณล็อคที่นั่งนี้ไว้ — คลิกเพื่อเลือกอีกครั้ง');
   if (seat?.status === 'locked') return $t('มีผู้ใช้อื่นกำลังจอง...');
-  return $t('คลิกเพื่อเลือก');
+  return [...seatFacts(seat), $t('คลิกเพื่อเลือก')].join(' · ');
 }
 
 // ─── Inline SeatButton ────────────────────────────────────────────
@@ -506,13 +543,14 @@ const SeatButton = (btnProps, { emit: btnEmit }) => {
       title: seatTitle(seat),
     }, [
       h('div', {
-        class: ['relative rounded-2xl flex items-center justify-center transition-all duration-200 border-2', seatBgClass(seat)],
+        class: ['relative rounded-2xl flex items-center justify-center transition-all duration-200 border-2', seatBgClass(seat), highlightClass(seat)],
         style: { width: `${size}px`, height: `${size}px` },
       }, [
         h('span', {
           class: ['material-symbols-rounded transition-all duration-200', seatIconClass(seat)],
           style: `font-variation-settings:'FILL' 1,'wght' 400;font-size:${Math.round(size * 0.46)}px`,
         }, 'event_seat'),
+        highlightOf(seat) ? h('span', { class: HIGHLIGHT_BADGE }, highlightOf(seat)) : null,
         badge ? h('span', {
           class: ['absolute -top-1 -right-1 rounded-full flex items-center justify-center', badge.class],
           style: 'width:16px;height:16px',

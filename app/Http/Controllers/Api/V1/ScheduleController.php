@@ -9,6 +9,7 @@ use App\Models\TripSchedule;
 use App\Services\SeatLockService;
 use App\Services\WeatherService;
 use App\Support\SeatLayoutFactory;
+use App\Support\SeatTraits;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,7 +114,9 @@ class ScheduleController extends Controller
             $optionId,
         );
 
-        $seats = collect($layout['seats'])->map(function ($seat) use ($statuses) {
+        $traits = SeatTraits::forLayout($layout);
+
+        $seats = collect($layout['seats'])->map(function ($seat) use ($statuses, $traits) {
             $seatStatus = $statuses[$seat['id']] ?? [
                 'status' => 'available',
                 'passenger_name' => null,
@@ -127,6 +130,8 @@ class ScheduleController extends Controller
             return [
                 ...$seat,
                 ...$seatStatus,
+                // ที่นั่งนี้เป็นแบบไหน (ช่วงของรถ ริมหน้าต่าง/ทางเดิน ความโคลง) — ใช้แนะนำที่นั่ง
+                'traits' => $traits[$seat['id']] ?? null,
             ];
         });
 
@@ -150,8 +155,8 @@ class ScheduleController extends Controller
             // ชนิดรถของผัง — client ใช้เลือกโครงรถที่วาด (รถตู้มีที่นั่งคู่คนขับ
             // ที่หัวรถ รถบัสไม่มี)
             'layout_kind' => $layout['layout_kind'] ?? SeatLayoutFactory::KIND_VAN,
-            'front_label' => $layout['front_label'] ?? 'หน้ารถ',
-            'rear_label' => $layout['rear_label'] ?? 'ท้ายรถ (สำหรับเก็บสัมภาระ)',
+            'front_label' => __($layout['front_label'] ?? 'หน้ารถ'),
+            'rear_label' => __($layout['rear_label'] ?? 'ท้ายรถ (สำหรับเก็บสัมภาระ)'),
             'driver_icon' => $layout['driver_icon'] ?? 'directions_car',
             'show_driver' => $layout['show_driver'] ?? true,
             'staff_icon' => $layout['staff_icon'] ?? 'support_agent',

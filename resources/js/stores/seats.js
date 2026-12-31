@@ -277,6 +277,12 @@ export const useSeatsStore = defineStore('seats', {
       saveSession(this.lockExpiry, this.activeBookingInfo, this.selectedSeats, this.windowTotalSeconds);
     },
 
+    /** แทนที่ที่นั่งที่เลือกไว้ทั้งหมด (ตัวช่วยเลือกที่นั่ง) */
+    setSelection(seats) {
+      this.selectedSeats = [...seats];
+      saveSession(this.lockExpiry, this.activeBookingInfo, this.selectedSeats, this.windowTotalSeconds);
+    },
+
     updateSeatStatus(seatId, status) {
       if (!this.seatMap?.seats) return;
       const seat = this.seatMap.seats.find(s => s.id === seatId);
