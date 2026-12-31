@@ -98,6 +98,28 @@ class OwnSeatVisibilityTest extends TestCase
         $this->assertNull($sameSeat['booking_ref']);
     }
 
+    public function test_the_seat_map_says_how_many_seats_are_booked(): void
+    {
+        Mail::fake();
+
+        $schedule = $this->makeSchedule();
+        $owner = User::factory()->create();
+
+        app(BookingService::class)->createBooking(
+            userId: $owner->id,
+            scheduleId: $schedule->id,
+            passengers: $this->passengersFor(['A1', 'A2']),
+            seatIds: ['A1', 'A2'],
+        );
+
+        $this->actingAs($owner)
+            ->getJson("/api/v1/schedules/{$schedule->id}/seats")
+            ->assertOk()
+            ->assertJsonPath('data.total_seats', 12)
+            ->assertJsonPath('data.available_seats', 10)
+            ->assertJsonPath('data.booked_seats', 2);
+    }
+
     public function test_free_seats_carry_the_ownership_flags_as_false(): void
     {
         $schedule = $this->makeSchedule();

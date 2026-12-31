@@ -9,16 +9,26 @@
  * คำแปลที่มีรูปเอกพจน์/พหูพจน์ เขียนคั่นด้วย " || " แล้วเลือกจาก n:
  *   "เหลือ {n} ที่": "{n} seat left || {n} seats left"
  * (ไม่ใช่ " | " ตัวเดียว เพราะหัวเรื่องหน้าเว็บใช้ "ชื่อ | ลุยเลเขา" อยู่แล้ว)
+ *
+ * ค่าที่ว่าง (undefined / null / NaN) แสดงเป็น "–" — ลูกค้าต้องไม่เห็นชื่อตัวแปรในวงเล็บปีกกา
  */
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
-export function interpolate(text, params) {
+export const MISSING_VALUE = '–';
+
+/** onMissing(ชื่อตัวแปร) ถูกเรียกเมื่อค่าที่ส่งมาว่าง — ใช้แจ้งทีมงาน */
+export function interpolate(text, params, onMissing) {
   if (!params) return text;
 
-  return text.replace(PLACEHOLDER, (whole, name) =>
-    params[name] === undefined || params[name] === null ? whole : String(params[name]),
-  );
+  return text.replace(PLACEHOLDER, (_, name) => {
+    const value = params[name];
+    if (value === undefined || value === null || Number.isNaN(value)) {
+      onMissing?.(name);
+      return MISSING_VALUE;
+    }
+    return String(value);
+  });
 }
 
 /** ตัวเลขที่ใช้เลือกรูปพหูพจน์: n หรือ count ก่อน ไม่มีก็ใช้ตัวแปรตัวเลขตัวแรก */
@@ -44,13 +54,13 @@ export function pickPlural(text, params) {
   return Math.abs(n) === 1 ? forms[0] : forms[forms.length - 1];
 }
 
-export function createTranslator(messages = {}) {
+export function createTranslator(messages = {}, onMissing) {
   return function translate(text, params) {
     if (text === null || text === undefined || text === '') return '';
     const source = String(text);
     const found = Object.prototype.hasOwnProperty.call(messages, source) ? messages[source] : null;
     const chosen = typeof found === 'string' && found !== '' ? pickPlural(found, params) : source;
 
-    return interpolate(chosen, params);
+    return interpolate(chosen, params, onMissing && ((name) => onMissing(source, name)));
   };
 }

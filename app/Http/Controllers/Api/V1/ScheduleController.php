@@ -71,6 +71,17 @@ class ScheduleController extends Controller
         }
         $optionId = (int) ($option?->id ?? 0);
 
+        // รอบที่วิ่งหลายคัน นับที่นั่งของคันนี้ ไม่ใช่ของทั้งรอบ (โควตาไม่ได้
+        // ตั้งไว้ = ใช้ที่ว่างรวมของรอบ) — จองแล้วคิดจากสองค่านี้เสมอ ตัวเลขบนหน้าจอ
+        // จึงบวกกันได้ครบทุกครั้ง
+        $totalSeats = (int) ($option?->seats ?? $schedule->total_seats);
+        $availableSeats = (int) ($option?->available_seats ?? $schedule->available_seats);
+        $seatCounts = [
+            'total_seats' => $totalSeats,
+            'available_seats' => $availableSeats,
+            'booked_seats' => max(0, $totalSeats - $availableSeats),
+        ];
+
         // รอบที่บินไป ไม่มีผังให้เลือก — สายการบินเป็นคนจัดที่นั่ง ทีมงานกรอกเลข
         // ที่นั่งจริงกลับเข้าการจองทีหลัง คืนผังเปล่าไปเลยดีกว่าคืนผังรถตู้ปลอม ๆ
         // ที่ทุกหน้าจอจะเอาไปวาดเป็นตัวเลือก
@@ -86,8 +97,7 @@ class ScheduleController extends Controller
                 'rows' => 0,
                 'columns' => [],
                 'seats' => [],
-                'total_seats' => $option?->seats ?? $schedule->total_seats,
-                'available_seats' => $option?->available_seats ?? $schedule->available_seats,
+                ...$seatCounts,
                 'booking_opens_at' => $schedule->bookingOpensAtFor($request->user()?->id)?->toISOString(),
                 'is_bookable_now' => ! $schedule->bookingClosed() && $schedule->isBookableBy($request->user()?->id),
             ]);
@@ -128,10 +138,7 @@ class ScheduleController extends Controller
             'rows' => $layout['rows'] ?? 0,
             'columns' => $layout['columns'] ?? [],
             'seats' => $seats,
-            // รอบที่วิ่งหลายคัน นับที่นั่งของคันนี้ ไม่ใช่ของทั้งรอบ (โควตาไม่ได้
-            // ตั้งไว้ = ใช้ที่ว่างรวมของรอบ)
-            'total_seats' => $option?->seats ?? $schedule->total_seats,
-            'available_seats' => $option?->available_seats ?? $schedule->available_seats,
+            ...$seatCounts,
             // บอกเวลาที่ผู้ใช้คนนี้จะได้จริง (รวมโบนัสระดับสมาชิก) ไม่งั้นหน้าจอ
             // จะนับถอยหลังคนละเลขกับที่ล็อกจริง
             'lock_ttl_seconds' => SeatLockService::lockTtlSeconds(1, $request->user()?->id),

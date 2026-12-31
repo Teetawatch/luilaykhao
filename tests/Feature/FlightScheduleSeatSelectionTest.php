@@ -70,7 +70,8 @@ class FlightScheduleSeatSelectionTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.has_seat_map', false)
             ->assertJsonPath('data.seats', [])
-            ->assertJsonPath('data.total_seats', 20);
+            ->assertJsonPath('data.total_seats', 20)
+            ->assertJsonPath('data.booked_seats', 0);
 
         $this->assertNotEmpty($response->json('data.seat_selection_disabled_reason'));
     }

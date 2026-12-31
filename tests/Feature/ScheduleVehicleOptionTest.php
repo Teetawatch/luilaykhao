@@ -302,6 +302,7 @@ class ScheduleVehicleOptionTest extends TestCase
             ->assertJsonPath('data.vehicle_option_id', $vanOption->id)
             ->assertJsonPath('data.vehicle_option_label', 'รถตู้')
             ->assertJsonPath('data.total_seats', 9)
+            ->assertJsonPath('data.booked_seats', 0)
             ->assertJsonCount(9, 'data.seats');
 
         $this->actingAs($user, 'sanctum')

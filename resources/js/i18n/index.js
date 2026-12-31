@@ -17,6 +17,7 @@
  * จาก lang/zh.json เนื้อหาทริปเป็นจีน ช่องที่ยังไม่แปลได้อังกฤษ
  * ส่วนที่ "ไม่ใช่หน้าไทย" (ปี ค.ศ., ไม่มี "น." ต่อท้ายเวลา, เงื่อนไขฉบับแปล) ใช้ isForeign
  */
+import { reportError } from '../lib/errorReporting.js';
 import { createTranslator } from './translate.js';
 
 export const THAI = 'th';
@@ -71,7 +72,18 @@ export const DATE_LOCALE = { [ENGLISH]: 'en-GB', [CHINESE]: 'zh-CN' }[LOCALE] ||
 /** ค่า <html lang> ของหน้า (จีนตัวย่อ = zh-Hans ให้เบราว์เซอร์เลือกฟอนต์ถูก) */
 export const HTML_LANG = isChinese ? 'zh-Hans' : LOCALE;
 
-let translate = createTranslator({});
+const reportedMissing = new Set();
+
+/** ค่าที่จะเติมในข้อความว่าง = ข้อมูลจาก API ขาด แจ้งทีมงานครั้งเดียวต่อข้อความ */
+function reportMissingValue(text, name) {
+  const key = `${text}|${name}`;
+  if (reportedMissing.has(key)) return;
+  reportedMissing.add(key);
+  console.warn(`[i18n] missing value "${name}" in: ${text}`);
+  reportError(new Error(`Missing text value "${name}" in "${text}"`));
+}
+
+let translate = createTranslator({}, reportMissingValue);
 
 /** แปลข้อความไทยเป็นภาษาของหน้า (ไม่มีคำแปล = ข้อความไทยเดิม) */
 export function $t(text, params) {
@@ -86,9 +98,9 @@ export async function loadMessages() {
     if (isChinese) {
       // zh.json ครบทุกคีย์ของ en.json (tests/Web/i18n.test.mjs บังคับ) จึงโหลดไฟล์เดียว —
       // เดิมโหลด en.json คู่ไว้เป็นตัวสำรองอีก ~135 kB gzip ทุกครั้งที่เปิดหน้าจีน
-      translate = createTranslator(withoutEmpty((await import('./zh.json')).default));
+      translate = createTranslator(withoutEmpty((await import('./zh.json')).default), reportMissingValue);
     } else {
-      translate = createTranslator((await import('./en.json')).default);
+      translate = createTranslator((await import('./en.json')).default, reportMissingValue);
     }
   } catch (error) {
     // โหลดคำแปลไม่ได้ก็ยังใช้เว็บได้ เป็นภาษาไทย ดีกว่าหน้าขาว

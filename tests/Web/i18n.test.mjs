@@ -36,8 +36,15 @@ test('ไม่มีคำแปล = ข้อความไทยเดิ�
   assert.equal(t(null), '');
 });
 
-test('แทนตัวแปร และเก็บ {x} ที่ไม่ได้ส่งค่ามาไว้ตามเดิม', () => {
-  assert.equal(interpolate('{a} และ {b}', { a: 1 }), '1 และ {b}');
+test('แทนตัวแปร และค่าที่ว่างไม่โผล่เป็นชื่อตัวแปรให้ลูกค้าเห็น', () => {
+  assert.equal(interpolate('{a} และ {b}', { a: 1 }), '1 และ –');
+  assert.equal(interpolate('จองแล้ว {n}/9', { n: undefined }), 'จองแล้ว –/9');
+  assert.equal(interpolate('จองแล้ว {n}/9', { n: null }), 'จองแล้ว –/9');
+  assert.equal(interpolate('จองแล้ว {n}/9', { n: NaN }), 'จองแล้ว –/9');
+  assert.equal(interpolate('จองแล้ว {n}/9', { n: 0 }), 'จองแล้ว 0/9');
+  const missing = [];
+  createTranslator({}, (text, name) => missing.push([text, name]))('จองแล้ว {n}', { n: undefined });
+  assert.deepEqual(missing, [['จองแล้ว {n}', 'n']]);
   const t = createTranslator({ 'จองแล้ว {n} คน': '{n} booked' });
   assert.equal(t('จองแล้ว {n} คน', { n: 12 }), '12 booked');
 });
@@ -131,6 +138,36 @@ test('ทุกข้อความที่ครอบ $t() มีคำแ�
   const missing = [...used].filter(([key]) => !(key in en)).map(([key, file]) => `${file}: ${key}`);
   assert.deepEqual(missing, [], `ยังไม่มีคำแปลใน resources/js/i18n/en.json:\n${missing.join('\n')}`);
 });
+
+// {x} ในข้อความที่ไม่มี x ในค่าที่ส่งมา = ลูกค้าเห็นข้อความขาดค่า
+test('ทุก $t() ส่งค่าครบทุกตัวแปรที่ข้อความใช้', () => {
+  const broken = [];
+  for (const file of walk(join(root, 'resources/js'))) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\$t\(\s*'((?:[^'\\]|\\.)*)'/g)) {
+      const names = placeholders(match[1]);
+      if (!names.length) continue;
+      const rest = source.slice(match.index + match[0].length).replace(/^\s*,\s*/, '');
+      const params = rest.startsWith('{') ? objectLiteral(rest) : '';
+      if (params.includes('...')) continue;
+      for (const name of names) {
+        if (!new RegExp(`[{,\\s]['"]?${name}['"]?\\s*[:,}]`).test(params)) {
+          broken.push(`${relative(root, file)}: ไม่ได้ส่ง ${name} ให้ ${match[1]}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(broken, [], broken.join('\n'));
+});
+
+function objectLiteral(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if ('{(['.includes(text[i])) depth++;
+    else if ('})]'.includes(text[i]) && --depth === 0) return text.slice(0, i + 1);
+  }
+  return text;
+}
 
 test('คำแปลใช้ตัวแปรชุดเดียวกับต้นฉบับ และไม่มีภาษาไทยหลงมา', () => {
   const broken = [];
