@@ -328,6 +328,7 @@
                 @foreach($b['meetup']['flights'] as $flight)
                     <div class="sec">
                         <div class="sec-label">{{ $flight['direction'] }}</div>
+                        @if($flight['logo'])<img src="{{ $flight['logo'] }}" alt="" style="display:block;height:28px;width:auto;max-width:84px;object-fit:contain;margin:4px 0;border-radius:6px;background:#fff" onerror="this.remove()">@endif
                         <div class="big">{{ $flight['title'] }}</div>
                         @if($flight['route'])<div class="sub">{{ $flight['route'] }}</div>@endif
                         @if($flight['depart'])<div class="note">{{ __('ออก :time', ['time' => $flight['depart']]) }}</div>@endif

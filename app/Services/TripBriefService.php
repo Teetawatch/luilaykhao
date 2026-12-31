@@ -533,6 +533,7 @@ class TripBriefService
                 $rows[] = [
                     'direction' => $direction === 'return' ? __('ขากลับ') : __('ขาไป'),
                     'title' => FlightPlan::label($leg) ?? __('เที่ยวบิน'),
+                    'logo' => $leg['airline_logo_url'],
                     'route' => implode(' → ', array_filter([$leg['from'], $leg['to']])) ?: null,
                     'depart' => $this->flightTime($leg['effective_depart_at'], $leg['depart_time_label']),
                     'arrive' => $this->flightTime($leg['effective_arrive_at'], $leg['arrive_time_label']),

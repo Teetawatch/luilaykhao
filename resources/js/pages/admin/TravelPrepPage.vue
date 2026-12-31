@@ -10,13 +10,26 @@
           ตั๋ว เอกสาร วีซ่า ประกัน และสถานะเที่ยวบินของรอบที่บินหรือไปต่างประเทศ ลูกค้าเห็นชุดเดียวกันนี้ในแอป
         </p>
       </div>
-      <button class="btn-secondary" type="button" @click="contactsOpen = !contactsOpen">
-        <span class="material-symbols-rounded">{{ contactsOpen ? 'arrow_back' : 'account_balance' }}</span>
-        {{ contactsOpen ? 'กลับไปที่รอบ' : 'เบอร์สถานทูต' }}
-      </button>
+      <div class="tp-head-actions">
+        <button v-if="panel" class="btn-secondary" type="button" @click="closePanel">
+          <span class="material-symbols-rounded">arrow_back</span>
+          กลับไปที่รอบ
+        </button>
+        <template v-else>
+          <button class="btn-secondary" type="button" @click="panel = 'airlines'">
+            <span class="material-symbols-rounded">flight</span>
+            โลโก้สายการบิน
+          </button>
+          <button class="btn-secondary" type="button" @click="panel = 'contacts'">
+            <span class="material-symbols-rounded">account_balance</span>
+            เบอร์สถานทูต
+          </button>
+        </template>
+      </div>
     </div>
 
-    <AdminEmbassyContacts v-if="contactsOpen" />
+    <AdminEmbassyContacts v-if="panel === 'contacts'" />
+    <AdminAirlineLogos v-else-if="panel === 'airlines'" />
 
     <template v-else>
       <div v-if="loadingRounds" class="loading-state"><div class="spinner"></div></div>
@@ -59,6 +72,7 @@ import api from '../../lib/axios';
 import { apiErrorMessage } from '../../lib/apiError';
 import { useToast } from '../../lib/toast';
 import { thaiDate } from '../../components/admin/travel/travelPrep';
+import AdminAirlineLogos from '../../components/admin/travel/AdminAirlineLogos.vue';
 import AdminEmbassyContacts from '../../components/admin/travel/AdminEmbassyContacts.vue';
 import AdminFlightStatus from '../../components/admin/travel/AdminFlightStatus.vue';
 import AdminTravelFiles from '../../components/admin/travel/AdminTravelFiles.vue';
@@ -75,7 +89,7 @@ const selectedId = ref(null);
 const loadingRounds = ref(true);
 const loadingRound = ref(false);
 const loadError = ref('');
-const contactsOpen = ref(false);
+const panel = ref(''); // '' = รอบเดินทาง | contacts | airlines
 const tab = ref('people');
 
 const tabs = computed(() => [
@@ -114,6 +128,13 @@ const select = async (id) => {
   }
 };
 
+// โลโก้ที่เพิ่งอัปโหลดต้องขึ้นในแท็บเที่ยวบินทันที จึงโหลดรอบที่เปิดอยู่ใหม่
+const closePanel = () => {
+  const changedLogos = panel.value === 'airlines';
+  panel.value = '';
+  if (changedLogos && selectedId.value) select(selectedId.value);
+};
+
 const loadRounds = async () => {
   loadingRounds.value = true;
   loadError.value = '';
@@ -136,6 +157,7 @@ onMounted(loadRounds);
 <style scoped>
 @import './admin-shared.css';
 
+.tp-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tp-round { margin-bottom: 16px; max-width: 760px; }
 .tp-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e5e7eb; margin-bottom: 16px; overflow-x: auto; }
 .tp-tabs button {

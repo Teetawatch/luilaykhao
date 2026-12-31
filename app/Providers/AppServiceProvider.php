@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Airline;
 use App\Models\Booking;
 use App\Models\BookingPassenger;
 use App\Models\ForceMajeureSeatHold;
@@ -75,7 +76,9 @@ class AppServiceProvider extends ServiceProvider
             // วันหยุดอยู่ในหน้า "วันหยุดยาว" (LongWeekendService) ซึ่งแคชชุดเดียวกัน
             PublicHoliday::class, TripCollection::class,
             // กลุ่มตัวเลือกอยู่ใน trips/{slug}/schedules ซึ่งแคชชุดเดียวกัน
-            TripOptionGroup::class, TripOptionChoice::class, ScheduleOptionOverride::class] as $model) {
+            TripOptionGroup::class, TripOptionChoice::class, ScheduleOptionOverride::class,
+            // โลโก้สายการบินอยู่ใน flight_plan ของรอบ
+            Airline::class] as $model) {
             $model::saved(fn () => TripListCache::flush());
             $model::deleted(fn () => TripListCache::flush());
         }

@@ -5,7 +5,8 @@
     </div>
 
     <div v-for="leg in legs" :key="leg.id" class="tp-card">
-      <h3>
+      <h3 class="tp-leg">
+        <AirlineLogo :url="leg.airline_logo_url" />
         {{ leg.direction === 'return' ? 'ขากลับ' : 'ขาไป' }} · {{ [leg.airline, leg.flight_no].filter(Boolean).join(' ') || 'เที่ยวบิน' }}
         <span v-if="leg.status" class="tp-chip" :class="STATE_CLASS[leg.status.state]">{{ leg.status.label }}</span>
       </h3>
@@ -75,6 +76,7 @@ import { computed, ref, watch } from 'vue';
 import api from '../../../lib/axios';
 import { apiErrorMessage } from '../../../lib/apiError';
 import { useToast } from '../../../lib/toast';
+import AirlineLogo from '../../travel/AirlineLogo.vue';
 import { wallClock } from './travelPrep';
 
 const STATE_CLASS = { on_time: 'ok', delayed: 'warn', boarding: 'info', departed: 'info', landed: 'ok', cancelled: 'bad' };
@@ -137,4 +139,5 @@ const save = async (leg, notify) => {
 @import './travel-prep.css';
 
 .tp-body { white-space: pre-line; }
+.tp-leg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>

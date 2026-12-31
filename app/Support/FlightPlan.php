@@ -135,6 +135,7 @@ class FlightPlan
                     default => null,
                 };
 
+            $airlineCode = Airlines::codeOf($leg);
             $status = $statuses[$leg['id'] ?? ''] ?? null;
             $departAt = $status['depart_at'] ?? $leg['depart_at'] ?? null;
             $arriveAt = $status['arrive_at'] ?? $leg['arrive_at'] ?? null;
@@ -146,6 +147,8 @@ class FlightPlan
                 ...array_fill_keys(self::FIELDS, null),
                 ...array_intersect_key($leg, array_flip(self::FIELDS)),
                 'direction' => $returning ? 'return' : 'outbound',
+                'airline_code' => $airlineCode,
+                'airline_logo_url' => Airlines::logoUrl($airlineCode),
                 'from_code' => $fromCode,
                 'to_code' => $toCode,
                 'from_name' => Airports::name($fromCode),

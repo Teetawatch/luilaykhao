@@ -6,6 +6,7 @@
       <template v-for="(leg, i) in group.legs" :key="leg.id || i">
         <article class="fp-leg" :class="{ 'is-cancelled': leg.status?.state === 'cancelled' }">
           <header class="fp-leg__head">
+            <AirlineLogo :url="leg.airline_logo_url" />
             <strong>{{ [leg.airline, leg.flight_no].filter(Boolean).join(' ') || $t('เที่ยวบิน') }}</strong>
             <span v-if="leg.status" class="fp-status" :class="`fp-status--${statusTone(leg)}`">{{ leg.status.label }}</span>
           </header>
@@ -60,6 +61,7 @@
 <script setup>
 import { computed } from 'vue';
 import { $t } from '@/i18n';
+import AirlineLogo from './AirlineLogo.vue';
 import { clockOf, dayOf, durationText, flightGroups, liveValue, statusTone } from '../../lib/flightPlan';
 
 const props = defineProps({ plan: { type: Object, required: true } });
@@ -95,7 +97,8 @@ const meetingText = computed(() => {
 .fp-group__title { font-weight: 800; font-size: 15px; }
 .fp-leg { border: 1px solid #E8EEEF; border-radius: 14px; padding: 14px 16px; background: #fff; }
 .fp-leg.is-cancelled .fp-time { text-decoration: line-through; color: #6B7878; }
-.fp-leg__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.fp-leg__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fp-leg__head strong { flex: 1 1 0; min-width: 120px; overflow-wrap: anywhere; }
 .fp-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
 .fp-status--ok { background: #dcfce7; color: #166534; }
 .fp-status--info { background: #e0f2fe; color: #075985; }

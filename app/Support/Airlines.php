@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Airline;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * สายการบินของขาบินหนึ่ง และโลโก้ที่ทีมงานอัปโหลดไว้
+ *
+ * แอดมินไม่ต้องเลือกสายการบินเพิ่ม: เลขเที่ยวบินขึ้นต้นด้วยรหัสสายการบินอยู่แล้ว
+ * ("TG676") ถ้ายังไม่มีเลขค่อยเทียบจากชื่อที่พิมพ์ ชื่อที่ไม่รู้จัก = ไม่มีโลโก้
+ * ไม่เดา — โลโก้ผิดสายทำให้ลูกค้าไปต่อแถวผิดเคาน์เตอร์
+ */
+class Airlines
+{
+    public const PATH = 'data/airlines.json';
+
+    private const CACHE_KEY = 'airlines:custom';
+
+    /** @var array<string, array{en: string, th: string, names: list<string>}>|null */
+    private static ?array $list = null;
+
+    /** @return array<string, array{en: string, th: string, names: list<string>}> */
+    public static function all(): array
+    {
+        return self::$list ??= json_decode((string) file_get_contents(resource_path(self::PATH)), true) ?: [];
+    }
+
+    /** @param  array<string, mixed>  $leg */
+    public static function codeOf(array $leg): ?string
+    {
+        return self::codeInFlightNo($leg['flight_no'] ?? null) ?? self::codeByName($leg['airline'] ?? null);
+    }
+
+    /** "TG676", "tg 676", "5J-123" → รหัสสองตัว; เลขล้วนไม่ใช่รหัส */
+    public static function codeInFlightNo(mixed $flightNo): ?string
+    {
+        $text = Str::upper(trim((string) $flightNo));
+
+        return preg_match('/^([A-Z][A-Z0-9]|[0-9][A-Z])[\s-]*\d{1,4}[A-Z]?(?![A-Z0-9])/', $text, $m) ? $m[1] : null;
+    }
+
+    public static function logoUrl(?string $code): ?string
+    {
+        return $code === null ? null : MediaDisk::url(self::custom()[$code]['logo_path'] ?? null);
+    }
+
+    public static function forget(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    private static function codeByName(mixed $name): ?string
+    {
+        $name = self::plain($name);
+        if ($name === '') {
+            return null;
+        }
+
+        foreach (self::custom() as $code => $row) {
+            if (self::plain($row['name']) === $name) {
+                return (string) $code;
+            }
+        }
+
+        foreach (self::all() as $code => $row) {
+            foreach ([$row['en'], $row['th'], ...$row['names']] as $known) {
+                if (self::plain($known) === $name) {
+                    return (string) $code;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function plain(mixed $text): string
+    {
+        return Str::lower(preg_replace('/[\s\'’.-]+/u', '', (string) $text));
+    }
+
+    /** @return array<string, array{name: ?string, logo_path: ?string}> */
+    private static function custom(): array
+    {
+        return Cache::remember(self::CACHE_KEY, now()->addDay(), fn () => Airline::query()
+            ->get(['code', 'name', 'logo_path'])
+            ->mapWithKeys(fn (Airline $row) => [$row->code => $row->only(['name', 'logo_path'])])
+            ->all());
+    }
+}

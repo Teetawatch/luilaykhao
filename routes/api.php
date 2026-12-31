@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AccountClaimController;
 use App\Http\Controllers\Api\V1\AdminActionQueueController;
+use App\Http\Controllers\Api\V1\AdminAirlineController;
 use App\Http\Controllers\Api\V1\AdminArticleController;
 use App\Http\Controllers\Api\V1\AdminAtRiskScheduleController;
 use App\Http\Controllers\Api\V1\AdminBoardingPaymentController;
@@ -1728,6 +1729,9 @@ Route::prefix('v1')->group(function () {
         Route::delete('travel-files/{fileId}', [AdminTravelPrepController::class, 'destroyFile'])->whereNumber('fileId');
         Route::get('country-contacts', [AdminTravelPrepController::class, 'contacts']);
         Route::put('country-contacts/{code}', [AdminTravelPrepController::class, 'saveContact'])->whereAlpha('code');
+        Route::get('airlines', [AdminAirlineController::class, 'index']);
+        Route::post('airlines/{code}', [AdminAirlineController::class, 'save'])->where('code', '[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z]');
+        Route::delete('airlines/{code}', [AdminAirlineController::class, 'destroy'])->where('code', '[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z]');
 
         // Customers
         Route::get('customers', [AdminExtendedController::class, 'customers']);
