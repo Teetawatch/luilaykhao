@@ -21,7 +21,8 @@ class TravelPrepBoardService
     ) {}
 
     /**
-     * รอบต่างประเทศ/รอบบินที่ยังไม่จบ เรียงตามวันออก
+     * รอบที่เดินทางด้วยเครื่องบินและยังไม่จบ เรียงตามวันออก (หน้าเว็บจัดกลุ่มตาม trip_id เอง)
+     * รอบต่างประเทศที่นั่งรถไม่อยู่ในรายการนี้ (เจ้าของสั่ง 2026-12-31)
      *
      * @return list<array<string, mixed>>
      */
@@ -29,20 +30,25 @@ class TravelPrepBoardService
     {
         $today = now('Asia/Bangkok')->toDateString();
 
-        return TripSchedule::with('trip')
+        $rounds = TripSchedule::with('trip')
             ->where('status', '!=', 'cancelled')
             ->where(fn ($q) => $q->whereDate('return_date', '>=', $today)
                 ->orWhere(fn ($one) => $one->whereNull('return_date')->whereDate('departure_date', '>=', $today)))
-            ->where(fn ($q) => $q->where('transport_type', TripSchedule::TRANSPORT_FLIGHT)
-                ->orWhereHas('trip', fn ($trip) => $trip->where('destination_type', 'international')))
+            ->where('transport_type', TripSchedule::TRANSPORT_FLIGHT)
             ->orderBy('departure_date')
             ->limit(100)
-            ->get()
-            ->map(function (TripSchedule $schedule) {
+            ->get();
+
+        $unsent = TravelFile::whereIn('schedule_id', $rounds->pluck('id'))->whereNull('notified_at')
+            ->selectRaw('schedule_id, count(*) as total')->groupBy('schedule_id')->pluck('total', 'schedule_id');
+
+        return $rounds
+            ->map(function (TripSchedule $schedule) use ($unsent) {
                 $people = $this->people($schedule);
 
                 return [
                     'schedule_id' => $schedule->id,
+                    'trip_id' => $schedule->trip_id,
                     'trip_title' => $schedule->trip?->title,
                     'country' => $schedule->trip?->countryLabel(),
                     'departure_date' => $schedule->departure_date?->toDateString(),
@@ -51,6 +57,7 @@ class TravelPrepBoardService
                     'people' => $people->count(),
                     'ready' => $people->where('ready', true)->count(),
                     'ticketed' => $people->where('ticketed', true)->count(),
+                    'unsent_files' => (int) ($unsent[$schedule->id] ?? 0),
                 ];
             })
             ->all();

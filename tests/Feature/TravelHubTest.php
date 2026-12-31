@@ -165,6 +165,18 @@ class TravelHubTest extends TestCase
         $this->actingAs($this->owner, 'sanctum')->getJson('/api/v1/admin/travel-prep')->assertForbidden();
     }
 
+    public function test_the_admin_board_lists_only_rounds_that_fly(): void
+    {
+        $road = $this->schedule->replicate();
+        $road->fill(['transport_type' => 'van', 'flights' => null])->save();
+        $this->upload([$this->traveller->id])->assertSuccessful();
+
+        $rounds = $this->actingAs($this->admin, 'sanctum')->getJson('/api/v1/admin/travel-prep')->assertOk()->json('data');
+
+        $this->assertSame([$this->schedule->id], array_column($rounds, 'schedule_id'));
+        $this->assertSame([$this->trip->id, 1], [$rounds[0]['trip_id'], $rounds[0]['unsent_files']]);
+    }
+
     public function test_a_ticket_needs_an_english_name(): void
     {
         $this->traveller->update(['name_en' => null]);
