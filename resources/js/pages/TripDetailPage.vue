@@ -66,8 +66,8 @@
 
         <!-- Title block -->
         <div class="relative z-10 mx-auto w-full max-w-screen-2xl px-5 pb-6 sm:pb-8 md:px-12 md:pb-10 lg:px-16">
-          <div class="hero-content max-w-4xl">
-            <div class="mb-5 flex flex-wrap items-center gap-2.5">
+          <div class="hero-content">
+            <div class="mb-5 flex max-w-4xl flex-wrap items-center gap-2.5">
               <span class="rounded-full px-4 py-1.5 text-[12px] font-extrabold uppercase tracking-widest text-white" :class="typeBadgeClass">
                 {{ typeLabel }}
               </span>
@@ -85,43 +85,44 @@
               </span>
             </div>
 
-            <h1 class="hero-title text-2xl font-black leading-[1.25] tracking-tight text-white md:text-[2rem] lg:text-[2.5rem]" :title="trip.title">
+            <h1 class="hero-title max-w-4xl text-2xl font-black leading-[1.25] tracking-tight text-white md:text-[1.625rem] lg:text-[1.875rem]" :title="trip.title">
               {{ trip.title }}
             </h1>
 
-            <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] font-semibold text-white/85 md:text-[15px]">
-              <span class="flex items-center gap-1.5">
+            <!-- ตั้งแต่ md ขึ้นไปอยู่บรรทัดเดียวเสมอ (ถ้าชื่อสถานที่ยาวจนล้น ให้ปัดดูได้) ส่วนมือถือกว้างไม่พอ จึงยังขึ้นบรรทัดใหม่ -->
+            <div class="hero-facts no-scrollbar mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] font-semibold text-white/85 md:mt-3 md:flex-nowrap md:gap-x-1.5 md:overflow-x-auto md:whitespace-nowrap md:text-[12px] lg:gap-x-3 lg:text-[13px]">
+              <span class="flex items-center gap-1.5 md:shrink-0 md:gap-1">
                 <span class="material-symbols-rounded text-[19px]">location_on</span>{{ trip.location }}
               </span>
               <template v-if="tripTravelLabel(trip)">
-                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-                <span class="flex items-center gap-1.5">
+                <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+                <span class="flex items-center gap-1.5 md:shrink-0 md:gap-1">
                   <span class="material-symbols-rounded text-[19px]">{{ tripTravelIcon(trip) }}</span>{{ tripTravelLabel(trip) }}
                 </span>
               </template>
-              <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-              <span class="flex items-center gap-1.5">
+              <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+              <span class="flex items-center gap-1.5 md:shrink-0 md:gap-1">
                 <span class="material-symbols-rounded text-[19px]">schedule</span>{{ tripDurationLabel(trip) }}
               </span>
               <template v-if="lodging">
-                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-                <a href="#lodging" class="flex items-center gap-1.5 hover:text-white" @click.prevent="scrollToPageSection('lodging')">
+                <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+                <a href="#lodging" class="flex items-center gap-1.5 md:shrink-0 md:gap-1 hover:text-white" @click.prevent="scrollToPageSection('lodging')">
                   <span class="material-symbols-rounded text-[19px]">hotel</span>{{ lodging.label }}
                 </a>
               </template>
               <template v-if="trip.meals">
-                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-                <a href="#meals" class="flex items-center gap-1.5 hover:text-white" @click.prevent="scrollToPageSection('meals')">
+                <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+                <a href="#meals" class="flex items-center gap-1.5 md:shrink-0 md:gap-1 hover:text-white" @click.prevent="scrollToPageSection('meals')">
                   <span class="material-symbols-rounded text-[19px]">restaurant</span>{{ trip.meals.label }}
                 </a>
               </template>
-              <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-              <span class="flex items-center gap-1.5">
+              <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+              <span class="flex items-center gap-1.5 md:shrink-0 md:gap-1">
                 <span class="material-symbols-rounded text-[19px]">terrain</span>{{ diffLabel }}
               </span>
               <template v-if="trip.views_count > 0">
-                <span class="hidden h-4 w-px bg-white/25 sm:block"></span>
-                <span class="flex items-center gap-1.5">
+                <span class="hidden h-4 w-px shrink-0 bg-white/25 sm:block md:h-3"></span>
+                <span class="flex items-center gap-1.5 md:shrink-0 md:gap-1">
                   <span class="material-symbols-rounded text-[19px]">visibility</span>{{ $t('{Number} ผู้ชม', { Number: Number(trip.views_count).toLocaleString() }) }}
                 </span>
               </template>
@@ -4012,6 +4013,13 @@ async function fetchAlbumPhotos() {
 .hero-title {
   text-shadow: 0 2px 28px rgba(0, 0, 0, 0.5);
   text-wrap: balance;
+}
+
+/* app.css บังคับไอคอนไว้ 24px คลาส text-[..] จึงย่อไม่ได้ ต้องกำหนดตรงนี้ */
+@media (min-width: 768px) {
+  .hero-facts .material-symbols-rounded {
+    font-size: 17px;
+  }
 }
 
 /* ป้าย → ชื่อทริป → ข้อมูลย่อย ไล่กันขึ้นมาทีละแถว */
