@@ -1,5 +1,5 @@
 @php
-  $daysLeft   = $booking->balance_due_at ? now()->diffInDays($booking->balance_due_at, false) : null;
+  $daysLeft   = \App\Support\DueDate::daysLeft($booking->balance_due_at);
   $isOverdue  = $daysLeft !== null && $daysLeft < 0;
   $isDueToday = $daysLeft !== null && $daysLeft === 0;
 

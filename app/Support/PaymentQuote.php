@@ -68,7 +68,7 @@ class PaymentQuote
      * reason บอกสาเหตุที่จ่ายมัดจำไม่ได้ เพื่อให้ charge() ตอบข้อความเดิมได้
      * (not_enabled / not_configured / exceeds_total)
      *
-     * @return array{available: bool, reason: string|null, amount: float|null, balance: float|null, percent_of_total: int|null, tier_discount_percent: int, balance_due_at: string|null}
+     * @return array{available: bool, reason: string|null, amount: float|null, balance: float|null, percent_of_total: int|null, tier_discount_percent: int, balance_due_at: string|null, balance_due_today: bool}
      */
     public static function deposit(Booking $booking): array
     {
@@ -83,6 +83,7 @@ class PaymentQuote
             'percent_of_total' => null,
             'tier_discount_percent' => 0,
             'balance_due_at' => null,
+            'balance_due_today' => false,
         ];
 
         // จอยทริปจ่ายมัดจำได้เหมือนจองปกติ (ผ่อน/แบ่งจ่ายยังปิดอยู่ ดู installment() และ split())
@@ -107,6 +108,7 @@ class PaymentQuote
         }
 
         $amount = round((float) $amount, 2);
+        $dueAt = self::balanceDueAt($schedule);
 
         return [
             'available' => true,
@@ -115,7 +117,9 @@ class PaymentQuote
             'balance' => round($total - $amount, 2),
             'percent_of_total' => $total > 0 ? (int) round($amount / $total * 100) : null,
             'tier_discount_percent' => self::tierDepositDiscountPercent($booking->user_id),
-            'balance_due_at' => self::balanceDueAt($schedule)?->toISOString(),
+            'balance_due_at' => $dueAt?->toISOString(),
+            // รอบใกล้วันเดินทาง — client ใช้เลี่ยงคำว่า "ก่อนเดินทาง 15 วัน" ที่ทำไม่ได้แล้ว
+            'balance_due_today' => DueDate::daysLeft($dueAt) === 0,
         ];
     }
 
@@ -267,14 +271,24 @@ class PaymentQuote
         ];
     }
 
-    /** กำหนดชำระยอดคงเหลือ = ก่อนวันเดินทาง 15 วัน. */
+    /**
+     * กำหนดชำระยอดคงเหลือ = ก่อนวันเดินทาง 15 วัน
+     *
+     * จองใกล้กว่านั้น วันที่คิดได้จะผ่านไปแล้ว จึงให้เร็วสุดคือวันนี้ (เวลาไทย)
+     * แต่ไม่เกินวันเดินทาง — ยอดที่ครบกำหนดหลังเดินทางไม่ถูกทวงก่อนขึ้นรถ
+     */
     public static function balanceDueAt(?TripSchedule $schedule): ?CarbonImmutable
     {
         $departureDate = $schedule?->departure_date;
 
-        return $departureDate
-            ? CarbonImmutable::parse($departureDate)->subDays(self::BALANCE_DUE_LEAD_DAYS)->startOfDay()
-            : null;
+        if (! $departureDate) {
+            return null;
+        }
+
+        $departure = CarbonImmutable::parse($departureDate)->startOfDay();
+        $today = CarbonImmutable::parse(now('Asia/Bangkok')->toDateString());
+
+        return $departure->subDays(self::BALANCE_DUE_LEAD_DAYS)->max($today)->min($departure);
     }
 
     /** ส่วนลดมัดจำตามระดับสมาชิก (%) — 0 เมื่อยังไม่ถึงระดับที่ได้สิทธิ์. */

@@ -8,7 +8,10 @@ use App\Models\BookingPassenger;
 use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Services\OutstandingPaymentService;
+use App\Support\DueDate;
 use App\Support\MediaDisk;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
@@ -98,5 +101,26 @@ class PublicBalancePaymentTest extends TestCase
 
         // หลังจ่ายครบ หน้าแสดงสถานะชำระครบ
         $this->get('/pay/'.$token)->assertOk()->assertSee('ชำระครบแล้ว');
+    }
+
+    public function test_the_due_day_itself_is_not_overdue(): void
+    {
+        $booking = $this->makeDepositBooking();
+        $booking->forceFill(['balance_due_at' => '2027-01-01'])->save();
+        $url = '/pay/'.$booking->ensurePaymentToken();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 20:00', 'Asia/Bangkok'));
+        $this->get($url)->assertOk()->assertDontSee('เลยกำหนด')->assertDontSee('เกินกำหนด');
+        $this->assertSame(0, DueDate::daysLeft($booking->balance_due_at));
+        $this->assertFalse(DueDate::isOverdue($booking->balance_due_at));
+        $row = app(OutstandingPaymentService::class)->rows($booking->schedule_id)->first();
+        $this->assertFalse($row['overdue']);
+        $mail = view('emails.balance-due-reminder', ['booking' => $booking->load('user', 'schedule.trip')])->render();
+        $this->assertStringContainsString('ครบกำหนดชำระยอดส่วนที่เหลือวันนี้', $mail);
+
+        // 00:30 ไทยของวันถัดไป UTC ยังเป็นวันเดิม — แต่เลยกำหนดแล้ว
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 00:30', 'Asia/Bangkok'));
+        $this->assertTrue(DueDate::isOverdue($booking->balance_due_at));
+        $this->assertNull(DueDate::daysLeft(null));
     }
 }

@@ -13,6 +13,7 @@ use App\Services\BookingSettlementService;
 use App\Support\LoyaltyTier;
 use App\Support\MediaDisk;
 use App\Support\PaymentQuote;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
@@ -499,5 +500,56 @@ class PaymentQuoteTest extends TestCase
         $this->assertSame('full', $booking->payment_type);
         $this->assertNull($booking->installment_count);
         $this->assertSame(0, $booking->installmentPayments()->count());
+    }
+
+    public function test_a_deposit_on_a_near_round_is_due_today_and_never_in_the_past(): void
+    {
+        // 06:30 ไทยของวันที่ 1 = ยังเป็นวันที่ 31 ตาม UTC — ต้องยึดวันไทย
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 06:30', 'Asia/Bangkok'));
+
+        $cases = [
+            '2027-03-01' => ['2027-02-14', false], // ไกลพอ: ก่อนเดินทาง 15 วันตามเดิม
+            '2027-01-17' => ['2027-01-02', false],
+            '2027-01-16' => ['2027-01-01', true],
+            '2027-01-15' => ['2027-01-01', true], // เดิมได้ 31 ธ.ค. ที่ผ่านไปแล้ว
+            '2027-01-01' => ['2027-01-01', true],
+        ];
+
+        foreach ($cases as $departure => [$due, $today]) {
+            $schedule = $this->makeSchedule([
+                'departure_date' => $departure, 'return_date' => $departure,
+                'deposit_enabled' => true, 'deposit_type' => 'amount', 'deposit_amount' => 1000,
+            ]);
+            $booking = $this->makeBooking(User::factory()->create(), $schedule, 5000);
+
+            $deposit = PaymentQuote::deposit($booking);
+            $this->assertSame($due, substr($deposit['balance_due_at'], 0, 10), $departure);
+            $this->assertSame($today, $deposit['balance_due_today'], $departure);
+
+            app(BookingSettlementService::class)->record($booking, 'deposit');
+            $this->assertSame($due, $booking->fresh()->balance_due_at->toDateString(), $departure);
+        }
+    }
+
+    public function test_paying_a_deposit_on_a_near_round_says_the_balance_is_due_today(): void
+    {
+        $user = User::factory()->create();
+        $near = now('Asia/Bangkok')->addDays(10)->toDateString();
+        $schedule = $this->makeSchedule([
+            'departure_date' => $near, 'return_date' => $near,
+            'deposit_enabled' => true, 'deposit_type' => 'amount', 'deposit_amount' => 1000,
+        ]);
+        $booking = $this->makeBooking($user, $schedule, 5000);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/payments/charge', [
+                'booking_ref' => $booking->booking_ref,
+                'payment_type' => 'deposit',
+                'payment_method' => 'promptpay',
+                'amount' => 1000,
+                'slip_image' => UploadedFile::fake()->image('slip.jpg', 400, 300),
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'ชำระเงินมัดจำสำเร็จ กรุณาชำระยอดส่วนที่เหลือภายในวันนี้');
     }
 }

@@ -11,7 +11,7 @@
         ? \App\Support\AppLocale::shortDate($dueDateObj)
         : null;
     $tripTitle = $booking->schedule?->trip?->tr('title') ?? '-';
-    $isOverdue = $dueDateObj && $dueDateObj->isPast();
+    $isOverdue = \App\Support\DueDate::isOverdue($dueDateObj);
 @endphp
 
 @section('content')

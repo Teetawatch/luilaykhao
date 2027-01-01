@@ -1367,7 +1367,10 @@ const balanceDueDate = computed(() => {
   if (!departure) return '';
   const due = new Date(departure);
   due.setDate(due.getDate() - 15);
-  return formatInputDate(due);
+  // จองใกล้กว่า 15 วัน กำหนดชำระเร็วสุดคือวันนี้ — กติกาเดียวกับ PaymentQuote::balanceDueAt()
+  const today = formatInputDate(new Date());
+  const date = formatInputDate(due);
+  return date < today ? today : date;
 });
 const payableNow = computed(() => {
   if (form.payment_type === 'installment') return installmentPlan.value[0]?.amount || 0;

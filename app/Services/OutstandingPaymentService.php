@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\InstallmentPayment;
 use App\Models\SmartNotification;
-use Carbon\Carbon;
+use App\Support\DueDate;
 use Illuminate\Support\Collection;
 
 /**
@@ -120,7 +120,7 @@ class OutstandingPaymentService
                     'status' => 'pending',
                     'paid_at' => null,
                     'slip_pending' => $slipPending,
-                    'overdue' => $dueDate ? Carbon::parse($dueDate)->isPast() : false,
+                    'overdue' => DueDate::isOverdue($dueDate),
                 ],
             ];
             $paidTotal = (float) $booking->deposit_amount;
@@ -141,7 +141,7 @@ class OutstandingPaymentService
                 'status' => 'pending',
                 'paid_at' => null,
                 'slip_pending' => false,
-                'overdue' => $dueDate ? Carbon::parse($dueDate)->isPast() : false,
+                'overdue' => DueDate::isOverdue($dueDate),
             ]];
             $paidTotal = (float) $booking->paid_amount;
             $remainingTotal = $amount;
@@ -164,7 +164,7 @@ class OutstandingPaymentService
             'installment_no' => $installmentNo,
             'amount_due' => $amount,
             'due_date' => $dueDate,
-            'overdue' => $dueDate ? Carbon::parse($dueDate)->isPast() : false,
+            'overdue' => DueDate::isOverdue($dueDate),
             'slip_pending' => $slipPending,
             'total_amount' => (float) $booking->total_amount,
             'paid_total' => $paidTotal,
@@ -194,7 +194,7 @@ class OutstandingPaymentService
             'status' => $installment->status,
             'paid_at' => $installment->paid_at?->toISOString(),
             'slip_pending' => ! $paid && filled($installment->slip_path),
-            'overdue' => ! $paid && $dueDate && Carbon::parse($dueDate)->isPast(),
+            'overdue' => ! $paid && DueDate::isOverdue($dueDate),
         ];
     }
 
@@ -256,16 +256,12 @@ class OutstandingPaymentService
 
     private function reminderType(mixed $dueDate): string
     {
-        if (! $dueDate) {
-            return 'due_soon';
-        }
-
-        $due = Carbon::parse($dueDate)->startOfDay();
-        $today = now()->startOfDay();
+        $daysLeft = DueDate::daysLeft($dueDate);
 
         return match (true) {
-            $due->lt($today) => 'overdue',
-            $due->eq($today) => 'due_today',
+            $daysLeft === null => 'due_soon',
+            $daysLeft < 0 => 'overdue',
+            $daysLeft === 0 => 'due_today',
             default => 'due_soon',
         };
     }

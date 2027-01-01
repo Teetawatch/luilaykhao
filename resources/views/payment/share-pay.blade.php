@@ -9,7 +9,7 @@
         ? \App\Support\AppLocale::shortDate($dueDateObj)
         : null;
     $tripTitle = $booking->schedule?->trip?->tr('title') ?? '-';
-    $isOverdue = $dueDateObj && $dueDateObj->isPast();
+    $isOverdue = \App\Support\DueDate::isOverdue($dueDateObj);
     $ownerName = $booking->user->nickname ?? $booking->user->name ?? __('เพื่อนของคุณ');
 @endphp
 

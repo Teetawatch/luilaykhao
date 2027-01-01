@@ -272,12 +272,16 @@ class PublicIntakeBookingController extends Controller
                 'key' => 'deposit',
                 'label' => __('จ่ายมัดจำก่อน'),
                 'amount' => (float) $deposit['amount'],
-                'note' => $dueAt
-                    ? __('ส่วนที่เหลือ ฿:amount ชำระภายใน :date', [
+                'note' => match (true) {
+                    (bool) ($deposit['balance_due_today'] ?? false) => __('ส่วนที่เหลือ ฿:amount ชำระภายในวันนี้', [
+                        'amount' => number_format((float) $deposit['balance']),
+                    ]),
+                    $dueAt !== null => __('ส่วนที่เหลือ ฿:amount ชำระภายใน :date', [
                         'amount' => number_format((float) $deposit['balance']),
                         'date' => AppLocale::fullDate($dueAt),
-                    ])
-                    : __('ส่วนที่เหลือ ฿:amount ชำระก่อนเดินทาง', ['amount' => number_format((float) $deposit['balance'])]),
+                    ]),
+                    default => __('ส่วนที่เหลือ ฿:amount ชำระก่อนเดินทาง', ['amount' => number_format((float) $deposit['balance'])]),
+                },
             ];
         }
 

@@ -18,6 +18,7 @@ use App\Services\PaymentNotAvailableException;
 use App\Services\PromptPayService;
 use App\Services\QrCodeService;
 use App\Services\SlipChargeService;
+use App\Support\DueDate;
 use App\Support\MediaDisk;
 use App\Support\PaymentQuote;
 use App\Traits\ApiResponse;
@@ -114,7 +115,9 @@ class PaymentController extends Controller
             ], match ($paymentType) {
                 'installment' => 'ชำระงวดแรกสำเร็จ กรุณาชำระงวดถัดไปตามกำหนด',
                 'split' => 'ชำระส่วนของคุณสำเร็จ ส่งลิงก์ให้เพื่อนช่วยจ่ายส่วนที่เหลือได้เลย',
-                'deposit' => 'ชำระเงินมัดจำสำเร็จ กรุณาชำระยอดส่วนที่เหลือก่อนเดินทาง 15 วัน',
+                'deposit' => DueDate::daysLeft($booking->balance_due_at) === 0
+                    ? 'ชำระเงินมัดจำสำเร็จ กรุณาชำระยอดส่วนที่เหลือภายในวันนี้'
+                    : 'ชำระเงินมัดจำสำเร็จ กรุณาชำระยอดส่วนที่เหลือก่อนเดินทาง 15 วัน',
                 default => 'ชำระเงินสำเร็จ',
             });
         } catch (PaymentNotAvailableException $e) {

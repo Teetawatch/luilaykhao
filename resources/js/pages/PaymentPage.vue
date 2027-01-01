@@ -157,7 +157,10 @@
                       {{ $t('กรณีขอยกเลิกการเดินทางเอง ทางทริปขอสงวนสิทธิ์') }} <strong class="text-red-900">{{ $t('ไม่คืนเงินมัดจำ') }}</strong>
                       {{ $t('เนื่องจากมีการนำไปสำรองจ่ายค่าอุทยานและยานพาหนะล่วงหน้า เลื่อนวันเดินทางได้ {postponeTimes} ครั้ง โดยแจ้งล่วงหน้าอย่างน้อย {postponeNoticeDays} วัน (', { postponeTimes: POLICY.postponeTimes, postponeNoticeDays: POLICY.postponeNoticeDays }) }}<router-link to="/terms" class="font-bold underline">{{ $t('เงื่อนไขฉบับเต็ม') }}</router-link>)
                     </p>
-                    <p class="mt-2">
+                    <p v-if="balanceDueToday" class="mt-2">
+                      {{ $t('รอบนี้ใกล้วันเดินทางแล้ว ต้องชำระยอดส่วนที่เหลือภายในวันนี้ ({date}) มิฉะนั้นถือว่าสละสิทธิ์การเดินทาง', { date: balanceDueDateText }) }}
+                    </p>
+                    <p v-else class="mt-2">
                       {{ $t('ต้องชำระยอดส่วนที่เหลือ') }} <strong class="text-red-900">{{ $t('ก่อนเดินทาง {balanceDueDays} วัน', { balanceDueDays: POLICY.balanceDueDays }) }}</strong> {{ $t('(ภายในวันที่') }} <strong>{{ balanceDueDateText }}</strong>{{ $t(') มิฉะนั้นถือว่าสละสิทธิ์การเดินทาง') }}
                     </p>
                   </div>
@@ -949,6 +952,8 @@ const balanceDueDateText = computed(() => {
   if (!due) return '-';
   return new Date(due).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 });
+// รอบที่ใกล้กว่า 15 วัน พูดว่า "ก่อนเดินทาง 15 วัน" ไม่ได้แล้ว
+const balanceDueToday = computed(() => !!quote.value?.deposit?.balance_due_today);
 const depositTierDiscountPercent = computed(() =>
   Number(quote.value?.deposit?.tier_discount_percent || 0)
 );

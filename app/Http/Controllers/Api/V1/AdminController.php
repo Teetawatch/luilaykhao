@@ -3169,10 +3169,8 @@ class AdminController extends Controller
                 return $this->error('ไม่สามารถคำนวณยอดมัดจำสำหรับรอบเดินทางนี้', 422);
             }
             $balanceAmount = round($totalAmount - $depositAmount, 2);
-            // กำหนดชำระยอดส่วนที่เหลือ: ก่อนเดินทาง 15 วัน (เหมือนฝั่งลูกค้าใน PaymentController)
-            $balanceDueAt = $schedule->departure_date
-                ? CarbonImmutable::parse($schedule->departure_date)->subDays(15)->startOfDay()
-                : null;
+            // กำหนดชำระยอดส่วนที่เหลือใช้กติกาเดียวกับฝั่งลูกค้า
+            $balanceDueAt = PaymentQuote::balanceDueAt($schedule);
             $paidAmount = $isPaid ? $depositAmount : 0;
         }
 
