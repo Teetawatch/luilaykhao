@@ -202,6 +202,18 @@ class TravelBuddyTest extends TestCase
             && ! str_contains($request['system'][1]['text'], $stranger->booking_ref));
     }
 
+    /** เจ้าของขอ 2027-01-01: น้องนำทางต้องพูดสุภาพ ทั้งข้อความสำเร็จรูปและคำสั่งที่ส่งให้โมเดล */
+    public function test_it_speaks_politely(): void
+    {
+        $this->assertStringEndsWith('ครับ', $this->getJson('/api/v1/buddy/hello')->assertOk()->json('data.greeting'));
+
+        $this->fakeAnswer(['reply' => 'สวัสดีครับ']);
+        $this->postJson('/api/v1/buddy/ask', ['message' => 'สวัสดี'])->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request['system'][0]['text'], 'สุภาพทุกคำตอบ')
+            && str_contains($request['system'][1]['text'], 'ลงท้ายด้วย "ครับ"'));
+    }
+
     public function test_needs_human_always_offers_the_support_button(): void
     {
         $this->fakeAnswer(['reply' => 'เรื่องคืนเงินขอส่งต่อทีมงานนะ', 'needs_human' => true]);

@@ -22,9 +22,9 @@
       <!-- ยังไม่ได้คุย: ทักทาย + คำถามแนะนำของหน้านี้ -->
       <div v-if="!buddy.turns.length" class="buddy-welcome">
         <BuddyMascot :size="96" wave />
-        <p class="buddy-welcome-text">{{ buddy.hello?.greeting || $t('สวัสดี! น้องนำทางเอง เพื่อนคู่ใจทุกการเดินทาง อยากไปเที่ยวแบบไหน ถามได้เลย') }}</p>
+        <p class="buddy-welcome-text">{{ buddy.hello?.greeting || $t('สวัสดีครับ น้องนำทางยินดีให้บริการครับ อยากไปเที่ยวแบบไหน สอบถามได้เลยนะครับ') }}</p>
         <p v-if="buddy.hello?.trip_title" class="buddy-welcome-sub">
-          {{ $t('ถามเรื่องทริป {title} ได้เลยนะ', { title: buddy.hello.trip_title }) }}
+          {{ $t('สอบถามเรื่องทริป {title} ได้เลยนะครับ', { title: buddy.hello.trip_title }) }}
         </p>
         <div class="buddy-chips buddy-chips--stack">
           <button v-for="text in suggestions" :key="text" type="button" class="buddy-chip" @click="send(text)">
@@ -44,7 +44,7 @@
             <!-- ระหว่างรอ: น้องกำลังเช็กให้ -->
             <div v-if="turn.pending" class="buddy-steps buddy-steps--pending">
               <span class="buddy-dots"><i></i><i></i><i></i></span>
-              {{ $t('น้องนำทางกำลังเช็กทริปให้...') }}
+              {{ $t('น้องนำทางกำลังเช็กทริปให้ครับ...') }}
             </div>
 
             <!-- สิ่งที่เช็กจริงก่อนตอบ (พับได้) -->
@@ -247,7 +247,7 @@ async function handoff() {
     trackEvent('buddy_handoff', { page: props.context.page });
     go('/support');
   } catch (error) {
-    toast.error(apiErrorMessage(error, $t('ส่งเรื่องไม่สำเร็จ ลองใหม่อีกครั้งนะ')));
+    toast.error(apiErrorMessage(error, $t('ขออภัยครับ ส่งเรื่องไม่สำเร็จ กรุณาลองใหม่อีกครั้งนะครับ')));
   }
 }
 
@@ -293,7 +293,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 10px 12px 14px;
-  background: linear-gradient(180deg, #E3F5EB 0%, #F6FAF7 100%);
+  background: #EAF6EF;
   border-bottom: 1px solid #E2EDE6;
 }
 .buddy-name { font-weight: 800; font-size: 16px; line-height: 1.2; }

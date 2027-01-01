@@ -108,7 +108,7 @@ export const useBuddyStore = defineStore('buddy', {
           ...answer,
           pending: false,
           typing: true,
-          content: body.reply || $t('ขอโทษนะ น้องนำทางยังตอบไม่ได้ ลองถามใหม่อีกครั้งนะ'),
+          content: body.reply || $t('ขออภัยครับ น้องนำทางยังตอบไม่ได้ กรุณาลองถามใหม่อีกครั้งนะครับ'),
           steps: body.steps || [],
           trips: body.trips || [],
           actions: body.actions || [],
@@ -124,8 +124,8 @@ export const useBuddyStore = defineStore('buddy', {
           error: true,
           content: error?.response?.data?.message
             || (status === 429
-              ? $t('น้องนำทางตอบไม่ทันแล้ว รอสักครู่แล้วถามใหม่นะ')
-              : $t('เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้งนะ')),
+              ? $t('ขออภัยครับ น้องนำทางตอบไม่ทัน กรุณารอสักครู่แล้วถามใหม่อีกครั้งนะครับ')
+              : $t('ขออภัยครับ เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้งนะครับ')),
           actions: [{ type: 'support', label: $t('คุยกับทีมงาน') }],
         };
       } finally {

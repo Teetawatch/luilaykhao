@@ -186,9 +186,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return [
                 Limit::perMinute((int) config('travel_buddy.per_minute', 8))->by($key.':m')
-                    ->response($message('น้องนำทางตอบไม่ทันแล้ว รอสักครู่แล้วถามใหม่นะ')),
+                    ->response($message('ขออภัยครับ น้องนำทางตอบไม่ทัน กรุณารอสักครู่แล้วถามใหม่อีกครั้งนะครับ')),
                 Limit::perDay((int) config($user ? 'travel_buddy.per_day_member' : 'travel_buddy.per_day_guest', 40))->by($key.':d')
-                    ->response($message('วันนี้คุยกับน้องนำทางครบโควตาแล้ว พรุ่งนี้มาคุยกันใหม่นะ หรือคุยกับทีมงานได้เลย')),
+                    ->response($message('ขออภัยครับ วันนี้คุยกับน้องนำทางครบโควตาแล้ว พรุ่งนี้กลับมาคุยกันใหม่ได้นะครับ หรือคุยกับทีมงานได้เลยครับ')),
             ];
         });
 

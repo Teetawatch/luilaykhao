@@ -8,8 +8,8 @@
             <span class="material-symbols-rounded">close</span>
           </button>
           <button type="button" class="buddy-greet-body" @click="openPanel">
-            <strong>{{ $t('สวัสดี! น้องนำทางเอง') }}</strong>
-            <span>{{ $t('อยากไปเที่ยวไหน ถามน้องได้เลยนะ') }}</span>
+            <strong>{{ $t('สวัสดีครับ น้องนำทางครับ') }}</strong>
+            <span>{{ $t('อยากไปเที่ยวไหน สอบถามได้เลยนะครับ') }}</span>
           </button>
         </div>
       </Transition>
@@ -201,23 +201,22 @@ onBeforeUnmount(() => {
   position: relative; pointer-events: auto;
   width: 100%; height: 100%; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E6F6EC 60%, #C9EBD7 100%);
-  border: 2px solid #fff;
-  box-shadow: 0 10px 30px rgba(4, 120, 87, 0.28), 0 2px 6px rgba(13, 43, 30, 0.12);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.2s ease;
+  /* สีพื้นเรียบ + เส้นขอบ ไม่มีเงาฟุ้ง/ไล่สี (เจ้าของขอ 2027-01-01) */
+  background: #E6F6EC;
+  border: 1.5px solid #9CCFB4;
+  transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
 /* ทับปุ่มของหน้าอยู่ — หลบไปทางขวา */
 .buddy-dock.is-tucked .buddy-launcher { opacity: 0; transform: translateX(28px) scale(0.6); pointer-events: none; }
-.buddy-launcher:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 36px rgba(4, 120, 87, 0.36), 0 2px 6px rgba(13, 43, 30, 0.12); }
+.buddy-launcher:hover { background: #D8F0E2; border-color: var(--color-accent); }
 .buddy-launcher-dot {
   position: absolute; right: 3px; top: 4px; width: 11px; height: 11px; border-radius: 50%;
   background: #22C55E; border: 2px solid #fff;
 }
 
 .buddy-greet {
-  position: fixed; right: 92px; bottom: 30px; max-width: 250px;
-  background: #fff; border: 1px solid #E2EDE6; border-radius: 16px 16px 4px 16px;
-  box-shadow: 0 12px 32px rgba(13, 43, 30, 0.16);
+  position: fixed; right: 92px; bottom: 30px; max-width: 290px;
+  background: #fff; border: 1px solid #BFD5C8; border-radius: 16px 16px 4px 16px;
 }
 .buddy-greet-body { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 30px 12px 14px; font-size: 13px; line-height: 1.45; color: #35584A; }
 .buddy-greet-body strong { color: var(--color-text-dark); font-size: 14px; }
@@ -229,8 +228,7 @@ onBeforeUnmount(() => {
   position: fixed; right: 20px; bottom: 20px;
   width: 400px; height: min(660px, calc(100vh - 40px));
   border-radius: 20px; overflow: hidden;
-  border: 1px solid #DCE8E0;
-  box-shadow: 0 24px 60px rgba(13, 43, 30, 0.24);
+  border: 1px solid #BFD5C8;
   z-index: 260;
 }
 
