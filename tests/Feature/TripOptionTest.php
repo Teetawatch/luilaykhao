@@ -130,13 +130,34 @@ class TripOptionTest extends TestCase
             ->assertJsonPath('data.passengers.0.options.0.price', 900);
     }
 
-    public function test_a_traveller_without_a_choice_cannot_be_booked(): void
+    public function test_choosing_is_optional_and_a_skipped_group_costs_nothing(): void
     {
         $schedule = $this->makeSchedule();
         $atv = $this->addAtv($schedule->trip);
 
-        $this->expectExceptionMessage('กรุณาเลือก "เอทีวี" ของผู้เดินทางคนที่ 2');
-        $this->book($schedule, [$atv['ไม่ขับ'], null]);
+        $booking = $this->book($schedule, [$atv['ขับคนเดียว'], null]);
+        $this->assertEquals(900, (float) $booking->options_total);
+        $this->assertEquals(2900, (float) $booking->total_amount);
+        $this->assertSame([1, 0], $booking->passengers()->withCount('options')->orderBy('id')->pluck('options_count')->all());
+
+        // ไม่มีใครเลือกเลยก็จองได้
+        $none = $this->book($schedule, [null, null]);
+        $this->assertEquals(2000, (float) $none->total_amount);
+
+        $group = app(TripOptionService::class)->roundSummary($schedule, ['pending'])[0];
+        $this->assertCount(3, $group['unanswered']);
+    }
+
+    public function test_the_api_accepts_a_booking_with_nothing_chosen(): void
+    {
+        $schedule = $this->makeSchedule();
+        $this->addAtv($schedule->trip);
+
+        $this->actingAs(User::factory()->create(), 'sanctum')->postJson('/api/v1/bookings', [
+            'schedule_id' => $schedule->id,
+            'passengers' => array_map(fn ($p) => [...$p, 'nationality' => 'TH', 'blood_group' => 'O', 'birth_date' => '1990-01-01', 'emergency_relation' => 'แม่'], $this->passengers([null])),
+            'accept_terms' => true,
+        ])->assertCreated()->assertJsonPath('data.options_total', 0);
     }
 
     public function test_an_old_app_is_told_to_update(): void

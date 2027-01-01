@@ -638,7 +638,7 @@
               </div>
             </section>
 
-            <!-- ตัวเลือกที่ต้องเลือกตอนจอง (ตั๋วเครื่องบิน / เอทีวี …) -->
+            <!-- ตัวเลือกที่เลือกได้ตอนจอง (ตั๋วเครื่องบิน / เอทีวี …) -->
             <section v-if="tripOptionGroups.length" id="options" v-reveal class="scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('เลือกตอนจอง') }}</span>
@@ -2406,7 +2406,7 @@ const schedules = ref([]);
 const selectedSchedule = ref(null);
 // ที่พักของรอบที่เลือก (มีวันที่จริง) ก่อน ยังไม่เลือกรอบ = ของทริป
 const lodging = computed(() => selectedSchedule.value?.lodging ?? trip.value?.lodging ?? null);
-// ตัวเลือกที่ต้องเลือกตอนจอง — ราคาของรอบที่เลือก หรือราคาต่ำสุดถ้ายังไม่เลือกรอบ
+// ตัวเลือกที่เลือกได้ตอนจอง — ราคาของรอบที่เลือก หรือราคาต่ำสุดถ้ายังไม่เลือกรอบ
 const tripOptionGroups = computed(() => optionOverview(schedules.value, selectedSchedule.value));
 function tripOptionPrice(choice) {
   if (!choice.price && !choice.from) return $t('ไม่บวกเพิ่ม');

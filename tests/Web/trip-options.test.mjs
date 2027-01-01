@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bookedOptionLines, chosenIn, firstMissingGroup, keepAvailable, leftFor, optionLines, optionOverview, optionsTotal, withChoice,
+  bookedOptionLines, chosenIn, keepAvailable, leftFor, optionLines, optionOverview, optionsTotal, toggleChoice, withChoice,
 } from '../../resources/js/lib/tripOptions.js';
 
 const flight = { id: 1, name: 'ตั๋วเครื่องบิน', choices: [
@@ -20,10 +20,11 @@ test('picking in one group replaces only that group', () => {
   assert.equal(chosenIn(atv, [12, 21]).name, 'ไม่ขับ');
 });
 
-test('every group must be answered', () => {
-  assert.equal(firstMissingGroup(groups, [12]).id, 2);
-  assert.equal(firstMissingGroup(groups, [12, 21]), null);
-  assert.equal(firstMissingGroup([], undefined), null);
+test('tapping the picked choice again clears it', () => {
+  assert.deepEqual(toggleChoice(flight, [21], 12), [21, 12]);
+  assert.deepEqual(toggleChoice(flight, [21, 12], 12), [21]);
+  assert.deepEqual(toggleChoice(flight, [21, 12], 11), [21, 11]);
+  assert.deepEqual(toggleChoice(flight, undefined, 11), [11]);
 });
 
 test('changing round drops choices that are gone or sold out', () => {

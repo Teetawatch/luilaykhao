@@ -1,5 +1,5 @@
 /**
- * กลุ่มตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี …) — คนละหนึ่งข้อต่อกลุ่ม
+ * กลุ่มตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี …) — คนละไม่เกินหนึ่งข้อต่อกลุ่ม ไม่เลือกก็จองได้
  *
  * groups = `option_groups` ของรอบจาก API ราคาคือส่วนที่บวกเพิ่มต่อคนหลังทับค่าเฉพาะรอบแล้ว
  * เซิร์ฟเวอร์ (TripOptionService) คิดราคาและจำนวนอีกครั้งเสมอ ตัวเลขที่นี่ไว้แสดงอย่างเดียว
@@ -16,9 +16,9 @@ export function withChoice(group, ids, choiceId) {
   return choiceId ? [...others, choiceId] : others;
 }
 
-/** กลุ่มแรกที่คนนี้ยังไม่ได้เลือก */
-export function firstMissingGroup(groups, ids) {
-  return (groups || []).find((group) => !chosenIn(group, ids)) || null;
+/** กดข้อหนึ่งในหน้าจอง — กดข้อที่เลือกอยู่ซ้ำ = ยกเลิก */
+export function toggleChoice(group, ids, choiceId) {
+  return withChoice(group, ids, (ids || []).includes(choiceId) ? null : choiceId);
 }
 
 /** เปลี่ยนรอบแล้วข้อเดิมอาจไม่มี/เต็ม — เก็บเฉพาะข้อที่ยังเลือกได้ */

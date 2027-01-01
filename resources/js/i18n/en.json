@@ -3763,7 +3763,7 @@
   "ลุกสะดวก": "Easy to get up",
   "เหลือ {n} สิทธิ์": "{n} left",
   "ไม่บวกเพิ่ม": "No extra charge",
-  "กรุณาเลือก {group}": "Please choose {group}",
+  "ตัวเลือกบางข้อที่เลือกไว้เต็มหรือปิดรับแล้ว กรุณาตรวจสอบอีกครั้ง": "Some options you chose are full or closed. Please check them again",
   "เลือกตอนจอง": "Choose when booking",
   "ตัวเลือกของทริปนี้": "Options for this trip",
   "ตัวเลือกของทริป": "Trip options",

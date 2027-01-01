@@ -733,12 +733,11 @@
                 </div>
               </div>
 
-              <!-- ตัวเลือกของทริปต้องเลือกตอนซื้อ เพราะมีผลกับราคาที่ผู้ให้จ่าย -->
+              <!-- ตัวเลือกของทริปเลือกตอนซื้อ เพราะมีผลกับราคาที่ผู้ให้จ่าย -->
               <div v-if="optionGroups.length" class="mt-5 space-y-5">
                 <div v-for="(p, i) in passengers" :key="`gift-option-${i}`" :id="`gift-option-${i}`">
                   <p v-if="passengers.length > 1" class="text-sm font-extrabold text-gray-900 mb-2">{{ $t('ผู้เดินทางคนที่ {v}', { v: i + 1 }) }}</p>
-                  <TripOptionPicker v-model="p.option_choice_ids" :groups="optionGroups" :all-ids="optionIds" :index="i"
-                    :errors="optionErrors(i)" />
+                  <TripOptionPicker v-model="p.option_choice_ids" :groups="optionGroups" :all-ids="optionIds" :index="i" />
                 </div>
               </div>
 
@@ -962,7 +961,7 @@
 
                 <!-- ตัวเลือกของทริป (ตั๋วเครื่องบิน / เอทีวี …) — แต่ละคนเลือกต่างกันได้ -->
                 <TripOptionPicker v-if="optionGroups.length" v-model="p.option_choice_ids" class="mb-6"
-                  :groups="optionGroups" :all-ids="optionIds" :index="i" :errors="optionErrors(i)" />
+                  :groups="optionGroups" :all-ids="optionIds" :index="i" />
 
                 <!-- ข้อมูลส่วนตัว -->
                 <h4 class="bk-group-title">
@@ -2501,7 +2500,7 @@ const passengers = ref([{
   dive_cert_level: '', cert_number: '', weight: null, halal_food: null, pickup_point_id: null, option_choice_ids: []
 }]);
 
-// ── ตัวเลือกของทริป (กลุ่มละหนึ่งข้อต่อคน) ───────────────────────────────
+// ── ตัวเลือกของทริป (กลุ่มละไม่เกินหนึ่งข้อต่อคน) ───────────────────────────────
 const optionGroups = computed(() => schedule.value?.option_groups || []);
 const optionIds = computed(() => passengers.value.map((p) => p.option_choice_ids || []));
 const selectedOptionLines = computed(() => optionLines(optionGroups.value, optionIds.value));
@@ -2510,17 +2509,16 @@ const optionLineLabel = (line) => (line.price > 0
   ? $t('+฿{toLocaleString}', { toLocaleString: (line.price * line.count).toLocaleString() })
   : $t('ไม่บวกเพิ่ม'));
 
-/** ข้อความเตือนของแต่ละกลุ่ม — ขึ้นหลังกดถัดไปครั้งแรก เหมือนช่องอื่น */
-function optionErrors(i) {
-  if (!attempted.value) return {};
-  return Object.fromEntries(optionGroups.value
-    .filter((group) => !chosenIn(group, optionIds.value[i]))
-    .map((group) => [group.id, $t('กรุณาเลือก {group}', { group: group.name })]));
-}
-
-/** ข้อที่ปิด/เต็มไปแล้วหลุดออกเอง ลูกค้าจะเห็นว่าต้องเลือกใหม่ */
+/** ข้อที่ปิด/เต็มไปแล้วหลุดออกเอง — ไม่เลือกก็จองได้ จึงต้องบอก ไม่งั้นลูกค้าจองต่อโดยไม่รู้ว่าข้อนั้นหาย */
 function dropUnavailableOptions() {
-  passengers.value.forEach((p) => { p.option_choice_ids = keepAvailable(optionGroups.value, p.option_choice_ids); });
+  let dropped = false;
+  passengers.value.forEach((p) => {
+    const kept = keepAvailable(optionGroups.value, p.option_choice_ids);
+    if (kept.length < (p.option_choice_ids || []).length) dropped = true;
+    p.option_choice_ids = kept;
+  });
+  if (dropped) toast.error($t('ตัวเลือกบางข้อที่เลือกไว้เต็มหรือปิดรับแล้ว กรุณาตรวจสอบอีกครั้ง'));
+  return dropped;
 }
 
 /** เซิร์ฟเวอร์ไม่รับจอง — คนอื่นอาจเพิ่งเลือกข้อเดียวกันจนเต็ม ดึงจำนวนล่าสุดมาแสดง */
@@ -2529,10 +2527,7 @@ async function refreshTripOptions() {
   try {
     const res = await api.get(`/schedules/${route.params.scheduleId}`);
     schedule.value.option_groups = res.data.data?.option_groups || [];
-    dropUnavailableOptions();
-    if (isStepValid.value) return;
-    attempted.value = true;
-    step.value = isTrekking.value ? 2 : 1;
+    if (dropUnavailableOptions()) step.value = isTrekking.value ? 2 : 1;
   } catch { /* ข้อความผิดพลาดของการจองขึ้นแล้ว */ }
 }
 
@@ -3134,9 +3129,6 @@ function computePassengerErrors(p, i) {
   if (!hasText(p.health_notes)) errors.health_notes = $t('กรุณากรอกหมายเหตุสุขภาพ (หากไม่มีให้พิมพ์ "ไม่มี")');
   // เมื่อผู้ใช้ปักหมุดจุดรับเอง (customPickup) ถือว่าเลือกจุดรับแล้ว ไม่ต้องบังคับจุดที่กำหนดไว้
   if (pickupPoints.value.length && !p.pickup_point_id && !customPickup.value) errors.pickup_point_id = $t('กรุณาเลือกจุดขึ้นรถ');
-  optionGroups.value.forEach((group) => {
-    if (!chosenIn(group, p.option_choice_ids)) errors[`option_${group.id}`] = $t('กรุณาเลือก {group}', { group: group.name });
-  });
   // เอกสารแนบไม่นับเป็นช่องที่ต้องกรอก — หลายคนยังไม่มีเอกสารในมือตอนจอง
   // จองก่อนแล้วตามมาแนบที่หน้ารายละเอียดการจองได้ ("บังคับ" = ต้องมีก่อนเดินทาง)
   return errors;
@@ -3189,9 +3181,6 @@ const giftErrors = computed(() => {
   if (!hasText(giftRecipient.value)) errors.recipient = $t('กรุณากรอกชื่อผู้รับของขวัญ');
   if (!hasText(giftFrom.value)) errors.from = $t('กรุณากรอกชื่อผู้ให้');
   if (pickupPoints.value.length && !customPickup.value && !giftPickupId.value) errors.pickup = $t('กรุณาเลือกจุดขึ้นรถ');
-  passengers.value.forEach((p, i) => optionGroups.value.forEach((group) => {
-    if (!chosenIn(group, p.option_choice_ids)) errors[`option_${i}_${group.id}`] = $t('กรุณาเลือก {group}', { group: group.name });
-  }));
   return errors;
 });
 

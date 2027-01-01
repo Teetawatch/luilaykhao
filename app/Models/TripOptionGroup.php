@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** คำถามที่ผู้เดินทางทุกคนต้องเลือกหนึ่งข้อ เช่น "ตั๋วเครื่องบิน" (ดู TripOptionService) */
+/** คำถามที่ผู้เดินทางแต่ละคนเลือกได้หนึ่งข้อ (ไม่เลือกก็ได้) เช่น "ตั๋วเครื่องบิน" (ดู TripOptionService) */
 class TripOptionGroup extends Model
 {
     use HasContentTranslations, SoftDeletes;

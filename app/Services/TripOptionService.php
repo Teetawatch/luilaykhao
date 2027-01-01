@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * "กลุ่มตัวเลือก" — คำถามที่แอดมินตั้งเองต่อทริป (ตั๋วเครื่องบิน / เอทีวี / …)
- * ผู้เดินทางแต่ละคนต้องเลือกกลุ่มละหนึ่งข้อ ราคาบวกเพิ่มต่อคนจากค่าทริป
+ * ผู้เดินทางแต่ละคนเลือกได้กลุ่มละหนึ่งข้อ ไม่เลือกก็จองได้ (ไม่บวกเงิน) ราคาบวกเพิ่มต่อคนจากค่าทริป
  *
  * ราคา จำนวนที่เหลือ และการเปิดปิดต้องถามที่นี่ที่เดียว เพราะรอบทับค่าของทริปได้
  * (ScheduleOptionOverride) ตัวเลือกที่ปิดในรอบนั้นไม่ถูกส่งออกไป และกลุ่มที่ไม่
@@ -46,7 +46,7 @@ class TripOptionService
         }
     }
 
-    /** ทริปนี้มีตัวเลือกที่ลูกค้าต้องเลือกไหม (ไม่ดูรายรอบ) */
+    /** ทริปนี้มีตัวเลือกให้ลูกค้าเลือกไหม (ไม่ดูรายรอบ) */
     public function tripHasOptions(int $tripId): bool
     {
         return $this->tripIdsWithOptions([$tripId]) !== [];
@@ -66,7 +66,7 @@ class TripOptionService
             ->all();
     }
 
-    /** รอบนี้ลูกค้าต้องเลือกตัวเลือกไหม */
+    /** รอบนี้มีตัวเลือกให้ลูกค้าเลือกไหม */
     public function scheduleHasOptions(TripSchedule $schedule): bool
     {
         return $this->offersFor(collect([$schedule]))->get($schedule->id, []) !== [];
@@ -76,7 +76,8 @@ class TripOptionService
      * ตรวจสิ่งที่ผู้เดินทางแต่ละคนเลือก แล้วคืนรายการพร้อมราคาของรอบ เรียงตามผู้เดินทาง
      * เรียกใต้ lockForUpdate ของรอบ จำนวนที่เหลือจึงไม่ถูกแย่งระหว่างตรวจกับบันทึก
      *
-     * $required = false ให้ทีมงานจองแทนโดยยังไม่ระบุได้ (ลูกค้ายังไม่ตัดสินใจ)
+     * ลูกค้าไม่เลือกกลุ่มไหนก็ได้ แต่ต้องเคยเห็นคำถาม (ส่งช่องนี้มา แม้เป็น []) —
+     * $required = false ให้ทีมงานจองแทนโดยไม่ส่งช่องนี้มาเลยได้
      *
      * @param  array<int, array<string, mixed>>  $passengers
      * @return array<int, list<array{group: TripOptionGroup, choice: TripOptionChoice, price: float}>>
@@ -116,13 +117,6 @@ class TripOptionService
                     throw new \Exception(__('เลือก ":group" ได้คนละหนึ่งข้อเท่านั้น', ['group' => $offer['group']->tr('name')]));
                 }
                 if ($chosen === []) {
-                    if ($required) {
-                        throw new \Exception(__('กรุณาเลือก ":group" ของผู้เดินทางคนที่ :number', [
-                            'group' => $offer['group']->tr('name'),
-                            'number' => $index + 1,
-                        ]));
-                    }
-
                     continue;
                 }
 
