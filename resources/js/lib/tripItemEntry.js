@@ -1,4 +1,4 @@
-/* หนึ่งบรรทัดใน "สิ่งที่ต้องเตรียม" ของหน้าทริป
+/* หนึ่งบรรทัดใน "สิ่งที่ต้องเตรียม" / "รวม-ไม่รวมในราคา" ของหน้าทริป
  *
  * แอดมินกรอกเป็นข้อความอิสระ แต่เขียนเป็นแบบแผนอยู่แล้วสองแบบ คือ "หัวข้อ: คำอธิบาย"
  * กับ "ชื่อ (รายละเอียด)" — แยกตรงนี้ให้หน้าเว็บวาดคนละน้ำหนักได้ ข้อความที่ไม่เข้า
@@ -10,6 +10,9 @@
 // หัวข้อยาวกว่านี้คือประโยค ไม่ใช่หัวข้อ
 const MAX_TITLE_LENGTH = 60;
 const BRACKET_TAIL = /^([^()（）]+?)\s*[(（]([^()（）]+)[)）]$/;
+// วงเล็บที่มีแต่ราคา — ราคาต่อหน่วย ("กิโลกรัมละ 30 บาท") ไม่เข้า ต้องอ่านทั้งวลี
+const PRICE_ONLY = /^(?:฿|THB)?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:บาท|฿|THB|baht|泰铢)?$/i;
+const CURRENCY = /บาท|฿|THB|baht|泰铢/i;
 const isDigit = (char) => char >= '0' && char <= '9';
 
 /** ตำแหน่ง ":" ที่คั่นหัวข้อกับคำอธิบาย — ข้ามเวลา (05:30), ลิงก์ และ ":" ในวงเล็บ */
@@ -28,7 +31,8 @@ function titleColon(text) {
   return -1;
 }
 
-export function parseTripItem(raw) {
+/** withPrice = วงเล็บที่เป็นราคาล้วนออกมาเป็น price ("฿1,400") แทน detail */
+export function parseTripItem(raw, { withPrice = false } = {}) {
   const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
 
   const colon = titleColon(text);
@@ -38,7 +42,10 @@ export function parseTripItem(raw) {
 
   const match = BRACKET_TAIL.exec(text);
   if (match && match[1].length <= MAX_TITLE_LENGTH && match[2].trim()) {
-    return { title: match[1], detail: match[2].trim() };
+    const inside = match[2].trim();
+    const amount = withPrice && CURRENCY.test(inside) ? PRICE_ONLY.exec(inside)?.[1] : null;
+    if (amount) return { title: match[1], detail: '', price: `฿${amount}` };
+    return { title: match[1], detail: inside };
   }
 
   return { title: text, detail: '' };

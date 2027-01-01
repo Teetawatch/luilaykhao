@@ -3826,5 +3826,7 @@
   "ที่พักรายคืน": "Accommodation",
   "คืนไหนนอนที่ไหน": "Where you'll stay each night",
   "ดูทั้งหมด {count} รายการ": "See all {count} items",
-  "อ่านรายละเอียดทั้งหมด": "Read all details"
+  "อ่านรายละเอียดทั้งหมด": "Read all details",
+  "คืนเงิน {percent}%": "Refund {percent}%",
+  "ไม่คืนเงิน": "No refund"
 }

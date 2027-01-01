@@ -24,6 +24,16 @@ for (const text of [
 ]) assert.deepEqual(parseTripItem(text), { title: text, detail: '' });
 assert.deepEqual(parseTripItem(null), { title: '', detail: '' });
 
+// ราคาแยกออกมาเฉพาะเมื่อในวงเล็บเป็นราคาล้วน
+for (const text of ['ซิปไลน์ (1,400 บาท)', 'ซิปไลน์ (฿1,400)', 'ซิปไลน์ (THB 1,400)', 'ซิปไลน์ (1,400 baht)', 'ซิปไลน์（1,400 泰铢）']) {
+  assert.deepEqual(parseTripItem(text, { withPrice: true }), { title: 'ซิปไลน์', detail: '', price: '฿1,400' });
+}
+assert.deepEqual(parseTripItem('ค่าลูกหาบ (กิโลกรัมละ 30 บาท/เที่ยว)', { withPrice: true }), {
+  title: 'ค่าลูกหาบ', detail: 'กิโลกรัมละ 30 บาท/เที่ยว',
+});
+assert.deepEqual(parseTripItem('ค่าเข้า (2)', { withPrice: true }), { title: 'ค่าเข้า', detail: '2' });
+assert.deepEqual(parseTripItem('ซิปไลน์ (1,400 บาท)'), { title: 'ซิปไลน์', detail: '1,400 บาท' });
+
 // เรื่องที่ขึ้นต้นชนะ คำที่ยาวกว่าชนะ
 assert.equal(tripItemIcon('สตาฟดูแล ถ่ายรูป'), 'support_agent');
 assert.equal(tripItemIcon('บริการถ่ายรูปโดยสตาฟ'), 'photo_camera');

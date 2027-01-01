@@ -509,7 +509,9 @@
                 <span class="ed-kicker">{{ $t('ก่อนออกเดินทาง') }}</span>
                 <h2 class="ed-title">{{ $t('สิ่งที่ต้องเตรียม') }}</h2>
               </header>
-              <TripPackingList :items="trip.preparations" />
+              <div class="trip-card">
+                <TripItemList :items="trip.preparations" fallback-icon="inventory_2" />
+              </div>
             </section>
 
             <!-- Highlights -->
@@ -519,46 +521,8 @@
                 <h2 class="ed-title">{{ $t('จุดเด่นของทริป') }}</h2>
               </header>
 
-              <!-- Image-led editorial feature when a gallery photo is available -->
-              <div v-if="hlImage" class="grid lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-10 items-stretch">
-                <figure class="hl-figure relative overflow-hidden rounded-[2rem] min-h-[320px] lg:min-h-full">
-                  <img :src="hlImage" :alt="trip.title" loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.5s] ease-out hover:scale-105" @error="hlImageFailed = true" />
-                  <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"></div>
-                  <figcaption class="absolute bottom-5 left-5 right-5 flex items-center gap-2 text-white">
-                    <span class="material-symbols-rounded text-[19px]">location_on</span>
-                    <span class="text-[15px] font-bold">{{ trip.location }}</span>
-                  </figcaption>
-                </figure>
-
-                <ul class="hl-list flex flex-col justify-center divide-y divide-gray-100">
-                  <li v-for="(hi, idx) in highlights" :key="idx" class="flex items-start gap-4 py-5 first:pt-0 last:pb-0 group">
-                    <span class="shrink-0 flex items-center gap-2.5">
-                      <span class="text-[15px] font-black tabular-nums text-[var(--color-accent)]/40 w-6">{{ String(idx + 1).padStart(2, '0') }}</span>
-                      <span class="w-11 h-11 rounded-xl bg-[var(--color-accent)]/10 group-hover:bg-[var(--color-accent)] transition-colors duration-300 flex items-center justify-center">
-                        <span class="material-symbols-rounded hl-icon text-[var(--color-accent)] group-hover:text-white transition-colors duration-300">{{ hi.icon || 'star' }}</span>
-                      </span>
-                    </span>
-                    <div class="min-w-0 pt-0.5">
-                      <h4 class="text-lg font-black text-[var(--color-text-dark)] mb-1 leading-snug">{{ hi.title }}</h4>
-                      <p class="text-sm md:text-[15px] text-[var(--color-text-muted)] font-medium leading-relaxed">{{ hi.desc }}</p>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-
-              <!-- Fallback: card grid when there is no gallery imagery -->
-              <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <article v-for="(hi, idx) in highlights" :key="idx"
-                  class="hl-card group relative overflow-hidden bg-white p-6 md:p-7 rounded-[1.75rem] border border-gray-100 transition-all duration-300 hover:-translate-y-1 hover:border-[var(--color-accent)]/30">
-                  <span class="absolute right-5 top-4 text-[54px] font-black leading-none text-[var(--color-accent)]/[0.07] tabular-nums select-none">{{ String(idx + 1).padStart(2, '0') }}</span>
-                  <div class="relative">
-                    <div class="w-14 h-14 rounded-2xl bg-[var(--color-accent)]/10 group-hover:bg-[var(--color-accent)] transition-colors duration-300 flex items-center justify-center mb-5">
-                      <span class="material-symbols-rounded hl-icon text-[var(--color-accent)] group-hover:text-white transition-colors duration-300">{{ hi.icon || 'star' }}</span>
-                    </div>
-                    <h4 class="text-lg md:text-xl font-black text-[var(--color-text-dark)] mb-2 group-hover:text-[var(--color-accent)] transition-colors leading-snug">{{ hi.title }}</h4>
-                    <p class="text-sm md:text-[15px] text-[var(--color-text-muted)] font-medium leading-relaxed">{{ hi.desc }}</p>
-                  </div>
-                </article>
+              <div class="trip-card">
+                <TripItemList :items="highlights" fold="mobile" />
               </div>
             </section>
 
@@ -595,35 +559,10 @@
                 <h2 class="ed-title">{{ $t('มื้ออาหาร') }}</h2>
               </header>
 
-              <div class="meal-card rounded-[2rem] border border-gray-100 bg-white overflow-hidden">
-                <div class="meal-summary">
-                  <span class="meal-summary-icon material-symbols-rounded">restaurant</span>
-                  <div class="min-w-0">
-                    <p class="meal-summary-text">{{ trip.meals.summary }}</p>
-                    <p v-if="trip.meals.self_count > 0" class="meal-summary-hint">{{ $t('มื้อที่ "จ่ายเอง" มีแวะให้ แต่ค่าอาหารไม่รวมในราคาทริป') }}</p>
-                  </div>
-                </div>
-
-                <div class="meal-table" role="table" :aria-label="$t('มื้ออาหาร {summary}', { summary: trip.meals.summary })">
-                  <div class="meal-row meal-row--head" role="row">
-                    <span role="columnheader"></span>
-                    <span v-for="meal in mealColumns" :key="meal.key" role="columnheader">{{ meal.label }}</span>
-                  </div>
-                  <div v-for="day in trip.meals.days" :key="day.day" class="meal-row" role="row">
-                    <span class="meal-day" role="rowheader">{{ day.label }}</span>
-                    <div v-for="meal in day.meals" :key="meal.key" class="meal-cell" :class="`meal-cell--${meal.status}`" role="cell">
-                      <span class="meal-cell-meal">{{ meal.label }}</span>
-                      <span class="meal-cell-status">
-                        <span class="meal-cell-icon material-symbols-rounded">{{ mealIcon(meal.status) }}</span>
-                        {{ meal.status === 'none' ? $t('ไม่มี') : meal.status_label }}
-                      </span>
-                      <span v-if="meal.note" class="meal-cell-note">{{ meal.note }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <p v-if="trip.meals.note" class="meal-note">
-                  <span class="meal-note-icon material-symbols-rounded">info</span>
+              <div class="trip-card">
+                <TripMealTable :meals="trip.meals" />
+                <p v-if="trip.meals.note" class="trip-card-foot">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
                   <span>{{ trip.meals.note }}</span>
                 </p>
               </div>
@@ -660,32 +599,15 @@
                 <h2 class="ed-title">{{ $t('สิ่งที่รวมและไม่รวม') }}</h2>
               </header>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 rounded-[2rem] border border-gray-100 bg-white overflow-hidden">
-                <div class="p-7 md:p-9 md:border-r border-gray-100">
-                  <h4 class="text-lg font-black mb-6 flex items-center gap-2.5 text-[var(--color-accent)]">
-                    <span class="material-symbols-rounded text-[22px]" style="font-variation-settings:'FILL' 1">check_circle</span>
-                    {{ $t('รวมในราคาแล้ว') }}
-                  </h4>
-                  <ul class="space-y-3.5 text-[15px] md:text-base font-medium text-[var(--color-text-dark)]">
-                    <li v-for="(item, i) in trip.inclusions" :key="i" class="flex items-start gap-3">
-                      <span class="w-5 h-5 mt-0.5 shrink-0 rounded-full bg-[var(--color-accent-tint)] text-[var(--color-accent)] flex items-center justify-center"><span class="material-symbols-rounded text-[14px]">check</span></span>
-                      <span>{{ item }}</span>
-                    </li>
-                  </ul>
-                  <p v-if="!trip.inclusions?.length" class="text-sm text-gray-500 italic">{{ $t('ไม่ได้ระบุสิ่งที่รวมในทริป') }}</p>
-                </div>
-                <div class="p-7 md:p-9 border-t md:border-t-0 border-gray-100 bg-gray-50/40">
-                  <h4 class="text-lg font-black mb-6 flex items-center gap-2.5 text-gray-500">
-                    <span class="material-symbols-rounded text-[22px]" style="font-variation-settings:'FILL' 1">cancel</span>
-                    {{ $t('ไม่รวมในราคา') }}
-                  </h4>
-                  <ul class="space-y-3.5 text-[15px] md:text-base font-medium text-[var(--color-text-mid)]">
-                    <li v-for="(item, i) in trip.exclusions" :key="i" class="flex items-start gap-3">
-                      <span class="w-5 h-5 mt-0.5 shrink-0 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center"><span class="material-symbols-rounded text-[14px]">close</span></span>
-                      <span>{{ item }}</span>
-                    </li>
-                  </ul>
-                  <p v-if="!trip.exclusions?.length" class="text-sm text-gray-500 italic">{{ $t('ไม่ได้ระบุสิ่งที่ไม่รวมในทริป') }}</p>
+              <div class="trip-card">
+                <h3 class="trip-card-group trip-card-group--in">{{ $t('รวมในราคาแล้ว') }}</h3>
+                <TripItemList v-if="trip.inclusions?.length" :items="trip.inclusions" dense />
+                <p v-else class="trip-card-empty">{{ $t('ไม่ได้ระบุสิ่งที่รวมในทริป') }}</p>
+                <!-- ไม่พับ — ค่าใช้จ่ายที่ต้องจ่ายเพิ่มต้องเห็นครบก่อนจอง -->
+                <div class="trip-card-split">
+                  <h3 class="trip-card-group">{{ $t('ไม่รวมในราคา') }}</h3>
+                  <TripItemList v-if="trip.exclusions?.length" :items="trip.exclusions" fold="none" fallback-icon="receipt_long" muted dense with-price />
+                  <p v-else class="trip-card-empty">{{ $t('ไม่ได้ระบุสิ่งที่ไม่รวมในทริป') }}</p>
                 </div>
               </div>
             </section>
@@ -695,147 +617,54 @@
               "ต้องขอวีซ่าไหม" คือคำถามแรกที่ตัดสินว่าลูกค้าจองรอบนี้ทันหรือไม่ และเป็น
               คำถามที่หน้านี้เคยไม่ตอบเลย ทีมงานจึงต้องตอบซ้ำในแชททุกคน
             -->
-            <section v-if="trip.is_international" v-reveal class="bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
-              <header class="ed-head mb-2">
+            <section v-if="trip.is_international" v-reveal>
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ก่อนตัดสินใจ') }}</span>
                 <h2 class="ed-title">{{ $t('เอกสารและข้อควรรู้') }}</h2>
+                <p class="trip-section-lead">{{ $t('{v}สำหรับผู้ถือพาสปอร์ตไทย', { v: trip.country_label ? `${trip.country_label} · ` : '' }) }}</p>
               </header>
-              <p class="text-[var(--color-text-muted)] font-medium mb-6 sm:mb-8">
-                {{ $t('{v}สำหรับผู้ถือพาสปอร์ตไทย', { v: trip.country_label ? `${trip.country_label} · ` : '' }) }}
-              </p>
 
-              <div class="space-y-3">
-                <div v-if="trip.visa" class="flex items-start gap-4 p-4 md:p-5 rounded-2xl border border-gray-200 bg-gray-50">
-                  <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)] shrink-0 mt-0.5">approval</span>
-                  <div class="min-w-0">
-                    <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                      {{ trip.visa.label }}<template v-if="trip.visa.days"> {{ $t('· พำนักได้ {days} วัน', { days: trip.visa.days }) }}</template>
-                    </p>
-                    <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">{{ trip.visa.note }}</p>
-                  </div>
-                </div>
-
-                <div class="flex items-start gap-4 p-4 md:p-5 rounded-2xl border border-gray-200 bg-gray-50">
-                  <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)] shrink-0 mt-0.5">menu_book</span>
-                  <div class="min-w-0">
-                    <!-- "ไม่มีพาสปอร์ตไปได้ไหม" เป็นคำถามแรกของทริปลาว/กัมพูชาทางบก -->
-                    <template v-if="trip.travel_document_mode === 'passport_or_border_pass'">
-                      <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                        {{ $t('ใช้พาสปอร์ต หรือ Border Pass ก็ได้') }}
-                      </p>
-                      <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">
-                        {{ $t('ไม่มีพาสปอร์ตก็ไปได้ เลือก "ให้ทีมงานทำ Border Pass" ตอนจอง ทีมงานยื่นทำให้จากเลขบัตรประชาชน') }}
-                      </p>
-                    </template>
-                    <template v-else-if="trip.travel_document_mode === 'on_site'">
-                      <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                        {{ $t('นำเอกสารเดินทางฉบับจริงมาในวันเดินทาง') }}
-                      </p>
-                      <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">
-                        {{ $t('ไม่ต้องกรอกเลขพาสปอร์ตตอนจอง ทีมงานตรวจฉบับจริงหน้างาน') }}
-                      </p>
-                    </template>
-                    <template v-else>
-                      <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                        {{ $t('พาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง') }}
-                      </p>
-                      <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">
-                        {{ $t('กรอกเลขพาสปอร์ตตอนจอง หรือกรอกเพิ่มทีหลังจากลิงก์ที่เราส่งให้ทางอีเมลได้') }}
-                      </p>
-                    </template>
-                  </div>
-                </div>
-
-                <div class="flex items-start gap-4 p-4 md:p-5 rounded-2xl border border-gray-200 bg-gray-50">
-                  <span class="material-symbols-rounded text-[22px] text-[var(--color-accent)] shrink-0 mt-0.5">health_and_safety</span>
-                  <div class="min-w-0">
-                    <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                      {{ $t('ประกันการเดินทางต่างประเทศ') }}
-                    </p>
-                    <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">
-                      {{ $t('ดูรายการ "สิ่งที่รวมในทริป" ว่ารอบนี้รวมประกันให้แล้วหรือยัง ถ้ายังไม่รวม แนะนำให้ทำก่อนเดินทาง') }}
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  v-if="emergencyNumbers.length"
-                  class="flex items-start gap-4 p-4 md:p-5 rounded-2xl border border-[#C8963E]/25 bg-[#FFF8EE]"
-                >
-                  <span class="material-symbols-rounded text-[22px] text-[#C8963E] shrink-0 mt-0.5">emergency</span>
-                  <div class="min-w-0">
-                    <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">
-                      {{ $t('เบอร์ฉุกเฉินที่ปลายทาง') }}
-                    </p>
-                    <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">
-                      {{ $t('191 และ 1669 ใช้ที่นั่นไม่ได้ — {map}', { map: emergencyNumbers.map((n) => `${n.label} ${n.number}`).join(' · ') }) }}
-                    </p>
-                  </div>
-                </div>
+              <div class="trip-card">
+                <TripItemList :items="travelEssentials" fold="none" />
+                <p v-if="trip.visa?.disclaimer" class="trip-card-foot">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>{{ trip.visa.disclaimer }}<template v-if="visaCheckedAtLabel">{{ ' ' }}{{ $t('(ข้อมูลอัปเดต {visaCheckedAtLabel})', { visaCheckedAtLabel }) }}</template></span>
+                </p>
               </div>
-
-              <p v-if="trip.visa?.disclaimer" class="flex items-start gap-2 text-sm font-medium text-[var(--color-text-muted)] mt-6 pt-6 border-t border-gray-100">
-                <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)] shrink-0 mt-0.5">info</span>
-                {{ trip.visa.disclaimer }}<template v-if="visaCheckedAtLabel"> {{ $t('(ข้อมูลอัปเดต {visaCheckedAtLabel})', { visaCheckedAtLabel }) }}</template>
-              </p>
             </section>
 
             <!-- Cancellation / refund policy -->
-            <section v-if="trip.cancellation_policy" v-reveal class="cancellation-section bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
-              <header class="ed-head mb-2">
+            <section v-if="trip.cancellation_policy" v-reveal>
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ความยืดหยุ่น') }}</span>
                 <h2 class="ed-title">{{ $t('นโยบายการยกเลิกและคืนเงิน') }}</h2>
+                <p class="trip-section-lead">
+                  <template v-if="trip.is_international && tripNeedsNoFlight(trip)">
+                    {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ กรุณาอ่านก่อนจอง') }}
+                  </template>
+                  <template v-else-if="trip.is_international">
+                    {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ เพราะตั๋วเครื่องบินออกเป็นชื่อผู้เดินทางและคืนเงินไม่ได้') }}
+                  </template>
+                  <template v-else>
+                    {{ $t('เปลี่ยนแผนได้อย่างสบายใจ — เงื่อนไขการคืนเงินคำนวณจากจำนวนวันก่อนออกเดินทาง') }}
+                  </template>
+                </p>
               </header>
-              <p class="text-[var(--color-text-muted)] font-medium mb-6 sm:mb-8">
-                <template v-if="trip.is_international && tripNeedsNoFlight(trip)">
-                  {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ กรุณาอ่านก่อนจอง') }}
-                </template>
-                <template v-else-if="trip.is_international">
-                  {{ $t('ทริปต่างประเทศมีเงื่อนไขต่างจากทริปในประเทศ เพราะตั๋วเครื่องบินออกเป็นชื่อผู้เดินทางและคืนเงินไม่ได้') }}
-                </template>
-                <template v-else>
-                  {{ $t('เปลี่ยนแผนได้อย่างสบายใจ — เงื่อนไขการคืนเงินคำนวณจากจำนวนวันก่อนออกเดินทาง') }}
-                </template>
-              </p>
 
-              <div class="space-y-3">
-                <div
-                  v-for="(tier, i) in trip.cancellation_policy.tiers"
-                  :key="i"
-                  class="flex items-center gap-4 p-4 md:p-5 rounded-2xl border"
-                  :class="tier.percent >= 100 ? 'bg-[var(--color-accent-tint)] border-[var(--color-accent)]/20'
-                    : tier.percent > 0 ? 'bg-[#FFF8EE] border-[#C8963E]/25'
-                    : 'bg-gray-50 border-gray-200'"
-                >
-                  <div
-                    class="shrink-0 w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-black leading-none"
-                    :class="tier.percent >= 100 ? 'bg-[var(--color-accent)] text-white'
-                      : tier.percent > 0 ? 'bg-[#C8963E] text-white'
-                      : 'bg-gray-300 text-white'"
-                  >
-                    <span class="text-lg">{{ tier.percent }}%</span>
-                    <span class="text-[9px] font-bold tracking-wide mt-0.5">{{ $t('คืนเงิน') }}</span>
-                  </div>
-                  <div class="min-w-0">
-                    <p class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg leading-tight">{{ tier.range }}</p>
-                    <p class="text-sm font-medium text-[var(--color-text-muted)] mt-0.5">{{ tier.detail }}</p>
-                  </div>
-                </div>
+              <div class="trip-card">
+                <TripRefundTiers v-if="trip.cancellation_policy.tiers?.length" :tiers="trip.cancellation_policy.tiers" />
+                <!-- กติการถรอที่จุดรับได้ไม่เกิน N นาที (PickupWaitPolicy) — ข้อความแปลมาจากเซิร์ฟเวอร์ -->
+                <TripItemList
+                  v-if="trip.pickup_wait?.text"
+                  class="trip-card-split"
+                  :items="[{ title: $t('รถไม่รอคนมาสาย'), detail: trip.pickup_wait.text, icon: 'timer' }]"
+                  fold="none"
+                />
+                <p v-if="trip.cancellation_policy.note" class="trip-card-foot">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>{{ trip.cancellation_policy.note }}</span>
+                </p>
               </div>
-
-              <!-- กติการถรอที่จุดรับได้ไม่เกิน N นาที (PickupWaitPolicy) — ข้อความแปลมาจากเซิร์ฟเวอร์ -->
-              <div v-if="trip.pickup_wait?.text" class="mt-6 flex items-start gap-3 rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3.5">
-                <span class="material-symbols-rounded text-amber-600 text-[20px] shrink-0 mt-0.5">timer</span>
-                <div class="min-w-0">
-                  <p class="text-sm font-extrabold text-gray-900 leading-snug">{{ $t('รถไม่รอคนมาสาย') }}</p>
-                  <p class="mt-0.5 text-sm font-medium text-gray-700 leading-relaxed">{{ trip.pickup_wait.text }}</p>
-                </div>
-              </div>
-
-              <p v-if="trip.cancellation_policy.note" class="flex items-start gap-2 text-sm font-medium text-[var(--color-text-muted)] mt-6 pt-6 border-t border-gray-100">
-                <span class="material-symbols-rounded text-[18px] text-[var(--color-accent)] shrink-0 mt-0.5">info</span>
-                {{ trip.cancellation_policy.note }}
-              </p>
             </section>
 
             <!-- FAQ -->
@@ -2300,7 +2129,9 @@ import { thaiLong, thaiShort } from '../lib/thaiDate';
 import { hasFlightPlan } from '../lib/flightPlan';
 import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
 import TripLodgingStays from '../components/TripLodgingStays.vue';
-import TripPackingList from '../components/TripPackingList.vue';
+import TripItemList from '../components/TripItemList.vue';
+import TripMealTable from '../components/TripMealTable.vue';
+import TripRefundTiers from '../components/TripRefundTiers.vue';
 import { tripDurationLabel, tripHoursLabel, guideLanguageLabels } from '../lib/tripDuration';
 import {
   scheduleTravelIcon, scheduleTravelLabel, tripHasMixedTravel, tripNeedsNoFlight, tripTravelIcon, tripTravelLabel,
@@ -2339,11 +2170,55 @@ function stayLink(stay) {
 }
 
 // เบอร์ฉุกเฉินของประเทศปลายทาง — backend ส่งมาเป็น object {ป้าย: เบอร์}
-// แปลงเป็นอาเรย์เพื่อให้ template วนได้แน่นอน (ลำดับคีย์ของ object ไม่การันตี)
 const emergencyNumbers = computed(() => {
   const numbers = trip.value?.emergency_numbers;
   if (!numbers || typeof numbers !== 'object') return [];
-  return Object.entries(numbers).map(([label, number]) => ({ label, number }));
+  return Object.entries(numbers).map(([label, number]) => `${label} ${number}`);
+});
+
+// "ไม่มีพาสปอร์ตไปได้ไหม" เป็นคำถามแรกของทริปลาว/กัมพูชาทางบก
+const travelDocument = computed(() => {
+  const mode = trip.value?.travel_document_mode;
+  if (mode === 'passport_or_border_pass') {
+    return {
+      title: $t('ใช้พาสปอร์ต หรือ Border Pass ก็ได้'),
+      detail: $t('ไม่มีพาสปอร์ตก็ไปได้ เลือก "ให้ทีมงานทำ Border Pass" ตอนจอง ทีมงานยื่นทำให้จากเลขบัตรประชาชน'),
+    };
+  }
+  if (mode === 'on_site') {
+    return {
+      title: $t('นำเอกสารเดินทางฉบับจริงมาในวันเดินทาง'),
+      detail: $t('ไม่ต้องกรอกเลขพาสปอร์ตตอนจอง ทีมงานตรวจฉบับจริงหน้างาน'),
+    };
+  }
+  return {
+    title: $t('พาสปอร์ตต้องเหลืออายุอย่างน้อย 6 เดือนนับจากวันเดินทาง'),
+    detail: $t('กรอกเลขพาสปอร์ตตอนจอง หรือกรอกเพิ่มทีหลังจากลิงก์ที่เราส่งให้ทางอีเมลได้'),
+  };
+});
+
+// เอกสารและข้อควรรู้ของทริปต่างประเทศ
+const travelEssentials = computed(() => {
+  const visa = trip.value?.visa;
+  const items = [];
+  if (visa) {
+    const stay = visa.days ? ` ${$t('· พำนักได้ {days} วัน', { days: visa.days })}` : '';
+    items.push({ title: `${visa.label}${stay}`, detail: visa.note, icon: 'approval' });
+  }
+  items.push({ ...travelDocument.value, icon: 'menu_book' });
+  items.push({
+    title: $t('ประกันการเดินทางต่างประเทศ'),
+    detail: $t('ดูรายการ "สิ่งที่รวมในทริป" ว่ารอบนี้รวมประกันให้แล้วหรือยัง ถ้ายังไม่รวม แนะนำให้ทำก่อนเดินทาง'),
+    icon: 'health_and_safety',
+  });
+  if (emergencyNumbers.value.length) {
+    items.push({
+      title: $t('เบอร์ฉุกเฉินที่ปลายทาง'),
+      detail: $t('191 และ 1669 ใช้ที่นั่นไม่ได้ — {map}', { map: emergencyNumbers.value.join(' · ') }),
+      icon: 'emergency',
+    });
+  }
+  return items;
 });
 
 // วันที่ทีมงานทบทวนข้อมูลวีซ่าครั้งล่าสุด — กฎวีซ่าเปลี่ยนเร็ว ต้องบอกว่าข้อมูลเก่าแค่ไหน
@@ -2885,9 +2760,7 @@ function sectionImage(idx) {
   return g.length ? g[Math.min(idx, g.length - 1)] : null;
 }
 // A broken section image would leave an ugly empty band, so hide the figure.
-const hlImageFailed = ref(false);
 const spreadImageFailed = ref(false);
-const hlImage = computed(() => (hlImageFailed.value ? null : sectionImage(3)));
 const spreadImage = computed(() => (spreadImageFailed.value ? null : sectionImage(4)));
 
 const nextSchedule = computed(() => {
@@ -2916,25 +2789,11 @@ async function shareTrip() {
   } catch {}
 }
 
-// ─── มื้ออาหาร ──
-// ลำดับคอลัมน์ต้องตรงกับ TripMealPlan::MEALS
 const flightRound = computed(() => {
   const chosen = selectedSchedule.value;
   if (chosen) return hasFlightPlan(chosen.flight_plan) ? chosen : null;
   return schedules.value.find((s) => hasFlightPlan(s.flight_plan)) || null;
 });
-
-const mealColumns = [
-  { key: 'breakfast', label: $t('เช้า') },
-  { key: 'lunch', label: $t('กลางวัน') },
-  { key: 'dinner', label: $t('เย็น') },
-];
-
-function mealIcon(status) {
-  if (status === 'included') return 'check_circle';
-  if (status === 'self') return 'payments';
-  return 'remove';
-}
 
 // ─── In-page section nav (editorial jump bar + scroll-spy) ──
 const activePageSection = ref('overview');
@@ -3022,7 +2881,8 @@ function setupPageNavObserver() {
  * ข้อมูล เท่ากับหน้าเว็บสัญญาบริการแทนบริษัทโดยที่ไม่มีใครพิมพ์ไว้ ถ้าไม่มี
  * ข้อมูลจริงให้ซ่อน section ไปเลย ดีกว่าเขียนสิ่งที่อาจไม่ได้ให้จริง
  */
-const highlights = computed(() => trip.value?.highlights || []);
+const highlights = computed(() => (trip.value?.highlights || [])
+  .map((hi) => ({ title: hi.title, detail: hi.desc, icon: hi.icon || 'star' })));
 
 /* Inclusions/Exclusions are now directly from trip data */
 
@@ -3937,9 +3797,6 @@ async function fetchAlbumPhotos() {
   pointer-events: none;
 }
 
-/* Highlight card icon must beat the unlayered 24px icon rule */
-.hl-card .hl-icon { font-size: 28px; }
-
 /* Book-now: solid single-colour fill, flat — no coloured glow (owner 2026-12-16) */
 .book-cta {
   display: block;
@@ -4250,40 +4107,16 @@ async function fetchAlbumPhotos() {
   }
 }
 
-/* ── มื้ออาหาร ── */
-.meal-summary { display: flex; align-items: flex-start; gap: 14px; padding: 24px 28px; border-bottom: 1px solid #f3f4f6; }
-.meal-summary .meal-summary-icon { font-size: 22px; width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--color-accent-tint); color: var(--color-accent); flex-shrink: 0; }
-.meal-summary-text { font-size: 1.2rem; font-weight: 900; color: var(--color-text-dark); line-height: 1.4; }
-.meal-summary-hint { margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--color-text-muted); }
-.meal-table { padding: 8px 28px 20px; }
-.meal-row { display: grid; grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
-.meal-row:last-child { border-bottom: 0; }
-.meal-row--head { padding: 6px 0; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--color-text-muted); }
-.meal-day { font-size: 15px; font-weight: 800; color: var(--color-text-dark); align-self: center; }
-.meal-cell { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 14px; border: 1px solid transparent; min-width: 0; }
-.meal-cell--included { background: #F1F8F3; border-color: #D6EBDD; }
-.meal-cell--self { background: #FFF8EB; border-color: #F6E1B8; }
-.meal-cell--none { background: #F9FAFB; border-color: #F3F4F6; }
-.meal-cell-meal { display: none; font-size: 12px; font-weight: 800; color: var(--color-text-muted); }
-.meal-cell-status { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; }
-.meal-cell--included .meal-cell-status { color: var(--color-accent); }
-.meal-cell--self .meal-cell-status { color: #B45309; }
-.meal-cell--none .meal-cell-status { color: #9CA3AF; font-weight: 700; }
-.meal-cell-status .meal-cell-icon { font-size: 17px; }
-.meal-cell-note { font-size: 13px; font-weight: 500; color: var(--color-text-mid); line-height: 1.45; overflow-wrap: anywhere; }
-.meal-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 16px 28px 22px; border-top: 1px solid #f3f4f6; font-size: 14px; font-weight: 500; color: var(--color-text-mid); line-height: 1.6; }
-.meal-note .meal-note-icon { font-size: 18px; color: var(--color-text-muted); margin-top: 2px; flex-shrink: 0; }
-@media (max-width: 640px) {
-  .meal-summary { padding: 18px 16px; }
-  .meal-table { padding: 4px 16px 14px; }
-  .meal-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .meal-row--head { display: none; }
-  .meal-day { grid-column: 1 / -1; font-size: 14px; }
-  .meal-cell { padding: 8px 9px; }
-  .meal-cell-meal { display: block; }
-  /* ช่องแคบ ~85px — ตัดไอคอน (สีพื้นบอกสถานะอยู่แล้ว) ให้ "รวมในราคา" อยู่บรรทัดเดียว */
-  .meal-cell-status { font-size: 13px; white-space: nowrap; }
-  .meal-cell-status .meal-cell-icon { display: none; }
-  .meal-note { padding: 14px 16px 18px; }
+/* ── การ์ดของส่วนข้อมูลทริป (เตรียมตัว จุดเด่น อาหาร ราคารวม เอกสาร ยกเลิก) ── */
+.trip-card { overflow: hidden; border: 1px solid var(--color-sand-dark); border-radius: 1rem; background: #fff; }
+.trip-card-split { border-top: 1px solid var(--color-sand-dark); }
+.trip-card-group { padding: 14px 16px 0; font-size: 14px; font-weight: 800; line-height: 22px; color: var(--color-text-dark); }
+.trip-card-group--in { color: var(--color-accent); }
+.trip-card-empty { padding: 6px 16px 14px; font-size: 14px; line-height: 22px; color: var(--color-text-muted); }
+.trip-card-foot { display: flex; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--color-sand-dark); font-size: 13px; font-weight: 500; line-height: 20px; color: var(--color-text-muted); }
+.trip-card-foot .material-symbols-rounded { flex: none; width: 20px; font-size: 18px; line-height: 20px; text-align: center; }
+.trip-section-lead { font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--color-text-muted); }
+@media (min-width: 640px) {
+  .trip-card-group, .trip-card-empty, .trip-card-foot { padding-inline: 22px; }
 }
 </style>
