@@ -112,7 +112,7 @@
         </div>
       </div>
 
-      <!-- Step: Region Picker (Trekking only, before seat map / passenger info) -->
+      <!-- Step: Pickup Picker (before seat map / passenger info) — rounds with a pickup step, see hasPickupStep -->
       <div v-if="isTrekking && step === 0" class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         <div class="lg:col-span-7 xl:col-span-8"> 
           <VehicleOptionPicker :options="vehicleOptions" v-model="selectedVehicleOptionId" />
@@ -213,13 +213,14 @@
                 </div>
               </div>
 
-              <div class="flex items-center justify-between mt-auto pt-4 border-t border-gray-100/50 relative z-10">
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-auto pt-4 border-t border-gray-100/50 relative z-10">
                 <a v-if="pt.map_url" :href="pt.map_url" target="_blank"
                   @click.stop
                   class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-accent transition-colors">
                   <span class="material-symbols-rounded text-[18px]">map</span>
                   {{ $t('ดูแผนที่') }}
                 </a>
+                <span v-if="pickupPricesVary" class="text-sm font-extrabold text-gray-900">{{ $t('฿{money}/คน', { money: Number(pt.price).toLocaleString() }) }}</span>
                 <span class="text-xs font-bold text-gray-500 group-hover:text-gray-500 transition-colors">
                   {{ selectedPickup?.id === pt.id ? $t('เลือกไว้แล้ว') : $t('คลิกเพื่อเลือก') }}
                 </span>
@@ -329,7 +330,9 @@
               </div>
               <div v-if="Number(effectivePrice) !== Number(schedule.price)" class="flex justify-between items-center text-sm text-accent">
                 <span class="font-medium">{{ $t('ส่วนต่างภูมิภาค') }}</span>
-                <span class="font-bold">{{ $t('+฿{v}', { v: (Number(effectivePrice) - Number(schedule.price)).toLocaleString() }) }}</span>
+                <span class="font-bold">{{ Number(effectivePrice) > Number(schedule.price)
+                  ? $t('+฿{v}', { v: (Number(effectivePrice) - Number(schedule.price)).toLocaleString() })
+                  : $t('-฿{toLocaleString}', { toLocaleString: (Number(schedule.price) - Number(effectivePrice)).toLocaleString() }) }}</span>
               </div>
               
               <div class="pt-4 border-t border-dashed border-gray-300 flex flex-col gap-1">
@@ -2258,10 +2261,15 @@ const pickupWaitRuleText = computed(() => $t('รถรอที่จุดร�
 // ขั้นตอนเลือกจุดรับมีเฉพาะรอบที่รถไปรับ — รอบที่บินไปนัดเจอที่สนามบิน (backend
 // ยกเว้นให้ตรงกัน) ส่วนทริปต่างประเทศที่ขับรถตู้ไป (ลาว/กัมพูชา) ต้องเลือกจุดรับ
 // เหมือนทริปในประเทศ — เช็คจากรอบ ไม่ใช่จากปลายทาง
-// ทริปรับที่โรงแรมมีขั้นนี้เสมอไม่ว่าหมวดไหน (ปักหมุดที่พัก) — ดู hasPickupStep
+// ทริปรับที่โรงแรมมีขั้นนี้เสมอไม่ว่าหมวดไหน (ปักหมุดที่พัก) และรอบรถตู้ทุกหมวดมีขั้นนี้
+// เมื่อมีจุดรับให้เลือกตั้งแต่ 2 จุด — ดู hasPickupStep
+// ชื่อตัวแปรมาจากตอนที่มีแต่ทริปเดินป่า ความหมายจริงคือ "รอบนี้มีขั้นเลือกจุดรับ"
+const isVanSchedule = computed(() => schedule.value?.transport_type === 'van');
 const isTrekking = computed(() => hasPickupStep(schedule.value?.trip, {
   joinTrip: isJoinTrip.value,
   flight: isFlightSchedule.value,
+  van: isVanSchedule.value,
+  pickupCount: pickupPoints.value.length,
 }));
 
 // วันหมดอายุพาสปอร์ตที่เร็วที่สุดที่ยังใช้เดินทางรอบนี้ได้ = วันเดินทาง + 6 เดือน
@@ -2314,6 +2322,8 @@ const pickupPoints = computed(() => {
   const filtered = all.filter(pt => pt.region === preselectedRegion);
   return filtered.length ? filtered : all;
 });
+// ราคาต่อคนต่างกันตามจุดรับ → โชว์ราคาบนการ์ดให้เทียบก่อนเลือก (เท่ากันหมดไม่ต้องโชว์ซ้ำ)
+const pickupPricesVary = computed(() => new Set(pickupPoints.value.map(pt => Number(pt.price))).size > 1);
 // ประเภทรถของรอบ (บัส/ตู้ คนละราคา) — แบบเดียวไม่ใช่ตัวเลือก มันคือรถของรอบ
 const vehicleOptions = computed(() => {
   if (isJoinTrip.value || isFlightSchedule.value) return [];
@@ -2373,6 +2383,8 @@ function openCustomPickup() {
 function onCustomPickupConfirm(payload) {
   customPickup.value = payload;
   selectedPickup.value = null; // จุด custom กับจุดที่กำหนดเลือกได้อย่างใดอย่างหนึ่ง
+  // หมุดใช้ทั้งการจอง — จุดเดิมรายคนต้องหลุดไปด้วย ไม่งั้นกลับมาเลือกจุดใหม่แล้วยังค้างจุดเก่า
+  passengers.value.forEach(p => { p.pickup_point_id = null; });
   showCustomPickupModal.value = false;
 }
 
@@ -2633,6 +2645,14 @@ function applyFormData(data) {
     const pt = pickupPoints.value.find(p => p.id === data.selectedPickupId);
     if (pt) selectedPickup.value = pt;
   }
+  // ร่างที่เลือกจุดไว้รายคนอย่างเดียว (ก่อนมีขั้นเลือกจุดรับ) — ใช้จุดของคนแรกเป็นจุดหลัก
+  if (isTrekking.value && !selectedPickup.value) {
+    selectedPickup.value = pickupPoints.value.find(pt => pt.id === passengers.value[0]?.pickup_point_id) || null;
+  }
+  // จุดที่แอดมินลบไปแล้ว หรือยังไม่เคยเลือก = กลับไปใช้จุดหลัก
+  passengers.value.forEach((p) => {
+    if (!pickupPoints.value.some(pt => pt.id === p.pickup_point_id)) p.pickup_point_id = selectedPickup.value?.id ?? null;
+  });
 }
 
 function clearFormData({ keepDraft = false } = {}) {
@@ -2676,12 +2696,22 @@ watch([bookingFor, isGroup, groupName, groupNotes, passengerCount, selectedPicku
 watch(addonQuantities, saveFormData, { deep: true });
 watch(rentalQuantities, saveFormData, { deep: true });
 
-// When global pickup is auto-set (e.g. single-point trip on load), propagate to passengers that have no pickup chosen yet
-watch(selectedPickup, (newPickup) => {
+// จุดหลักของการจองเป็นค่าตั้งต้นของทุกคน: คนที่ยังไม่ได้เลือกหรือยังใช้จุดหลักเดิมเปลี่ยนตาม
+// คนที่เลือกจุดของตัวเองไว้แล้วไม่ถูกทับ (ย้อนกลับไปขั้นจุดรับแล้วกดถัดไปอีกครั้งก็ยังอยู่)
+watch(selectedPickup, (newPickup, oldPickup) => {
   if (!newPickup) return;
   passengers.value.forEach(p => {
-    if (!p.pickup_point_id) p.pickup_point_id = newPickup.id;
+    if (!p.pickup_point_id || p.pickup_point_id === oldPickup?.id) p.pickup_point_id = newPickup.id;
   });
+});
+
+// ทุกคนเปลี่ยนไปขึ้นจุดเดียวกัน (เช่น ไปคนเดียวแล้วเปลี่ยนจุดในฟอร์ม) = จุดนั้นคือจุดหลัก
+// ไม่งั้นแถบสรุปและจุดของการจองจะค้างเป็นจุดแรกที่เลือก
+watch(() => passengers.value.map(p => p.pickup_point_id), (ids) => {
+  if (!isTrekking.value || customPickup.value) return;
+  if (!ids[0] || ids[0] === selectedPickup.value?.id || ids.some(id => id !== ids[0])) return;
+  const pt = pickupPoints.value.find(item => item.id === ids[0]);
+  if (pt) selectedPickup.value = pt;
 });
 
 watch(passengerCount, (n) => {
@@ -3173,6 +3203,8 @@ const giftPickupId = computed(() => selectedPickup.value?.id ?? passengers.value
 
 function setGiftPickup(id) {
   passengers.value.forEach((p) => { p.pickup_point_id = id; });
+  // giftPickupId อ่านจุดหลักก่อน — ไม่ตั้งตรงนี้ด้วย คนที่เลือกจุดมาจากขั้นแรกจะกดเปลี่ยนไม่ได้
+  selectedPickup.value = pickupPoints.value.find(pt => pt.id === id) || null;
 }
 
 const giftErrors = computed(() => {
@@ -3408,16 +3440,14 @@ function selectRegion(pt) {
 }
 
 function confirmRegion() {
-  // Pre-fill all passengers' pickup_point_id with the global selection
-  if (selectedPickup.value) {
-    passengers.value.forEach(p => { p.pickup_point_id = selectedPickup.value.id; });
-  }
+  // จุดของแต่ละคนตามจุดหลักอยู่แล้ว (watch selectedPickup) ไม่ต้องทับซ้ำตรงนี้
   // Move to seat map step (step 1) or passenger step (step 1) — step 0 is region
   if (!hasSeatMap.value) {
     seatsStore.startManualCountdown(
       schedule.value?.trip?.title || $t('กิจกรรม'),
       route.params.scheduleId,
-      selectedPickup.value?.region || preselectedRegion,
+      // ต้องเป็นภูมิภาคเดียวกับใน URL — ใช้ของจุดที่เลือก รีเฟรชแล้ว clearIfMismatch จะล้างฟอร์มทิ้ง
+      preselectedRegion,
       passengerCount.value
     );
   }
@@ -3817,6 +3847,11 @@ onMounted(async () => {
     // หน้าตัวเลือกทัวร์ครึ่งวันเลือก "ไปที่จุดนัดรับ" มา และรอบมีจุดเดียว — เลือกให้เลย
     // ("บริการรับที่โรงแรม" ไม่ต้องทำอะไร ขั้นจุดรับให้ปักหมุดโรงแรมอยู่แล้ว)
     if (route.query.pickup === 'point' && !selectedPickup.value && pickupPoints.value.length === 1) {
+      selectedPickup.value = pickupPoints.value[0];
+    }
+
+    // รอบรถตู้ที่มีจุดรับจุดเดียวไม่มีขั้นเลือกจุด — เลือกให้เลย แถบสรุปขึ้นชื่อจุดตั้งแต่เลือกที่นั่ง
+    if (isVanSchedule.value && !isTrekking.value && !selectedPickup.value && pickupPoints.value.length === 1) {
       selectedPickup.value = pickupPoints.value[0];
     }
 

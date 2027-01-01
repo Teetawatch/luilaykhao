@@ -6,6 +6,7 @@
  *   - หน้ารายละเอียดทริป: ทริปรับที่โรงแรมข้ามขั้นภูมิภาค เลือกรอบได้ทันที
  *   - หน้าจอง: ทริปรับที่โรงแรมมีขั้นปักหมุดที่พักเสมอ ไม่ว่าอยู่หมวดไหน (เซิร์ฟเวอร์
  *     ปฏิเสธการจองที่ไม่มีหมุด) ยกเว้นจอยทริปและรอบที่บินไป
+ *   - หน้าจอง: รอบรถตู้ทุกหมวดเลือกจุดขึ้นรถก่อนเลือกที่นั่ง เมื่อมีจุดรับตั้งแต่ 2 จุด
  * รัน: node tests/Web/pickup-flow.test.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -63,7 +64,15 @@ test('ทริปรับที่โรงแรมมีขั้นปั�
   assert.equal(hasPickupStep(dayTourHotel), true);
 });
 
-test('ทริปเดินป่าแบบจุดรับมีขั้นเลือกจุดรับ ทริปหมวดอื่นแบบจุดรับไม่มี', () => {
+test('รอบรถตู้ทุกหมวดเลือกจุดขึ้นรถก่อน เมื่อมีจุดรับให้เลือกตั้งแต่ 2 จุด', () => {
+  assert.equal(hasPickupStep(dayTour, { van: true, pickupCount: 2 }), true);
+  assert.equal(hasPickupStep(dayTour, { van: true, pickupCount: 1 }), false); // จุดเดียว เลือกให้เอง
+  assert.equal(hasPickupStep(dayTour, { van: true, pickupCount: 0 }), false); // ไม่มีจุดรับ ไม่ขึ้นหน้าว่าง
+  assert.equal(hasPickupStep(dayTour, { van: false, pickupCount: 5 }), false); // เรือ / บัส เหมือนเดิม
+  assert.equal(hasPickupStep(dayTour, { van: true, pickupCount: 5, joinTrip: true }), false);
+});
+
+test('ทริปเดินป่าแบบจุดรับมีขั้นเลือกจุดรับเสมอ ทริปหมวดอื่นดูจากรอบ', () => {
   assert.equal(hasPickupStep(trekking), true);
   assert.equal(hasPickupStep(dayTour), false);
   assert.equal(hasPickupStep(null), false);
@@ -94,6 +103,9 @@ test('หน้าจองใช้ hasPickupStep ตัดสินว่า�
   const page = read('resources/js/pages/BookingPage.vue');
   assert.match(page, /const isTrekking = computed\(\(\) => hasPickupStep\(schedule\.value\?\.trip, \{/);
   assert.doesNotMatch(page, /schedule\.value\?\.trip\?\.type === 'trekking'/);
+  assert.match(page, /van: isVanSchedule\.value,\s*pickupCount: pickupPoints\.value\.length,/);
+  // นาฬิกาจองผูกกับภูมิภาคใน URL เท่านั้น ไม่งั้นรีเฟรชแล้วฟอร์มหาย
+  assert.doesNotMatch(page, /selectedPickup\.value\?\.region \|\| preselectedRegion,/);
 });
 
 console.log(`✓ pickup-flow: ${passed} tests passed`);

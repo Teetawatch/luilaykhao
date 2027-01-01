@@ -44,10 +44,14 @@ export function picksRegionFirst(trip, schedules = []) {
  * หน้าจอง: มีขั้น "เลือกจุดรับ / ปักหมุดโรงแรม" ไหม
  * ทริปรับที่โรงแรมต้องมีเสมอไม่ว่าอยู่หมวดไหน — เซิร์ฟเวอร์ปฏิเสธการจองที่ไม่มีหมุดที่พัก
  * (BookingService) ยกเว้นจอยทริปกับรอบที่บินไป ซึ่งไม่มีรถไปรับ (เซิร์ฟเวอร์ยกเว้นตรงกัน)
+ *
+ * รอบรถตู้หมวดอื่นก็เลือกจุดขึ้นรถก่อนเลือกที่นั่งเหมือนกัน เมื่อมีจุดให้เลือกตั้งแต่ 2 จุด
+ * (ราคาต่างกันตามจุดรับ ลูกค้าควรเห็นก่อน) — ไม่มีจุดรับ หรือมีจุดเดียว ไม่มีอะไรให้เลือก
+ * จึงข้ามไป จุดเดียวหน้าจองเลือกให้เอง
  */
-export function hasPickupStep(trip, { joinTrip = false, flight = false } = {}) {
+export function hasPickupStep(trip, { joinTrip = false, flight = false, van = false, pickupCount = 0 } = {}) {
   if (joinTrip || flight) return false;
-  return trip?.type === 'trekking' || isHotelPickup(trip);
+  return trip?.type === 'trekking' || isHotelPickup(trip) || (van && pickupCount > 1);
 }
 
 /**
