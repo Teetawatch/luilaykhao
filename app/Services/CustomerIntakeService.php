@@ -12,6 +12,7 @@ use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Support\MediaDisk;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -33,10 +34,13 @@ class CustomerIntakeService
      * คนแรกเปิดลิงก์สาธารณะแล้วกรอก — เปิดกลุ่มใหม่ หรือกลับเข้ากลุ่มเดิมของตัวเอง
      *
      * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $companions  เพื่อนที่คนนี้กรอกให้ในรอบเดียวกัน
+     *
+     * @throws \Exception เมื่อกลุ่มเต็มแล้ว
      */
-    public function openFromLink(IntakeLink $link, array $data, ?TripSchedule $schedule): CustomerIntake
+    public function openFromLink(IntakeLink $link, array $data, ?TripSchedule $schedule, array $companions = []): CustomerIntake
     {
-        $intake = DB::transaction(function () use ($link, $data, $schedule) {
+        $intake = DB::transaction(function () use ($link, $data, $schedule, $companions) {
             $phone = $this->normalisePhone($data['phone'] ?? '');
             $bookingType = $data['booking_type'] ?? CustomerIntake::TYPE_NORMAL;
 
@@ -79,7 +83,9 @@ class CustomerIntakeService
                 ])->save();
             }
 
-            $this->upsertPerson($intake, $data, isLead: true);
+            $lead = $this->upsertPerson($intake, $data, isLead: true);
+            $this->addCompanions($intake, $lead, $companions);
+            $this->growPartySize($intake);
             $intake->touchActivity();
 
             return $intake->fresh();
@@ -94,27 +100,23 @@ class CustomerIntakeService
      * เพื่อนในกลุ่มเปิดลิงก์ของกลุ่มแล้วกรอกข้อมูลของตัวเอง
      *
      * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $companions  คนอื่นที่เขากรอกให้ในรอบเดียวกัน
      *
      * @throws \Exception เมื่อกลุ่มเต็มแล้ว
      */
-    public function addToGroup(CustomerIntake $intake, array $data): CustomerIntakePerson
+    public function addToGroup(CustomerIntake $intake, array $data, array $companions = []): CustomerIntakePerson
     {
-        $person = DB::transaction(function () use ($intake, $data) {
+        $person = DB::transaction(function () use ($intake, $data, $companions) {
             $phone = $this->normalisePhone($data['phone'] ?? '');
             $existing = $this->findPerson($intake, $phone, $data['name']);
 
-            if (! $existing && $intake->people()->count() >= self::MAX_PEOPLE) {
-                throw new \Exception('กลุ่มนี้กรอกครบจำนวนสูงสุดแล้ว กรุณาติดต่อทีมงาน');
+            if (! $existing) {
+                $this->assertRoom($intake);
             }
 
             $person = $this->upsertPerson($intake, $data, isLead: false);
-
-            // มากันเกินที่แจ้งไว้ตอนแรกก็ขยายให้เอง ไม่ต้องให้แอดมินมาแก้ตัวเลข
-            $filled = $intake->people()->count();
-            if ($filled > $intake->party_size) {
-                $intake->forceFill(['party_size' => $filled])->save();
-            }
-
+            $this->addCompanions($intake, $person, $companions);
+            $this->growPartySize($intake);
             $intake->touchActivity();
 
             return $person;
@@ -182,21 +184,121 @@ class CustomerIntakeService
         $this->mail->sendAdminIntakeReady($intake, 'complete');
     }
 
+    /** @throws \Exception เมื่อกลุ่มเต็มแล้ว */
+    private function assertRoom(CustomerIntake $intake): void
+    {
+        if ($intake->people()->count() >= self::MAX_PEOPLE) {
+            throw new \Exception(__('กลุ่มนี้กรอกครบจำนวนสูงสุดแล้ว กรุณาติดต่อทีมงาน'));
+        }
+    }
+
+    /** มากันเกินที่แจ้งไว้ตอนแรกก็ขยายให้เอง ไม่ต้องให้แอดมินมาแก้ตัวเลข */
+    private function growPartySize(CustomerIntake $intake): void
+    {
+        $filled = $intake->people()->count();
+
+        if ($filled > $intake->party_size) {
+            $intake->forceFill(['party_size' => $filled])->save();
+        }
+    }
+
+    /**
+     * เพื่อนที่ผู้กรอกใส่ข้อมูลให้ในฟอร์มเดียวกัน
+     *
+     * @param  array<int, array<string, mixed>>  $companions
+     *
+     * @throws \Exception เมื่อกลุ่มเต็มแล้ว
+     */
+    private function addCompanions(CustomerIntake $intake, CustomerIntakePerson $submitter, array $companions): void
+    {
+        $written = [$submitter->id];
+        $phones = collect([$submitter->phone, ...array_map(
+            fn (array $data) => $this->normalisePhone($data['phone'] ?? ''),
+            $companions,
+        )])->filter()->countBy();
+
+        foreach ($companions as $data) {
+            $person = $this->findCompanion($intake, $data, $written, $phones);
+
+            if (! $person) {
+                $this->assertRoom($intake);
+                $person = new CustomerIntakePerson(['customer_intake_id' => $intake->id]);
+            }
+
+            $written[] = $this->upsertPerson($intake, $data, isLead: false, person: $person, onBehalf: true)->id;
+        }
+    }
+
+    /**
+     * เพื่อนคนนี้เคยอยู่ในกลุ่มแล้วหรือยัง
+     *
+     * ต่างจาก {@see self::findPerson} ตรงที่เบอร์ชี้ขาดไม่ได้ — คนที่กรอกแทนเพื่อน
+     * มักใส่เบอร์ตัวเองให้ทุกคน จึงเทียบชื่อก่อน เบอร์ใช้ได้เฉพาะเมื่อไม่ซ้ำใคร
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, int>  $written  แถวที่เพิ่งเขียนในรอบนี้ — ห้ามเขียนทับกันเอง
+     * @param  Collection<string, int>  $phones  เบอร์ที่ส่งมารอบนี้ → กี่คนใช้
+     */
+    private function findCompanion(CustomerIntake $intake, array $data, array $written, Collection $phones): ?CustomerIntakePerson
+    {
+        $people = $intake->people()->whereNotIn('id', $written)->get();
+        $name = CustomerIntakePerson::compactName($data['name']);
+        $phone = $this->normalisePhone($data['phone'] ?? '');
+
+        $sameName = $people->filter(fn (CustomerIntakePerson $p) => CustomerIntakePerson::compactName($p->name) === $name);
+        $match = ($phone !== '' ? $sameName->firstWhere('phone', $phone) : null) ?? $sameName->first();
+
+        if ($match || $phone === '' || $phones->get($phone, 0) > 1) {
+            return $match;
+        }
+
+        // พิมพ์ชื่อผิดแล้วกรอกใหม่ด้วยเบอร์เดิม — แต่หัวหน้ากลุ่มไม่ถูกเปลี่ยนชื่อด้วยทางนี้
+        $samePhone = $people->where('phone', $phone);
+
+        return $samePhone->count() === 1 && ! $samePhone->first()->is_lead ? $samePhone->first() : null;
+    }
+
     /**
      * เขียนข้อมูลคนหนึ่งคนลงกลุ่ม — ทับแถวเดิมถ้าเป็นคนเดียวกัน
      *
      * @param  array<string, mixed>  $data
+     * @param  CustomerIntakePerson|null  $person  แถวที่หาไว้แล้ว (null = หาเองจากเบอร์/ชื่อ)
+     * @param  bool  $onBehalf  เพื่อนกรอกให้ ไม่ได้กรอกเอง
      */
-    private function upsertPerson(CustomerIntake $intake, array $data, bool $isLead): CustomerIntakePerson
-    {
+    private function upsertPerson(
+        CustomerIntake $intake,
+        array $data,
+        bool $isLead,
+        ?CustomerIntakePerson $person = null,
+        bool $onBehalf = false,
+    ): CustomerIntakePerson {
         $phone = $this->normalisePhone($data['phone'] ?? '');
-        $person = $isLead
+        $person ??= $isLead
             ? $intake->people()->where('is_lead', true)->first()
             : $this->findPerson($intake, $phone, $data['name']);
 
         $person ??= new CustomerIntakePerson(['customer_intake_id' => $intake->id]);
 
+        // ขึ้นที่จุดรับของรอบ หรือปักหมุดเอง — อย่างใดอย่างหนึ่งเท่านั้น ส่งมาอย่างไหน
+        // อีกอย่างต้องหายไป ไม่ส่งมาเลย = ของเดิมอยู่ต่อ
+        $pin = filled($data['custom_pickup_lat'] ?? null) && filled($data['custom_pickup_lng'] ?? null);
+        $point = filled($data['pickup_point_id'] ?? null);
+        $pickup = match (true) {
+            $intake->isJoinTrip(), $point => array_fill_keys(
+                ['custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note'],
+                null,
+            ),
+            $pin => [
+                'custom_pickup_label' => $data['custom_pickup_label'] ?? null,
+                'custom_pickup_lat' => (float) $data['custom_pickup_lat'],
+                'custom_pickup_lng' => (float) $data['custom_pickup_lng'],
+                'custom_pickup_note' => $data['custom_pickup_note'] ?? null,
+            ],
+            default => [],
+        };
+
         $person->fill([
+            ...$pickup,
             'customer_intake_id' => $intake->id,
             'is_lead' => $isLead || $person->is_lead,
             // จุดขึ้นรถของคนนี้ — คนละคนขึ้นคนละจุดได้ในกลุ่มเดียวกัน
@@ -204,9 +306,12 @@ class CustomerIntakeService
             // กลุ่มจอยทริปไม่มีรถให้ขึ้น ฟอร์มจึงไม่ถาม แต่ค่าที่ส่งมาจากเบราว์เซอร์
             // แก้ได้ (หรือ JS ไม่ทำงานจนช่องเดิมยังถูกส่งมา) — ตัดทิ้งตรงนี้ที่เดียว
             // ทั้งประตูลิงก์ทีมงานและลิงก์กลุ่มจะได้ผลเหมือนกันเสมอ
-            'pickup_point_id' => $intake->isJoinTrip()
-                ? null
-                : ($data['pickup_point_id'] ?? $person->pickup_point_id),
+            'pickup_point_id' => match (true) {
+                $intake->isJoinTrip() => null,
+                $point => $data['pickup_point_id'],
+                $pin => null,
+                default => $person->pickup_point_id,
+            },
             // ที่นั่งที่เจ้าตัวเลือกเอง — เป็นความตั้งใจ ไม่ใช่การล็อก ที่นั่งจริงถูกกัน
             // ตอนแอดมินเปิดใบจอง ({@see \App\Services\IntakeSeatService})
             // กรอกใหม่ = ย้ายที่นั่ง ที่เดิมจึงต้องว่างทันที ไม่ใช่ค้างชื่อเดิมไว้
@@ -221,8 +326,9 @@ class CustomerIntakeService
             'title' => $data['title'] ?? null,
             'name' => $data['name'],
             'nickname' => $data['nickname'] ?? null,
-            'phone' => $phone ?: null,
-            'email' => $data['email'] ?? null,
+            // กรอกแทนเพื่อนเว้นสองช่องนี้ได้ — ของที่เจ้าตัวเคยกรอกเองต้องไม่หาย
+            'phone' => $phone ?: $person->phone,
+            'email' => ($data['email'] ?? null) ?: $person->email,
             'id_card' => $this->digits($data['id_card'] ?? null),
             'birth_date' => $data['birth_date'] ?? null,
             'blood_group' => ($data['blood_group'] ?? null) ?: null,
@@ -245,7 +351,9 @@ class CustomerIntakeService
             // ที่แสดงตอนนั้น ข้อมูลอ่อนไหวตาม PDPA ต้องพิสูจน์ความยินยอมย้อนหลังได้
             'consent_at' => now(),
             'consent_ip' => $data['consent_ip'] ?? null,
-            'consent_text' => CustomerIntakePerson::CONSENT_TEXT,
+            'consent_text' => $onBehalf
+                ? CustomerIntakePerson::CONSENT_TEXT.' — '.CustomerIntakePerson::CONSENT_ON_BEHALF_TEXT
+                : CustomerIntakePerson::CONSENT_TEXT,
         ])->save();
 
         $this->syncIdFiles($person, $data);
@@ -266,14 +374,10 @@ class CustomerIntakeService
             }
         }
 
-        $needle = $this->compactName($name);
+        $needle = CustomerIntakePerson::compactName($name);
 
-        return $intake->people()->get()->first(fn (CustomerIntakePerson $p) => $this->compactName($p->name) === $needle);
-    }
-
-    private function compactName(string $name): string
-    {
-        return mb_strtolower(preg_replace('/\s+/u', '', trim($name)) ?? '');
+        return $intake->people()->get()
+            ->first(fn (CustomerIntakePerson $p) => CustomerIntakePerson::compactName($p->name) === $needle);
     }
 
     /** เก็บเบอร์เป็นตัวเลขล้วนเสมอ ไม่งั้น 08x-xxx-xxxx กับ 08xxxxxxxx จะไม่ตรงกัน */

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\CustomerIntake;
+use App\Models\CustomerIntakePerson;
 use App\Models\IntakeLink;
 use App\Models\SchedulePickupPoint;
 use App\Models\Trip;
@@ -17,12 +18,14 @@ use App\Services\IntakeSeatService;
 use App\Support\Countries;
 use App\Support\LegalPolicy;
 use App\Support\Nationalities;
+use App\Support\PickupZone;
 use App\Support\TripRentalItems;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -41,6 +44,13 @@ class PublicIntakeController extends Controller
 {
     /** เช่าชิ้นเดียวกันได้สูงสุดกี่ชิ้นต่อคน — กันตัวเลขหลุดมือมากกว่ากันการโกง */
     public const MAX_RENTAL_QUANTITY = 10;
+
+    /** ค่าของตัวเลือก "ปักหมุดจุดรับเอง" ในกลุ่มตัวเลือกจุดขึ้นรถ */
+    public const PICKUP_PIN = 'pin';
+
+    private const PIN_FIELDS = ['custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note'];
+
+    private const EMERGENCY_FIELDS = ['emergency_contact', 'emergency_relation', 'emergency_phone'];
 
     public function __construct(
         private readonly CustomerIntakeService $intakes,
@@ -68,6 +78,7 @@ class PublicIntakeController extends Controller
             // หน้าที่ยังให้เลือกรอบอยู่จึงไม่มีรายการที่ถูกต้องให้เลือก
             // (คนจอยทริปไปเอง ไม่มีรถให้ขึ้น จึงไม่ต้องเลือกเลย)
             'pickupPoints' => $closed ? collect() : $this->pickupChoices($schedule, $link->isJoinTrip()),
+            'pin' => $closed ? null : $this->pinOptions($schedule, $link->isJoinTrip()),
             // ผังที่นั่งของรอบที่ผูกไว้ — เลือกได้ตั้งแต่ตอนกรอก แต่ยังไม่ล็อก
             // (รอบที่ยังไม่รู้ว่าเป็นรอบไหน ไม่มีผังที่ถูกต้องให้เลือก เหมือนจุดขึ้นรถ)
             'seatMap' => $closed ? null : $this->seats->mapFor($schedule, $link->isJoinTrip()),
@@ -105,7 +116,7 @@ class PublicIntakeController extends Controller
         // เลือกที่นั่งได้เฉพาะรอบที่รู้แน่แล้วว่าเป็นรอบไหน — ผังเป็นของรอบ
         $seatSchedule = $mayChoose ? null : $schedule;
 
-        $data = $this->validatePerson($request, $schedule, $pickupChoices, $seatSchedule, $isJoin, [
+        [$data, $companions] = $this->validateParty($request, $schedule, $pickupChoices, $seatSchedule, $isJoin, [
             'party_size' => ['nullable', 'integer', 'min:1', 'max:'.CustomerIntakeService::MAX_PEOPLE],
             'note' => ['nullable', 'string', 'max:1000'],
             'source' => ['nullable', Rule::in(['line', 'facebook', 'instagram', 'other'])],
@@ -115,10 +126,6 @@ class PublicIntakeController extends Controller
                 : ['required', Rule::in([IntakeLink::TYPE_NORMAL, IntakeLink::TYPE_JOIN])],
             'consent' => ['accepted'],
         ]);
-
-        if ($error = $this->passportWindowError($data, $schedule)) {
-            return back()->withInput()->withErrors(['passport_expires_at' => $error]);
-        }
 
         // ลูกค้าเลือกจอยเองกับรอบที่ไม่ได้เปิดจอย = เลือกสิ่งที่ไม่มีอยู่จริง
         // ต้องบอกกลับ ไม่ใช่เงียบ ๆ เปลี่ยนให้เป็นจองปกติแทนที่เขาไม่ได้ขอ
@@ -132,11 +139,15 @@ class PublicIntakeController extends Controller
 
         $data['booking_type'] = $type;
 
-        $intake = $this->intakes->openFromLink($link, $data, $schedule);
+        try {
+            $intake = $this->intakes->openFromLink($link, $data, $schedule, $companions);
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['name' => $e->getMessage()]);
+        }
 
         return redirect()
             ->route('public.intake.group.show', $intake->token)
-            ->with('intake_just_filled', $data['name']);
+            ->with('intake_just_filled', $this->filledNames($data, $companions));
     }
 
     public function groupShow(string $token): View
@@ -154,6 +165,7 @@ class PublicIntakeController extends Controller
             // เพื่อนในกลุ่มเป็นประเภทเดียวกับกลุ่มเสมอ — กลุ่มจอยทริปจึงไม่มีใคร
             // ต้องเลือกจุดขึ้นรถ
             'pickupPoints' => $this->pickupChoices($intake->schedule, $intake->isJoinTrip()),
+            'pin' => $this->pinOptions($intake->schedule, $intake->isJoinTrip()),
             // ที่นั่งของเพื่อนในกลุ่มเดียวกันติดชื่อเล่นกำกับ — คนที่กลับมาแก้ข้อมูล
             // ของตัวเองจะได้รู้ว่าที่นั่งที่หายไปคือของตัวเอง ไม่ใช่คนแปลกหน้า
             'seatMap' => $this->seats->mapFor($intake->schedule, $intake->isJoinTrip(), $intake),
@@ -183,33 +195,258 @@ class PublicIntakeController extends Controller
             return back()->withErrors(['name' => __('กลุ่มนี้ปิดรับข้อมูลแล้ว เพราะทีมงานเปิดการจองให้เรียบร้อยแล้ว')]);
         }
 
-        $data = $this->validatePerson(
+        [$data, $companions] = $this->validateParty(
             $request,
             $intake->schedule,
             $this->pickupChoices($intake->schedule, $intake->isJoinTrip()),
             $intake->schedule,
             $intake->isJoinTrip(),
             ['consent' => ['accepted']],
+            $intake,
         );
 
-        if ($error = $this->passportWindowError($data, $intake->schedule)) {
-            return back()->withInput()->withErrors(['passport_expires_at' => $error]);
-        }
-
         try {
-            $this->intakes->addToGroup($intake, $data);
+            $this->intakes->addToGroup($intake, $data, $companions);
         } catch (\Exception $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
 
         return redirect()
             ->route('public.intake.group.show', $intake->token)
-            ->with('intake_just_filled', $data['name']);
+            ->with('intake_just_filled', $this->filledNames($data, $companions));
     }
 
     /**
-     * ชุดกฎของ "หนึ่งคน" ใช้ร่วมกันทั้งหน้าลิงก์ทีมงานและหน้ากลุ่ม
+     * ตรวจทุกคนที่ส่งมาในฟอร์มเดียว — ผู้กรอก และเพื่อนที่เขากรอกให้ (companions[i])
      *
+     * รวมข้อผิดพลาดของทุกคนไว้ตอบครั้งเดียว ไม่ใช่แก้คนแรกเสร็จแล้วค่อยเจอของคนที่สอง
+     *
+     * @param  array<string, mixed>  $extra  กฎที่มีเฉพาะฟอร์ม ไม่ใช่ของรายคน
+     * @return array{0: array<string, mixed>, 1: array<int, array<string, mixed>>}
+     *
+     * @throws ValidationException
+     */
+    private function validateParty(
+        Request $request,
+        ?TripSchedule $schedule,
+        Collection $pickupPoints,
+        ?TripSchedule $seatSchedule,
+        bool $isJoin,
+        array $extra,
+        ?CustomerIntake $group = null,
+    ): array {
+        $inputs = $this->companionInputs($request);
+        $text = fn (mixed $value): ?string => is_scalar($value) ? (string) $value : null;
+
+        // ที่นั่งที่ยังเลือกได้ ณ วินาทีนี้ — ไม่ใช่ตอนที่ลูกค้าเปิดหน้าจอ ระหว่างที่
+        // เขากรอกอยู่ อาจมีคนจองจริงและจ่ายเงินตัดหน้าไปแล้ว ซึ่งคนนั้นได้สิทธิ์ก่อน
+        $seats = $this->seats->selectableSeatIds(
+            $seatSchedule,
+            $isJoin,
+            [$text($request->input('phone')), ...array_map(fn (array $input) => $text($input['phone'] ?? null), array_values($inputs))],
+            [$text($request->input('name')), ...array_map(fn (array $input) => $text($input['name'] ?? null), array_values($inputs))],
+            $group,
+        );
+        $pin = $seatSchedule ? $this->pinOptions($seatSchedule, $isJoin) : null;
+
+        if ($inputs) {
+            $extra['consent_companions'] = ['accepted'];
+        }
+
+        $errors = [];
+        $valid = [];
+        $position = 0;
+
+        foreach (['' => $request] + $inputs as $key => $person) {
+            $prefix = $key === '' ? '' : "companions.{$key}.";
+
+            try {
+                $data = $this->validatePerson(
+                    $key === '' ? $request : $this->companionRequest($request, $key, $person),
+                    $schedule,
+                    $pickupPoints,
+                    $seatSchedule,
+                    $seats,
+                    // ที่ว่างน้อยกว่าจำนวนคน คนที่เกินยังส่งข้อมูลได้ ทีมงานหารอบอื่นให้
+                    seatRequired: $position < count($seats),
+                    pin: $pin,
+                    isCompanion: $key !== '',
+                    extra: $key === '' ? $extra : [],
+                );
+
+                if ($error = $this->passportWindowError($data, $schedule)) {
+                    $errors["{$prefix}passport_expires_at"] = [$error];
+                }
+
+                $valid[$key] = $data;
+            } catch (ValidationException $e) {
+                $failed = $e->errors();
+
+                // ใช้ค่าเดียวกับผู้กรอก — แจ้งที่ช่องของผู้กรอกที่เดียวพอ
+                if ($key !== '') {
+                    $failed = array_diff_key($failed, array_flip([
+                        ...(! empty($person['same_pickup']) ? ['pickup_point_id', ...self::PIN_FIELDS] : []),
+                        ...(! empty($person['same_emergency']) ? self::EMERGENCY_FIELDS : []),
+                    ]));
+                }
+
+                foreach ($failed as $field => $messages) {
+                    $errors["{$prefix}{$field}"] = $messages;
+                }
+            }
+
+            $position++;
+        }
+
+        $errors += $this->clashErrors($request, $inputs);
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $lead = $valid[''];
+        unset($valid['']);
+
+        return [$lead, array_values($valid)];
+    }
+
+    /**
+     * ข้อมูลเพื่อนที่ส่งมาในฟอร์ม — คีย์เป็นเลขลำดับของช่อง ไม่จำเป็นต้องเรียงติดกัน
+     * (ลบคนตรงกลางออกได้) จึงคงคีย์เดิมไว้ให้ข้อผิดพลาดชี้กลับไปช่องเดิม
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function companionInputs(Request $request): array
+    {
+        $inputs = array_filter(
+            (array) $request->input('companions', []),
+            fn (mixed $input, int|string $key) => is_int($key) && is_array($input),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        if (count($inputs) > CustomerIntakeService::MAX_PEOPLE - 1) {
+            throw ValidationException::withMessages([
+                'name' => __('กรอกพร้อมกันได้สูงสุด :count คนต่อครั้ง', ['count' => CustomerIntakeService::MAX_PEOPLE]),
+            ]);
+        }
+
+        // ทุกช่องเป็นค่าเดี่ยว ยกเว้นจำนวนอุปกรณ์เช่า — ตัดของแปลกทิ้งก่อนถึงตัวตรวจ
+        return array_map(fn (array $input) => array_filter(
+            $input,
+            fn (mixed $value, int|string $field) => $field === 'rentals' ? is_array($value) : ! is_array($value),
+            ARRAY_FILTER_USE_BOTH,
+        ), $inputs);
+    }
+
+    /**
+     * คำขอย่อยของเพื่อนหนึ่งคน — ให้ใช้กฎชุดเดียวกับผู้กรอกได้ทั้งหมด
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function companionRequest(Request $request, int $key, array $input): Request
+    {
+        $shared = [
+            ...(! empty($input['same_pickup']) ? ['pickup_point_id', ...self::PIN_FIELDS] : []),
+            ...(! empty($input['same_emergency']) ? self::EMERGENCY_FIELDS : []),
+        ];
+
+        foreach ($shared as $field) {
+            $input[$field] = $request->input($field);
+        }
+
+        $files = array_filter([
+            'border_pass_front' => $request->file("companions.{$key}.border_pass_front"),
+            'border_pass_back' => $request->file("companions.{$key}.border_pass_back"),
+        ]);
+
+        return Request::create($request->url(), 'POST', $input, [], $files, ['REMOTE_ADDR' => $request->ip()]);
+    }
+
+    /**
+     * สองคนในฟอร์มเดียวกันเลือกที่นั่งเดียวกัน หรือใส่ชื่อซ้ำกัน
+     *
+     * @param  array<int, array<string, mixed>>  $inputs
+     * @return array<string, array<int, string>>
+     */
+    private function clashErrors(Request $request, array $inputs): array
+    {
+        $errors = [];
+        $seats = [];
+        $names = [];
+
+        foreach (['' => ['seat_id' => $request->input('seat_id'), 'name' => $request->input('name')]] + $inputs as $key => $input) {
+            $prefix = $key === '' ? '' : "companions.{$key}.";
+            $seat = is_scalar($input['seat_id'] ?? null) ? (string) $input['seat_id'] : '';
+            $name = is_scalar($input['name'] ?? null) ? CustomerIntakePerson::compactName((string) $input['name']) : '';
+
+            if ($seat !== '' && isset($seats[$seat])) {
+                $errors["{$prefix}seat_id"] = [__('ที่นั่ง :seat เลือกซ้ำกันสองคน กรุณาเลือกคนละที่นั่ง', ['seat' => $seat])];
+            }
+            // ชื่อเดียวกัน = ระบบถือว่าเป็นคนเดียวกัน ข้อมูลคนแรกจะถูกเขียนทับหายไป
+            if ($name !== '' && isset($names[$name])) {
+                $errors["{$prefix}name"] = [__('ชื่อนี้ซ้ำกับคนอื่นที่กรอกไว้ในฟอร์มเดียวกัน')];
+            }
+
+            $seats[$seat] = true;
+            $names[$name] = true;
+        }
+
+        return $errors;
+    }
+
+    /**
+     * ชื่อที่ใช้ขอบคุณหลังส่ง — เห็นครั้งเดียวเฉพาะเบราว์เซอร์ที่เพิ่งกด
+     *
+     * @param  array<string, mixed>  $lead
+     * @param  array<int, array<string, mixed>>  $companions
+     */
+    private function filledNames(array $lead, array $companions): string
+    {
+        return implode(', ', [$lead['name'], ...array_column($companions, 'name')]);
+    }
+
+    /**
+     * ปักหมุดจุดรับเองในรอบนี้ได้ไหม และได้แบบไหน — null = ไม่มีให้ปัก
+     *
+     * กติกาเดียวกับขั้นเลือกจุดรับของหน้าจองปกติ (resources/js/lib/pickupZone.js
+     * hasPickupStep): จอยทริปกับรอบบินไม่มีรถไปรับ ทริปที่ไม่มีจุดรับและไม่ได้รับที่
+     * โรงแรมก็ไม่มีอะไรให้ปัก
+     *
+     * @return array{required: bool, hotel: bool, zone: array<int, array{0: float, 1: float}>|null, outside_fee: float|null, lat: float, lng: float}|null
+     */
+    private function pinOptions(?TripSchedule $schedule, bool $joinTrip = false): ?array
+    {
+        $trip = $schedule?->trip;
+        if (! $trip || $joinTrip || $schedule->isFlight()) {
+            return null;
+        }
+
+        $points = $this->pickupChoices($schedule);
+        $hotel = $trip->isHotelPickup();
+        if ($points->isEmpty() && ! $hotel && $trip->type !== 'trekking') {
+            return null;
+        }
+
+        $zone = $hotel ? PickupZone::normalize($trip->pickup_zone) : null;
+        $near = $points->first(fn (SchedulePickupPoint $point) => $point->latitude && $point->longitude);
+
+        return [
+            'required' => $hotel && $points->isEmpty(),
+            'hotel' => $hotel,
+            'zone' => $zone,
+            'outside_fee' => $hotel && $trip->pickup_outside_fee !== null ? (float) $trip->pickup_outside_fee : null,
+            // แผนที่เปิดมาที่เขตรับ → จุดรับแรกของรอบ → กรุงเทพฯ
+            'lat' => $zone ? array_sum(array_column($zone, 0)) / count($zone) : (float) ($near?->latitude ?? 13.7563),
+            'lng' => $zone ? array_sum(array_column($zone, 1)) / count($zone) : (float) ($near?->longitude ?? 100.5018),
+        ];
+    }
+
+    /**
+     * ชุดกฎของ "หนึ่งคน" ใช้ร่วมกันทั้งหน้าลิงก์ทีมงาน หน้ากลุ่ม และเพื่อนที่กรอกให้
+     *
+     * @param  array<int, string>  $selectableSeats
+     * @param  array<string, mixed>|null  $pin  {@see self::pinOptions}
+     * @param  bool  $isCompanion  เพื่อนที่ผู้กรอกใส่ให้ — ไม่มีเบอร์/อีเมลของเขาก็ส่งได้
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
      */
@@ -217,13 +454,15 @@ class PublicIntakeController extends Controller
         Request $request,
         ?TripSchedule $schedule,
         Collection $pickupPoints,
-        ?TripSchedule $seatSchedule = null,
-        bool $isJoin = false,
+        ?TripSchedule $seatSchedule,
+        array $selectableSeats,
+        bool $seatRequired,
+        ?array $pin,
+        bool $isCompanion,
         array $extra = [],
     ): array {
-        // ที่นั่งที่ยังเลือกได้ ณ วินาทีนี้ — ไม่ใช่ตอนที่ลูกค้าเปิดหน้าจอ ระหว่างที่
-        // เขากรอกอยู่ อาจมีคนจองจริงและจ่ายเงินตัดหน้าไปแล้ว ซึ่งคนนั้นได้สิทธิ์ก่อน
-        $selectableSeats = $this->seats->selectableSeatIds($seatSchedule, $isJoin, $request->input('phone'));
+        $wantsPin = $pin !== null && ($request->input('pickup_point_id') === self::PICKUP_PIN
+            || ($pickupPoints->isEmpty() && ($pin['required'] || $request->filled('custom_pickup_lat') || $request->filled('custom_pickup_label'))));
         // ทริปต่างประเทศต้องได้เอกสารเดินทางตั้งแต่ตอนนี้ ไม่งั้นแอดมินก็ต้อง
         // กลับไปไล่ถามในแชทอยู่ดี ซึ่งคือปัญหาเดิมที่หน้านี้ตั้งใจแก้
         // (เว้นทริปที่ใช้ฉบับจริงหน้างาน และคนที่เลือกให้ทีมงานทำ Border Pass)
@@ -261,9 +500,9 @@ class PublicIntakeController extends Controller
             // ชื่อไทยตามบัตรส่งทำประกันได้เฉพาะคนไทย — ชาวต่างชาติกรอกชื่อตามพาสปอร์ต
             'name' => ['required', 'string', 'max:120', ...($isThai ? [new ThaiName] : [])],
             'nickname' => ['required', 'string', 'max:50'],
-            'phone' => ['required', 'string', 'max:20'],
+            'phone' => [$isCompanion ? 'nullable' : 'required', 'string', 'max:20'],
             // อีเมลบังคับกรอก — ใบเสร็จ กำหนดการ และอีเมลยืนยันการจองส่งทางนี้ทางเดียว
-            'email' => ['required', 'email', 'max:120'],
+            'email' => [$isCompanion ? 'nullable' : 'required', 'email', 'max:120'],
             // ชาวต่างชาติไม่มีเลขบัตรประชาชนไทย — ทิ้งค่าที่อาจค้างมาจากเบราว์เซอร์
             'id_card' => $isThai ? ['required', 'string', 'max:20', new ThaiIdCard] : ['exclude'],
             'birth_date' => ['required', 'date', 'before:today'],
@@ -296,12 +535,21 @@ class PublicIntakeController extends Controller
             // ไปหมดแล้วยังต้องรับข้อมูลลูกค้าไว้ได้ (ทีมงานเอาไปเสนอคิวรอ/รอบอื่น)
             'seat_id' => empty($selectableSeats)
                 ? ['nullable', 'string', 'max:10']
-                : ['required', Rule::in($selectableSeats)],
+                : [$seatRequired ? 'required' : 'nullable', Rule::in($selectableSeats)],
             // รอบที่มีจุดรับ ต้องเลือกให้ครบทุกคน — คนที่รู้ว่าตัวเองขึ้นที่ไหนคือ
             // เจ้าตัว ไม่ใช่คนที่กดลิงก์มาก่อน และราคาต่อคนก็ผูกกับจุดที่ขึ้น
-            'pickup_point_id' => $pickupPoints->isEmpty()
-                ? ['nullable', 'integer']
-                : ['required', Rule::in($pickupPoints->pluck('id')->all())],
+            'pickup_point_id' => match (true) {
+                $wantsPin => ['exclude'],
+                $pickupPoints->isEmpty() => ['nullable', 'integer'],
+                default => ['required', Rule::in($pickupPoints->pluck('id')->all())],
+            },
+            // ปักหมุดเองแทนจุดรับของรอบ — ไม่ได้เลือกทางนี้ ค่าที่ค้างในฟอร์มต้องไม่ติดไป
+            ...($wantsPin ? [
+                'custom_pickup_label' => ['required', 'string', 'max:255'],
+                'custom_pickup_lat' => ['required', 'numeric', 'between:-90,90', $this->insideServiceZone($request, $schedule)],
+                'custom_pickup_lng' => ['required', 'numeric', 'between:-180,180'],
+                'custom_pickup_note' => ['nullable', 'string', 'max:1000'],
+            ] : array_fill_keys(self::PIN_FIELDS, ['exclude'])),
             // อุปกรณ์เช่าเป็นของที่ "ไม่เอาก็ได้" ต่างจากช่องอื่นในฟอร์มนี้ — ส่งมาเป็น
             // key ของรายการ → จำนวน คนที่ไม่เช่าอะไรเลยส่งศูนย์มาทั้งชุดหรือไม่ส่งเลย
             'rentals' => ['nullable', 'array'],
@@ -327,6 +575,13 @@ class PublicIntakeController extends Controller
             'seat_id.in' => __('ที่นั่งที่เลือกเพิ่งถูกใช้ไปแล้ว กรุณาเลือกที่นั่งอื่น'),
             'pickup_point_id.required' => __('กรุณาเลือกจุดขึ้นรถ'),
             'pickup_point_id.in' => __('จุดขึ้นรถนี้ไม่อยู่ในรอบเดินทางนี้'),
+            'custom_pickup_label.required' => $pin && $pin['hotel']
+                ? __('กรุณากรอกชื่อโรงแรมหรือที่พัก')
+                : __('กรุณาระบุชื่อจุดรับที่ปักหมุด'),
+            'custom_pickup_lat.required' => __('กรุณาปักหมุดตำแหน่งจุดรับบนแผนที่'),
+            'custom_pickup_lat.numeric' => __('ตำแหน่งที่ปักหมุดไม่ถูกต้อง กรุณาเลื่อนแผนที่แล้วปักใหม่'),
+            'custom_pickup_lat.between' => __('ตำแหน่งที่ปักหมุดไม่ถูกต้อง กรุณาเลื่อนแผนที่แล้วปักใหม่'),
+            'consent_companions.accepted' => __('กรุณายืนยันว่าเพื่อนอนุญาตให้ส่งข้อมูลแล้ว'),
             'rentals.*.max' => __('เช่าอุปกรณ์ชิ้นเดียวกันได้สูงสุด ').self::MAX_RENTAL_QUANTITY.__(' ชิ้น กรุณาทักทีมงานถ้าต้องการมากกว่านี้'),
             'phone.required' => __('กรุณากรอกเบอร์โทรศัพท์'),
             'email.required' => __('กรุณากรอกอีเมล'),
@@ -368,6 +623,23 @@ class PublicIntakeController extends Controller
 
         // ไอพีเก็บคู่กับความยินยอม ไม่ได้เอาไปทำอย่างอื่น
         return [...$validated, 'consent_ip' => $request->ip()];
+    }
+
+    /** ทริปรับที่โรงแรมที่ไม่รับนอกเขต — บอกตั้งแต่ตอนกรอก ไม่ใช่ไปตกตอนกดจอง */
+    private function insideServiceZone(Request $request, ?TripSchedule $schedule): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($request, $schedule) {
+            $lng = $request->input('custom_pickup_lng');
+            $trip = $schedule?->trip;
+
+            if (! $trip?->isHotelPickup() || ! is_numeric($value) || ! is_numeric($lng)) {
+                return;
+            }
+
+            if (! $trip->pickupZoneCheck((float) $value, (float) $lng)['allowed']) {
+                $fail(__('ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน'));
+            }
+        };
     }
 
     /** เกณฑ์ 6 เดือนเดียวกับตอนจอง — ตกตั้งแต่ตอนนี้ดีกว่าไปตกตอนออกตั๋ว */

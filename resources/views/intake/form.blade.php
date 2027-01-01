@@ -17,10 +17,8 @@
         (bool) $trip => __('กรอกข้อมูลของคุณไว้ล่วงหน้า ทีมงานจะติดต่อกลับเพื่อยืนยันที่นั่งและวิธีชำระเงิน'),
         default => __('ยังไม่ต้องรู้ว่าจะไปรอบไหนก็ฝากข้อมูลไว้ได้ ทีมงานจะช่วยแนะนำทริปที่เหมาะกับคุณ'),
     };
-    $heroChips = [];
-    if ($trip && $schedule) {
-        $heroChips[] = ['icon' => 'calendar', 'text' => $schedule->dateRangeLabel()];
-    }
+    // วันเดินทางไม่ต้องอยู่ในหัว — การ์ดรอบเดินทางอยู่ต้นฟอร์มและบอกครบกว่า
+    $submitsToBooking = (bool) $trip && $selfBookable && ! ($closed ?? false);
     $trustStrip = true;
 
     // การ์ดพรีวิวตอนแอดมินวางลิงก์ในแชท — พูดให้จบในบรรทัดเดียวว่าให้ทำอะไร
@@ -75,10 +73,6 @@
         </div>
     @endif
 
-    <p class="lead">
-        {{ __('กรอกข้อมูลของ') }} <strong>{{ __('ตัวคุณเอง') }}</strong> {{ __('ก่อนได้เลย ไม่ต้องสมัครสมาชิก ถ้ามาหลายคน กรอกเสร็จแล้วจะได้ลิงก์ไว้ส่งต่อให้เพื่อนกรอกของตัวเอง') }}
-    </p>
-
     @if ($errors->any())
         <div class="callout callout--error">
             @include('intake.icon', ['name' => 'alert'])
@@ -100,9 +94,8 @@
         @csrf
 
         <div class="step">
-            <span class="n">@include('intake.icon', ['name' => 'calendar'])</span>
+            <span class="n"></span>
             <h2>{{ $link->trip_schedule_id ? __('การเดินทางของคุณ') : __('ทริปที่สนใจ') }}</h2>
-            <span class="rule"></span>
         </div>
 
         @if ($schedule)
@@ -144,20 +137,25 @@
                 </div>
                 <span class="unit">{{ __('คน') }}</span>
             </div>
-            <p class="hint">{{ __('กรอกคร่าว ๆ ได้ แก้ทีหลังได้ ใช้บอกทีมงานว่าต้องรอเพื่อนอีกกี่คน') }}</p>
+            <p class="hint">{{ __('มาหลายคน กรอกให้เพื่อนในหน้านี้ได้เลย หรือบันทึกของคุณก่อนแล้วส่งลิงก์ให้เพื่อนกรอกเอง') }}</p>
         </div>
 
-        @include('intake.person-fields', [
+        @php
+            $personOptions = [
                 'docMode' => $trip?->travelDocumentMode(),
                 'borderPassFee' => $trip?->borderPassFee() ?? 0,
                 'pickupPoints' => $pickupPoints ?? collect(),
-                'seatMap' => $seatMap ?? null,
-            ])
+                'pin' => $pin ?? null,
+            ];
+        @endphp
+        <div data-person data-travel-doc>
+            @include('intake.person-fields', $personOptions)
+        </div>
+        @include('intake.companions', $personOptions)
 
         <div class="step">
-            <span class="n">@include('intake.icon', ['name' => 'note'])</span>
+            <span class="n"></span>
             <h2>{{ __('ฝากบอกทีมงาน') }}</h2>
-            <span class="rule"></span>
         </div>
 
         <div class="f">
@@ -172,20 +170,21 @@
                 @foreach (['' => 'ไม่ระบุ', 'line' => 'LINE', 'facebook' => 'Facebook', 'instagram' => 'Instagram', 'other' => 'อื่น ๆ'] as $value => $label)
                     <label class="pill">
                         <input type="radio" name="source" value="{{ $value }}" @checked(old('source', '') === $value)>
-                        <span>{{ $label }}</span>
+                        <span>{{ __($label) }}</span>
                     </label>
                 @endforeach
             </div>
         </div>
 
         <div class="form-actions">
-            <label class="check check--consent" style="margin-bottom:14px">
+            <label class="check check--consent" style="margin-bottom:12px">
                 <input type="checkbox" name="consent" value="1" required @checked(old('consent'))>
-                <span>{{ \App\Models\CustomerIntakePerson::CONSENT_TEXT }}</span>
+                <span>{{ __(\App\Models\CustomerIntakePerson::CONSENT_TEXT) }}</span>
             </label>
+            @include('intake.companion-consent')
 
             <button type="submit" class="btn">
-                @include('intake.icon', ['name' => 'send']) {{ __('ส่งข้อมูลให้ทีมงาน') }}
+                @include('intake.icon', ['name' => 'send']) {{ $submitsToBooking ? __('บันทึกและไปหน้าจอง') : __('ส่งข้อมูลให้ทีมงาน') }}
             </button>
         </div>
 
@@ -198,4 +197,8 @@
     </form>
     @include('partials.travel-document-toggle')
     @include('partials.nationality-toggle')
+    @include('intake.people-script')
+    @if ($pin ?? null)
+        @include('intake.pin-script')
+    @endif
 @endsection

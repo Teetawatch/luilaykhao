@@ -392,7 +392,8 @@ const routes = [
       { path: 'schedules', name: 'admin-schedules', component: () => import('../pages/admin/SchedulesPage.vue') },
       { path: 'price-sheet', name: 'admin-price-sheet', component: () => import('../pages/admin/PriceSheetPage.vue') },
       { path: 'manual-booking', name: 'admin-manual-booking', component: () => import('../pages/admin/ManualBookingPage.vue') },
-      { path: 'intakes', name: 'admin-intakes', component: () => import('../pages/admin/IntakesPage.vue') },
+      // ปุ่มหลักของแต่ละการ์ดอยู่ขวามือ ปุ่มกลับขึ้นบนลอยทับพอดีบนมือถือ
+      { path: 'intakes', name: 'admin-intakes', component: () => import('../pages/admin/IntakesPage.vue'), meta: { hideBackToTop: true } },
       { path: 'bookings', name: 'admin-bookings', component: () => import('../pages/admin/BookingsPage.vue') },
       { path: 'installments', name: 'admin-installments', component: () => import('../pages/admin/InstallmentsPage.vue') },
       { path: 'vehicles', name: 'admin-vehicles', component: () => import('../pages/admin/VehiclesPage.vue') },

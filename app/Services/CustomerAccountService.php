@@ -29,9 +29,7 @@ class CustomerAccountService
         // กันจริง เพราะบัญชีซ้ำหนึ่งใบแปลว่าลูกค้าเข้าแอปแล้วไม่เห็นใบจองของตัวเอง
         $email = filled($email) ? mb_strtolower(trim($email)) : null;
 
-        $user = ($email ? User::where('email', $email)->first() : null)
-            // บัญชีจริงของลูกค้ามาก่อนบัญชีเงาเสมอ ถ้าเบอร์เดียวกันมีทั้งสองแบบค้างอยู่
-            ?? User::query()->whereIn('phone', PhoneNumber::variants($phone))->orderBy('is_shadow')->first();
+        $user = $this->find($phone, $email);
 
         if (! $user) {
             $user = User::create([
@@ -59,5 +57,15 @@ class CustomerAccountService
         ], fn ($value) => filled($value)));
 
         return $user;
+    }
+
+    /** บัญชีที่ findOrCreate จะใช้ — ถามดูก่อนได้โดยไม่เปิดบัญชีใหม่ */
+    public function find(string $phone, ?string $email): ?User
+    {
+        $email = filled($email) ? mb_strtolower(trim($email)) : null;
+
+        return ($email ? User::where('email', $email)->first() : null)
+            // บัญชีจริงของลูกค้ามาก่อนบัญชีเงาเสมอ ถ้าเบอร์เดียวกันมีทั้งสองแบบค้างอยู่
+            ?? User::query()->whereIn('phone', PhoneNumber::variants($phone))->orderBy('is_shadow')->first();
     }
 }

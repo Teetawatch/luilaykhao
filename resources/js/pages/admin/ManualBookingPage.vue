@@ -78,6 +78,15 @@
           <span class="material-symbols-rounded">event_seat</span>
           ติ๊กที่นั่งที่ลูกค้าเลือกไว้ให้แล้ว ({{ intakeSeatsApplied.join(', ') }}) — ยังเปลี่ยนได้
         </p>
+        <p v-if="intakePromos.length" class="intake-warn">
+          <span class="material-symbols-rounded">warning</span>
+          ลูกค้าใส่โค้ดไว้ ({{ intakePromos.join(', ') }}) — การจองแทนไม่หักส่วนลดให้
+          ถ้าจะให้ได้ส่วนลด ให้ลูกค้ากดจองเองจากลิงก์กลุ่ม
+        </p>
+        <p v-if="intakePickupFee > 0" class="intake-warn">
+          <span class="material-symbols-rounded">warning</span>
+          ที่พักอยู่นอกเขตรับฟรี ลูกค้าเห็นค่ารับเพิ่ม {{ formatCurrency(intakePickupFee) }} — ยอดในใบนี้ยังไม่รวม
+        </p>
       </div>
       <router-link to="/admin/intakes" class="btn-secondary">กลับไปรายการ</router-link>
     </div>
@@ -394,7 +403,22 @@
                   </template>
                   <small v-else class="field-note" style="grid-column: 1 / -1">ทีมงานยื่นทำ Border Pass จากเลขบัตรประชาชนของคนนี้</small>
                 </div>
-                <label v-if="pickupPoints.length && !form.is_join_trip" class="form-field full">
+                <!-- หมุดที่ลูกค้าปักเองตอนกรอกลิงก์ — ใช้แทนจุดรับของรอบจนกว่าทีมงานจะเอาออก -->
+                <div v-if="hasPin(passenger) && !form.is_join_trip" class="form-field full">
+                  <span>จุดรับ</span>
+                  <div class="pin-row">
+                    <span class="material-symbols-rounded">location_on</span>
+                    <div>
+                      <strong>{{ passenger.custom_pickup_label || 'จุดที่ลูกค้าปักหมุด' }}</strong>
+                      <small v-if="passenger.custom_pickup_note">{{ passenger.custom_pickup_note }}</small>
+                      <a :href="`https://www.google.com/maps/search/?api=1&query=${passenger.custom_pickup_lat},${passenger.custom_pickup_lng}`"
+                        target="_blank" rel="noopener">เปิดแผนที่</a>
+                    </div>
+                    <button type="button" class="btn-secondary" @click="clearPin(passenger)">ใช้จุดรับของรอบแทน</button>
+                  </div>
+                  <small class="field-note">ราคาคิดเท่าจุดรับที่ใกล้หมุดที่สุด · {{ formatCurrency(priceForPassenger(passenger)) }}</small>
+                </div>
+                <label v-else-if="pickupPoints.length && !form.is_join_trip" class="form-field full">
                   <span>จุดรับ</span>
                   <select v-model.number="passenger.pickup_point_id">
                     <option value="">{{ selectedPickup ? `ใช้จุดรับหลัก · ${selectedPickup.pickup_location}` : 'ใช้จุดรับหลัก (ยังไม่ได้เลือก)' }}</option>
@@ -939,6 +963,7 @@ import { EMERGENCY_RELATIONS } from '../../lib/emergencyRelation';
 import { nationalityOptions } from '../../lib/nationalities';
 import { apiErrorMessage } from '../../lib/apiError';
 import { optionLines, optionsTotal } from '../../lib/tripOptions';
+import { nearestPickupPoint } from '../../lib/pickupDistance';
 import AdminPassengerOptions from '../../components/AdminPassengerOptions.vue';
 
 const toast = useToast();
@@ -1010,6 +1035,9 @@ const regionLabels = {
   bangkok: 'กรุงเทพฯ',
 };
 
+// หมุดจุดรับรายคนที่ลูกค้าปักเองตอนกรอกลิงก์เก็บข้อมูล
+const PIN_FIELDS = ['custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note'];
+
 const holdQuickDays = ref(null);
 
 // ข้อมูลลูกค้าที่ถูกดึงมาจากลิงก์กรอกเอง — โชว์แถบบอกที่มา แล้วส่ง id กลับตอนบันทึก
@@ -1028,6 +1056,11 @@ const intakeSeatsLost = ref([]);
 const rentalQuantities = ref({});
 const intakeRentalsApplied = ref([]);
 const intakeRentalsMissing = ref([]);
+// โค้ดและค่ารับนอกเขตที่ลูกค้าเห็นบนหน้ากลุ่ม — หน้านี้ไม่ได้คิดให้ จึงต้องบอก
+const intakePromos = computed(() => intakeSources.value
+  .filter((source) => source.promo && !source.promo.problem)
+  .map((source) => `${source.promo.code} ลด ${formatCurrency(source.promo.amount)}`));
+const intakePickupFee = computed(() => Math.max(0, ...intakeSources.value.map((source) => Number(source.pickup_fee || 0))));
 
 // ── QR ให้ลูกค้าสแกนจ่าย (หลังเปิดการจองเสร็จ) ──
 const qrData = ref(null);
@@ -1202,6 +1235,11 @@ const joinTripHint = computed(() => {
 /** ราคาของคนคนหนึ่ง — จุดของตัวเองก่อน แล้วค่อยจุดรับหลัก/ราคารอบ */
 const priceForPassenger = (passenger) => {
   if (form.is_join_trip) return pricePerPerson.value;
+  if (hasPin(passenger)) {
+    const near = nearestPickupPoint(pickupPoints.value, passenger.custom_pickup_lat, passenger.custom_pickup_lng);
+
+    return Math.max(Number(selectedSchedule.value?.price || 0), Number(near?.price || 0)) + vehicleAdjustment.value;
+  }
   const own = pickupPoints.value.find((point) => point.id === Number(passenger.pickup_point_id));
 
   return (own ? Number(own.price || 0) : pricePerPerson.value) + vehicleAdjustment.value;
@@ -1222,10 +1260,17 @@ const totalAmount = computed(
 
 /** จุดรับที่ใช้จริงในใบนี้ พร้อมจำนวนคน — ไว้เตือนตาก่อนกดบันทึก */
 const pickupBreakdown = computed(() => {
-  if (form.is_join_trip || !pickupPoints.value.length) return [];
+  if (form.is_join_trip || (!pickupPoints.value.length && !passengers.value.some(hasPin))) return [];
 
   const buckets = new Map();
   passengers.value.forEach((passenger) => {
+    if (hasPin(passenger)) {
+      const label = `ปักหมุด: ${passenger.custom_pickup_label || 'ไม่ได้ตั้งชื่อ'}`;
+      const current = buckets.get(label) || { id: label, label, count: 0 };
+      current.count += 1;
+      buckets.set(label, current);
+      return;
+    }
     const own = pickupPoints.value.find((point) => point.id === Number(passenger.pickup_point_id))
       || selectedPickup.value;
     const key = own?.id ?? 0;
@@ -1252,7 +1297,7 @@ const priceBreakdown = computed(() => {
       || selectedPickup.value;
     const label = form.is_join_trip
       ? 'ค่าจอยทริป'
-      : (own?.pickup_location || own?.region_label || 'ราคาปกติของรอบ');
+      : hasPin(passenger) ? 'จุดที่ลูกค้าปักหมุด' : (own?.pickup_location || own?.region_label || 'ราคาปกติของรอบ');
     const key = `${label}-${price}`;
     const current = buckets.get(key) || { key, label, price, count: 0 };
     current.count += 1;
@@ -1535,6 +1580,10 @@ function newPassenger() {
     weight: null,
     halal_food: null,
     pickup_point_id: '',
+    custom_pickup_label: '',
+    custom_pickup_lat: '',
+    custom_pickup_lng: '',
+    custom_pickup_note: '',
     nationality: 'TH',
     name_en: '',
     passport_no: '',
@@ -1731,6 +1780,15 @@ async function applyIntakeSeats(seatIds, sources) {
 
   selectedSeatIds.value = applied.slice(0, passengers.value.length);
   intakeSeatsApplied.value = selectedSeatIds.value.slice();
+}
+
+function hasPin(passenger) {
+  return [passenger.custom_pickup_lat, passenger.custom_pickup_lng]
+    .every((value) => value !== '' && value !== null && value !== undefined);
+}
+
+function clearPin(passenger) {
+  PIN_FIELDS.forEach((field) => { passenger[field] = ''; });
 }
 
 function clearPassengerPickups() {
@@ -2026,6 +2084,9 @@ function buildBookingPayload() {
     if (!thai) {
       ['id_card', 'travel_document'].forEach((field) => delete passenger[field]);
     }
+    // มีหมุดของตัวเอง = ไม่ใช้จุดรับของรอบ และจอยทริปไม่มีรถไปรับทั้งสองแบบ
+    if (hasPin(passenger)) delete passenger.pickup_point_id;
+    if (form.is_join_trip) PIN_FIELDS.forEach((field) => delete passenger[field]);
     Object.entries(passenger).forEach(([field, value]) => {
       appendFormValue(fd, `passengers[${index}][${field}]`, value);
     });
@@ -2434,6 +2495,15 @@ function formatCurrency(value) {
   align-items: flex-start;
 }
 
+.pin-row {
+  display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; background: #f9fafb;
+}
+.pin-row > .material-symbols-rounded { font-size: 18px; color: #047857; }
+.pin-row > div { flex: 1; min-width: 160px; display: grid; gap: 2px; font-size: 13px; }
+.pin-row strong { color: #111827; overflow-wrap: anywhere; }
+.pin-row small { color: #6b7280; }
+.pin-row a { color: #047857; font-weight: 600; text-decoration: underline; justify-self: start; }
 .field-note {
   margin: 6px 0 0;
   color: #6b7280;

@@ -14,7 +14,7 @@
         var scopes = document.querySelectorAll('[data-travel-doc]');
         if (!scopes.length) scopes = document.querySelectorAll('form');
 
-        scopes.forEach(function (scope) {
+        function init(scope) {
             var radios = scope.querySelectorAll('input[data-doc-choice]');
             var fields = scope.querySelector('[data-passport-fields]');
             if (!radios.length || !fields) return;
@@ -39,6 +39,10 @@
 
             radios.forEach(function (radio) { radio.addEventListener('change', sync); });
             sync();
-        });
+        }
+
+        scopes.forEach(init);
+        // ฟอร์มที่เพิ่มคนได้ (intake.people-script) เรียกซ้ำกับคนที่เพิ่งเพิ่ม
+        (window.personInits = window.personInits || []).push(init);
     })();
 </script>

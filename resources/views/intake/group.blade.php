@@ -10,7 +10,8 @@
     $filledCount = count($filled);
     $partySize = max($intake->party_size, $filledCount);
     $percent = $partySize > 0 ? min(100, (int) round($filledCount / $partySize * 100)) : 0;
-    $canBook = $intake->acceptsSubmissions() && ! ($bookBlock ?? 'x');
+    // $bookBlock = null แปลว่ากดจองได้ — ใช้ ?? 'x' ไม่ได้ เพราะ null จะกลายเป็น "ถูกบล็อก" ทันที
+    $canBook = $intake->acceptsSubmissions() && ! ($groupBooking ?? null) && blank($bookBlock);
     $heroSub = match (true) {
         ($groupBooking ?? null)?->status === 'confirmed' => __('กลุ่มนี้จองสำเร็จแล้ว'),
         ($groupBooking ?? null)?->status === 'pending' => __('รอชำระเงินเพื่อยืนยันที่นั่ง'),
@@ -20,11 +21,9 @@
         $intake->isComplete() => __('กรอกครบทุกคนแล้ว ทีมงานจะติดต่อกลับเพื่อยืนยันที่นั่ง'),
         default => __('ส่งลิงก์นี้ให้เพื่อนในกลุ่ม แล้วแต่ละคนกรอกข้อมูลของตัวเองได้เลย'),
     };
-    $heroChips = [];
-    if ($trip && $schedule) {
-        $heroChips[] = ['icon' => 'calendar', 'text' => $schedule->dateRangeLabel()];
-    }
-    $heroChips[] = ['icon' => 'users', 'text' => __('กรอกแล้ว ').$filledCount.' / '.$partySize.__(' คน')];
+    // คนที่เพิ่งกรอกเสร็จ หรือกลุ่มที่ครบแล้ว ไม่ได้มาเพื่อกรอกอีก — ฟอร์มยาวจึงพับไว้
+    // ส่วนเพื่อนที่เพิ่งเปิดลิงก์ต้องเห็นฟอร์ม และปุ่มพาไปหาฟอร์มตั้งแต่ต้นหน้า
+    $formFolded = ($justFilled || $intake->isComplete()) && ! $errors->any();
 
     // ลิงก์นี้ลูกค้าเป็นคนส่งต่อในแชทกลุ่มเอง การ์ดจึงต้องอธิบายแทนเขาได้
     // ห้ามมีชื่อใครในนี้ — แชทกลุ่มมีคนอ่านมากกว่าคนในทริป
@@ -36,8 +35,7 @@
 @push('styles')
 <style>
     .share {
-        border: 1px solid var(--tint-line); border-radius: 20px; padding: 18px; margin-bottom: 22px;
-        background: radial-gradient(120% 90% at 100% 0%, rgba(52,211,153,.16) 0%, transparent 55%), linear-gradient(170deg, #F1FAF5 0%, #FFFFFF 100%);
+        border: 1px solid var(--line-mid); border-radius: 14px; padding: 18px; margin-bottom: 20px; background: #fff;
     }
     .share h2 { font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.3; }
     .share > p { font-size: 15px; color: var(--body); margin-top: 6px; line-height: 1.55; }
@@ -55,22 +53,65 @@
     .progress--bare { margin-top: 12px; padding-top: 0; border-top: none; }
     .progress-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; color: var(--body); }
     .progress-head b { font-size: 16px; color: var(--canopy-dark); font-weight: 700; }
-    .progress-track { height: 10px; border-radius: 999px; background: #DCEAE2; overflow: hidden; margin-top: 8px; }
-    .progress-fill { height: 100%; background: linear-gradient(90deg, #10B981, #047857); border-radius: 999px; transition: width .6s ease; }
+    .progress-track { height: 6px; border-radius: 999px; background: #DCEAE2; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: var(--canopy); border-radius: 999px; transition: width .6s ease; }
 
-    .roster { list-style: none; display: grid; gap: 9px; margin-top: 14px; }
-    .roster li { display: flex; align-items: center; gap: 10px; font-size: 15.5px; color: var(--ink); }
-    .roster li { padding: 8px 10px; border-radius: 13px; background: #fff; border: 1px solid var(--line); }
+    .roster { list-style: none; margin-top: 8px; }
+    .roster li { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 15.5px; color: var(--ink); }
+    .roster li + li { border-top: 1px solid var(--line); }
     .roster .avatar {
         flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
         display: grid; place-items: center; font-size: 15px; font-weight: 700;
-        background: linear-gradient(145deg, #10B981, #047857); color: #fff;
+        background: var(--tint); border: 1px solid var(--tint-line); color: var(--canopy-dark);
     }
     .roster .avatar--wait { background: #fff; border: 1px dashed var(--line-mid); color: var(--muted); }
     .roster .state { margin-left: auto; font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
     .roster .state--done { color: var(--canopy); }
     .roster .state .ic { width: 15px; height: 15px; }
     .roster .waiting { color: var(--muted); }
+
+    /* เพื่อนที่เพิ่งเปิดลิงก์ — สิ่งที่เขาต้องทำอยู่บนสุด ไม่ใช่ใต้กล่องแชร์กับกล่องจอง */
+    .jump { border: 1px solid var(--canopy); border-radius: 14px; padding: 16px; margin-bottom: 20px; background: var(--tint); }
+    .jump strong { display: block; font-size: 17px; color: var(--ink); line-height: 1.3; }
+    .jump p { font-size: 15px; color: var(--body); margin: 2px 0 12px; line-height: 1.5; }
+
+    .refill { border: 1px solid var(--line-mid); border-radius: 12px; }
+    .refill summary {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+        padding: 13px 14px; font-size: 16px; font-weight: 700; color: var(--canopy-dark); list-style: none;
+    }
+    .refill summary::-webkit-details-marker { display: none; }
+    .refill summary .ic { transition: transform .15s ease; }
+    .refill[open] { border: none; border-radius: 0; }
+    .refill[open] summary { border: 1px solid var(--line-mid); border-radius: 12px; }
+    .refill[open] summary .ic { transform: rotate(45deg); }
+
+    @media (max-width: 639px) {
+        /* กางเต็มแผ่นและคั่นด้วยแถบเทาเหมือนหัวข้ออื่น ไม่ใช่กล่องซ้อนในแผ่นขาว */
+        .share {
+            margin: 18px -16px 0; padding: 16px 16px 18px;
+            border: none; border-top: 8px solid var(--band); border-radius: 0;
+        }
+        .share h2 { font-size: 16.5px; }
+        .share > p { font-size: 13px; margin-top: 3px; line-height: 1.5; }
+        .share input.share-url { margin: 10px 0 8px; font-size: 14px; padding: 8px 11px; min-height: 40px; border-radius: 10px; }
+        .share-actions .btn { font-size: 14.5px; padding: 9px 8px; min-height: 42px; }
+        .share-actions .btn .ic { width: 16px; height: 16px; }
+        .progress { margin-top: 14px; padding-top: 12px; }
+        .progress--bare { margin-top: 8px; padding-top: 0; }
+        .progress-head { font-size: 13.5px; }
+        .progress-head b { font-size: 14px; }
+        .roster { margin-top: 4px; }
+        .roster li { font-size: 14px; padding: 7px 0; gap: 8px; }
+        .roster .avatar { flex-basis: 28px; width: 28px; height: 28px; font-size: 13px; }
+        .roster .state { font-size: 12.5px; gap: 4px; }
+        .roster .state .ic { width: 13px; height: 13px; }
+        .jump { padding: 12px; margin-bottom: 0; }
+        .jump strong { font-size: 15px; }
+        .jump p { font-size: 13px; margin-bottom: 9px; }
+        .refill { margin-top: 4px; }
+        .refill summary { font-size: 14.5px; padding: 11px 12px; }
+    }
 </style>
 @endpush
 
@@ -117,6 +158,14 @@
         </div>
     @endif
 
+    @if ($intake->acceptsSubmissions() && ! $formFolded && ! $errors->any())
+        <div class="jump">
+            <strong>{{ __('ยังไม่ได้กรอกข้อมูลของคุณใช่ไหม') }}</strong>
+            <p>{{ __('กรอกของตัวเองคนเดียว ใช้เวลาประมาณ 2 นาที') }}</p>
+            <a class="btn" href="#my-form">@include('intake.icon', ['name' => 'user']) {{ __('กรอกข้อมูลของฉัน') }}</a>
+        </div>
+    @endif
+
     {{-- กลุ่มที่กรอกครบมาก่อนเห็นปุ่มจองก่อนลิงก์แชร์ — นั่นคือสิ่งที่เขาต้องทำต่อ
          ส่วนกลุ่มที่ยังรอเพื่อน ลิงก์แชร์สำคัญกว่า การ์ดจึงไปอยู่ใต้ความคืบหน้า --}}
     @if (($groupBooking ?? null) || $intake->isComplete() || ! $intake->acceptsSubmissions())
@@ -126,9 +175,7 @@
     <div class="share">
         @if ($intake->acceptsSubmissions())
             <h2>{{ __('ส่งลิงก์นี้ให้เพื่อนกรอกข้อมูลของตัวเอง') }}</h2>
-            <p>
-                {{ __('แต่ละคนกรอกของตัวเองได้ คนละเวลา ข้อมูลที่กรอกไปแล้วจะถูกเก็บไว้จนกว่าจะครบ ไม่ต้องรีบกรอกให้เสร็จในครั้งเดียว') }}
-            </p>
+            <p>{{ __('แต่ละคนกรอกคนละเวลาได้ ข้อมูลที่กรอกแล้วจะถูกเก็บไว้ให้') }}</p>
 
             <input class="share-url" type="text" id="share-url" readonly
                    value="{{ $intake->groupUrl() }}" aria-label="{{ __('ลิงก์ของกลุ่ม') }}" onclick="this.select()">
@@ -199,36 +246,52 @@
     @endif
 
     @if ($intake->acceptsSubmissions())
-        <p class="lead">
-            {{ __('ถ้าคุณเพิ่งเปิดลิงก์นี้จากเพื่อน กรอกข้อมูลของ') }} <strong>{{ __('ตัวคุณเอง') }}</strong> {{ __('ด้านล่างได้เลย กรอกซ้ำด้วยเบอร์เดิมจะเป็นการแก้ไขของเดิม ไม่ใช่เพิ่มคนใหม่') }}
-        </p>
-
         @include('intake.errors-json')
+
+        @if ($formFolded)
+        <details class="refill" id="my-form">
+            <summary>{{ __('แก้ไขข้อมูลของฉัน หรือเพิ่มเพื่อนอีกคน') }} @include('intake.icon', ['name' => 'plus'])</summary>
+            <p class="hint">{{ __('กรอกด้วยเบอร์เดิมเป็นการแก้ไขของเดิม เบอร์ใหม่เป็นการเพิ่มคน') }}</p>
+        @else
+        <div id="my-form">
+        @endif
 
         <form method="POST" action="{{ route('public.intake.group.submit', $intake->token) }}" enctype="multipart/form-data" data-guard
               data-smart data-departure="{{ $schedule?->departure_date?->toDateString() }}">
             @csrf
 
-            @include('intake.person-fields', [
-                'docMode' => $trip?->travelDocumentMode(),
-                'borderPassFee' => $trip?->borderPassFee() ?? 0,
-                'pickupPoints' => $pickupPoints ?? collect(),
-                'seatMap' => $seatMap ?? null,
-            ])
+            @php
+                $personOptions = [
+                    'docMode' => $trip?->travelDocumentMode(),
+                    'borderPassFee' => $trip?->borderPassFee() ?? 0,
+                    'pickupPoints' => $pickupPoints ?? collect(),
+                    'pin' => $pin ?? null,
+                ];
+            @endphp
+            <div data-person data-travel-doc>
+                @include('intake.person-fields', $personOptions)
+            </div>
+            @include('intake.companions', [...$personOptions, 'alreadyFilled' => $filledCount])
 
             <div class="form-actions">
-                <label class="check check--consent" style="margin-bottom:14px">
+                <label class="check check--consent" style="margin-bottom:12px">
                     <input type="checkbox" name="consent" value="1" required @checked(old('consent'))>
-                    <span>{{ \App\Models\CustomerIntakePerson::CONSENT_TEXT }}</span>
+                    <span>{{ __(\App\Models\CustomerIntakePerson::CONSENT_TEXT) }}</span>
                 </label>
+                @include('intake.companion-consent')
 
                 <button type="submit" class="btn">
                     @include('intake.icon', ['name' => 'send']) {{ __('บันทึกข้อมูลของฉัน') }}
                 </button>
             </div>
         </form>
-    @include('partials.travel-document-toggle')
-    @include('partials.nationality-toggle')
+        {!! $formFolded ? '</details>' : '</div>' !!}
+        @include('partials.travel-document-toggle')
+        @include('partials.nationality-toggle')
+        @include('intake.people-script')
+        @if ($pin ?? null)
+            @include('intake.pin-script')
+        @endif
     @elseif (! ($groupBooking ?? null))
         {{-- ทีมงานดึงไปเปิดใบจองเองแล้ว (การ์ดจองด้านบนพูดแทนเมื่อมีใบที่ยังรอ/จ่ายแล้ว) --}}
         <div class="callout callout--ok">

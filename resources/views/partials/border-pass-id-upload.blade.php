@@ -2,6 +2,7 @@
     แนบบัตรประชาชนหน้า/หลังของคนที่เลือก Border Pass — กฎของด่าน
 
     ตัวแปร: $frontName, $backName (ชื่อ input), $hasFront, $hasBack (แนบไว้แล้วไหม)
+    $mustAttach (ไม่ส่งก็ได้) = ใส่ required ให้เบราว์เซอร์กันก่อนส่ง ใช้กับฟอร์มที่แนบครั้งแรกเท่านั้น
     อยู่ในกล่อง [data-border-pass-note] เสมอ สคริปต์ travel-document-toggle จะ
     disable ช่องเหล่านี้เมื่อเลือกพาสปอร์ต ไฟล์จึงไม่ถูกส่งไปโดยไม่ตั้งใจ
 --}}
@@ -21,7 +22,7 @@
     @foreach ([[$frontName, $hasFront, 'บัตรประชาชน (ด้านหน้า)'], [$backName, $hasBack, 'บัตรประชาชน (ด้านหลัง)']] as [$inputName, $has, $label])
         <label style="display:block;font-size:13.5px;font-weight:700;color:#334155;">
             {{ $label }} @if ($has)<span style="color:#15803d;font-weight:700;">{{ __('· แนบแล้ว ✓ (เลือกใหม่ = แทนที่)') }}</span>@else<span style="color:#dc2626;">*</span>@endif
-            <input type="file" name="{{ $inputName }}" accept="image/*,.pdf,application/pdf"
+            <input type="file" name="{{ $inputName }}" @required(($mustAttach ?? false) && ! $has) accept="image/*,.pdf,application/pdf"
                    data-shrink-doc data-shrinking-text="{{ __('กำลังย่อไฟล์...') }}" data-ready-text="{{ __('พร้อมส่ง ·') }}"
                    style="display:block;margin-top:6px;font-size:13px;width:100%;">
             <span data-shrink-status style="display:block;margin-top:4px;font-size:12px;font-weight:600;color:#0f766e;"></span>

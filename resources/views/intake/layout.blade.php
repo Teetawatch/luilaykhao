@@ -56,7 +56,7 @@
             --leaf: #34D399;
             --ink: #0D2B1E;
             --body: #2C4A3A;
-            --muted: #6B8F7A;
+            --muted: #5A6F63;
             --line: #E4EBE6;
             --line-mid: #D3DFD8;
             --field: #F7FAF8;
@@ -70,9 +70,8 @@
             --danger-bg: #FEF3F2;
             --danger-line: #F6C9C4;
             --ring: rgba(4, 120, 87, .14);
-            --radius: 14px;
-            --shadow-sm: 0 1px 2px rgba(13, 43, 30, .05);
-            --shadow-lg: 0 18px 44px -18px rgba(13, 43, 30, .28);
+            --radius: 12px;
+            --band: #F1F5F2;
         }
 
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -91,17 +90,13 @@
 
         /* ── หัวหน้าสีเข้ม เต็มความกว้าง ───────────────────────────────── */
         .top {
-            position: relative; overflow: hidden; color: #fff;
-            background:
-                radial-gradient(120% 80% at 90% -20%, rgba(52, 211, 153, .26) 0%, transparent 55%),
-                radial-gradient(90% 70% at 0% 0%, rgba(4, 120, 87, .32) 0%, transparent 60%),
-                linear-gradient(165deg, #0B261A 0%, #123726 60%, #1A4532 100%);
+            position: relative; overflow: hidden; color: #fff; background: #123726;
         }
         .top-media { position: absolute; inset: 0; background-size: cover; background-position: center; }
         .top-media::after {
             content: '';
             position: absolute; inset: 0;
-            background: linear-gradient(180deg, rgba(11,38,26,.35) 0%, rgba(11,38,26,.7) 50%, rgba(11,38,26,.97) 100%);
+            background: rgba(11, 38, 26, .66);
         }
         .top-inner {
             position: relative; max-width: 580px; margin: 0 auto;
@@ -109,25 +104,22 @@
         }
 
         .masthead { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-right: 150px; }
-        .masthead img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+        .masthead img { width: 34px; height: 34px; padding: 3px; border-radius: 9px; object-fit: contain; background: #fff; }
         .masthead .name { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
 
         .hero { padding-top: 20px; }
         .top--media .hero { padding-top: 96px; }
         .hero .eyebrow {
-            font-size: 13.5px; font-weight: 700; color: #D1FAE5; letter-spacing: .3px;
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 3px 11px; border-radius: 999px;
-            background: rgba(16,185,129,.2); border: 1px solid rgba(110,231,183,.32);
+            font-size: 14.5px; font-weight: 700; color: #A7E8CB;
+            display: flex; align-items: center; gap: 6px;
         }
         .hero .eyebrow .ic { width: 15px; height: 15px; }
-        .hero h1 { font-size: 29px; font-weight: 700; line-height: 1.15; margin-top: 10px; letter-spacing: .1px; text-wrap: balance; }
+        .hero h1 { font-size: 29px; font-weight: 700; line-height: 1.2; margin-top: 6px; text-wrap: balance; }
         .hero .sub { margin-top: 6px; font-size: 16px; color: rgba(255,255,255,.8); line-height: 1.5; text-wrap: pretty; max-width: 34em; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
         .chip {
             display: inline-flex; align-items: center; gap: 6px;
-            font-size: 14.5px; padding: 5px 12px; border-radius: 999px;
-            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: #fff;
+            font-size: 15px; color: #fff;
         }
         .chip .ic { opacity: .9; width: 16px; height: 16px; }
 
@@ -136,10 +128,8 @@
             position: relative; max-width: 580px; margin: -28px auto 0;
             padding: 0 0 calc(32px + env(safe-area-inset-bottom));
         }
-        body.has-dock .shell { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
         .card {
-            background: #fff; border-radius: 24px 24px 0 0; overflow: hidden;
-            box-shadow: 0 -8px 24px -16px rgba(13, 43, 30, .35);
+            background: #fff; border-radius: 18px 18px 0 0; overflow: hidden;
         }
 
         /* แถบความมั่นใจใต้หัว — ตอบสามคำถามแรกก่อนลูกค้าจะลังเล */
@@ -177,37 +167,29 @@
         /* แต่ละส่วนคั่นด้วยเส้นบาง ๆ เต็มแผ่น — อ่านเป็นตอน ๆ ไม่เป็นก้อนเดียว */
         .step {
             display: flex; align-items: center; gap: 12px; counter-increment: step;
-            margin: 30px -20px 14px; padding: 24px 20px 0; border-top: 8px solid #F4F7F5;
+            margin: 30px -20px 14px; padding: 24px 20px 0; border-top: 8px solid var(--band);
         }
         .card-body > .step:first-child,
         .card-body > :first-child > .step:first-child { margin-top: 0; padding-top: 0; border-top: none; }
         .step .n {
-            flex: 0 0 38px; height: 38px; border-radius: 12px;
-            background: linear-gradient(145deg, #E3F4EA 0%, #F4FBF7 100%);
-            border: 1px solid var(--tint-line); color: var(--canopy-dark);
-            font-size: 15px; font-weight: 700; display: grid; place-items: center;
+            flex: 0 0 30px; height: 30px; border-radius: 9px;
+            background: var(--canopy); color: #fff;
+            font-size: 15px; font-weight: 700; line-height: 1; display: grid; place-items: center;
         }
-        .step .n .ic { width: 19px; height: 19px; }
+        .step .n::before { content: counter(step); }
         .step h2 { font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.2; }
-        .step h2::before {
-            content: counter(step, decimal-leading-zero);
-            display: block; font-size: 12px; letter-spacing: .14em; color: var(--canopy);
-            font-weight: 700; margin-bottom: 1px;
-        }
-        .step .rule { display: none; }
         .step .step-state {
             flex: 0 0 auto; margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--muted);
-            padding: 3px 9px; border-radius: 999px; background: var(--field); border: 1px solid var(--line);
         }
-        .step .step-state--done { color: var(--canopy-dark); background: var(--tint); border-color: var(--tint-line); }
+        .step .step-state--done { color: var(--canopy-dark); }
         .step-note { font-size: 14.5px; color: var(--muted); line-height: 1.55; margin: -4px 0 14px; }
         .step-note strong { color: var(--ink); font-weight: 700; }
 
         /* ── รอบเดินทางที่กำลังกรอกอยู่ ─────────────────────────────── */
         .round {
             display: flex; gap: 12px; align-items: flex-start;
-            border: 1px solid var(--tint-line); background: linear-gradient(160deg, #F3FAF6 0%, #FFFFFF 100%);
-            border-radius: 16px; padding: 14px; margin-bottom: 16px;
+            border: 1px solid var(--tint-line); background: var(--tint);
+            border-radius: 14px; padding: 14px; margin-bottom: 16px;
         }
         .round-ic {
             flex: 0 0 40px; height: 40px; border-radius: 12px;
@@ -234,7 +216,7 @@
         .round--closed .round-label { color: var(--amber); }
         .round-flag {
             align-self: flex-start; margin-top: 5px;
-            border-radius: 999px; padding: 3px 11px;
+            border-radius: 7px; padding: 3px 10px;
             background: var(--amber); color: #fff; font-size: 13.5px; font-weight: 700;
         }
 
@@ -267,7 +249,7 @@
             display: grid; place-items: center;
         }
         .pickup-tick .ic { width: 14px; height: 14px; }
-        .pickup input:checked + .pickup-card { border-color: var(--canopy); background: var(--tint); box-shadow: 0 0 0 4px var(--ring); }
+        .pickup input:checked + .pickup-card { border-color: var(--canopy); background: var(--tint); }
         .pickup input:checked + .pickup-card .pickup-tick {
             background: var(--canopy); border-color: var(--canopy); color: #fff;
         }
@@ -275,7 +257,6 @@
 
         /* ── ฟิลด์ ─────────────────────────────────────────────────── */
         .f { margin-bottom: 20px; position: relative; }
-        .f:last-child { margin-bottom: 0; }
         label.field, span.field { display: block; font-size: 15.5px; font-weight: 700; color: var(--ink); margin-bottom: 7px; }
         .req { color: #C0392B; font-weight: 700; }
         .opt { color: var(--muted); font-weight: 400; font-size: 14px; }
@@ -308,7 +289,16 @@
         }
         .f.has-error input, .f.has-error select, .f.has-error textarea { border-color: #E5867C; background-color: #FFFBFA; }
         .f.has-error input:focus, .f.has-error select:focus, .f.has-error textarea:focus { box-shadow: 0 0 0 4px rgba(180,35,24,.12); }
-        .f.has-error .pill span, .f.has-error .seat-vehicle, .f.has-error .pickup-card { border-color: #E5867C; }
+        .f.has-error .pill input + span, .f.has-error .seat-vehicle, .f.has-error .pickup-card { border-color: #E5867C; }
+        /* ช่องแนบรูปบัตร (partial ที่ใช้ร่วมกับหน้าอื่น จึงแต่งจากตรงนี้) */
+        input[type=file][data-shrink-doc] {
+            border: 1.5px dashed var(--line-mid); border-radius: 12px; padding: 9px 10px;
+            background: var(--field); color: var(--body); font-family: inherit;
+        }
+        input[type=file][data-shrink-doc]::file-selector-button {
+            font-family: inherit; font-size: 14px; font-weight: 700; color: var(--canopy-dark);
+            background: #fff; border: 1px solid var(--line-mid); border-radius: 9px; padding: 7px 12px; margin-right: 10px;
+        }
         .field-msg {
             display: flex; gap: 6px; align-items: flex-start;
             font-size: 14px; line-height: 1.45; margin-top: 7px; font-weight: 500;
@@ -332,31 +322,33 @@
 
         .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .grid2 > .f { margin-bottom: 20px; }
-        .grid2--tight { grid-template-columns: 118px 1fr; }
-        /* จอมือถือ: สองช่องคู่กันเหลือช่องละ ~165px ข้อความตัวอย่างโดนตัด — เรียงลงทีละช่อง */
-        @media (max-width: 479px) { .grid2 { grid-template-columns: 1fr; gap: 0; } }
-        @media (max-width: 359px) { .grid2--tight { grid-template-columns: 1fr; gap: 0; } }
+        /* ชื่อเล่นสั้นกว่าเบอร์โทร แบ่งที่ให้ช่องเบอร์มากกว่า ตัวเลขจะได้ไม่โดนตัด */
+        .grid2--phone { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+        .grid2--phone-first { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+        .grid2 > .f { min-width: 0; }
+        @media (max-width: 359px) { .grid2, .grid2--phone, .grid2--phone-first { grid-template-columns: 1fr; gap: 0; } }
         .hint { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
 
         /* ── ตัวเลือกแบบปุ่ม — แตะง่ายกว่า dropdown บนมือถือ ─────────── */
         .pills { display: flex; flex-wrap: wrap; gap: 8px; }
         .pill { position: relative; display: block; }
         .pill input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-        .pill span {
+        /* `input + span` เท่านั้น — ป้ายค่า Border Pass เป็น span ซ้อนอยู่ข้างใน ต้องไม่โดนกรอบปุ่ม */
+        .pill input + span {
             display: flex; align-items: center; gap: 7px; min-height: 46px;
-            padding: 10px 16px; border-radius: 13px;
+            padding: 10px 14px; border-radius: 12px;
             border: 1.5px solid var(--line-mid); background: #fff;
             font-size: 16px; color: var(--body); user-select: none;
             transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
         }
-        .pill span::before {
+        .pill input + span::before {
             content: ''; flex: 0 0 16px; height: 16px; border-radius: 50%;
             border: 1.5px solid #B9CCC1; background: #fff;
             transition: border-color .15s ease, background-color .15s ease;
         }
         .pill input:checked + span {
             border-color: var(--canopy); background: var(--tint);
-            color: var(--canopy-dark); font-weight: 700; box-shadow: 0 0 0 3px var(--ring);
+            color: var(--canopy-dark); font-weight: 700;
         }
         .pill input:checked + span::before {
             border-color: var(--canopy); background: var(--canopy);
@@ -365,8 +357,15 @@
         .pill input:focus-visible + span { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
         /* สองตัวเลือกที่สำคัญเท่ากัน (สัญชาติ) — แบ่งครึ่งเต็มแถว */
         .pills--split { display: grid; grid-template-columns: 1fr 1fr; }
-        .pills--split .pill span { justify-content: flex-start; height: 100%; padding: 10px 14px; line-height: 1.2; }
-        .pill b { font-weight: inherit; display: flex; flex-direction: column; gap: 1px; }
+        .pills--split .pill input + span { height: 100%; line-height: 1.2; }
+        .pills--three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .pills--stack { display: grid; }
+        /* กรุ๊ปเลือด: ห้าคำตอบแถวเดียว ไม่มีวงกลมหน้าตัวอักษร */
+        .pills--blood { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
+        .pills--blood .pill input + span { justify-content: center; text-align: center; padding: 8px 4px; line-height: 1.15; height: 100%; }
+        .pills--blood .pill input + span::before { display: none; }
+        .pill b { font-weight: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+        .pill .border-pass-fee-badge { margin: 3px 0 0 !important; border-radius: 6px !important; }
         .pill small { font-size: 13.5px; font-weight: 400; color: var(--muted); }
         .pill input:checked + span small { color: var(--canopy); }
 
@@ -383,7 +382,7 @@
         .choice-card strong { font-size: 16.5px; color: var(--ink); font-weight: 700; }
         .choice-note { font-size: 14px; color: var(--muted); line-height: 1.5; }
         .choice input:checked + .choice-card {
-            border-color: var(--canopy); background: var(--tint); box-shadow: 0 0 0 4px var(--ring);
+            border-color: var(--canopy); background: var(--tint);
         }
         .choice input:checked + .choice-card strong { color: var(--canopy-dark); }
         .choice input:focus-visible + .choice-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
@@ -393,12 +392,61 @@
         .field-row label.field { margin-bottom: 0; }
         .none-btn {
             flex: 0 0 auto; border: 1.5px solid var(--line-mid); background: #fff;
-            border-radius: 999px; padding: 5px 14px; font-family: inherit;
+            border-radius: 9px; padding: 5px 14px; font-family: inherit;
             font-size: 14.5px; font-weight: 700; color: var(--body); cursor: pointer;
             transition: border-color .15s ease, background-color .15s ease, color .15s ease;
         }
         .none-btn:hover { border-color: var(--canopy); color: var(--canopy-dark); }
         .none-btn[aria-pressed="true"] { border-color: var(--canopy); background: var(--canopy); color: #fff; }
+
+        /* ── หลายคนในฟอร์มเดียว ─────────────────────────────────────── */
+        fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
+        /* ช่องที่สคริปต์กรอกให้ — มองไม่เห็นแต่เบราว์เซอร์ยังเตือนได้ว่ายังไม่เลือก */
+        input[type=text].vh {
+            position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; min-height: 0;
+            padding: 0; border: 0; opacity: 0; pointer-events: none;
+        }
+        .sub-step { font-size: 16.5px; font-weight: 700; color: var(--ink); line-height: 1.3; margin: 26px 0 10px; }
+        .sub-step + .step-note { margin-top: -6px; }
+        .check--same { margin-bottom: 14px; }
+        .add-person { margin: 26px 0 0; }
+        .add-person .hint { text-align: center; }
+        .link-btn {
+            display: inline-flex; align-items: center; gap: 6px; border: none; background: none; padding: 10px 0;
+            font-family: inherit; font-size: 15px; font-weight: 700; color: var(--canopy-dark); cursor: pointer;
+        }
+        .link-btn[hidden] { display: none; }
+        .link-btn .ic { width: 17px; height: 17px; }
+        .link-btn--danger { color: var(--danger); }
+        .link-btn:focus-visible, .pin-open:focus-visible, .seat-person button:focus-visible {
+            outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px;
+        }
+
+        .seat-people { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .seat-people[hidden] { display: none; }
+        .seat-person { position: relative; max-width: 100%; }
+        .seat-person button {
+            display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+            border: 1.5px solid var(--line-mid); border-radius: 10px; background: #fff; padding: 8px 12px;
+            font-family: inherit; font-size: 15px; color: var(--body); cursor: pointer;
+        }
+        .seat-person button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .seat-person button b { color: var(--muted); font-weight: 400; white-space: nowrap; }
+        .seat-person.is-picked button b { color: var(--canopy-dark); font-weight: 700; }
+        .seat-person.is-turn button { border-color: var(--canopy); background: var(--canopy); color: #fff; }
+        .seat-person.is-turn button b { color: #fff; }
+        .seat-person + .field-msg { flex-basis: 100%; }
+
+        .pin-open {
+            display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; text-align: left;
+            border: 1.5px dashed var(--line-mid); border-radius: var(--radius); background: var(--field); padding: 11px 14px;
+            font-family: inherit; font-size: 16px; color: var(--canopy-dark); font-weight: 700; cursor: pointer;
+        }
+        .pin-open .ic { width: 20px; height: 20px; flex: none; }
+        .pin-open span { flex: 1; min-width: 0; }
+        .pin-open b { font-size: 14px; flex: none; }
+        .pin-open--set { border-style: solid; border-color: var(--canopy); background: var(--tint); }
+        .f.has-error .pin-open { border-color: #E5867C; }
 
         /* ── ผังที่นั่ง ─────────────────────────────────────────────── */
         .seat-legend {
@@ -408,12 +456,13 @@
         .seat-legend span { display: inline-flex; align-items: center; gap: 6px; }
         .seat-dot { width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--line-mid); background: #fff; }
         .seat-dot--mine { background: var(--canopy); border-color: var(--canopy); }
+        .seat-dot--friend { background: var(--tint); border-color: var(--canopy); }
+        .seat-legend span[hidden] { display: none; }
         .seat-dot--taken { background: #E7ECE9; border-color: var(--line-mid); }
         .seat-legend .seat-left { margin-left: auto; color: var(--canopy-dark); font-weight: 700; }
 
         .seat-vehicle {
-            border: 1.5px solid var(--line-mid); border-radius: 26px 26px 18px 18px; background: #FBFDFC; padding: 12px;
-            box-shadow: inset 0 2px 0 rgba(255,255,255,.8);
+            border: 1.5px solid var(--line-mid); border-radius: 22px 22px 14px 14px; background: #FBFDFC; padding: 12px;
         }
         .seat-front {
             display: flex; align-items: center; justify-content: space-between;
@@ -440,14 +489,17 @@
         .seat-card strong { font-size: 15px; font-weight: 700; color: var(--body); }
         .seat-card small {
             font-size: 10.5px; line-height: 1.25; color: var(--muted); text-align: center;
-            max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+            display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
         }
-        .seat input:checked + .seat-card { border-color: var(--canopy); background: var(--canopy); box-shadow: 0 6px 14px -6px rgba(4,120,87,.6); }
+        .seat input:checked + .seat-card { border-color: var(--canopy); background: var(--canopy); }
         .seat input:checked + .seat-card strong,
         .seat input:checked + .seat-card small { color: #fff; }
         .seat input:focus-visible + .seat-card { outline: 2px solid rgba(4,120,87,.45); outline-offset: 2px; }
+        .seat--friend .seat-card { border-color: var(--canopy); background: var(--tint); }
+        .seat--friend .seat-card strong, .seat--friend .seat-card small { color: var(--canopy-dark); }
         .seat--taken .seat-card { background: #EEF2EF; border-color: var(--line); }
-        .seat--taken .seat-card strong { color: #9FB3A7; text-decoration: line-through; }
+        .seat--taken .seat-card strong { color: #7E9287; text-decoration: line-through; }
         .seat--taken input { cursor: not-allowed; }
 
         /* ── อุปกรณ์ให้เช่า ────────────────────────────────────────── */
@@ -523,29 +575,28 @@
         /* ── ปุ่ม ───────────────────────────────────────────────────── */
         .btn {
             display: flex; align-items: center; justify-content: center; gap: 8px;
-            width: 100%; border: none; border-radius: 15px; padding: 16px;
-            background: linear-gradient(180deg, #059669 0%, #047857 100%); color: #fff; font-family: inherit;
+            width: 100%; border: none; border-radius: 12px; padding: 14px 16px;
+            background: var(--canopy); color: #fff; font-family: inherit;
             font-size: 18px; font-weight: 700; cursor: pointer; text-decoration: none;
-            box-shadow: 0 10px 22px -10px rgba(4,120,87,.75), inset 0 1px 0 rgba(255,255,255,.18);
-            transition: filter .15s ease, transform .1s ease, box-shadow .15s ease;
+            transition: background-color .15s ease;
         }
-        .btn:hover { filter: brightness(1.05); }
-        .btn:active { transform: translateY(1px); }
-        .btn[disabled] { background: #A2C4B0; box-shadow: none; cursor: default; }
+        .btn:hover { background: var(--canopy-dark); }
+        .btn[disabled] { background: #A2C4B0; cursor: default; }
         .btn .ic { width: 20px; height: 20px; }
-        .btn--ghost { background: #fff; color: var(--canopy-dark); border: 1.5px solid var(--canopy); box-shadow: none; }
-        .btn--ghost:hover { background: var(--tint); filter: none; }
-        .btn--line { background: #06C755; box-shadow: 0 10px 22px -12px rgba(6,199,85,.8); }
+        .btn--ghost { background: #fff; color: var(--canopy-dark); border: 1.5px solid var(--canopy); }
+        .btn--ghost:hover { background: var(--tint); }
+        .btn--line { background: #06C755; }
+        .btn--line:hover { background: #05B04B; }
         .form-actions { margin-top: 24px; }
 
         /* ── ความคืบหน้าของฟอร์ม (สร้างโดยสคริปต์) ───────────────────── */
         .meter { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; background: transparent; }
-        .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #10B981, #34D399); transition: width .35s ease; }
+        .meter i { display: block; height: 100%; width: 0; background: var(--canopy); transition: width .35s ease; }
+        .meter.is-away { visibility: hidden; }
         .dock {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
             padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-            background: rgba(255,255,255,.92); border-top: 1px solid var(--line);
-            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            background: #fff; border-top: 1px solid var(--line);
             transform: translateY(0); transition: transform .25s ease, opacity .25s ease;
         }
         .dock.is-away { transform: translateY(110%); opacity: 0; pointer-events: none; }
@@ -559,25 +610,24 @@
         .dock-text { flex: 1; min-width: 0; line-height: 1.3; }
         .dock-text strong { display: block; font-size: 15.5px; color: var(--ink); }
         .dock-text span { display: block; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .dock .btn { width: auto; flex: 0 0 auto; padding: 12px 18px; font-size: 16px; border-radius: 13px; }
+        .dock .btn { width: auto; flex: 0 0 auto; padding: 11px 18px; font-size: 16px; }
 
         .toast {
             position: fixed; left: 50%; top: 14px; z-index: 40; transform: translate(-50%, -140%);
             display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px);
-            background: var(--forest); color: #fff; border-radius: 999px; padding: 9px 9px 9px 16px;
-            font-size: 14.5px; box-shadow: var(--shadow-lg); transition: transform .3s ease;
+            background: var(--forest); color: #fff; border-radius: 12px; padding: 9px 9px 9px 16px;
+            font-size: 14.5px; transition: transform .3s ease;
         }
         .toast.is-on { transform: translate(-50%, 0); }
         .toast button {
-            border: none; border-radius: 999px; padding: 5px 12px; font: inherit; font-weight: 700;
+            border: none; border-radius: 8px; padding: 5px 12px; font: inherit; font-weight: 700;
             background: rgba(255,255,255,.14); color: #fff; cursor: pointer;
         }
 
         /* ── ท้ายหน้า ───────────────────────────────────────────────── */
         .privacy {
             display: flex; gap: 10px; align-items: flex-start;
-            margin-top: 20px; padding: 14px; border-radius: var(--radius);
-            background: var(--field); border: 1px solid var(--line);
+            margin-top: 20px;
             font-size: 14px; color: var(--muted); line-height: 1.6;
         }
         .privacy .ic { width: 18px; height: 18px; margin-top: 2px; color: var(--canopy); }
@@ -587,26 +637,153 @@
         }
         .site-foot a { color: var(--canopy-dark); text-decoration: none; font-weight: 500; }
 
-        /* มือถือ: กล่องใหญ่ในหน้ากลุ่ม (ส่งลิงก์ / จองและชำระเงิน) กางเต็มแผ่น
-           แทนกล่องซ้อนในแผ่นขาว — เดิมซ้อนสามชั้นจนเนื้อหาเหลือกว้าง ~280px */
-        @media (max-width: 639px) {
-            .share, .book {
-                margin-left: -20px; margin-right: -20px;
-                border-radius: 0; border-left: none; border-right: none;
-                padding: 22px 20px;
-            }
-        }
         h2, .callout strong { text-wrap: balance; }
         .callout, .hint, .step-note, .lead { text-wrap: pretty; }
 
-        /* เดสก์ท็อป/แท็บเล็ต: พื้นเทา การ์ดลอยมีเงา */
+        /* มือถือ: ย่อลงหนึ่งขั้นทั้งหน้า — ฟอนต์ DB Heavent ตัวใหญ่กว่าปกติบนจอเล็กอยู่แล้ว
+           (size-adjust) ช่องกรอกต้องไม่ต่ำกว่า 16px ไม่งั้น iPhone ซูมหน้าเองตอนแตะ */
+        @media (max-width: 639px) {
+            .top-inner { padding: 12px 16px 36px; }
+            .masthead { gap: 8px; min-height: 34px; }
+            .masthead img { width: 28px; height: 28px; padding: 2px; border-radius: 7px; }
+            .masthead .name { font-size: 16px; }
+            .hero { padding-top: 14px; }
+            .top--media .hero { padding-top: 34px; }
+            .hero .eyebrow { font-size: 12.5px; }
+            .hero .eyebrow .ic { width: 14px; height: 14px; }
+            .hero h1 { font-size: 21px; margin-top: 3px; }
+            .hero .sub { font-size: 13.5px; margin-top: 4px; }
+            .chips { margin-top: 8px; gap: 2px 14px; }
+            .chip { font-size: 13px; gap: 5px; }
+            .chip .ic { width: 14px; height: 14px; }
+
+            .shell { margin-top: -20px; }
+            .trust { padding: 12px 16px 0; gap: 4px 12px; }
+            .trust span { font-size: 12.5px; gap: 4px; }
+            .trust .ic { width: 14px; height: 14px; }
+            .card-body { padding: 14px 16px 18px; }
+
+            .lead { font-size: 14px; line-height: 1.55; margin-bottom: 12px; }
+            .callout { gap: 9px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; margin-bottom: 12px; }
+            .callout .ic { width: 17px; height: 17px; }
+
+            .step { gap: 9px; margin: 22px -16px 10px; padding: 16px 16px 0; }
+            .step .n { flex-basis: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
+            .step h2 { font-size: 16.5px; }
+            .step .step-state { font-size: 12px; }
+            .step-note { font-size: 13px; line-height: 1.5; margin: -2px 0 12px; }
+
+            .round { gap: 10px; padding: 11px 12px; margin-bottom: 14px; }
+            .round-ic { flex-basis: 32px; height: 32px; border-radius: 9px; }
+            .round-ic .ic { width: 16px; height: 16px; }
+            .round-text { gap: 0; }
+            .round-label { font-size: 12.5px; }
+            .round-text strong { font-size: 16px; }
+            .round-meta { font-size: 13px; }
+            .round-early { font-size: 13px; padding: 7px 9px; margin-top: 6px; border-radius: 9px; }
+            .round-early strong { font-size: 13.5px; }
+            .round-early .ic { width: 14px; height: 14px; flex-basis: 14px; }
+            .round-flag { font-size: 12.5px; }
+
+            .f, .grid2 > .f { margin-bottom: 15px; }
+            .grid2 { gap: 10px; }
+            label.field, span.field { font-size: 14px; margin-bottom: 5px; }
+            .opt { font-size: 12.5px; }
+            .hint { font-size: 12.5px; margin-top: 5px; line-height: 1.45; }
+            .field-msg { font-size: 12.5px; margin-top: 5px; gap: 5px; }
+            .field-msg::before { flex-basis: 13px; height: 13px; }
+            input[type=text], input[type=tel], input[type=email], input[type=date],
+            input[type=number], select, textarea { font-size: 16px; padding: 9px 12px; min-height: 46px; }
+            input::placeholder, textarea::placeholder { font-size: 14px; }
+            textarea { min-height: 66px; }
+
+            .pills { gap: 7px; }
+            .pill input + span { min-height: 42px; padding: 8px 11px; font-size: 14.5px; gap: 6px; border-radius: 11px; }
+            .pill input + span::before { flex-basis: 14px; height: 14px; }
+            .pill small { font-size: 12px; }
+            .choices { gap: 8px; }
+            .choice-card { padding: 11px 13px; gap: 1px; border-radius: 12px; }
+            .choice-card strong { font-size: 15px; }
+            .choice-note { font-size: 13px; line-height: 1.45; }
+            .field-row { margin-bottom: 5px; }
+            .none-btn { font-size: 13.5px; padding: 5px 13px; }
+
+            .pickups, .rentals { gap: 8px; }
+            .pickup-card { gap: 10px; padding: 8px; border-radius: 12px; }
+            .pickup-photo { width: 56px; height: 56px; flex-basis: 56px; border-radius: 9px; }
+            .pickup-body { gap: 0; }
+            .pickup-body strong { font-size: 14.5px; }
+            .pickup-meta { font-size: 12.5px; }
+            .pickup-note { font-size: 12.5px; }
+            .pickup-price { font-size: 13.5px; margin-top: 1px; }
+            .pickup-tick { flex-basis: 20px; width: 20px; height: 20px; }
+            .pickup-tick .ic { width: 12px; height: 12px; }
+
+            .sub-step { font-size: 15px; margin: 20px 0 8px; }
+            .add-person { margin-top: 20px; }
+            .link-btn { font-size: 14px; padding: 8px 0; }
+            .seat-people { gap: 6px; margin-bottom: 10px; }
+            .seat-person button { font-size: 13.5px; padding: 7px 10px; gap: 6px; }
+            .pin-open { font-size: 14.5px; min-height: 46px; padding: 9px 12px; }
+            .pin-open b { font-size: 13px; }
+
+            .seat-legend { font-size: 12.5px; gap: 4px 11px; margin-bottom: 8px; }
+            .seat-legend span { gap: 5px; }
+            .seat-vehicle { padding: 10px; }
+            .seat-front, .seat-rear { font-size: 12.5px; }
+            .seat-front { padding-bottom: 8px; margin-bottom: 8px; }
+            .seat-rear { padding-top: 8px; margin-top: 8px; }
+            .seat-grid { gap: 6px; }
+            .seat-card { min-height: 46px; padding: 4px 2px; border-radius: 10px 10px 7px 7px; }
+            .seat-card strong { font-size: 14px; line-height: 1.2; }
+
+            .rental { gap: 9px; padding: 8px; border-radius: 12px; }
+            .rental-photo { flex-basis: 46px; width: 46px; height: 46px; border-radius: 9px; }
+            .rental-body strong { font-size: 14.5px; }
+            .rental-note, .rental-parts { font-size: 12.5px; }
+            .rental-price { font-size: 13.5px; margin-top: 0; }
+            .rental-sum { font-size: 14px; padding: 9px 12px; }
+            .rental-sum strong { font-size: 16px; }
+
+            .stepper { gap: 10px; }
+            .stepper-box { border-radius: 11px; }
+            .stepper-box button { width: 44px; height: 42px; }
+            .stepper-box button .ic { width: 17px; height: 17px; }
+            .stepper-box input { width: 52px; min-height: 0; font-size: 17px; padding: 8px 0; }
+            .stepper .unit { font-size: 14px; }
+            .stepper-box--sm button { width: 36px; height: 38px; }
+            .stepper-box--sm button .ic { width: 15px; height: 15px; }
+            .stepper-box--sm input { width: 34px; font-size: 16px; padding: 6px 0; }
+
+            .check { gap: 9px; font-size: 13.5px; padding: 10px 12px; }
+            .check input { width: 19px; height: 19px; flex-basis: 19px; }
+            .btn { font-size: 16px; padding: 11px 14px; min-height: 46px; }
+            .btn .ic { width: 17px; height: 17px; }
+            .form-actions { margin-top: 18px; }
+
+            .dock { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+            .dock-inner { gap: 10px; }
+            .dock-ring, .dock-ring svg { width: 38px; height: 38px; }
+            .dock-ring { flex-basis: 38px; }
+            .dock-ring b { font-size: 11px; }
+            .dock-text strong { font-size: 14px; }
+            .dock-text span { font-size: 12.5px; }
+            .dock .btn { font-size: 14.5px; padding: 8px 15px; min-height: 40px; border-radius: 10px; }
+            .toast { font-size: 13.5px; }
+
+            .privacy { gap: 7px; margin-top: 16px; font-size: 12.5px; line-height: 1.5; }
+            .privacy .ic { width: 15px; height: 15px; }
+            .site-foot { font-size: 12.5px; margin-top: 10px; }
+        }
+
+        /* เดสก์ท็อป/แท็บเล็ต: พื้นเทา การ์ดขาวขอบบาง ไม่มีเงา */
         @media (min-width: 640px) {
             body { background: var(--bg); }
             .top-inner { padding: 22px 30px 64px; }
-            .top--media .hero { padding-top: 130px; }
+            .top--media .hero { padding-top: 84px; }
             .hero h1 { font-size: 34px; }
             .shell { margin-top: -40px; padding-left: 16px; padding-right: 16px; }
-            .card { border-radius: 24px; border: 1px solid rgba(13,43,30,.06); box-shadow: var(--shadow-lg); }
+            .card { border-radius: 18px; border: 1px solid var(--line-mid); }
             .trust { padding: 20px 30px 0; justify-content: flex-start; gap: 22px; }
             .card-body { padding: 24px 30px 30px; }
             .step { margin-left: -30px; margin-right: -30px; padding-left: 30px; padding-right: 30px; }
@@ -629,7 +806,7 @@
         @endif
         <div class="top-inner">
             <div class="masthead">
-                <img src="{{ asset('images/logo.png') }}" alt="" width="34" height="34">
+                <img src="{{ asset('images/logo-96.png') }}" alt="" width="34" height="34">
                 <span class="name">{{ __('ลุยเลเขา') }}</span>
                 {{-- มุมขวาเว้นไว้ให้ปุ่มสลับภาษา (x-page-lang-switch) --}}
             </div>
@@ -673,8 +850,10 @@
         </p>
     </div>
     <script>
+        // เรียกกับทั้งหน้าตอนโหลด และกับเพื่อนที่เพิ่มเข้ามาทีหลัง (intake.people-script)
+        function initFields(root) {
         // ── ตัวนับจำนวนคน ──────────────────────────────────────────
-        document.querySelectorAll('[data-stepper]').forEach(function (box) {
+        root.querySelectorAll('[data-stepper]').forEach(function (box) {
             var input = box.querySelector('input');
             var minus = box.querySelector('[data-step="-1"]');
             var plus = box.querySelector('[data-step="1"]');
@@ -695,13 +874,15 @@
                 if (!button) { return; }
                 input.value = (parseInt(input.value || min, 10) || min) + parseInt(button.dataset.step, 10);
                 sync();
+                // ค่าที่เปลี่ยนด้วยปุ่มไม่มี event เอง — ร่างที่เก็บไว้และยอดรวมต้องรู้ด้วย
+                input.dispatchEvent(new Event('input', { bubbles: true }));
             });
             input.addEventListener('change', sync);
             sync();
         });
 
         // ── ใส่ขีดให้เลขบัตรประชาชนระหว่างพิมพ์ (เซิร์ฟเวอร์ตัดขีดทิ้งอยู่แล้ว) ──
-        document.querySelectorAll('[data-id-card]').forEach(function (input) {
+        root.querySelectorAll('[data-id-card]').forEach(function (input) {
             input.addEventListener('input', function () {
                 var digits = input.value.replace(/\D/g, '').slice(0, 13);
                 var groups = [digits.slice(0, 1), digits.slice(1, 5), digits.slice(5, 10), digits.slice(10, 12), digits.slice(12, 13)];
@@ -710,14 +891,14 @@
         });
 
         // text-transform เป็นแค่ภาพ — ค่าที่ส่งไปต้องเป็นตัวใหญ่จริงด้วย ไม่งั้นชื่อบนตั๋วไม่ตรง
-        document.querySelectorAll('[data-uppercase]').forEach(function (input) {
+        root.querySelectorAll('[data-uppercase]').forEach(function (input) {
             input.addEventListener('blur', function () { input.value = input.value.toUpperCase(); });
         });
 
         // ── ปุ่ม "ไม่มี" ────────────────────────────────────────────
         // ช่องแพ้อาหาร/โรคประจำตัวบังคับกรอก คนส่วนใหญ่ไม่มีอะไรจะกรอก การพิมพ์
         // คำว่า "ไม่มี" เองคือกำแพงที่ทำให้คนกดออกจากฟอร์ม — กดปุ่มเดียวจบ
-        document.querySelectorAll('[data-none]').forEach(function (button) {
+        root.querySelectorAll('[data-none]').forEach(function (button) {
             var field = document.getElementById(button.dataset.none);
             if (!field) { return; }
 
@@ -727,17 +908,22 @@
 
             button.addEventListener('click', function () {
                 field.value = field.value.trim() === 'ไม่มี' ? '' : 'ไม่มี';
-                sync();
+                field.dispatchEvent(new Event('input', { bubbles: true }));
                 if (field.value === '') { field.focus(); }
             });
             field.addEventListener('input', sync);
             sync();
         });
 
+        }
+        initFields(document);
+        (window.personInits = window.personInits || []).push(initFields);
+
         // ── กันกดส่งซ้ำ ────────────────────────────────────────────
         document.querySelectorAll('form[data-guard]').forEach(function (form) {
-            form.addEventListener('submit', function () {
-                var button = form.querySelector('button[type="submit"]');
+            form.addEventListener('submit', function (event) {
+                // ฟอร์มจองมีสองปุ่ม (ใช้โค้ด / จอง) — เปลี่ยนเฉพาะปุ่มที่กดจริง
+                var button = event.submitter || form.querySelector('button[type="submit"]:not([formaction])');
                 if (!button) { return; }
                 setTimeout(function () {
                     button.disabled = true;

@@ -39,6 +39,7 @@
         'missing' => __('ยังไม่ได้กรอกช่องนี้'),
         'stepDone' => __('ครบแล้ว'),
         'consent' => __('ความยินยอม'),
+        'ofPerson' => __(':label ของ:person', ['label' => '{label}', 'person' => '{person}']),
         'restored' => __('กู้ข้อมูลที่กรอกค้างไว้ให้แล้ว'),
         'startOver' => __('เริ่มใหม่'),
     ];
@@ -54,15 +55,25 @@
     var DRAFT_TTL = 24 * 60 * 60 * 1000;
     // ข้อมูลอ่อนไหว — ไม่เคยเขียนลงเครื่อง (มือถือเครื่องเดียวอาจมีหลายคนใช้)
     var NEVER_STORE = ['_token', 'id_card', 'passport_no', 'passport_expires_at', 'birth_date',
-        'allergies', 'health_notes', 'consent', 'border_pass_front', 'border_pass_back'];
+        'allergies', 'health_notes', 'consent', 'consent_companions', 'border_pass_front', 'border_pass_back'];
 
     function fmt(text, values) {
         return text.replace(/\{(\w+)\}/g, function (all, key) { return values[key] != null ? values[key] : all; });
     }
     function esc(name) { return window.CSS && CSS.escape ? CSS.escape(name) : name.replace(/"/g, '\\"'); }
-    function field(name) { return form.querySelector('[name="' + esc(name) + '"]'); }
-    function isThai() {
-        var picked = form.querySelector('input[data-citizenship]:checked');
+    // ช่องของเพื่อนชื่อ companions[i][phone] — กฎและรายการห้ามเก็บดูจากชื่อช่องข้างใน
+    function base(el) { return (el.name || '').replace(/^companions\[\w+\]\[(\w+)\]/, '$1'); }
+    function personOf(el) { return el.closest('[data-person]') || form; }
+    // ไม่บอก near = ชื่อเต็มของช่อง; บอก near = ช่องนั้นของคนเดียวกัน
+    function field(name, near) {
+        var person = near && near.closest('[data-companion]');
+        if (person) name = 'companions[' + person.getAttribute('data-companion') + '][' + name + ']';
+        var all = form.querySelectorAll('[name="' + esc(name) + '"]');
+        // ชื่อ/เลขพาสปอร์ตมีสองชุดในบางทริป — เอาชุดที่เปิดอยู่
+        return Array.prototype.filter.call(all, shown)[0] || all[0] || null;
+    }
+    function isThai(el) {
+        var picked = personOf(el).querySelector('input[data-citizenship]:checked');
         return !picked || picked.value !== 'foreign';
     }
     function shown(el) {
@@ -71,6 +82,9 @@
 
     // ── กล่องของช่อง + ข้อความใต้ช่อง ─────────────────────────────────
     function boxOf(el) {
+        // รูปบัตรสองใบอยู่ในกล่องคำถามเดียวกัน — ข้อความเตือนต้องอยู่ใต้ใบที่ขาด
+        if (el.type === 'file') return el.closest('label') || el.parentElement;
+        if (el.hasAttribute('data-companion-seat')) return el.closest('.seat-person');
         return el.closest('.f') || el.closest('.pickups, .pills, .choices, .check') || el.parentElement;
     }
     function setMsg(el, kind, text, action) {
@@ -153,9 +167,9 @@
         name: function (el, final) {
             var value = el.value.trim();
             if (!value) return setMsg(el), setOk(el, false);
-            if (isThai()) {
+            if (isThai(el)) {
                 if (/[A-Za-z]/.test(value)) {
-                    var foreign = form.querySelector('input[data-citizenship][value="foreign"]');
+                    var foreign = personOf(el).querySelector('input[data-citizenship][value="foreign"]');
                     return setMsg(el, 'error', T.nameThai, foreign ? { label: T.iAmForeign, run: function () {
                         foreign.checked = true;
                         foreign.dispatchEvent(new Event('change', { bubbles: true }));
@@ -165,7 +179,7 @@
                 }
                 if (final && !/\S\s+\S/.test(value)) return setMsg(el, 'warn', T.nameSurname), setOk(el, false);
             } else if (final) {
-                var en = field('name_en');
+                var en = field('name_en', el);
                 if (en && shown(en) && !en.value.trim() && /^[A-Za-z\s.'-]+$/.test(value)) {
                     en.value = value.toUpperCase().replace(/\s+/g, ' ');
                     setMsg(en, 'info', T.nameEnFilled);
@@ -186,11 +200,11 @@
             if (!raw) return setMsg(el), setOk(el, false);
             if (final) formatThaiPhone(el);
             var d = digits(raw);
-            var intl = raw.charAt(0) === '+' || !isThai() && d.charAt(0) !== '0';
+            var intl = raw.charAt(0) === '+' || !isThai(el) && d.charAt(0) !== '0';
             var ok = intl ? d.length >= 8 && d.length <= 15 : d.length === 10;
             if (!ok && final) return setMsg(el, 'error', intl ? @json(__('เบอร์ต่างประเทศใส่รหัสประเทศด้วย')) : T.phone10), setOk(el, false);
-            if (ok && el.name === 'emergency_phone') {
-                var own = field('phone');
+            if (ok && base(el) === 'emergency_phone') {
+                var own = field('phone', el);
                 if (own && digits(own.value) === d) return setMsg(el, 'warn', T.samePhone), setOk(el, false);
             }
             setMsg(el); setOk(el, ok);
@@ -198,7 +212,7 @@
         email: function (el, final) {
             var value = el.value.trim();
             if (!value) return setMsg(el), setOk(el, false);
-            var ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+            var ok = /^[\x21-\x3F\x41-\x7E]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
             if (!ok) return final ? (setMsg(el, 'error', T.emailBad), setOk(el, false)) : (setMsg(el), setOk(el, false));
             var parts = value.split('@');
             var domain = parts[1].toLowerCase();
@@ -249,7 +263,7 @@
     checks.emergency_phone = checks.phone;
 
     function runCheck(el, final) {
-        var check = checks[el.name];
+        var check = checks[base(el)];
         if (check && !el.disabled) check(el, final);
     }
 
@@ -272,8 +286,20 @@
         return el.value.trim() !== '' && !hasError(el);
     }
     function labelOf(el) {
-        if (el.type === 'checkbox' && el.name === 'consent') return T.consent;
+        var label = bareLabel(el);
+        var person = el.closest('[data-companion]');
+        return person && label
+            ? fmt(T.ofPerson, { label: label, person: person.querySelector('[data-companion-title]').textContent })
+            : label;
+    }
+    function bareLabel(el) {
+        if (el.type === 'checkbox' && /^consent/.test(el.name)) return T.consent;
         var box = boxOf(el);
+        // ช่องที่สคริปต์กรอกให้ (ที่นั่งของเพื่อน, หมุด) และรายการที่ไม่มีป้ายของตัวเอง
+        if (el.hasAttribute('data-companion-seat')) return el.getAttribute('aria-label') + ' · ' + (el.dataset.label || '');
+        var named = el.closest('[data-label]');
+        if (named) return named.getAttribute('data-label');
+        if (el.type === 'file') return box.firstChild.textContent.replace(/\*/g, '').trim();
         var label = box && box.querySelector('label.field, span.field');
         if (!label && el.type === 'radio') {
             var step = stepBefore(el);
@@ -282,7 +308,10 @@
         return label ? label.textContent.replace(/\*/g, '').trim() : '';
     }
 
-    var steps = Array.prototype.slice.call(form.querySelectorAll('.step'));
+    // เพิ่ม/ลบเพื่อนได้ระหว่างทาง หัวข้อจึงหาใหม่ทุกครั้งที่นับ
+    var steps = [];
+    function findSteps() { steps = Array.prototype.slice.call(form.querySelectorAll('.step')); }
+    findSteps();
     function stepBefore(el) {
         var found = null;
         steps.forEach(function (step) {
@@ -299,14 +328,13 @@
     var submit = form.querySelector('button[type="submit"]');
     var RING = 2 * Math.PI * 18;
     var dock = document.createElement('div');
-    dock.className = 'dock';
+    dock.className = 'dock is-away';
     dock.innerHTML = '<div class="dock-inner">'
         + '<div class="dock-ring"><svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="18"/>'
         + '<circle class="bar" cx="22" cy="22" r="18" stroke-dasharray="' + RING + '" stroke-dashoffset="' + RING + '"/></svg><b></b></div>'
         + '<div class="dock-text"><strong></strong><span></span></div>'
         + '<button type="button" class="btn"></button></div>';
     document.body.appendChild(dock);
-    document.body.classList.add('has-dock');
     var dockBar = dock.querySelector('.bar');
     var dockPct = dock.querySelector('b');
     var dockTitle = dock.querySelector('strong');
@@ -315,6 +343,7 @@
     var firstMissing = null;
 
     function refresh() {
+        findSteps();
         var list = required();
         var done = list.filter(function (item) { return item.done; }).length;
         var total = list.length || 1;
@@ -337,7 +366,9 @@
         // ป้ายท้ายหัวข้อแต่ละส่วน
         var perStep = new Map();
         list.forEach(function (item) {
-            var step = stepBefore(item.el);
+            // ช่องยินยอมอยู่ใต้ "ฝากบอกทีมงาน" ที่ไม่บังคับ — นับรวมแล้วหัวข้อนั้นขึ้น 0/1
+            // เหมือนมีอะไรต้องกรอก แถบล่างบอกเรื่องยินยอมอยู่แล้ว
+            var step = /^consent/.test(item.el.name) ? null : stepBefore(item.el);
             if (!step) return;
             var row = perStep.get(step) || { done: 0, total: 0 };
             row.total++;
@@ -377,6 +408,9 @@
         if (firstMissing) {
             if (!filled(firstMissing) && !hasError(firstMissing) && firstMissing.type !== 'radio' && firstMissing.type !== 'checkbox') {
                 setMsg(firstMissing, 'error', T.missing);
+                // ใช้ธงเดียวกับข้อผิดพลาดจาก server: เริ่มกรอกแล้วข้อความหาย ไม่อย่างนั้น
+                // ช่องที่ไม่มีกฎตรวจสดจะค้างแดงและถูกนับว่ายังไม่กรอกตลอดไป
+                firstMissing.__serverError = true;
             }
             goTo(firstMissing);
         } else if (submit) {
@@ -385,12 +419,25 @@
     });
 
     // แถบล่างหลบเมื่อปุ่มส่งจริงอยู่ในจอ หรือคีย์บอร์ดเปิดอยู่ (ไม่บังช่องที่กำลังพิมพ์)
-    var actionsInView = false, typing = false;
-    function syncDock() { dock.classList.toggle('is-away', actionsInView || typing); }
+    // และเมื่อยังเลื่อนไม่ถึงฟอร์ม — หน้ากลุ่มมีปุ่มส่งลิงก์/จองอยู่ก่อน แถบนี้จะแย่งซีน
+    var actionsInView = false, typing = false, formInView = !('IntersectionObserver' in window);
+    function syncDock() {
+        dock.classList.toggle('is-away', !formInView || actionsInView || typing);
+        meter.classList.toggle('is-away', !formInView);
+    }
+    if (!formInView) {
+        new IntersectionObserver(function (entries) {
+            formInView = entries[entries.length - 1].isIntersecting;
+            syncDock();
+        }, { rootMargin: '0px 0px -25% 0px' }).observe(form);
+    }
+    // หน้ากลุ่มพับฟอร์มไว้ใน <details> — ช่องที่พับอยู่นับไม่ได้ เปิดแล้วค่อยนับใหม่
+    var fold = form.closest('details');
+    if (fold) fold.addEventListener('toggle', function () { refresh(); });
     var actions = form.querySelector('.form-actions');
     if (actions && 'IntersectionObserver' in window) {
         new IntersectionObserver(function (entries) {
-            actionsInView = entries[0].isIntersecting;
+            actionsInView = entries[entries.length - 1].isIntersecting;
             syncDock();
         }).observe(actions);
     }
@@ -431,7 +478,7 @@
         }
         if (el.hasAttribute('data-citizenship')) {
             ['name', 'phone', 'emergency_phone'].forEach(function (name) {
-                var target = field(name);
+                var target = field(name, el);
                 if (target && target.value) runCheck(target, true);
             });
         }
@@ -440,16 +487,17 @@
     });
     form.addEventListener('focusout', function (event) { runCheck(event.target, true); schedule(); });
     form.addEventListener('submit', function () { clearDraft(); });
+    form.addEventListener('intake:people', schedule);
 
     // ── ร่างที่กรอกค้าง ─────────────────────────────────────────────
     function storable(el) {
-        return el.name && NEVER_STORE.indexOf(el.name) < 0 && !/^(file|hidden|password|submit|button)$/.test(el.type);
+        return el.name && NEVER_STORE.indexOf(base(el)) < 0 && !/^(file|hidden|password|submit|button)$/.test(el.type);
     }
     function saveDraft() {
         try {
             var data = {};
             Array.prototype.forEach.call(form.elements, function (el) {
-                if (!storable(el) || el.disabled) return;
+                if (!storable(el) || el.disabled || el.matches('fieldset[disabled] *')) return;
                 if (el.type === 'radio') { if (el.checked) data[el.name] = el.value; return; }
                 if (el.type === 'checkbox') { data[el.name] = el.checked; return; }
                 if (el.value !== '') data[el.name] = el.value;
@@ -463,16 +511,25 @@
         try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { saved = null; }
         if (!saved || !saved.data || Date.now() - saved.at > DRAFT_TTL) { clearDraft(); return 0; }
         var restored = 0, data = saved.data;
+        // ร่างมีข้อมูลของเพื่อนด้วย — สร้างช่องให้ครบก่อนแล้วค่อยเติม
+        var friends = [];
+        Object.keys(data).forEach(function (name) {
+            var key = (name.match(/^companions\[(\d+)\]/) || [])[1];
+            if (key !== undefined && friends.indexOf(key) < 0) friends.push(key);
+        });
+        if (friends.length && window.intakePeople) window.intakePeople.ensure(friends);
+
         // เดินตามลำดับในฟอร์ม — สัญชาติต้องถูกตั้งก่อน ช่องของชาวต่างชาติถึงจะเปิดให้เติม
-        Array.prototype.forEach.call(form.elements, function (el) {
+        Array.prototype.slice.call(form.elements).forEach(function (el) {
             if (!storable(el) || !(el.name in data) || el.disabled) return;
             var value = data[el.name];
             if (el.type === 'radio') {
                 if (String(value) !== el.value || form.querySelector('input[type=radio][name="' + esc(el.name) + '"]:checked')) return;
                 el.checked = true;
             } else if (el.type === 'checkbox') {
-                if (el.checked || !value) return;
-                el.checked = true;
+                // "ขึ้นรถจุดเดียวกับฉัน" ติ๊กมาให้ก่อน คนที่เอาออกต้องได้แบบที่เอาออก
+                if (el.checked === !!value) return;
+                el.checked = !!value;
             } else {
                 if (el.value !== '' && !(el.type === 'number' && el.defaultValue === el.value)) return;
                 if (el.value === String(value)) return;
@@ -511,7 +568,7 @@
         clearDraft();
         var first = null;
         errorKeys.forEach(function (key) {
-            var name = key.indexOf('.') > 0 ? key.replace(/\.(\w+)/, '[$1]') : key;
+            var name = key.replace(/\.(\w+)/g, '[$1]');
             var el = field(name);
             if (!el) return;
             el.__serverError = true;
@@ -520,6 +577,7 @@
         });
         if (first) setTimeout(function () { goTo(first); }, 250);
     } else if (restoreDraft() > 0) {
+        if (fold) fold.open = true;
         toast(T.restored, { label: T.startOver, run: function () { clearDraft(); location.reload(); } });
     }
 

@@ -3,9 +3,8 @@
      ใบจองหนึ่งใบเป็นได้ประเภทเดียว คำตอบนี้จึงเป็นของทั้งกลุ่ม ไม่ใช่รายคน
      และมันเปลี่ยนสองอย่างตามมาทันที: ราคา กับการมี/ไม่มีจุดขึ้นรถ --}}
 <div class="step">
-    <span class="n">@include('intake.icon', ['name' => 'bus'])</span>
+    <span class="n"></span>
     <h2>{{ __('เดินทางแบบไหน') }}</h2>
-    <span class="rule"></span>
 </div>
 
 <div class="f">
@@ -33,31 +32,24 @@
 @push('scripts')
     <script>
         // จุดขึ้นรถและที่นั่งมีความหมายเฉพาะกับคนที่ไปกับรถ — ซ่อนไปเฉย ๆ ไม่พอ
-        // ต้องปลด required ด้วย ไม่งั้นเบราว์เซอร์จะปฏิเสธการส่งฟอร์มโดยชี้ไปที่
+        // ต้องปิดทั้ง fieldset ด้วย ไม่งั้นเบราว์เซอร์จะปฏิเสธการส่งฟอร์มโดยชี้ไปที่
         // ช่องที่มองไม่เห็น แล้วลูกค้าจะไม่รู้เลยว่าติดตรงไหน
         (function () {
             var group = document.querySelector('[data-booking-type]');
             if (!group) { return; }
 
-            var blocks = document.querySelectorAll('[data-pickup-block], [data-seat-wrap]');
-            if (!blocks.length) { return; }
-
             function sync() {
                 var choice = group.querySelector('input:checked');
-                var isJoin = choice && choice.value === 'join';
+                var isJoin = !!choice && choice.value === 'join';
 
-                blocks.forEach(function (block) {
+                document.querySelectorAll('[data-pickup-block], [data-seat-wrap]').forEach(function (block) {
                     block.hidden = isJoin;
-                    block.querySelectorAll('input[type="radio"]').forEach(function (input) {
-                        // ที่นั่งที่ถูกจองไปแล้วต้อง disabled ต่อไปเสมอ การเปิด required
-                        // ให้มันคือการบังคับให้เลือกที่นั่งที่เลือกไม่ได้
-                        input.required = !isJoin && !input.disabled;
-                        if (isJoin) { input.checked = false; }
-                    });
+                    block.disabled = isJoin;
                 });
             }
 
             group.addEventListener('change', sync);
+            (window.personInits = window.personInits || []).push(sync);
             sync();
         })();
     </script>

@@ -283,7 +283,22 @@ class IntakeSelfBookingTest extends TestCase
             ->assertSee('ยอดรวมโดยประมาณ')
             ->assertSee('฿7,000')
             ->assertSee('มีเวลาชำระเงิน '.Booking::PENDING_TTL_MINUTES.' นาที')
-            ->assertSee('จ่ายเต็ม หรือมัดจำก่อนก็ได้');
+            ->assertSee('จ่ายเต็ม หรือมัดจำก่อนก็ได้')
+            // หัวหน้าบอกให้กดจองได้เลย และฟอร์มพับไว้ — คนในกลุ่มครบแล้ว ไม่ได้มาเพื่อกรอกอีก
+            ->assertSee('กรอกครบทุกคนแล้ว กดจองและชำระเงินด้านล่างได้เลย')
+            ->assertSee('<details class="refill" id="my-form">', false);
+    }
+
+    public function test_opening_the_link_many_times_does_not_use_up_the_booking_limit(): void
+    {
+        $intake = $this->completeGroup();
+
+        // เพื่อนในกลุ่มเปิดลิงก์ผ่าน Wi-Fi เดียวกัน = IP เดียวกัน
+        foreach (range(1, 12) as $ignored) {
+            $this->get("/g/{$intake->token}")->assertOk();
+        }
+
+        $this->book($intake)->assertRedirect("/g/{$intake->token}/pay");
     }
 
     public function test_booking_turns_the_whole_group_into_one_pending_booking_with_their_seats(): void

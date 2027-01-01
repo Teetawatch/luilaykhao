@@ -33,7 +33,7 @@ class CustomerIntake extends Model
 
     protected $fillable = [
         'intake_link_id', 'trip_schedule_id', 'booking_type', 'contact_name', 'contact_phone',
-        'contact_email', 'party_size', 'source', 'note', 'status',
+        'contact_email', 'party_size', 'source', 'note', 'promotion_code', 'status',
         'booking_id', 'converted_at', 'last_activity_at', 'team_notified_at',
         'self_booked_at', 'self_booking_attempts',
     ];

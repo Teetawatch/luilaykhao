@@ -22,8 +22,13 @@ class CustomerIntakePerson extends Model
      */
     public const CONSENT_TEXT = 'ยินยอมให้เก็บข้อมูลนี้เพื่อจัดการการเดินทางและทำประกัน';
 
+    /** คนที่เพื่อนกรอกให้ไม่ได้ติ๊กเอง — หลักฐานต้องบอกตามจริงว่าใครเป็นคนยืนยัน */
+    public const CONSENT_ON_BEHALF_TEXT = 'ผู้ที่กรอกให้ยืนยันว่าเพื่อนทุกคนอนุญาตให้ส่งข้อมูลนี้แล้ว';
+
     protected $fillable = [
-        'customer_intake_id', 'is_lead', 'pickup_point_id', 'seat_id', 'seat_vehicle_option_id',
+        'customer_intake_id', 'is_lead', 'pickup_point_id',
+        'custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note',
+        'seat_id', 'seat_vehicle_option_id',
         'selected_rentals',
         'title', 'name', 'nickname', 'phone', 'email',
         'id_card', 'birth_date', 'blood_group', 'name_en', 'nationality',
@@ -48,6 +53,8 @@ class CustomerIntakePerson extends Model
             // snapshot อุปกรณ์เช่าที่เจ้าตัวเลือก รูปแบบเดียวกับ bookings.selected_rentals
             'selected_rentals' => 'array',
             'weight' => 'float',
+            'custom_pickup_lat' => 'float',
+            'custom_pickup_lng' => 'float',
             'consent_at' => 'datetime',
         ];
     }
@@ -126,12 +133,43 @@ class CustomerIntakePerson extends Model
         ));
     }
 
+    /**
+     * หมุดจุดรับที่เจ้าตัวปักเอง — null = ขึ้นที่จุดรับของรอบ หรือยังไม่ระบุ
+     *
+     * ห้ามส่งออกไปหน้าสาธารณะของกลุ่ม: หมุดคือที่อยู่ของลูกค้า
+     *
+     * @return array{label: string, lat: float, lng: float, note: string|null}|null
+     */
+    public function pickupPin(): ?array
+    {
+        if ($this->custom_pickup_lat === null || $this->custom_pickup_lng === null) {
+            return null;
+        }
+
+        return [
+            'label' => (string) $this->custom_pickup_label,
+            'lat' => (float) $this->custom_pickup_lat,
+            'lng' => (float) $this->custom_pickup_lng,
+            'note' => $this->custom_pickup_note,
+        ];
+    }
+
+    /** ชื่อสำหรับเทียบว่าเป็นคนเดียวกัน — ไม่สนช่องว่างและตัวพิมพ์ */
+    public static function compactName(string $name): string
+    {
+        return mb_strtolower(preg_replace('/\s+/u', '', trim($name)) ?? '');
+    }
+
     /** รูปแบบเดียวกับที่ฟอร์มผู้โดยสารของหน้า "จองแทนลูกค้า" ใช้ */
     public function toPassengerPayload(): array
     {
         return [
             // จุดขึ้นรถรายคน — หน้าจองแทนลูกค้ารับช่องนี้ตรง ๆ ต่อคน
             'pickup_point_id' => $this->pickup_point_id,
+            'custom_pickup_label' => $this->custom_pickup_label,
+            'custom_pickup_lat' => $this->custom_pickup_lat,
+            'custom_pickup_lng' => $this->custom_pickup_lng,
+            'custom_pickup_note' => $this->custom_pickup_note,
             'title' => $this->title,
             'name' => $this->name,
             'nickname' => $this->nickname,

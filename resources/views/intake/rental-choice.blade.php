@@ -6,17 +6,11 @@
 
      พูดให้ชัดเหมือนเรื่องที่นั่ง: เลือกไว้ = แจ้งความต้องการ ยังไม่ใช่การกันของ --}}
 @php
-    $rentalOld = old('rentals', []);
+    $rentalOld = (array) $was('rentals', []);
 @endphp
 
-<div class="step">
-    <span class="n">@include('intake.icon', ['name' => 'backpack'])</span>
-    <h2>{{ __('อุปกรณ์ให้เช่า') }}</h2>
-    <span class="rule"></span>
-</div>
-<p class="step-note">
-    {{ __('ไม่มีของก็เช่าของเราได้ เลือกเฉพาะที่') }} <strong>{{ __('คุณ') }}</strong> {{ __('ต้องใช้ ถ้ามีของตัวเองอยู่แล้วก็ข้ามส่วนนี้ไปได้เลย') }} <span class="opt">{{ __('(ไม่บังคับ)') }}</span>
-</p>
+@include('intake.step-head', ['title' => __('อุปกรณ์ให้เช่า'), 'sub' => $sub])
+<p class="step-note">{{ $sub ? __('เลือกเฉพาะที่เพื่อนคนนี้ต้องใช้') : __('เลือกเฉพาะที่คุณต้องใช้ มีของตัวเองแล้วข้ามได้เลย') }} {{ __('(ไม่บังคับ)') }}</p>
 
 <div class="rentals" data-rentals>
     @foreach ($rentalItems as $item)
@@ -45,7 +39,7 @@
 
             <div class="stepper-box stepper-box--sm" data-stepper>
                 <button type="button" data-step="-1" aria-label="{{ __('ลดจำนวน :item', ['item' => $item['name']]) }}">@include('intake.icon', ['name' => 'minus'])</button>
-                <input type="number" name="rentals[{{ $item['key'] }}]" inputmode="numeric"
+                <input type="number" name="{{ $nm('rentals') }}[{{ $item['key'] }}]" inputmode="numeric"
                        min="0" max="{{ \App\Http\Controllers\PublicIntakeController::MAX_RENTAL_QUANTITY }}" value="{{ $quantity }}"
                        aria-label="{{ __('จำนวนที่เช่า :item', ['item' => $item['name']]) }}">
                 <button type="button" data-step="1" aria-label="{{ __('เพิ่มจำนวน :item', ['item' => $item['name']]) }}">@include('intake.icon', ['name' => 'plus'])</button>
@@ -55,42 +49,49 @@
 </div>
 
 <div class="rental-sum" data-rental-sum hidden>
-    <span>{{ __('ค่าเช่าของคุณ') }}</span>
+    <span>{{ $sub ? __('ค่าเช่าของเพื่อนคนนี้') : __('ค่าเช่าของคุณ') }}</span>
     <strong data-rental-total>{{ __('0 บาท') }}</strong>
 </div>
 
 <p class="hint">
-    {{ __('ค่าเช่าจะรวมอยู่ในยอดที่ทีมงานแจ้งกลับ ของมีจำนวนจำกัด ถ้าชิ้นไหนหมด ทีมงานจะติดต่อกลับก่อนเปิดการจอง') }}
+    {{ __('ค่าเช่าจะรวมอยู่ในยอดจอง ของมีจำนวนจำกัด ถ้าชิ้นไหนหมด ทีมงานจะติดต่อกลับ') }}
 </p>
 
+@once
 @push('scripts')
     <script>
-        // ยอดค่าเช่ารวม — ลูกค้าเลือกหลายชิ้นแล้วควรรู้ทันทีว่ากำลังจะจ่ายเพิ่มเท่าไหร่
+        // ยอดค่าเช่ารวมของแต่ละคน — ลูกค้าเลือกหลายชิ้นแล้วควรรู้ทันทีว่ากำลังจะจ่ายเพิ่มเท่าไหร่
         // ไม่ใช่ไปรู้ตอนทีมงานส่งยอดกลับมา (ยอดจริงคิดใหม่ฝั่งเซิร์ฟเวอร์เสมอ)
         (function () {
-            var wrap = document.querySelector('[data-rentals]');
-            var sum = document.querySelector('[data-rental-sum]');
-            if (!wrap || !sum) { return; }
+            function init(scope) {
+                var wrap = scope.querySelector('[data-rentals]');
+                var sum = scope.querySelector('[data-rental-sum]');
+                if (!wrap || !sum) { return; }
 
-            var out = sum.querySelector('[data-rental-total]');
+                var out = sum.querySelector('[data-rental-total]');
 
-            function sync() {
-                var total = 0;
+                function sync() {
+                    var total = 0;
 
-                wrap.querySelectorAll('[data-rental]').forEach(function (row) {
-                    var input = row.querySelector('input');
-                    var quantity = parseInt(input.value || '0', 10) || 0;
-                    row.classList.toggle('rental--on', quantity > 0);
-                    total += quantity * parseFloat(row.dataset.price || '0');
-                });
+                    wrap.querySelectorAll('[data-rental]').forEach(function (row) {
+                        var input = row.querySelector('input');
+                        var quantity = parseInt(input.value || '0', 10) || 0;
+                        row.classList.toggle('rental--on', quantity > 0);
+                        total += quantity * parseFloat(row.dataset.price || '0');
+                    });
 
-                sum.hidden = total <= 0;
-                out.textContent = total.toLocaleString('th-TH') + @json(__(' บาท'));
+                    sum.hidden = total <= 0;
+                    out.textContent = total.toLocaleString('th-TH') + @json(__(' บาท'));
+                }
+
+                wrap.addEventListener('click', sync);
+                wrap.addEventListener('input', sync);
+                sync();
             }
 
-            wrap.addEventListener('click', sync);
-            wrap.addEventListener('input', sync);
-            sync();
+            document.querySelectorAll('[data-person]').forEach(init);
+            (window.personInits = window.personInits || []).push(init);
         })();
     </script>
 @endpush
+@endonce

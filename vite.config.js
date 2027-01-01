@@ -7,7 +7,8 @@ export default defineConfig({
     plugins: [
         laravel({
             // doc-shrink-page = ย่อไฟล์บัตรในหน้าลิงก์ Blade (/p/, ลิงก์รับข้อมูล, พาสปอร์ต)
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/doc-shrink-page.js'],
+            // intake-pin-page = แผนที่ปักหมุดจุดรับในหน้าลิงก์รับข้อมูล (/r/, /g/)
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/doc-shrink-page.js', 'resources/js/intake-pin-page.js'],
             refresh: true,
         }),
         vue({

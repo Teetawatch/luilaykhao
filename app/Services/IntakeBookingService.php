@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\CustomerIntake;
 use App\Models\CustomerIntakePerson;
+use App\Models\SchedulePickupPoint;
 use App\Models\TripSchedule;
 use App\Support\ClientChannel;
+use App\Support\CustomPickupPricing;
 use App\Support\TermsConsent;
 use App\Support\TripRentalItems;
 use Illuminate\Support\Carbon;
@@ -39,6 +41,7 @@ class IntakeBookingService
         private readonly SeatLockService $locks,
         private readonly AccountClaimService $claims,
         private readonly BookingDocumentService $documents,
+        private readonly IntakePromoService $promos,
     ) {}
 
     /**
@@ -86,7 +89,8 @@ class IntakeBookingService
             return 'กลุ่มนี้กดจองไปแล้วหลายครั้งแต่ยังไม่ได้ชำระเงิน กรุณาทักทีมงานเพื่อจองต่อ';
         }
 
-        return $this->seatProblem($intake, $schedule, $people);
+        return $this->hotelPickupProblem($intake, $schedule, $people)
+            ?? $this->seatProblem($intake, $schedule, $people);
     }
 
     /**
@@ -95,7 +99,7 @@ class IntakeBookingService
      * ยอดจริงคิดใหม่ทั้งหมดใน BookingService ตอนกดจอง (แคมเปญ ส่วนต่างรถ ฯลฯ) หน้านี้
      * จึงเรียกมันว่า "ประมาณ" เสมอ และหน้าชำระเงินอ่านยอดจาก PaymentQuote เท่านั้น
      *
-     * @return array{people: int, total: float, border_pass_total: float, deposit_enabled: bool}|null
+     * @return array{people: int, total: float, border_pass_total: float, pickup_fee: float, promo: array{code: string, is_voucher: bool, amount: float, problem: ?string}|null, deposit_enabled: bool}|null
      */
     public function estimate(CustomerIntake $intake): ?array
     {
@@ -109,21 +113,29 @@ class IntakeBookingService
             return null;
         }
 
-        $points = $schedule->pickupPoints()->get()->keyBy('id');
+        $points = $schedule->pickupPoints()->get()
+            ->each(fn (SchedulePickupPoint $point) => $point->setRelation('schedule', $schedule))
+            ->keyBy('id');
+        $head = $this->headPickup($intake, $schedule, $people);
 
-        $fares = $people->sum(function (CustomerIntakePerson $person) use ($intake, $schedule, $points) {
+        $pinPrice = fn (array $pin) => CustomPickupPricing::resolvePrice(
+            (float) $schedule->effective_price,
+            $points,
+            $pin['lat'],
+            $pin['lng'],
+        );
+
+        $fares = $people->sum(function (CustomerIntakePerson $person) use ($intake, $schedule, $points, $head, $pinPrice) {
             if ($intake->isJoinTrip()) {
                 return (float) ($schedule->effective_join_trip_price ?? $schedule->effective_price);
             }
 
-            $point = $points->get($person->pickup_point_id);
-            if (! $point) {
-                return (float) $schedule->effective_price;
-            }
+            // คนที่ยังไม่ได้เลือกจุดไปใช้จุดของหัวใบจอง เหมือนที่ BookingService ทำ
+            $pin = $this->pinOf($person, $schedule);
+            $point = $pin ? null : ($points->get($person->pickup_point_id) ?? $points->get($head['point_id']));
+            $pin ??= $point ? null : $head['pin'];
 
-            $point->setRelation('schedule', $schedule);
-
-            return (float) $point->effective_price;
+            return (float) ($pin ? $pinPrice($pin) : ($point?->effective_price ?? $schedule->effective_price));
         });
 
         // ราคาเช่าตามแคตตาล็อกตอนนี้ ไม่ใช่ราคาที่แช่ไว้ตอนกรอก — ตรงกับที่ใบจองจะคิดจริง
@@ -142,10 +154,23 @@ class IntakeBookingService
             ))
             : 0.0;
 
+        // ค่ารับนอกเขตของทริปรับที่โรงแรม — ต่อการจองครั้งเดียว
+        $trip = $schedule->trip;
+        $pickupFee = $trip?->isHotelPickup() && ! $intake->isJoinTrip()
+            ? (float) $people->map(fn (CustomerIntakePerson $person) => $this->pinOf($person, $schedule))
+                ->filter()
+                ->map(fn (array $pin) => $trip->pickupZoneCheck($pin['lat'], $pin['lng'])['fee'])
+                ->max()
+            : 0.0;
+
+        $promo = $this->promos->preview($intake, $fares + $rentals, $rentals, $borderPass + $pickupFee);
+
         return [
             'people' => $people->count(),
-            'total' => round($fares + $rentals + $borderPass, 2),
+            'total' => round(max(0.0, $fares + $rentals + $borderPass + $pickupFee - ($promo['amount'] ?? 0.0)), 2),
             'border_pass_total' => round($borderPass, 2),
+            'pickup_fee' => round($pickupFee, 2),
+            'promo' => $promo,
             'deposit_enabled' => (bool) $schedule->deposit_enabled,
         ];
     }
@@ -243,28 +268,39 @@ class IntakeBookingService
             }
         }
 
-        $passengers = $people->map(function (CustomerIntakePerson $person) use ($isJoin) {
+        $head = $this->headPickup($intake, $schedule, $people);
+
+        $passengers = $people->map(function (CustomerIntakePerson $person) use ($schedule, $head, $isJoin) {
             $payload = $person->toPassengerPayload();
-            $payload['pickup_point_id'] = $isJoin ? null : $person->pickup_point_id;
+            $pin = $this->pinOf($person, $schedule);
+
+            // ไม่มีรถไปรับ (จอย/บิน) หรือหมุดเดียวกับหัวใบจอง — ไม่ต้องเก็บซ้ำที่ผู้เดินทาง
+            if (! $pin || ($head['pin'] && $this->samePlace($pin, $head['pin']))) {
+                $payload = [...$payload, ...array_fill_keys(
+                    ['custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note'],
+                    null,
+                )];
+            }
+            if (! $this->hasVanPickup($schedule, $isJoin)) {
+                $payload['pickup_point_id'] = null;
+            }
 
             return $payload;
         })->values()->all();
-
-        // จุดขึ้นรถของหัวใบจอง — ใบเสร็จ/อีเมลอ่านทีละใบ ใช้จุดของคนเปิดกลุ่มก่อน
-        $pickupPointId = $isJoin
-            ? null
-            : ($lead->pickup_point_id ?: $people->pluck('pickup_point_id')->filter()->first());
 
         $booking = $this->bookings->createBooking(
             userId: $user->id,
             scheduleId: $schedule->id,
             passengers: $passengers,
             seatIds: $seatIds,
-            pickupPointId: $pickupPointId ? (int) $pickupPointId : null,
+            pickupPointId: $head['point_id'],
             isGroup: count($passengers) > 1,
             groupNotes: $intake->note,
+            promotionCode: $intake->promotion_code,
             isJoinTrip: $isJoin,
             selectedRentals: $this->rentalIndexes($schedule, $people),
+            customPickup: $head['pin'],
+            requireHotelPickup: true,
             // ฟอร์มนี้ไม่เคยล็อกที่นั่งใน Redis โดยตั้งใจ — ตัวกันจองซ้ำจริงคือ
             // booking_seats ใต้ lockForUpdate ของรอบใน BookingService
             verifySeatLocks: false,
@@ -286,6 +322,83 @@ class IntakeBookingService
         ])->save();
 
         return $booking;
+    }
+
+    /** รอบนี้มีรถของเราไปรับไหม — จอยทริปไปเอง รอบบินนัดกันที่สนามบิน */
+    private function hasVanPickup(TripSchedule $schedule, bool $joinTrip): bool
+    {
+        return ! $joinTrip && ! $schedule->isFlight();
+    }
+
+    /**
+     * หมุดที่ใช้ได้จริงของคนนี้ — null = ไม่ได้ปัก หรือรอบนี้ไม่มีรถไปรับ
+     *
+     * @return array{label: string, lat: float, lng: float, note: string|null}|null
+     */
+    private function pinOf(CustomerIntakePerson $person, TripSchedule $schedule): ?array
+    {
+        return $this->hasVanPickup($schedule, false) ? $person->pickupPin() : null;
+    }
+
+    /**
+     * จุดรับของหัวใบจอง — ใบเสร็จ/อีเมลอ่านทีละใบ ใช้ของคนเปิดกลุ่มก่อน
+     *
+     * หมุดขึ้นไปอยู่ที่หัวใบจองเฉพาะกลุ่มที่ไม่มีใครใช้จุดรับของรอบเลย: ใบที่ปักหมุดไว้ที่หัว
+     * ถือว่าทั้งใบไม่มีจุดรับตายตัว ({@see PickupArrivalService}) เพื่อนที่เลือกจุดรับไว้
+     * จะหายไปจากรายชื่อของจุดนั้น กลุ่มที่ปนกันจึงเก็บหมุดไว้ที่ผู้เดินทางแต่ละคนแทน
+     *
+     * @param  Collection<int, CustomerIntakePerson>  $people  คนเปิดกลุ่มอยู่แถวแรก
+     * @return array{point_id: ?int, pin: array{label: string, lat: float, lng: float, note: string|null}|null}
+     */
+    private function headPickup(CustomerIntake $intake, TripSchedule $schedule, Collection $people): array
+    {
+        if (! $this->hasVanPickup($schedule, $intake->isJoinTrip())) {
+            return ['point_id' => null, 'pin' => null];
+        }
+
+        $pointId = $people->pluck('pickup_point_id')->filter()->first();
+
+        return [
+            'point_id' => $pointId ? (int) $pointId : null,
+            'pin' => $pointId
+                ? null
+                : $people->map(fn (CustomerIntakePerson $person) => $this->pinOf($person, $schedule))->filter()->first(),
+        ];
+    }
+
+    /**
+     * @param  array{lat: float, lng: float}  $a
+     * @param  array{lat: float, lng: float}  $b
+     */
+    private function samePlace(array $a, array $b): bool
+    {
+        return abs($a['lat'] - $b['lat']) < 0.00001 && abs($a['lng'] - $b['lng']) < 0.00001;
+    }
+
+    /**
+     * ทริปรับที่โรงแรมต้องรู้ว่าไปรับที่ไหนก่อนเปิดใบจอง — กติกาเดียวกับหน้าจองปกติ
+     *
+     * @param  Collection<int, CustomerIntakePerson>  $people
+     */
+    private function hotelPickupProblem(CustomerIntake $intake, TripSchedule $schedule, Collection $people): ?string
+    {
+        $trip = $schedule->trip;
+        if (! $trip?->isHotelPickup() || ! $this->hasVanPickup($schedule, $intake->isJoinTrip())) {
+            return null;
+        }
+
+        $head = $this->headPickup($intake, $schedule, $people);
+        if (! $head['point_id'] && ! $head['pin']) {
+            return 'ยังไม่ได้ปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ — ให้กรอกข้อมูลอีกครั้งด้วยเบอร์เดิมแล้วปักหมุด';
+        }
+
+        $outside = $people->first(function (CustomerIntakePerson $person) use ($schedule, $trip) {
+            $pin = $this->pinOf($person, $schedule);
+
+            return $pin && ! $trip->pickupZoneCheck($pin['lat'], $pin['lng'])['allowed'];
+        });
+
+        return $outside ? 'ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน' : null;
     }
 
     /**

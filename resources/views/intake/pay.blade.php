@@ -66,7 +66,7 @@
     .amount-box .value { font-size: 34px; font-weight: 700; color: var(--canopy-dark); line-height: 1.2; }
     .qr-wrap { text-align: center; margin: 16px 0; }
     .qr-wrap img { width: 240px; height: 240px; max-width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 8px; background: #fff; }
-    .amount-sub { font-size: 14px; color: var(--muted); }
+    .amount-sub { font-size: 14px; color: var(--muted); line-height: 1.5; }
 
     .bank { border: 1px solid var(--line); border-radius: 12px; margin: 16px 0; }
     .bank > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 13px; font-size: 15px; }
@@ -79,9 +79,41 @@
     }
 
     .slip-label { display: block; font-size: 16px; font-weight: 700; color: var(--ink); margin: 20px 0 8px; }
-    .slip-input {
-        width: 100%; border: 1.5px dashed var(--line-mid); border-radius: 12px; padding: 14px 12px;
-        font-family: inherit; font-size: 15px; background: #fff; margin-bottom: 14px;
+    /* ช่องไฟล์จริงซ้อนอยู่ใต้กล่องนี้แบบโปร่งใส — ปุ่มของเบราว์เซอร์ขึ้นเป็นภาษาของเครื่อง
+       ("Choose File / No file chosen") ลูกค้าหลายคนไม่รู้ว่าต้องกดตรงนั้น */
+    .slip {
+        position: relative; display: flex; align-items: center; gap: 11px; margin-bottom: 14px;
+        border: 1.5px dashed var(--line-mid); border-radius: 12px; padding: 13px 14px; background: var(--field);
+    }
+    .slip-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .slip:focus-within { border-color: var(--canopy); }
+    .slip .ic { color: var(--canopy); }
+    .slip-name { flex: 1; min-width: 0; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .slip-action { font-size: 14.5px; font-weight: 700; color: var(--canopy-dark); }
+    .slip.is-picked { border-style: solid; border-color: var(--canopy); background: var(--tint); }
+
+    @media (max-width: 639px) {
+        .timer { font-size: 14px; padding: 9px 12px; margin-bottom: 14px; border-radius: 11px; }
+        .timer b { font-size: 19px; }
+        .plans { gap: 8px; margin-bottom: 14px; }
+        .plan-card { gap: 10px; padding: 10px 12px; border-radius: 12px; }
+        .plan-label { font-size: 15px; }
+        .plan-note { font-size: 12.5px; }
+        .plan-amount { font-size: 17px; }
+        .plan-dot { flex-basis: 18px; width: 18px; height: 18px; }
+        .amount-box { padding: 10px; border-radius: 12px; }
+        .amount-box .label { font-size: 13px; }
+        .amount-box .value { font-size: 27px; }
+        .qr-wrap { margin: 12px 0; }
+        .qr-wrap img { width: 216px; height: 216px; }
+        .amount-sub { font-size: 12.5px; }
+        .bank { margin: 12px 0; }
+        .bank > div { font-size: 13.5px; padding: 8px 12px; }
+        .copy-btn { font-size: 12.5px; padding: 4px 9px; }
+        .slip-label { font-size: 14.5px; margin: 16px 0 6px; }
+        .slip { padding: 11px 12px; margin-bottom: 12px; }
+        .slip-name { font-size: 14px; }
+        .slip-action { font-size: 13.5px; }
     }
 
     /* QR เกตเวย์ (payment.partials.gateway-qr) — คลาสเดียวกับหน้าชำระเงินลิงก์อื่น */
@@ -117,7 +149,7 @@
             @include('intake.icon', ['name' => 'shield'])
             <div>
                 <strong>{{ __('ได้รับสลิปแล้ว — กำลังตรวจสอบยอดโอน') }}</strong>
-                {{ __('ยอดในสลิปไม่ตรงกับยอดที่ต้องชำระแบบอัตโนมัติ ทีมงานจะตรวจและยืนยันการจองให้เร็วที่สุด ระหว่างนี้ที่นั่งยังกันไว้ให้กลุ่มนี้ ไม่ต้องโอนซ้ำ') }}
+                {{ __('ทีมงานจะตรวจสลิปและยืนยันการจองให้เร็วที่สุด ระหว่างนี้ที่นั่งยังกันไว้ให้กลุ่มนี้ ไม่ต้องโอนซ้ำ') }}
             </div>
         </div>
         <a class="btn btn--ghost" href="{{ $intake->payUrl() }}">{{ __('โหลดสถานะใหม่') }}</a>
@@ -181,6 +213,7 @@
                     <div class="qr-wrap">
                         <img src="{{ $qrByPlan[$row['key']] }}" alt="{{ __('QR พร้อมเพย์ ยอด :row บาท', ['row' => number_format($row['amount'], 2)]) }}">
                         <div class="amount-sub" style="margin-top:6px">{{ __('สแกนจ่ายผ่านแอปธนาคาร · PromptPay ยอดตรงอยู่ใน QR แล้ว') }}</div>
+                        <div class="amount-sub">{{ __('ใช้มือถือเครื่องเดียว: แคปหน้าจอ QR แล้วเลือกรูปนี้ในแอปธนาคาร') }}</div>
                     </div>
                 </div>
             @endforeach
@@ -204,12 +237,17 @@
                 @csrf
 
                 <label class="slip-label" for="slip_image">{{ __('โอนแล้ว? แนบสลิปที่นี่') }}</label>
-                <input class="slip-input" type="file" name="slip_image" id="slip_image" accept="image/*" required>
+                <div class="slip" data-slip>
+                    <input class="slip-input" type="file" name="slip_image" id="slip_image" accept="image/*" required>
+                    @include('intake.icon', ['name' => 'share'])
+                    <span class="slip-name" data-slip-name>{{ __('ยังไม่ได้เลือกรูป') }}</span>
+                    <span class="slip-action" data-slip-action>{{ __('เลือกรูปสลิป') }}</span>
+                </div>
 
                 <button type="submit" class="btn">
                     @include('intake.icon', ['name' => 'check']) {{ __('ยืนยันการชำระเงิน') }}
                 </button>
-                <p class="hint" style="text-align:center">{{ __('ระบบตรวจยอดในสลิปให้อัตโนมัติ ยอดตรงยืนยันที่นั่งทันที') }}</p>
+                <p class="hint" style="text-align:center">{{ __('ส่งสลิปแล้วที่นั่งยืนยันทันที ทีมงานจะตรวจยอดโอนอีกครั้ง') }}</p>
             </form>
         @endif
     @endif
@@ -238,6 +276,21 @@
         });
         syncPlan();
         window.addEventListener('pageshow', syncPlan);
+
+        // ── ชื่อไฟล์สลิปที่เลือก ─────────────────────────────────────
+        var slip = document.querySelector('[data-slip]');
+        if (slip) {
+            var slipInput = slip.querySelector('input');
+            var syncSlip = function () {
+                var file = slipInput.files && slipInput.files[0];
+                slip.classList.toggle('is-picked', !!file);
+                slip.querySelector('[data-slip-name]').textContent = file ? file.name : @json(__('ยังไม่ได้เลือกรูป'));
+                slip.querySelector('[data-slip-action]').textContent = file ? @json(__('เปลี่ยนรูป')) : @json(__('เลือกรูปสลิป'));
+            };
+            slipInput.addEventListener('change', syncSlip);
+            window.addEventListener('pageshow', syncSlip);
+            syncSlip();
+        }
 
         // ── คัดลอกเลขบัญชี ───────────────────────────────────────────
         document.querySelectorAll('.copy-btn').forEach(function (btn) {

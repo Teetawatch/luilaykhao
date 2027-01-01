@@ -62,6 +62,23 @@
         color: var(--canopy-dark); font-weight: 700; font-size: 14px;
     }
     .steps b { color: var(--ink); }
+
+    @media (max-width: 639px) {
+        .summary { border-radius: 12px; margin-bottom: 14px; }
+        .summary > div { padding: 8px 12px; font-size: 13.5px; }
+        .app { border-radius: 14px; padding: 15px 14px; margin-bottom: 16px; }
+        .app h2 { font-size: 17px; }
+        .app > p { font-size: 13.5px; margin-top: 2px; }
+        .app-perks { gap: 8px; margin: 12px 0 14px; }
+        .app-perks li { gap: 9px; font-size: 13.5px; }
+        .app-perks .ic { width: 17px; height: 17px; }
+        .stores { gap: 8px; }
+        .store { min-height: 46px; border-radius: 10px; font-size: 14.5px; }
+        .store small { font-size: 11.5px; }
+        .steps { gap: 8px; margin-bottom: 14px; }
+        .steps li { gap: 9px; font-size: 13.5px; }
+        .steps li::before { flex-basis: 22px; width: 22px; height: 22px; font-size: 12.5px; }
+    }
 </style>
 @endpush
 

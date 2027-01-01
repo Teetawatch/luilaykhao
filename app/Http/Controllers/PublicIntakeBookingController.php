@@ -7,14 +7,15 @@ use App\Models\CustomerIntake;
 use App\Models\Payment;
 use App\Services\BeamPaymentService;
 use App\Services\IntakeBookingService;
+use App\Services\IntakePromoService;
 use App\Services\PaymentNotAvailableException;
 use App\Services\PromptPayService;
 use App\Services\SlipChargeService;
 use App\Support\AppLinks;
+use App\Support\AppLocale;
 use App\Support\PaymentGateway;
 use App\Support\PaymentQuote;
 use App\Support\TermsConsent;
-use App\Support\ThaiDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,40 @@ class PublicIntakeBookingController extends Controller
         private readonly IntakeBookingService $intakeBookings,
         private readonly PromptPayService $promptPay,
         private readonly BeamPaymentService $beam,
+        private readonly IntakePromoService $promos,
     ) {}
+
+    /**
+     * ใส่หรือเอาโค้ดส่วนลดออกจากกลุ่ม — ยังไม่ตัดสิทธิ์ใด ๆ จนกว่าจะกดจอง
+     *
+     * ปุ่มนี้อยู่ในฟอร์มจองเดียวกัน (formaction) จึงใช้ได้แม้ JavaScript ไม่ทำงาน
+     */
+    public function promo(Request $request, string $token): RedirectResponse
+    {
+        $intake = $this->resolveIntake($token);
+        $back = redirect()->to(route('public.intake.group.show', $intake->token).'#book');
+
+        if (! $intake->acceptsSubmissions()) {
+            return $back;
+        }
+
+        if ($request->boolean('remove_promo')) {
+            $this->promos->remove($intake);
+
+            return $back;
+        }
+
+        $code = mb_substr(trim((string) $request->input('promotion_code')), 0, 50);
+
+        try {
+            $this->promos->apply($intake, $code);
+        } catch (\Exception $e) {
+            return $back->withInput(['promotion_code' => $code])
+                ->withErrors(['promotion_code' => $e->getMessage()], 'book');
+        }
+
+        return $back;
+    }
 
     public function book(Request $request, string $token): RedirectResponse
     {
@@ -56,6 +90,13 @@ class PublicIntakeBookingController extends Controller
         try {
             // ช่องทางเป็นของฝั่งเรา ไม่ใช่ค่าที่ฟอร์มส่งมา — หน้านี้คือเว็บเสมอ
             $request->merge(['consent_channel' => 'web']);
+
+            // พิมพ์โค้ดไว้แต่ลืมกด "ใช้โค้ด" — ต้องได้ส่วนลด หรือรู้ว่าทำไมไม่ได้ ไม่ใช่จ่ายเต็มเงียบ ๆ
+            $typed = mb_substr(trim((string) $request->input('promotion_code')), 0, 50);
+            if ($typed !== '' && $intake->acceptsSubmissions()) {
+                $this->promos->apply($intake, $typed);
+            }
+
             $this->intakeBookings->book($intake, TermsConsent::fromRequest($request));
         } catch (\Exception $e) {
             return redirect()
@@ -138,9 +179,9 @@ class PublicIntakeBookingController extends Controller
             'slip_image' => ['required', 'image', 'max:5120'],
             'payment_method' => ['nullable', Rule::in(['promptpay', 'mobile_banking'])],
         ], [
-            'slip_image.required' => 'กรุณาแนบสลิปการโอนเงิน',
-            'slip_image.image' => 'ไฟล์สลิปต้องเป็นรูปภาพ',
-            'slip_image.max' => 'รูปสลิปต้องมีขนาดไม่เกิน 5MB',
+            'slip_image.required' => __('กรุณาแนบสลิปการโอนเงิน'),
+            'slip_image.image' => __('ไฟล์สลิปต้องเป็นรูปภาพ'),
+            'slip_image.max' => __('รูปสลิปต้องมีขนาดไม่เกิน 5MB'),
         ]);
 
         $booking = $this->currentBooking($intake);
@@ -151,7 +192,7 @@ class PublicIntakeBookingController extends Controller
         }
 
         if ($booking->slip_ocr_status !== null) {
-            return $back->withErrors(['slip_image' => 'ได้รับสลิปของการจองนี้แล้ว ทีมงานกำลังตรวจสอบอยู่']);
+            return $back->withErrors(['slip_image' => __('ได้รับสลิปของการจองนี้แล้ว ทีมงานกำลังตรวจสอบอยู่')]);
         }
 
         $deadline = $this->intakeBookings->paymentDeadline($booking);
@@ -174,7 +215,7 @@ class PublicIntakeBookingController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return $back->withErrors(['slip_image' => 'บันทึกการชำระเงินไม่สำเร็จ กรุณาลองใหม่ หรือทักทีมงาน']);
+            return $back->withErrors(['slip_image' => __('บันทึกการชำระเงินไม่สำเร็จ กรุณาลองใหม่ หรือทักทีมงาน')]);
         }
 
         if ($result['status'] === 'confirmed') {
@@ -215,9 +256,9 @@ class PublicIntakeBookingController extends Controller
         $plans = [
             'full' => [
                 'key' => 'full',
-                'label' => 'ชำระเต็มจำนวน',
+                'label' => __('ชำระเต็มจำนวน'),
                 'amount' => (float) $quote['full']['amount'],
-                'note' => 'จ่ายครั้งเดียวจบ ไม่ต้องจำกำหนดชำระ',
+                'note' => __('จ่ายครั้งเดียวจบ ไม่ต้องจำกำหนดชำระ'),
             ],
         ];
 
@@ -229,10 +270,14 @@ class PublicIntakeBookingController extends Controller
 
             $plans['deposit'] = [
                 'key' => 'deposit',
-                'label' => 'จ่ายมัดจำก่อน',
+                'label' => __('จ่ายมัดจำก่อน'),
                 'amount' => (float) $deposit['amount'],
-                'note' => 'ส่วนที่เหลือ ฿'.number_format((float) $deposit['balance'])
-                    .($dueAt ? ' ชำระภายใน '.ThaiDate::full($dueAt) : ' ชำระก่อนเดินทาง'),
+                'note' => $dueAt
+                    ? __('ส่วนที่เหลือ ฿:amount ชำระภายใน :date', [
+                        'amount' => number_format((float) $deposit['balance']),
+                        'date' => AppLocale::fullDate($dueAt),
+                    ])
+                    : __('ส่วนที่เหลือ ฿:amount ชำระก่อนเดินทาง', ['amount' => number_format((float) $deposit['balance'])]),
             ];
         }
 

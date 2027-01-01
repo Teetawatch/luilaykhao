@@ -65,13 +65,13 @@ class IntakeSeatService
             // ลำดับความสำคัญคือความจริงก่อนความตั้งใจ — ที่นั่งที่ถูกจอง/ถูกล็อกอยู่
             // แล้ว ต่อให้มีใครเลือกไว้ในฟอร์มก็เลือกไม่ได้
             [$state, $note] = match (true) {
-                $status === 'booked' => ['booked', 'จองแล้ว'],
-                $status === 'locked' => ['held', 'มีคนกำลังจองอยู่'],
+                $status === 'booked' => ['booked', __('จองแล้ว')],
+                $status === 'locked' => ['held', __('มีคนกำลังจองอยู่')],
                 $claim !== null => [
                     'claimed',
                     $group && (int) $claim->customer_intake_id === $group->id
-                        ? $claim->publicLabel().' เลือกไว้'
-                        : 'มีคนเลือกไว้',
+                        ? __(':name เลือกไว้', ['name' => $claim->publicLabel()])
+                        : __('มีคนเลือกไว้'),
                 ],
                 default => ['available', null],
             };
@@ -107,18 +107,35 @@ class IntakeSeatService
      * เบอร์ของคนที่กำลังกรอกนับเป็นที่นั่งของตัวเอง — คนที่กลับมาแก้ข้อมูลของตัวเอง
      * ต้องส่งที่นั่งเดิมกลับมาได้ ไม่ใช่โดนบอกว่า "มีคนเลือกไว้แล้ว" ซึ่งก็คือตัวเขาเอง
      *
+     * คนที่กรอกแทนเพื่อนส่งมาหลายคน เพื่อนที่ไม่มีเบอร์เทียบจากชื่อในกลุ่มเดียวกัน
+     *
+     * @param  string|array<int, ?string>|null  $phone  เบอร์ของทุกคนที่ส่งมารอบนี้ คนแรกคือผู้กรอก
+     * @param  array<int, ?string>  $names  ชื่อของทุกคนที่ส่งมารอบนี้
      * @return array<int, string>
      */
-    public function selectableSeatIds(?TripSchedule $schedule, bool $joinTrip = false, ?string $phone = null): array
-    {
+    public function selectableSeatIds(
+        ?TripSchedule $schedule,
+        bool $joinTrip = false,
+        string|array|null $phone = null,
+        array $names = [],
+        ?CustomerIntake $group = null,
+    ): array {
         $map = $this->mapFor($schedule, $joinTrip);
         if (! $map) {
             return [];
         }
 
-        $mine = $phone
+        $phones = array_map(fn ($value) => $this->digits($value), array_values((array) $phone));
+        $submitter = $phones[0] ?? '';
+        $phones = array_filter($phones);
+        $names = array_filter(array_map(fn ($name) => CustomerIntakePerson::compactName((string) $name), $names));
+
+        $mine = $phones || $names
             ? $this->claims($schedule, (int) $map['vehicle_option_id'])
-                ->filter(fn (CustomerIntakePerson $person) => $person->phone === $this->digits($phone))
+                ->filter(fn (CustomerIntakePerson $person) => in_array($person->phone, $phones, true)
+                    || (in_array(CustomerIntakePerson::compactName($person->name), $names, true)
+                        && ($person->customer_intake_id === $group?->id
+                            || ($submitter !== '' && $person->intake?->contact_phone === $submitter))))
                 ->keys()
                 ->all()
             : [];
@@ -159,6 +176,7 @@ class IntakeSeatService
             ->whereHas('intake', fn ($query) => $query
                 ->where('trip_schedule_id', $schedule->id)
                 ->where('status', 'new'))
+            ->with('intake:id,contact_phone')
             ->get(['id', 'customer_intake_id', 'seat_id', 'name', 'nickname', 'phone'])
             ->keyBy('seat_id');
     }

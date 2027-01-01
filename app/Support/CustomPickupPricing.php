@@ -14,7 +14,8 @@ use App\Models\SchedulePickupPoint;
  *
  * กติกาเดียวกันถูกคัดลอกไว้ฝั่ง client เพื่อพรีวิวราคาให้ตรงกับที่เก็บจริง —
  * luilaykhao-app/lib/screens/booking_flow_helpers.part.dart และ
- * resources/js/pages/BookingPage.vue แก้ที่นี่แล้วต้องตามไปแก้ทั้งสองที่
+ * resources/js/pages/BookingPage.vue และ resources/js/lib/pickupDistance.js
+ * (หน้าจองแทนลูกค้า) แก้ที่นี่แล้วต้องตามไปแก้ให้ครบทุกที่
  */
 class CustomPickupPricing
 {

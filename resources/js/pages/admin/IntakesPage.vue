@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-page">
+  <div class="admin-page" :class="{ 'has-bulk': view === 'intakes' && selectedIntakes.length }">
     <div class="page-header">
       <div>
         <h1 class="page-title">
@@ -7,14 +7,13 @@
           ข้อมูลลูกค้าจากลิงก์
         </h1>
         <p class="page-subtitle">
-          ลูกค้าที่ทักมาทางไลน์/เฟส/ไอจี กรอกข้อมูลเองผ่านลิงก์ แล้วดึงมาเปิดการจองได้เลย
-          ไม่ต้องพิมพ์ตามในแชท
+          ส่งลิงก์ให้ลูกค้ากรอกข้อมูลเอง แล้วดึงมาเปิดการจองได้เลย ไม่ต้องพิมพ์ตามในแชท
         </p>
       </div>
       <div class="header-actions">
-        <button class="btn-secondary" :disabled="loading" @click="fetchAll">
+        <button class="btn-secondary refresh-btn" :disabled="loading" aria-label="รีเฟรช" @click="fetchAll">
           <span class="material-symbols-rounded" :class="{ 'animate-spin': loading }">refresh</span>
-          {{ loading ? 'กำลังโหลด' : 'รีเฟรช' }}
+          <span class="refresh-label">{{ loading ? 'กำลังโหลด' : 'รีเฟรช' }}</span>
         </button>
       </div>
     </div>
@@ -41,27 +40,16 @@
           <h2>ลิงก์สำหรับส่งให้ลูกค้า</h2>
           <p>สร้างครั้งเดียว ใช้ซ้ำได้ไม่จำกัดคน แปะไว้ใน auto-reply ของไลน์หรือไบโอไอจีได้</p>
         </div>
-        <div class="head-actions">
-          <!-- ลิงก์ที่ปิดแล้วเก็บไว้เป็นประวัติ ไม่ได้ใช้ต่อ — ซ่อนไว้ก่อน
-               ตารางจะได้เหลือเฉพาะลิงก์ที่ยังส่งให้ลูกค้าได้จริง -->
-          <button
-            v-if="inactiveLinkCount"
-            class="btn-secondary btn-sm"
-            @click="showInactiveLinks = !showInactiveLinks"
-          >
-            {{ showInactiveLinks ? 'ซ่อนลิงก์ที่ปิดแล้ว' : `ลิงก์ที่ปิดแล้ว (${inactiveLinkCount})` }}
-          </button>
-          <button class="btn-primary btn-sm" @click="showLinkForm = !showLinkForm">
-            <span class="material-symbols-rounded" style="font-size:16px">{{ showLinkForm ? 'close' : 'add_link' }}</span>
-            {{ showLinkForm ? 'ปิด' : 'สร้างลิงก์ใหม่' }}
-          </button>
-        </div>
+        <button :class="showLinkForm ? 'btn-secondary' : 'btn-primary'" class="btn-sm" @click="showLinkForm = !showLinkForm">
+          <span class="material-symbols-rounded">{{ showLinkForm ? 'close' : 'add_link' }}</span>
+          {{ showLinkForm ? 'ยกเลิก' : 'สร้างลิงก์ใหม่' }}
+        </button>
       </header>
 
       <div v-if="showLinkForm" class="link-form">
         <div class="form-block">
-          <label class="block-label">ลิงก์นี้ใช้กับอะไร</label>
-          <div class="mode-cards">
+          <span class="block-label">รอบเดินทาง</span>
+          <div class="mode-cards two-up">
             <button
               type="button"
               class="mode-card"
@@ -71,7 +59,7 @@
               <span class="material-symbols-rounded">public</span>
               <span class="mode-text">
                 <strong>ลิงก์กลาง</strong>
-                <small>ลูกค้าเลือกรอบเอง — แปะไบโอไอจี/auto-reply ได้ยาว ๆ</small>
+                <small>ลูกค้าเลือกรอบเอง ใช้ได้ยาว ๆ</small>
               </span>
             </button>
             <button
@@ -82,17 +70,43 @@
             >
               <span class="material-symbols-rounded">event_available</span>
               <span class="mode-text">
-                <strong>เจาะจงรอบเดินทาง</strong>
-                <small>ลูกค้ากรอกเข้ารอบนี้เลย ไม่ต้องเลือกวันเอง</small>
+                <strong>เจาะจงรอบ</strong>
+                <small>กรอกเข้ารอบที่เราเลือกให้เลย</small>
               </span>
             </button>
           </div>
         </div>
 
         <!-- รอบเยอะเกินกว่าจะไล่อ่านใน dropdown — เลือกจากรูป + วันที่ + ที่นั่งที่เหลือ -->
-        <div v-if="linkMode === 'schedule'" class="form-block">
+        <!-- เลือกแล้วหุบเหลือรอบเดียว ฟอร์มจะได้ไม่ยาวจนมองไม่เห็นปุ่มสร้างลิงก์ -->
+        <div v-if="linkMode === 'schedule' && newLinkSchedule" class="form-block">
           <div class="picker-head">
-            <label class="block-label">เลือกรอบเดินทาง</label>
+            <span class="block-label">รอบที่เลือก</span>
+            <button type="button" class="text-btn" @click="newLink.trip_schedule_id = ''">เปลี่ยนรอบ</button>
+          </div>
+          <div class="sched-card active picked-round">
+            <img v-if="newLinkSchedule.image" :src="newLinkSchedule.image" alt="" class="sched-thumb" />
+            <span v-else class="sched-thumb fallback material-symbols-rounded">hiking</span>
+            <span class="sched-body">
+              <strong>{{ newLinkSchedule.tripTitle }}</strong>
+              <span class="sched-date">
+                <span class="material-symbols-rounded">calendar_month</span>
+                {{ newLinkSchedule.dateLabel }}
+              </span>
+              <span class="sched-meta">
+                <span v-if="newLinkSchedule.status !== 'open'" class="status-badge" :class="`status-${newLinkSchedule.status}`">
+                  {{ statusLabels[newLinkSchedule.status] || newLinkSchedule.status }}
+                </span>
+                <span class="seat-note" :class="{ tight: newLinkSchedule.seatsTight }">{{ newLinkSchedule.seatLabel }}</span>
+              </span>
+            </span>
+            <span class="material-symbols-rounded tick">check_circle</span>
+          </div>
+        </div>
+
+        <div v-else-if="linkMode === 'schedule'" class="form-block">
+          <div class="picker-head">
+            <span class="block-label">เลือกรอบ</span>
             <span class="picker-count">{{ filteredSchedules.length }} รอบข้างหน้า</span>
           </div>
 
@@ -128,7 +142,6 @@
               :key="option.id"
               type="button"
               class="sched-card"
-              :class="{ active: newLink.trip_schedule_id === option.id }"
               @click="newLink.trip_schedule_id = option.id"
             >
               <img v-if="option.image" :src="option.image" alt="" class="sched-thumb" />
@@ -140,15 +153,14 @@
                   {{ option.dateLabel }}
                 </span>
                 <span class="sched-meta">
-                  <span class="status-badge" :class="`status-${option.status}`">
+                  <!-- รอบที่เปิดอยู่คือเรื่องปกติ ป้ายขึ้นเฉพาะรอบที่ต้องระวังก่อนส่งลิงก์ -->
+                  <span v-if="option.status !== 'open'" class="status-badge" :class="`status-${option.status}`">
                     {{ statusLabels[option.status] || option.status }}
                   </span>
                   <span class="seat-note" :class="{ tight: option.seatsTight }">{{ option.seatLabel }}</span>
                 </span>
               </span>
-              <span class="material-symbols-rounded tick">
-                {{ newLink.trip_schedule_id === option.id ? 'check_circle' : 'radio_button_unchecked' }}
-              </span>
+              <span class="material-symbols-rounded tick">chevron_right</span>
             </button>
           </div>
         </div>
@@ -156,7 +168,7 @@
         <!-- ใบจองหนึ่งใบเป็นได้ประเภทเดียว ลิงก์จึงควรตัดสินตั้งแต่ต้นทาง —
              คนกดลิงก์จอยจะไม่ถูกถามจุดขึ้นรถ และตอนดึงไปจองสวิตช์จอยติ๊กมาให้เอง -->
         <div class="form-block">
-          <label class="block-label">ลิงก์นี้ใช้กับการจองแบบไหน</label>
+          <span class="block-label">ลูกค้าไปทริปยังไง</span>
           <div class="mode-cards">
             <button
               v-for="option in bookingTypeOptions"
@@ -165,40 +177,52 @@
               class="mode-card"
               :class="{ active: newLink.booking_type === option.value, disabled: option.disabled }"
               :disabled="option.disabled"
-              :title="option.disabled ? 'รอบนี้ยังไม่ได้เปิดจอยทริป' : ''"
               @click="newLink.booking_type = option.value"
             >
               <span class="material-symbols-rounded">{{ option.icon }}</span>
               <span class="mode-text">
                 <strong>{{ option.label }}</strong>
-                <small>{{ option.disabled ? 'รอบนี้ยังไม่ได้เปิดจอยทริป' : option.note }}</small>
+                <small>{{ option.disabled ? joinLockedReason : option.note }}</small>
               </span>
             </button>
           </div>
         </div>
 
         <div class="form-block form-foot">
-          <div class="filter-field" style="flex:1;min-width:200px;">
-            <label>ป้ายกำกับ (ไว้ให้เรารู้เอง)</label>
-            <input v-model.trim="newLink.label" type="text" placeholder="เช่น ไลน์ OA, ไอจี" />
+          <div class="filter-field">
+            <label for="intake-link-label" class="block-label">ชื่อลิงก์ (เห็นเฉพาะทีมงาน)</label>
+            <input
+              id="intake-link-label"
+              v-model.trim="newLink.label"
+              class="text-input"
+              type="text"
+              maxlength="100"
+              placeholder="เช่น ไลน์ OA, ไอจี"
+            />
           </div>
           <button
-            class="btn-primary"
+            class="btn-primary create-btn"
             :disabled="creatingLink || (linkMode === 'schedule' && !newLink.trip_schedule_id)"
             @click="createLink"
           >
-            {{ creatingLink ? 'กำลังสร้าง…' : 'สร้างลิงก์' }}
+            {{ createLabel }}
           </button>
         </div>
       </div>
 
+      <div v-if="createdNotice" class="created-notice" role="status">
+        <span class="material-symbols-rounded">check_circle</span>
+        <span>{{ createdNotice }}</span>
+        <button class="text-btn" @click="createdNotice = ''">ปิด</button>
+      </div>
+
       <div v-if="loading" class="loading-state"><div class="spinner"></div></div>
       <div v-else-if="!visibleLinks.length" class="empty-inline">
-        {{ links.length ? 'ลิงก์ที่เปิดอยู่ไม่มีแล้ว — กด "ลิงก์ที่ปิดแล้ว" เพื่อดูของเก่า' : 'ยังไม่มีลิงก์ — กด "สร้างลิงก์ใหม่" เพื่อเริ่ม' }}
+        {{ links.length ? 'ไม่มีลิงก์ที่เปิดอยู่ — กด "ดูลิงก์ที่ปิดแล้ว" เพื่อดูของเก่า' : 'ยังไม่มีลิงก์ — กด "สร้างลิงก์ใหม่" เพื่อเริ่ม' }}
       </div>
 
       <div v-else class="table-container">
-      <table class="data-table">
+      <table class="data-table stack-table link-table">
         <thead>
           <tr>
             <th>ลิงก์</th>
@@ -209,14 +233,14 @@
         </thead>
         <tbody>
           <tr v-for="link in visibleLinks" :key="link.id" :class="{ inactive: !link.is_active }">
-            <td>
+            <td class="area-name">
               <div class="link-name">
                 <strong>{{ link.label || 'ลิงก์เก็บข้อมูล' }}</strong>
                 <span class="type-chip" :class="link.booking_type">{{ bookingTypeLabel(link.booking_type) }}</span>
               </div>
-              <div class="cell-sub link-url">{{ link.url }}</div>
+              <div class="cell-sub link-url" :title="link.url">{{ link.url }}</div>
             </td>
-            <td>
+            <td class="area-round">
               <div v-if="link.trip_schedule_id" class="sched-chip">
                 <img v-if="link.schedule_image" :src="link.schedule_image" alt="" class="chip-thumb" />
                 <span v-else class="chip-thumb fallback material-symbols-rounded">hiking</span>
@@ -233,45 +257,52 @@
                 </span>
               </div>
             </td>
-            <td>
-              <span class="progress-pill">{{ link.intakes_count }} กลุ่ม</span>
+            <td class="area-used">
+              <span class="use-count">{{ link.intakes_count }} กลุ่ม</span>
               <div class="cell-sub">{{ link.last_used_at ? formatDateTime(link.last_used_at) : 'ยังไม่มีใครกรอก' }}</div>
             </td>
-            <td class="link-actions">
-              <!-- ปุ่มที่ใช้บ่อยที่สุดคือ "ข้อความ" ไม่ใช่ "ลิงก์" — วางในแชทได้ทั้งก้อน
-                   ไม่ต้องพิมพ์คำอธิบายเองใหม่ทุกครั้ง ที่เหลือเป็นไอคอนล้วน
-                   แถวจะได้ไม่ยาวจนตารางต้องเลื่อนข้าง -->
-              <button class="btn-primary btn-sm" @click="copy(linkMessage(link), `msg-${link.id}`)">
-                <span class="material-symbols-rounded" style="font-size:16px">
-                  {{ copiedKey === `msg-${link.id}` ? 'check' : 'chat' }}
-                </span>
-                {{ copiedKey === `msg-${link.id}` ? 'คัดลอกแล้ว' : 'ข้อความ' }}
-              </button>
-              <button class="btn-secondary btn-sm icon-only" title="คัดลอกเฉพาะลิงก์" @click="copy(link.url, `link-${link.id}`)">
-                <span class="material-symbols-rounded" style="font-size:16px">
-                  {{ copiedKey === `link-${link.id}` ? 'check' : 'link' }}
-                </span>
-              </button>
-              <button class="btn-secondary btn-sm icon-only" title="QR สำหรับ rich menu / ป้าย" @click="openQr(link)">
-                <span class="material-symbols-rounded" style="font-size:16px">qr_code_2</span>
-              </button>
-              <button
-                class="btn-secondary btn-sm icon-only"
-                :title="link.is_active ? 'ปิดลิงก์ — คนที่กดจะใช้ไม่ได้ทันที' : 'เปิดลิงก์ให้ใช้ได้อีกครั้ง'"
-                @click="toggleLink(link)"
-              >
-                <span class="material-symbols-rounded" style="font-size:18px">
-                  {{ link.is_active ? 'toggle_on' : 'toggle_off' }}
-                </span>
-              </button>
-              <button class="btn-danger btn-sm icon-only" title="ลบลิงก์" @click="deleteLink(link)">
-                <span class="material-symbols-rounded" style="font-size:16px">delete</span>
-              </button>
+            <td class="area-actions">
+              <!-- ปุ่มที่ใช้บ่อยที่สุดคือ "คัดลอกข้อความ" ไม่ใช่ "ลิงก์" — วางในแชทได้ทั้งก้อน
+                   ไม่ต้องพิมพ์คำอธิบายเองใหม่ทุกครั้ง ที่เหลือบนจอกว้างเป็นไอคอนล้วน
+                   ส่วนมือถือไม่มี tooltip ให้ชี้ดู จึงมีคำกำกับทุกปุ่ม -->
+              <div class="row-actions">
+                <button class="btn-primary btn-sm main-action" @click="copy(linkMessage(link), `msg-${link.id}`)">
+                  <span class="material-symbols-rounded">{{ copiedKey === `msg-${link.id}` ? 'check' : 'chat' }}</span>
+                  {{ copiedKey === `msg-${link.id}` ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ' }}
+                </button>
+                <button class="btn-secondary btn-sm icon-only" title="คัดลอกเฉพาะลิงก์" aria-label="คัดลอกเฉพาะลิงก์" @click="copy(link.url, `link-${link.id}`)">
+                  <span class="material-symbols-rounded">{{ copiedKey === `link-${link.id}` ? 'check' : 'link' }}</span>
+                  <span class="act-label">ลิงก์</span>
+                </button>
+                <button class="btn-secondary btn-sm icon-only" title="QR สำหรับ rich menu / ป้าย" aria-label="QR ของลิงก์" @click="openQr(link)">
+                  <span class="material-symbols-rounded">qr_code_2</span>
+                  <span class="act-label">QR</span>
+                </button>
+                <button
+                  class="btn-secondary btn-sm icon-only"
+                  :title="link.is_active ? 'ปิดลิงก์ — คนที่กดจะใช้ไม่ได้ทันที' : 'เปิดลิงก์ให้ใช้ได้อีกครั้ง'"
+                  :aria-label="link.is_active ? 'ปิดลิงก์' : 'เปิดลิงก์'"
+                  @click="toggleLink(link)"
+                >
+                  <span class="material-symbols-rounded">{{ link.is_active ? 'link_off' : 'replay' }}</span>
+                  <span class="act-label">{{ link.is_active ? 'ปิด' : 'เปิด' }}</span>
+                </button>
+                <button class="btn-secondary btn-sm icon-only danger-quiet" title="ลบลิงก์" aria-label="ลบลิงก์" @click="deleteLink(link)">
+                  <span class="material-symbols-rounded">delete</span>
+                  <span class="act-label">ลบ</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
       </div>
+
+      <!-- ลิงก์ที่ปิดแล้วเก็บไว้เป็นประวัติ ไม่ได้ใช้ต่อ — ซ่อนไว้ก่อน
+           ตารางจะได้เหลือเฉพาะลิงก์ที่ยังส่งให้ลูกค้าได้จริง -->
+      <button v-if="inactiveLinkCount && !loading" class="text-btn closed-toggle" @click="showInactiveLinks = !showInactiveLinks">
+        {{ showInactiveLinks ? 'ซ่อนลิงก์ที่ปิดแล้ว' : `ดูลิงก์ที่ปิดแล้ว (${inactiveLinkCount})` }}
+      </button>
     </section>
 
     <!-- ── ข้อมูลที่กรอกเข้ามา ──────────────────────────────────────── -->
@@ -291,7 +322,7 @@
             <span v-if="tab.value === 'new' && newCount" class="tab-count">{{ newCount }}</span>
           </button>
         </div>
-        <select v-model="bookingType" class="type-filter" @change="applySearch">
+        <select v-model="bookingType" class="type-filter" aria-label="ประเภทการจอง" @change="applySearch">
           <option value="">ทุกประเภท</option>
           <option value="normal">จองปกติ</option>
           <option value="join">จอยทริป</option>
@@ -316,21 +347,21 @@
       <div v-if="selectedIntakes.length" class="bulk-bar">
         <div class="bulk-info">
           <strong>เลือกไว้ {{ selectedIntakes.length }} กลุ่ม · {{ selectedPeopleCount }} คน</strong>
-          <span v-if="selectedScheduleLabel">{{ selectedScheduleLabel }}</span>
-          <span v-if="mixedSchedules" class="bulk-warn">
-            <span class="material-symbols-rounded">warning</span>
-            กลุ่มที่เลือกอยู่คนละรอบเดินทาง — จะใช้รอบของกลุ่มแรกให้
-          </span>
+          <span v-if="selectedScheduleLabel && !mixedSchedules" class="bulk-round">{{ selectedScheduleLabel }}</span>
           <!-- จองปกติกับจอยทริปรวมเป็นใบเดียวไม่ได้ (is_join_trip อยู่บนใบจอง
                ไม่ใช่รายคน) จึงหยุดตั้งแต่ตรงนี้ ไม่ใช่ปล่อยให้ไปพังในหน้าจอง -->
           <span v-if="mixedBookingTypes" class="bulk-warn">
             <span class="material-symbols-rounded">warning</span>
-            เลือกปนกันทั้งจองปกติและจอยทริป — ต้องแยกเป็นคนละใบจอง เลือกทีละประเภท
+            จองปกติกับจอยทริปรวมใบเดียวกันไม่ได้ เลือกทีละประเภท
+          </span>
+          <span v-else-if="mixedSchedules" class="bulk-warn">
+            <span class="material-symbols-rounded">warning</span>
+            กลุ่มที่เลือกอยู่คนละรอบ จะใช้รอบของกลุ่มแรกให้
           </span>
         </div>
         <button class="btn-secondary btn-sm" @click="selectedIds = []">ล้างที่เลือก</button>
-        <button class="btn-primary btn-sm" :disabled="mixedBookingTypes" @click="pullSelectedIntoBooking">
-          <span class="material-symbols-rounded" style="font-size:16px">event_seat</span>
+        <button class="btn-primary btn-sm main-action" :disabled="mixedBookingTypes" @click="pullSelectedIntoBooking">
+          <span class="material-symbols-rounded">event_seat</span>
           ดึงไปจองรวมกัน ({{ selectedPeopleCount }} คน)
         </button>
       </div>
@@ -347,16 +378,21 @@
         <!-- กลุ่มที่กรอกเข้ามาสะสมทุกวัน — ให้ตารางเลื่อนอยู่ในกรอบของมันเอง หัวตารางค้างไว้
              หน้าจะได้ไม่ยาวลงไปเรื่อย ๆ จนต้องเลื่อนหาปุ่มเปลี่ยนหน้าที่ก้นหน้า -->
         <div v-else ref="intakeScroll" class="table-container intake-scroll">
-          <table class="data-table">
+          <table class="data-table stack-table intake-table">
             <thead>
               <tr>
-                <th class="pick-col">
-                  <input
-                    type="checkbox"
-                    :checked="allPickableSelected"
-                    :disabled="!pickableIntakes.length"
-                    @change="toggleSelectAll($event.target.checked)"
-                  />
+                <!-- กลุ่มที่จองแล้ว/เก็บเข้ากรุเลือกไม่ได้อยู่แล้ว ไม่ต้องมีช่องติ๊กที่กดไม่ลงให้งง -->
+                <th v-if="status === 'new'" class="pick-col">
+                  <label class="pick-all">
+                    <input
+                      type="checkbox"
+                      aria-label="เลือกทั้งหมดในหน้านี้"
+                      :checked="allPickableSelected"
+                      :disabled="!pickableIntakes.length"
+                      @change="toggleSelectAll($event.target.checked)"
+                    />
+                    <span class="act-label">เลือกทั้งหมดในหน้านี้</span>
+                  </label>
                 </th>
                 <th>ลูกค้า</th>
                 <th>ทริปที่สนใจ</th>
@@ -367,18 +403,25 @@
             </thead>
             <tbody>
               <tr v-for="intake in intakes" :key="intake.id" :class="{ picked: selectedIds.includes(intake.id) }">
-                <td class="pick-col">
+                <td v-if="status === 'new'" class="pick-col area-pick">
                   <input
                     type="checkbox"
+                    :aria-label="`เลือกกลุ่มของ ${intake.contact_name}`"
                     :disabled="intake.status !== 'new'"
                     :checked="selectedIds.includes(intake.id)"
                     @change="toggleSelect(intake)"
                   />
                 </td>
-                <td>
-                  <strong>{{ intake.contact_name }}</strong>
+                <td class="area-name">
+                  <div class="link-name">
+                    <strong>{{ intake.contact_name }}</strong>
+                    <span v-if="intake.status !== 'new'" class="status-chip" :class="statusChipClass(intake)">
+                      {{ statusChipLabel(intake) }}
+                    </span>
+                  </div>
                   <div class="cell-sub">
-                    {{ intake.contact_phone || 'ไม่มีเบอร์' }}
+                    <a v-if="intake.contact_phone" class="tel" :href="`tel:${intake.contact_phone}`">{{ intake.contact_phone }}</a>
+                    <template v-else>ไม่มีเบอร์</template>
                     <template v-if="intake.source"><span class="dot">·</span>{{ sourceLabel(intake.source) }}</template>
                   </div>
                   <div v-if="intake.note_excerpt" class="note-line" :title="intake.note_excerpt">“{{ intake.note_excerpt }}”</div>
@@ -387,14 +430,14 @@
                     {{ failedBookingLabel(intake) }}
                   </div>
                 </td>
-                <td>
+                <td class="area-round">
                   <div class="link-name">
                     <span>{{ intake.schedule_label || 'ยังไม่ระบุรอบ' }}</span>
                     <span v-if="intake.booking_type === 'join'" class="type-chip join">จอยทริป</span>
                   </div>
                   <div v-if="intake.link_label" class="cell-sub">มาจาก {{ intake.link_label }}</div>
                 </td>
-                <td>
+                <td class="area-used">
                   <span class="progress-pill" :class="{ done: intake.filled_count >= intake.party_size }">
                     {{ intake.filled_count }}/{{ intake.party_size }} คน
                   </span>
@@ -402,34 +445,29 @@
                     รอเพื่อนอีก {{ intake.party_size - intake.filled_count }} คน
                   </div>
                 </td>
-                <td>
-                  {{ formatDateTime(intake.created_at) }}
+                <td class="area-time">
+                  <span class="act-label">เข้ามา </span>{{ formatDateTime(intake.created_at) }}
                   <div v-if="intake.last_activity_at !== intake.created_at" class="cell-sub">
                     อัปเดต {{ formatDateTime(intake.last_activity_at) }}
                   </div>
                 </td>
-                <td class="intake-actions">
-                  <button class="btn-secondary btn-sm" @click="openDetail(intake)">
-                    <span class="material-symbols-rounded" style="font-size:16px">visibility</span>
-                    ดูข้อมูล
-                  </button>
-                  <button
-                    v-if="intake.status === 'new'"
-                    class="btn-primary btn-sm"
-                    @click="pullIntoBooking(intake)"
-                  >
-                    <span class="material-symbols-rounded" style="font-size:16px">event_seat</span>
-                    ดึงไปจอง
-                  </button>
-                  <template v-else>
-                    <span class="status-chip" :class="statusChipClass(intake)">
-                      {{ statusChipLabel(intake) }}
-                    </span>
-                    <button class="btn-secondary btn-sm" @click="reopenAndPull(intake)">
-                      <span class="material-symbols-rounded" style="font-size:16px">restart_alt</span>
+                <td class="area-actions">
+                  <div class="row-actions">
+                    <button class="btn-secondary btn-sm" @click="openDetail(intake)">
+                      <span class="material-symbols-rounded">visibility</span>
+                      ดูข้อมูล
+                    </button>
+                    <button v-if="intake.status === 'new'" class="btn-primary btn-sm" @click="pullIntoBooking(intake)">
+                      <span class="material-symbols-rounded">event_seat</span>
+                      ดึงไปจอง
+                    </button>
+                    <!-- ใบจองที่ยังเดินอยู่ไม่โชว์ปุ่มนี้ในแถว กดพลาดครั้งเดียวได้ใบจองซ้ำ
+                         (จำเป็นจริง ๆ ยังกดได้ใน "ดูข้อมูล" ซึ่งถามยืนยันก่อน) -->
+                    <button v-else-if="!hasLiveBooking(intake)" class="btn-secondary btn-sm" @click="reopenAndPull(intake)">
+                      <span class="material-symbols-rounded">restart_alt</span>
                       ดึงไปจองใหม่
                     </button>
-                  </template>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -439,11 +477,11 @@
         <!-- หน้าหลังยังโหลดไม่เคยถูกเรียกมาก่อน — API ตัดมาให้ทีละ 20 กลุ่มอยู่แล้ว
              ถ้าไม่มีปุ่มนี้ กลุ่มที่ 21 เป็นต้นไปจะหายไปเงียบ ๆ -->
         <div class="pagination" v-if="meta.last_page > 1">
-          <button :disabled="meta.current_page <= 1" @click="goPage(meta.current_page - 1)">
+          <button aria-label="หน้าก่อนหน้า" :disabled="meta.current_page <= 1" @click="goPage(meta.current_page - 1)">
             <span class="material-symbols-rounded">chevron_left</span>
           </button>
           <span class="page-info">หน้า {{ meta.current_page }} / {{ meta.last_page }} · ทั้งหมด {{ meta.total }} กลุ่ม</span>
-          <button :disabled="meta.current_page >= meta.last_page" @click="goPage(meta.current_page + 1)">
+          <button aria-label="หน้าถัดไป" :disabled="meta.current_page >= meta.last_page" @click="goPage(meta.current_page + 1)">
             <span class="material-symbols-rounded">chevron_right</span>
           </button>
         </div>
@@ -458,7 +496,7 @@
             <h2>QR ของลิงก์</h2>
             <p>{{ qr.label || 'ลิงก์เก็บข้อมูล' }}</p>
           </div>
-          <button class="btn-icon" @click="qr = null">
+          <button class="btn-icon" aria-label="ปิด" @click="qr = null">
             <span class="material-symbols-rounded">close</span>
           </button>
         </header>
@@ -472,11 +510,11 @@
 
         <footer class="qr-foot">
           <button class="btn-secondary btn-sm" :disabled="qr.loading" @click="downloadQr">
-            <span class="material-symbols-rounded" style="font-size:16px">download</span>
+            <span class="material-symbols-rounded">download</span>
             ดาวน์โหลด SVG
           </button>
           <button class="btn-secondary btn-sm" :disabled="qr.loading" @click="printQr">
-            <span class="material-symbols-rounded" style="font-size:16px">print</span>
+            <span class="material-symbols-rounded">print</span>
             พิมพ์
           </button>
           <button class="btn-primary btn-sm" @click="copy(qr.url, 'qr-url')">
@@ -500,7 +538,7 @@
               เดินทางไปเอง ไม่มีรถรับ — ตอนดึงไปจองจะติ๊ก "จองแบบจอยทริป" ให้อัตโนมัติ
             </p>
           </div>
-          <button class="btn-icon" @click="detail = null">
+          <button class="btn-icon" aria-label="ปิด" @click="detail = null">
             <span class="material-symbols-rounded">close</span>
           </button>
         </header>
@@ -509,7 +547,7 @@
           <div class="drawer-row">
             <label>ลิงก์ของกลุ่ม (ให้ลูกค้าส่งต่อให้เพื่อน)</label>
             <div class="copy-row">
-              <input type="text" readonly :value="detail.group_url" @focus="$event.target.select()" />
+              <input class="text-input" type="text" readonly aria-label="ลิงก์ของกลุ่ม" :value="detail.group_url" @focus="$event.target.select()" />
               <button class="btn-secondary btn-sm" @click="copy(detail.group_url, 'group')">
                 {{ copiedKey === 'group' ? 'คัดลอกแล้ว' : 'คัดลอก' }}
               </button>
@@ -539,17 +577,48 @@
             </div>
           </div>
 
+          <!-- โค้ดกับค่ารับนอกเขตคิดให้เองเฉพาะตอนลูกค้ากดจองจากลิงก์กลุ่ม -->
+          <div v-if="detail.promo || detail.pickup_fee > 0" class="drawer-row">
+            <label>โค้ดและค่าบริการที่ลูกค้าเห็น</label>
+            <ul class="rentals">
+              <li v-if="detail.promo">
+                <span class="material-symbols-rounded">sell</span>
+                <span class="rental-name">{{ detail.promo.code }}</span>
+                <span class="rental-money">{{ detail.promo.problem ? 'ใช้ไม่ได้' : `−${formatMoney(detail.promo.amount)}` }}</span>
+              </li>
+              <li v-if="detail.pickup_fee > 0">
+                <span class="material-symbols-rounded">location_on</span>
+                <span class="rental-name">ค่ารับนอกเขต</span>
+                <span class="rental-money">+{{ formatMoney(detail.pickup_fee) }}</span>
+              </li>
+            </ul>
+            <p v-if="detail.promo?.problem" class="drawer-note">{{ detail.promo.problem }}</p>
+            <p class="drawer-note">คิดให้เองเมื่อลูกค้ากดจองจากลิงก์กลุ่ม ถ้าทีมงานดึงไปจองแทน ยอดจะไม่รวมรายการนี้</p>
+          </div>
+
           <div class="drawer-row">
             <label>ผู้เดินทางที่กรอกแล้ว ({{ detail.people.length }}/{{ detail.party_size }})</label>
             <ul class="people">
               <li v-for="person in detail.people" :key="person.id">
-                <div>
+                <div class="person-info">
                   <strong>{{ person.name }}</strong>
                   <span v-if="person.is_lead" class="lead-chip">คนติดต่อ</span>
-                  <div class="cell-sub">{{ person.phone || 'ไม่มีเบอร์' }}</div>
+                  <div class="cell-sub">
+                    <a v-if="person.phone" class="tel" :href="`tel:${person.phone}`">{{ person.phone }}</a>
+                    <template v-else>ไม่มีเบอร์</template>
+                  </div>
                   <div v-if="person.pickup_label" class="cell-sub pickup">
                     <span class="material-symbols-rounded">pin_drop</span>
                     {{ person.pickup_label }}
+                  </div>
+                  <!-- หมุดที่ลูกค้าปักเอง — เปิดแผนที่ดูก่อนว่ารถเข้าถึงไหม -->
+                  <div v-if="person.pickup_pin" class="cell-sub pickup pin">
+                    <span class="material-symbols-rounded">location_on</span>
+                    <span>
+                      ปักหมุดเอง: {{ person.pickup_pin.label || 'ไม่ได้ตั้งชื่อ' }}
+                      <a :href="mapUrl(person.pickup_pin)" target="_blank" rel="noopener">เปิดแผนที่</a>
+                      <template v-if="person.pickup_pin.note"><br>หมายเหตุ: {{ person.pickup_pin.note }}</template>
+                    </span>
                   </div>
                   <!-- ที่นั่งที่ลูกค้าเลือกเอง ยังไม่ถูกล็อก — ถ้าถูกใช้ไปแล้วต้องเห็น
                        ตั้งแต่ตรงนี้ ไม่ใช่ไปเจอตอนเปิดผังในหน้าจองแทนลูกค้า -->
@@ -582,8 +651,8 @@
                     {{ person.consent_at ? `ยินยอมเมื่อ ${formatDateTime(person.consent_at)}` : 'ไม่มีบันทึกความยินยอม' }}
                   </div>
                 </div>
-                <button class="btn-danger btn-sm" @click="removePerson(person)">
-                  <span class="material-symbols-rounded" style="font-size:16px">delete</span>
+                <button class="btn-secondary btn-sm icon-only danger-quiet" title="ลบคนนี้" :aria-label="`ลบ ${person.name}`" @click="removePerson(person)">
+                  <span class="material-symbols-rounded">delete</span>
                 </button>
               </li>
             </ul>
@@ -591,21 +660,21 @@
         </div>
 
         <footer class="drawer-foot">
-          <button v-if="detail.status === 'new'" class="btn-primary" @click="pullIntoBooking(detail)">
-            <span class="material-symbols-rounded" style="font-size:18px">event_seat</span>
+          <button v-if="detail.status === 'new'" class="btn-primary main-action" @click="pullIntoBooking(detail)">
+            <span class="material-symbols-rounded">event_seat</span>
             ดึงไปเปิดการจอง
           </button>
           <button v-if="detail.status === 'new'" class="btn-secondary" @click="archive(detail)">เก็บเข้ากรุ</button>
           <!-- กลุ่มที่ปิดไปแล้วต้องเปิดใหม่ได้ — การจองที่ดึงไปเปิดอาจล่มไปตั้งแต่
                ยังไม่ได้เงิน แล้วข้อมูลชุดนี้คือสิ่งเดียวที่ลูกค้ากรอกให้เรา -->
           <template v-else>
-            <button class="btn-primary" @click="reopenAndPull(detail)">
-              <span class="material-symbols-rounded" style="font-size:18px">restart_alt</span>
+            <button class="btn-primary main-action" @click="reopenAndPull(detail)">
+              <span class="material-symbols-rounded">restart_alt</span>
               ดึงไปเปิดการจองใหม่
             </button>
-            <button class="btn-secondary" @click="reopen(detail)">คืนไปหมวดยังไม่ได้จอง</button>
+            <button class="btn-secondary" @click="reopen(detail)">คืนไปยังไม่ได้จอง</button>
           </template>
-          <button class="btn-danger" @click="destroy(detail)">ลบข้อมูลกลุ่มนี้</button>
+          <button class="btn-secondary danger-quiet" @click="destroy(detail)">ลบกลุ่มนี้</button>
         </footer>
       </aside>
     </div>
@@ -646,6 +715,7 @@ const newCount = ref(0);
 const copiedKey = ref(null);
 const selectedIds = ref([]);
 const showLinkForm = ref(false);
+const createdNotice = ref('');
 const showInactiveLinks = ref(false);
 const creatingLink = ref(false);
 const newLink = ref({ trip_schedule_id: '', booking_type: 'normal', label: '' });
@@ -690,6 +760,17 @@ const newLinkSchedule = computed(
 const joinLocked = computed(
   () => linkMode.value === 'schedule' && !(newLinkSchedule.value?.joinEnabled ?? false),
 );
+
+// ยังไม่ได้เลือกรอบ ≠ รอบนั้นไม่เปิดจอย — บอกให้ตรงว่าต้องทำอะไรต่อ
+const joinLockedReason = computed(
+  () => (newLinkSchedule.value ? 'รอบนี้ยังไม่ได้เปิดจอยทริป' : 'เลือกรอบก่อน'),
+);
+
+const createLabel = computed(() => {
+  if (creatingLink.value) return 'กำลังสร้าง…';
+
+  return linkMode.value === 'schedule' && !newLink.value.trip_schedule_id ? 'เลือกรอบก่อน' : 'สร้างลิงก์';
+});
 
 const bookingTypeOptions = computed(() => [
   {
@@ -767,6 +848,8 @@ const fetchAll = async () => {
   loading.value = true;
   try {
     await Promise.all([fetchLinks(), fetchIntakes(false), fetchSchedules()]);
+  } catch (e) {
+    alert(e.response?.data?.message ?? 'โหลดข้อมูลไม่สำเร็จ');
   } finally {
     loading.value = false;
   }
@@ -863,7 +946,7 @@ const fetchSchedules = async () => {
 
 const seatLabel = (schedule, available) => {
   if (schedule.is_charter) return 'รอบเหมา';
-  if (available <= 0) return 'เต็มแล้ว';
+  if (available <= 0) return schedule.status === 'full' ? '' : 'เต็มแล้ว';
 
   return `ว่าง ${available}/${schedule.total_seats ?? available} ที่`;
 };
@@ -900,7 +983,8 @@ const createLink = async () => {
     monthFilter.value = '';
     showLinkForm.value = false;
     // คัดลอกให้เลย เพราะสร้างเสร็จก็ต้องเอาไปวางในแชทอยู่ดี
-    await copy(res.data.data.url, `link-${res.data.data.id}`);
+    const copied = await copy(res.data.data.url, `link-${res.data.data.id}`);
+    createdNotice.value = copied ? 'สร้างลิงก์แล้ว และคัดลอกไว้ให้แล้ว วางในแชทได้เลย' : 'สร้างลิงก์แล้ว';
   } catch (e) {
     alert(e.response?.data?.message ?? 'สร้างลิงก์ไม่สำเร็จ');
   } finally {
@@ -908,8 +992,22 @@ const createLink = async () => {
   }
 };
 
+/** ยิงคำสั่งแล้วบอกเมื่อพลาด — เดิมเน็ตหลุดแล้วปุ่มเงียบ ดูเหมือนกดไม่ติด */
+const attempt = async (request, message) => {
+  try {
+    return await request();
+  } catch (e) {
+    alert(e.response?.data?.message ?? message);
+    return null;
+  }
+};
+
 const toggleLink = async (link) => {
-  const res = await api.put(`/admin/intake-links/${link.id}`, { is_active: !link.is_active });
+  const res = await attempt(
+    () => api.put(`/admin/intake-links/${link.id}`, { is_active: !link.is_active }),
+    'เปลี่ยนสถานะลิงก์ไม่สำเร็จ',
+  );
+  if (!res) return;
   Object.assign(link, res.data.data);
   // ปิดลิงก์แล้วแถวจะหลุดออกจากรายการที่กรองไว้ทันที ดูเหมือนเพิ่งลบทิ้ง —
   // เปิดโซนลิงก์ที่ปิดแล้วให้เห็นว่ามันย้ายไปอยู่ตรงไหน
@@ -918,18 +1016,23 @@ const toggleLink = async (link) => {
 
 const deleteLink = async (link) => {
   if (!confirm('ลบลิงก์นี้? ข้อมูลลูกค้าที่กรอกมาแล้วจะยังอยู่ครบ')) return;
-  await api.delete(`/admin/intake-links/${link.id}`);
+  if (!(await attempt(() => api.delete(`/admin/intake-links/${link.id}`), 'ลบลิงก์ไม่สำเร็จ'))) return;
   links.value = links.value.filter((row) => row.id !== link.id);
 };
 
 const openDetail = async (intake) => {
-  const res = await api.get(`/admin/intakes/${intake.id}`);
+  const res = await attempt(() => api.get(`/admin/intakes/${intake.id}`), 'เปิดข้อมูลกลุ่มนี้ไม่สำเร็จ');
+  if (!res) return;
   detail.value = res.data.data;
 };
 
 const removePerson = async (person) => {
   if (!confirm(`ลบ ${person.name} ออกจากกลุ่มนี้?`)) return;
-  await api.delete(`/admin/intakes/${detail.value.id}/people/${person.id}`);
+  const removed = await attempt(
+    () => api.delete(`/admin/intakes/${detail.value.id}/people/${person.id}`),
+    'ลบผู้เดินทางไม่สำเร็จ',
+  );
+  if (!removed) return;
   detail.value.people = detail.value.people.filter((row) => row.id !== person.id);
   detail.value.passengers = detail.value.passengers.filter((row) => row.name !== person.name);
   await fetchIntakes();
@@ -974,9 +1077,18 @@ const failedBookingLabel = (intake) => {
     : null;
 };
 
+/** ใบจองของกลุ่มนี้ยังเดินอยู่ (รอชำระ/ยืนยันแล้ว) — ดึงไปจองซ้ำจะได้สองใบ */
+const hasLiveBooking = (intake) =>
+  intake.status === 'booked' && !!intake.booking_status && !['cancelled', 'refunded'].includes(intake.booking_status);
+
+const confirmLiveBooking = (intake) =>
+  !hasLiveBooking(intake)
+  || confirm(`กลุ่มนี้มีการจอง ${intake.booking_ref ?? ''} อยู่แล้ว เปิดใหม่อาจได้ใบจองซ้ำ ทำต่อไหม?`);
+
 /** คืนกลุ่มกลับไปหมวด "ยังไม่ได้จอง" เฉย ๆ ยังไม่เปิดการจองใหม่ตอนนี้ */
 const reopen = async (intake) => {
-  await api.put(`/admin/intakes/${intake.id}`, { status: 'new' });
+  if (!confirmLiveBooking(intake)) return;
+  if (!(await attempt(() => api.put(`/admin/intakes/${intake.id}`, { status: 'new' }), 'เปิดกลุ่มนี้กลับมาไม่สำเร็จ'))) return;
   detail.value = null;
   status.value = 'new';
   page.value = 1;
@@ -985,6 +1097,7 @@ const reopen = async (intake) => {
 
 /** คืนกลุ่มกลับมาแล้วพาไปเปิดการจองใหม่ต่อทันที — ปุ่มที่ใช้บ่อยที่สุดของสองอัน */
 const reopenAndPull = async (intake) => {
+  if (!confirmLiveBooking(intake)) return;
   try {
     await api.put(`/admin/intakes/${intake.id}`, { status: 'new' });
   } catch (e) {
@@ -996,14 +1109,14 @@ const reopenAndPull = async (intake) => {
 };
 
 const archive = async (intake) => {
-  await api.put(`/admin/intakes/${intake.id}`, { status: 'archived' });
+  if (!(await attempt(() => api.put(`/admin/intakes/${intake.id}`, { status: 'archived' }), 'เก็บเข้ากรุไม่สำเร็จ'))) return;
   detail.value = null;
   await fetchIntakes();
 };
 
 const destroy = async (intake) => {
   if (!confirm('ลบข้อมูลลูกค้ากลุ่มนี้ทั้งหมด? กู้คืนไม่ได้')) return;
-  await api.delete(`/admin/intakes/${intake.id}`);
+  if (!(await attempt(() => api.delete(`/admin/intakes/${intake.id}`), 'ลบข้อมูลกลุ่มนี้ไม่สำเร็จ'))) return;
   detail.value = null;
   await fetchIntakes();
 };
@@ -1125,13 +1238,17 @@ const copy = async (text, key) => {
     setTimeout(() => {
       if (copiedKey.value === key) copiedKey.value = null;
     }, 1800);
+    return true;
   } catch {
-    prompt('คัดลอกลิงก์นี้:', text);
+    prompt('คัดลอกข้อความนี้:', text);
+    return false;
   }
 };
 
 const sourceLabel = (source) =>
   ({ line: 'LINE', facebook: 'Facebook', instagram: 'Instagram', other: 'อื่น ๆ' }[source] ?? source);
+
+const mapUrl = (pin) => `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`;
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString('th-TH')} บาท`;
 
@@ -1148,8 +1265,11 @@ const formatDateTime = (value) => {
 
 onMounted(() => {
   fetchAll();
-  // มาจากปุ่มลัดบนแดชบอร์ด (?new=1) — กางฟอร์มสร้างลิงก์ไว้เลย
-  if (route.query.new) showLinkForm.value = true;
+  // มาจากปุ่มลัดบนแดชบอร์ด (?new=1) — ฟอร์มอยู่ในแท็บลิงก์ ต้องสลับแท็บให้ด้วย
+  if (route.query.new) {
+    view.value = 'links';
+    showLinkForm.value = true;
+  }
 });
 </script>
 
@@ -1162,15 +1282,33 @@ onMounted(() => {
 .cell-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
 .cell-sub .dot, .dot { margin: 0 5px; color: #d1d5db; }
 .progress-pill {
-  display: inline-block; font-size: 12px; font-weight: 800;
+  display: inline-block; font-size: 12px; font-weight: 800; white-space: nowrap;
   color: #b45309; background: #fef3c7; padding: 3px 10px; border-radius: 999px;
 }
 .progress-pill.done { color: #065f46; background: #d1fae5; }
-.btn-sm { font-size: 13px; padding: 7px 12px; }
-.btn-secondary.btn-sm, .btn-danger.btn-sm, .btn-primary.btn-sm { margin-left: 6px; }
+.use-count { font-size: 13px; font-weight: 700; color: #374151; white-space: nowrap; }
+.tel { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #d1d5db; }
+
+.btn-sm { font-size: 13px; padding: 7px 12px; gap: 6px; justify-content: center; white-space: nowrap; }
 .btn-sm.icon-only { padding: 7px 9px; }
-.link-actions, .intake-actions { text-align: right; white-space: nowrap; }
-.link-actions .btn-sm, .intake-actions .btn-sm { vertical-align: middle; }
+.btn-sm .material-symbols-rounded { font-size: 16px; }
+.danger-quiet { color: #b91c1c; }
+.danger-quiet:hover { background: #fef2f2; border-color: #fca5a5; }
+.text-btn {
+  border: none; background: none; padding: 4px 0; cursor: pointer;
+  font-size: 12.5px; font-weight: 700; color: var(--color-accent);
+}
+.row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.area-time, .area-used { white-space: nowrap; }
+.intake-table .area-round { min-width: 210px; }
+/* คำกำกับที่มีเฉพาะตอนเป็นการ์ดบนมือถือ */
+.act-label { display: none; }
+
+.text-input {
+  width: 100%; min-width: 0; padding: 8px 12px; font-size: 14px; color: #111827;
+  background: #fff; border: 1px solid #d1d5db; border-radius: 8px; outline: none;
+}
+.text-input:focus { border-color: var(--color-accent); }
 
 /* ── สลับระหว่าง "ของที่กรอกเข้ามา" กับ "ลิงก์" ─────────────────── */
 .section-tabs {
@@ -1195,8 +1333,9 @@ onMounted(() => {
 /* ── หัวการ์ดตาราง: หมวด + ค้นหา อยู่ในกล่องเดียวกับรายการ ─────── */
 .card-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 14px 16px; border-bottom: 1px solid #f1f5f9;
+  gap: 10px; padding: 14px 16px; border-bottom: 1px solid #f1f5f9;
 }
+.card-toolbar .status-tabs { margin-right: auto; }
 .toolbar-search { flex: 0 1 300px; min-width: 200px; }
 
 .panel {
@@ -1207,10 +1346,16 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.panel-head h2 { font-size: 15px; font-weight: 700; }
+.panel-head h2 { font-size: 15px; font-weight: 700; color: #111827; }
 .panel-head p { font-size: 12.5px; color: #6b7280; margin-top: 2px; }
-.head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.head-actions .btn-sm { margin-left: 0; }
+.panel-head .btn-sm { flex-shrink: 0; }
+.closed-toggle { display: block; margin: 12px auto 0; }
+.created-notice {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px;
+  background: #f0fdf4; border-radius: 8px; font-size: 13px; color: #065f46;
+}
+.created-notice > span:nth-child(2) { flex: 1; }
+.created-notice .material-symbols-rounded { font-size: 18px; }
 
 .link-form {
   display: flex; flex-direction: column; gap: 16px;
@@ -1219,7 +1364,9 @@ onMounted(() => {
 }
 .form-block { display: flex; flex-direction: column; gap: 8px; }
 .form-foot { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.block-label { font-size: 11px; font-weight: 700; color: #6b7280; }
+.form-foot .filter-field { flex: 1; min-width: 200px; }
+.create-btn { justify-content: center; }
+.block-label { font-size: 12.5px; font-weight: 700; color: #374151; }
 
 /* ── เลือกชนิดลิงก์ ─────────────────────────────────────────────── */
 .mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
@@ -1266,6 +1413,7 @@ onMounted(() => {
   background: #fff; border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 8px;
 }
 .sched-card:hover { border-color: #d1d5db; }
+.picked-round { cursor: default; }
 .sched-card.active { border-color: var(--color-accent); background: #f0fdf4; }
 .sched-thumb {
   width: 46px; height: 46px; flex-shrink: 0; border-radius: 8px;
@@ -1294,10 +1442,13 @@ onMounted(() => {
 .chip-text { display: flex; flex-direction: column; }
 .sched-chip strong { font-size: 13px; }
 .sched-chip.general strong { color: #6b7280; font-weight: 600; }
-.link-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-all; }
+.link-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .link-name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .type-chip {
-  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  display: inline-block; white-space: nowrap; padding: 2px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 800; letter-spacing: .1px;
   background: #f1f5f9; color: #475569;
 }
@@ -1309,10 +1460,10 @@ onMounted(() => {
 }
 .mode-card.disabled { opacity: .5; cursor: not-allowed; }
 .mode-card.disabled:hover { border-color: #e5e7eb; }
-tr.inactive { opacity: .5; }
+/* จางเฉพาะข้อมูล ปุ่มเปิดกลับมายังต้องดูกดได้ */
+tr.inactive td:not(.area-actions) { opacity: .5; }
 
 .filter-field { display: flex; flex-direction: column; gap: 4px; }
-.filter-field label { font-size: 11px; font-weight: 700; color: #6b7280; }
 
 .status-tabs { display: flex; gap: 6px; }
 .status-tab {
@@ -1328,7 +1479,7 @@ tr.inactive { opacity: .5; }
 /* โน้ตยาวทำให้แถวสูงจนตารางยืด — เหลือบรรทัดเดียว เต็ม ๆ อยู่ใน "ดูข้อมูล" */
 .note-line {
   font-size: 12px; color: #6b7280; margin-top: 4px; font-style: italic;
-  max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 .intake-scroll {
@@ -1349,7 +1500,7 @@ tr.inactive { opacity: .5; }
 }
 .failed-line .material-symbols-rounded { font-size: 14px; }
 .waiting { color: #b45309; }
-.status-chip { font-size: 12px; font-weight: 600; color: #6b7280; }
+.status-chip { font-size: 12px; font-weight: 700; color: #6b7280; }
 .status-chip.booked { color: #047857; }
 .status-chip.awaiting { color: #b45309; }
 .status-chip.dead { color: #b91c1c; }
@@ -1364,24 +1515,28 @@ tr.inactive { opacity: .5; }
   display: flex; align-items: flex-start; justify-content: space-between;
   gap: 12px; padding: 18px; border-bottom: 1px solid #e5e7eb;
 }
-.drawer-head h2 { font-size: 17px; font-weight: 700; }
+.drawer-head h2 { font-size: 17px; font-weight: 700; color: #111827; }
 .drawer-note { color: #b45309 !important; margin-top: 4px; }
 .drawer-head p { font-size: 12.5px; color: #6b7280; margin-top: 2px; }
-.drawer-body { flex: 1; overflow-y: auto; padding: 18px; }
+.drawer-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px; }
 .drawer-row { margin-bottom: 20px; }
-.drawer-row > label { display: block; font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 6px; }
+.drawer-row > label { display: block; font-size: 12.5px; font-weight: 700; color: #374151; margin-bottom: 6px; }
 .copy-row { display: flex; gap: 8px; }
-.copy-row input { flex: 1; font-size: 12px; }
-.note-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; font-size: 13px; white-space: pre-wrap; }
+.copy-row input { flex: 1; }
+.note-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; font-size: 13px; color: #374151; white-space: pre-wrap; }
 .people { list-style: none; }
+.person-info { min-width: 0; }
+.people strong { font-size: 14px; color: #111827; }
 .people li {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   padding: 10px 0; border-bottom: 1px solid #f3f4f6;
 }
 .consent { display: flex; align-items: center; gap: 4px; color: #047857; }
 .consent .material-symbols-rounded { font-size: 14px; }
 .pickup { display: flex; align-items: center; gap: 4px; color: #4b5563; }
 .pickup .material-symbols-rounded { font-size: 14px; }
+.pickup.pin { align-items: flex-start; }
+.pickup.pin a { color: #047857; font-weight: 600; text-decoration: underline; white-space: nowrap; }
 .seat { display: flex; align-items: center; gap: 4px; color: #4b5563; }
 .seat .material-symbols-rounded { font-size: 14px; }
 .seat.lost { color: #b91c1c; font-weight: 600; }
@@ -1408,20 +1563,26 @@ tr.inactive { opacity: .5; }
   margin-left: 6px; font-size: 10.5px; font-weight: 700; color: #047857;
   background: #ecfdf5; border-radius: 999px; padding: 2px 7px;
 }
-.drawer-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 18px; border-top: 1px solid #e5e7eb; }
+.drawer-foot {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid #e5e7eb;
+  padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+}
+.drawer-foot button { justify-content: center; }
+.drawer-foot .main-action { grid-column: 1 / -1; }
+.drawer-foot .material-symbols-rounded { font-size: 18px; }
 
 /* ── QR ของลิงก์ ───────────────────────────────────────────────── */
 .qr-backdrop { align-items: center; justify-content: center; }
 .qr-modal { width: min(360px, 92vw); background: #fff; border-radius: 14px; overflow: hidden; }
 .qr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid #e5e7eb; }
-.qr-head h2 { font-size: 16px; font-weight: 700; }
+.qr-head h2 { font-size: 16px; font-weight: 700; color: #111827; }
 .qr-head p { font-size: 12.5px; color: #6b7280; margin-top: 2px; }
 .qr-body { padding: 18px 16px; text-align: center; }
+.qr-body .spinner { margin: 0 auto; }
 .qr-art { display: flex; justify-content: center; }
 .qr-art :deep(svg) { width: 240px; height: 240px; }
 .qr-url { margin-top: 10px; font-size: 11.5px; color: #6b7280; word-break: break-all; }
 .qr-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 14px 16px; border-top: 1px solid #e5e7eb; }
-.qr-foot .btn-secondary.btn-sm, .qr-foot .btn-primary.btn-sm { margin-left: 0; }
 
 /* ── แถบ "เลือกไว้กี่กลุ่ม" เหนือตาราง ─────────────────────────── */
 .bulk-bar {
@@ -1436,9 +1597,142 @@ tr.inactive { opacity: .5; }
 .bulk-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
 .bulk-info strong { font-size: 14px; color: #065f46; }
 .bulk-info span { font-size: 12.5px; color: #047857; }
-.bulk-warn { display: flex; align-items: center; gap: 4px; color: #b45309; }
+.bulk-info .bulk-warn { display: flex; align-items: center; gap: 4px; color: #b45309; }
+.bulk-info .bulk-warn .material-symbols-rounded { color: inherit; }
 .bulk-warn .material-symbols-rounded { font-size: 16px; }
 .pick-col { width: 36px; text-align: center; }
 .pick-col input { width: 16px; height: 16px; accent-color: #059669; cursor: pointer; }
-.data-table tr.picked { background: #f0fdf4; }
+.data-table tr.picked td { background: #f0fdf4; }
+
+/* ── จอแคบ: ตารางกลายเป็นการ์ด ─────────────────────────────────────
+   ตารางเลื่อนข้างซ่อนปุ่มที่ใช้ทุกครั้ง (ดึงไปจอง / คัดลอกข้อความ) ไว้นอกจอ */
+@media (max-width: 860px) {
+  .stack-table, .stack-table tbody { display: block; }
+  .stack-table thead { display: none; }
+  .stack-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px;
+    grid-template-areas: 'name used' 'round round' 'actions actions';
+    padding: 12px; border-bottom: 1px solid #e5e7eb;
+  }
+  .stack-table tbody tr:last-child { border-bottom: none; }
+  .stack-table tbody td { display: block; padding: 0; border: none; font-size: 13px; white-space: normal; }
+  .stack-table tr:hover td { background: none; }
+  .stack-table tr.picked { background: #f0fdf4; }
+  .area-name { grid-area: name; min-width: 0; }
+  .area-used { grid-area: used; text-align: right; }
+  .area-round, .intake-table .area-round { grid-area: round; min-width: 0; }
+  .area-time { grid-area: time; }
+  .area-pick { grid-area: pick; }
+  .area-actions { grid-area: actions; margin-top: 4px; }
+
+  .intake-table tr { grid-template-areas: 'name used' 'round round' 'time time' 'actions actions'; }
+  .intake-table tbody tr:has(.area-pick) {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-areas: 'pick name used' '. round round' '. time time' 'actions actions actions';
+  }
+  .intake-table thead:has(.pick-col) { display: block; }
+  .intake-table thead tr { display: block; padding: 0; }
+  .intake-table thead th { display: none; }
+  .intake-table thead th.pick-col { display: block; width: auto; padding: 9px 12px; text-align: left; position: static; box-shadow: none; }
+  .stack-table td.pick-col { width: auto; text-align: left; }
+  .pick-all { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .pick-all .act-label { font-size: 12px; letter-spacing: 0; }
+  .intake-scroll { max-height: none; overflow: visible; }
+
+  .act-label { display: inline; }
+  .stack-table td.area-time { font-size: 12px; color: #6b7280; }
+  .area-time .cell-sub { display: inline; margin: 0; }
+  .area-time .cell-sub::before { content: '· '; }
+  .note-line { max-width: none; }
+  .link-url { max-width: none; }
+
+  .row-actions { gap: 6px; }
+  .row-actions .btn-sm { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 6px 8px; }
+  .link-table .row-actions { flex-wrap: wrap; }
+  .link-table .row-actions .main-action { flex: 1 0 100%; }
+  .link-table .btn-sm.icon-only { font-size: 12.5px; gap: 4px; }
+
+  /* เลือกกลุ่มไว้ลึกแค่ไหน ปุ่มจองรวมก็อยู่ใต้นิ้วเสมอ ไม่ต้องเลื่อนกลับขึ้นไปหา */
+  .bulk-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid #bbf7d0; border-bottom: none;
+  }
+  .bulk-info { min-width: 0; }
+  .bulk-round { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bulk-bar .main-action { flex: 1 0 100%; }
+  .has-bulk { padding-bottom: 130px; }
+}
+
+/* ── มือถือ: ย่อทุกอย่างลงหนึ่งขั้น ───────────────────────────────── */
+@media (max-width: 640px) {
+  .page-header { flex-wrap: nowrap; align-items: center; margin-bottom: 12px; }
+  .page-title { font-size: 18px; margin: 0; gap: 8px; }
+  .page-title .heading-icon { font-size: 22px; }
+  .page-subtitle { display: none; }
+  .header-actions { width: auto; flex-shrink: 0; }
+  .refresh-btn { width: 36px; min-height: 36px; padding: 0; }
+  .refresh-btn .material-symbols-rounded { font-size: 20px; }
+  .refresh-label { display: none; }
+
+  .section-tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-bottom: 12px; padding: 3px; }
+  .section-tab { justify-content: center; gap: 5px; padding: 8px 4px; font-size: 12.5px; white-space: nowrap; }
+  .section-tab .material-symbols-rounded { display: none; }
+
+  .card-toolbar { padding: 10px 12px; gap: 8px; }
+  .status-tabs { width: 100%; }
+  .status-tab { padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
+  .type-filter { padding: 6px 8px; height: 38px; max-width: 118px; }
+  .toolbar-search { flex: 1 1 0; width: auto; }
+  .search-box input { height: 38px; padding-top: 4px; padding-bottom: 4px; }
+  .clear-search { width: 30px; height: 30px; border: none; background: none; }
+
+  .panel { padding: 12px; }
+  .panel-head { align-items: center; }
+  .panel-head h2 { font-size: 14px; }
+  .panel-head p { display: none; }
+  .btn-sm { min-height: 34px; font-size: 12.5px; }
+  .link-table tr { padding: 12px 0; }
+  .link-table tbody tr:first-child { padding-top: 0; }
+  .link-table tbody tr:last-child { padding-bottom: 0; }
+  .stack-table strong { font-size: 13.5px; }
+  .cell-sub, .note-line, .failed-line { font-size: 11.5px; }
+  .progress-pill { font-size: 11.5px; padding: 2px 8px; }
+  .chip-thumb { width: 30px; height: 30px; }
+
+  /* กล่องซ้อนกล่องกินขอบข้างละ 30px บนจอ 390 — ฟอร์มจึงวางบนพื้นการ์ดตรง ๆ */
+  .link-form { background: none; border: none; border-radius: 0; padding: 0 0 12px; gap: 14px; border-bottom: 1px solid #e5e7eb; }
+  .mode-cards { gap: 6px; }
+  .mode-cards.two-up { grid-template-columns: 1fr 1fr; }
+  .mode-card { padding: 9px 10px; gap: 8px; }
+  .mode-card > .material-symbols-rounded { font-size: 19px; }
+  .mode-cards.two-up .mode-card > .material-symbols-rounded { display: none; }
+  .mode-text { gap: 0; }
+  .mode-text strong { font-size: 13px; }
+  .mode-text small { font-size: 11.5px; }
+  .month-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding-right: 12px; }
+  .month-strip::-webkit-scrollbar { display: none; }
+  .month-chip { flex-shrink: 0; padding: 4px 10px; font-size: 12px; }
+  .schedule-grid { max-height: 300px; gap: 6px; padding: 0; }
+  .sched-thumb { width: 40px; height: 40px; }
+  .form-foot { gap: 10px; }
+  .form-foot .filter-field { flex: 1 0 100%; }
+  .create-btn { width: 100%; }
+
+  .drawer-head { padding: 12px 14px; }
+  .drawer-head h2 { font-size: 15.5px; }
+  .drawer-head p { font-size: 12px; }
+  .drawer-body { padding: 14px; }
+  .drawer-row { margin-bottom: 16px; }
+  .drawer-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .drawer-foot button { padding: 7px 10px; font-size: 13px; min-height: 38px; }
+  .btn-icon { width: 34px; height: 34px; flex-shrink: 0; }
+  .btn-icon .material-symbols-rounded { font-size: 20px; }
+
+  .qr-head { padding: 12px 14px; }
+  .qr-body { padding: 14px; }
+  .qr-art :deep(svg) { width: 200px; height: 200px; }
+  .qr-foot { padding: 10px 14px; flex-wrap: nowrap; gap: 6px; }
+  .qr-foot .btn-sm { flex: 1 1 auto; padding: 6px 8px; }
+}
 </style>

@@ -7,6 +7,7 @@ use App\Models\CustomerIntake;
 use App\Models\CustomerIntakePerson;
 use App\Models\IntakeLink;
 use App\Models\TripSchedule;
+use App\Services\IntakeBookingService;
 use App\Services\IntakeSeatService;
 use App\Services\QrCodeService;
 use App\Support\Countries;
@@ -27,7 +28,10 @@ class AdminIntakeController extends Controller
 {
     use ApiResponse;
 
-    public function __construct(private readonly IntakeSeatService $seats) {}
+    public function __construct(
+        private readonly IntakeSeatService $seats,
+        private readonly IntakeBookingService $bookings,
+    ) {}
 
     // ── ลิงก์ ────────────────────────────────────────────────────────────
 
@@ -183,6 +187,7 @@ class AdminIntakeController extends Controller
             ));
 
         $rentals = TripRentalItems::mergeSelections($intake->people->map->rentals());
+        $estimate = $this->bookings->estimate($intake);
 
         return $this->success([
             ...$this->summaryPayload($intake),
@@ -199,6 +204,10 @@ class AdminIntakeController extends Controller
             // ไม่ใช่รายคน หน้าจองแทนลูกค้าจึงรับชุดนี้ไปตั้งจำนวนบนฟอร์มได้ตรง ๆ
             'rentals' => $rentals,
             'rentals_total' => round(array_sum(array_column($rentals, 'total_price')), 2),
+            // โค้ดส่วนลดและค่ารับนอกเขตที่ลูกค้าเห็นบนหน้ากลุ่ม — หักและบวกให้เองเฉพาะ
+            // ตอนลูกค้ากดจองเอง ทีมงานที่จองแทนต้องรู้ก่อนว่ายอดจะไม่ตรงกับที่ลูกค้าเห็น
+            'promo' => $estimate['promo'] ?? null,
+            'pickup_fee' => $estimate['pickup_fee'] ?? 0,
             // ที่นั่งที่ลูกค้าเลือกไว้แล้วถูกใช้ไป — ต้องเห็นก่อนกดดึงไปจอง
             'seat_conflicts' => $taken->map(fn ($person) => [
                 'name' => $person->name,
@@ -215,6 +224,8 @@ class AdminIntakeController extends Controller
                 'consent_at' => $person->consent_at?->toIso8601String(),
                 // จุดขึ้นรถที่เจ้าตัวเลือกเอง — คนละคนในกลุ่มขึ้นคนละจุดได้
                 'pickup_label' => $person->pickupPoint?->pickup_location,
+                // หมุดที่เจ้าตัวปักเอง — ทีมงานเปิดแผนที่ดูได้ว่ารถเข้าถึงไหม
+                'pickup_pin' => $person->pickupPin(),
                 // ที่นั่งที่เจ้าตัวเลือกไว้ + ยังใช้ได้อยู่ไหม
                 'seat_id' => $person->seat_id,
                 'seat_lost' => filled($person->seat_id) && $taken->contains($person),

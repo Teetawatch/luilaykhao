@@ -1,7 +1,7 @@
 {{--
     สลับฟอร์มตามสัญชาติ — คนไทยกรอกเลขบัตรประชาชน ชาวต่างชาติกรอกพาสปอร์ตแทน
 
-    มาร์กอัปที่ใช้ (อยู่ใน <form> เดียวกัน):
+    มาร์กอัปที่ใช้ (อยู่ใน <form> เดียวกัน หรือใน `[data-person]` เดียวกันถ้าฟอร์มมีหลายคน):
       - radio `[data-citizenship]` ค่า th | foreign
       - กล่อง `[data-nationality-wrap]` ที่มี select สัญชาติ (โชว์เฉพาะชาวต่างชาติ)
       - กล่อง `[data-nat-show="th"]` / `[data-nat-show="foreign"]` — ช่องที่ซ่อนถูก
@@ -15,7 +15,7 @@
 --}}
 <script>
     (function () {
-        document.querySelectorAll('form').forEach(function (form) {
+        function init(form) {
             var radios = form.querySelectorAll('input[data-citizenship]');
             if (!radios.length) return;
             var wrap = form.querySelector('[data-nationality-wrap]');
@@ -55,6 +55,11 @@
 
             radios.forEach(function (radio) { radio.addEventListener('change', sync); });
             sync();
-        });
+        }
+
+        var people = document.querySelectorAll('[data-person]');
+        (people.length ? people : document.querySelectorAll('form')).forEach(init);
+        // ฟอร์มที่เพิ่มคนได้ (intake.people-script) เรียกซ้ำกับคนที่เพิ่งเพิ่ม
+        (window.personInits = window.personInits || []).push(init);
     })();
 </script>

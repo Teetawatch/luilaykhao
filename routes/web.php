@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminPaymentWebController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\PublicAlbumController;
+use App\Http\Controllers\Api\V1\WalletPassController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\MedalPageController;
 use App\Http\Controllers\PaymentCheckoutController;
@@ -193,7 +194,7 @@ Route::get('/staff/tax-certificate/{payout}', [StaffTaxCertificateController::cl
 
 // ไฟล์ .pkpass ของบัตรขึ้นรถ (Apple Wallet) — เปิดได้เฉพาะลิงก์ลงนามอายุสั้นจาก
 // POST api/v1/bookings/{ref}/wallet-pass
-Route::get('/wallet/apple/{booking}/{passenger}/{user}', [\App\Http\Controllers\Api\V1\WalletPassController::class, 'download'])
+Route::get('/wallet/apple/{booking}/{passenger}/{user}', [WalletPassController::class, 'download'])
     ->whereNumber(['booking', 'passenger', 'user'])
     ->middleware(['signed', 'throttle:30,1'])
     ->name('wallet.apple-pass');
@@ -335,25 +336,28 @@ Route::get('/staff-permit-signatures/{row}', [PublicPermitFormController::class,
 
 // ลิงก์เก็บข้อมูลลูกค้าก่อนการจอง — แปะไว้ในไบโอไอจี / auto-reply ไลน์ได้
 // `/r/` คือลิงก์ของทีมงาน (ใช้ซ้ำได้) `/g/` คือลิงก์ของกลุ่มที่คนแรกส่งต่อให้เพื่อน
+//
+// throttle ต้องมี prefix ของตัวเองทุกเส้น — ไม่มี prefix แล้ว Laravel นับรวมทุก route ต่อ IP
+// เพื่อนห้าคนเปิดลิงก์ผ่าน Wi-Fi เดียวกันก็กินโควตา "กดจอง" จนคนกดจริงเจอ 429
 Route::get('/r/{token}', [PublicIntakeController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,intake-show')
     ->name('public.intake.show')
     ->middleware('page.locale');
 Route::post('/r/{token}', [PublicIntakeController::class, 'submit'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:10,1,intake-submit')
     ->name('public.intake.submit')
     ->middleware('page.locale');
 
 Route::get('/g/{token}', [PublicIntakeController::class, 'groupShow'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,intake-group-show')
     ->name('public.intake.group.show')
     ->middleware('page.locale');
 Route::post('/g/{token}', [PublicIntakeController::class, 'groupSubmit'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:10,1,intake-group-submit')
     ->name('public.intake.group.submit')
     ->middleware('page.locale');
 
@@ -361,12 +365,17 @@ Route::post('/g/{token}', [PublicIntakeController::class, 'groupSubmit'])
 // (ช่วงรอนั้นที่นั่งไม่ได้ถูกกันไว้ คนที่จองในแอปแล้วจ่ายก่อนจึงได้ไปก่อน)
 Route::post('/g/{token}/book', [PublicIntakeBookingController::class, 'book'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:5,1,intake-book')
     ->name('public.intake.book')
+    ->middleware('page.locale');
+Route::post('/g/{token}/promo', [PublicIntakeBookingController::class, 'promo'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->middleware('throttle:10,1,intake-promo')
+    ->name('public.intake.promo')
     ->middleware('page.locale');
 Route::get('/g/{token}/pay', [PublicIntakeBookingController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,intake-pay-show')
     ->name('public.intake.pay.show')
     ->middleware('page.locale');
 Route::post('/g/{token}/pay', [PublicIntakeBookingController::class, 'pay'])

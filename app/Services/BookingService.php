@@ -80,7 +80,7 @@ class BookingService
         // ช่องทางที่จอง — ว่างไว้ = ให้ BookingObserver อ่านจาก request เอง
         ?string $source = null,
         // ลูกค้าจองเอง (เว็บ/แอป/LIFF) — ทริปรับที่โรงแรมต้องมีหมุดที่พักในเขตที่รับได้
-        // ช่องทางอื่น (แอดมินจองแทน ฟอร์ม intake กลุ่ม) ทีมงานจัดจุดรับให้ภายหลัง
+        // (รวมลูกค้าที่กดจองเองจากลิงก์กลุ่ม) แอดมินจองแทน ทีมงานจัดจุดรับให้ภายหลังได้
         bool $requireHotelPickup = false,
         // ภาษาไกด์ที่ลูกค้าเลือก (หน้าตัวเลือกทัวร์ครึ่งวัน) — ภาษาที่ทริปไม่มีถูกทิ้งเงียบ ๆ
         ?string $guideLanguage = null,
@@ -283,6 +283,9 @@ class BookingService
                 }
             }
 
+            // หมุดของผู้เดินทางแต่ละคน (คีย์ = ลำดับผู้เดินทาง) — ใบจองเดียวกันขึ้นคนละที่ได้
+            $ownPins = [];
+
             // Use join trip price if applicable
             if ($isJoinTrip) {
                 $pricePerPerson = $schedule->effective_join_trip_price ?? $schedule->effective_price;
@@ -349,7 +352,30 @@ class BookingService
 
                 // Resolve per-passenger pickup points; fall back to booking-level pickup
                 $passengerPickupPoints = [];
-                foreach ($passengers as $passengerData) {
+                foreach (array_values($passengers) as $index => $passengerData) {
+                    // คนที่ปักหมุดของตัวเอง — คิดเท่าจุดรับที่ใกล้หมุดของเขา ไม่ใช่ราคา
+                    // ของจุดรับหัวใบจอง และไม่ผูกกับจุดรับตายตัวจุดใด
+                    if ($ownPin = self::passengerPin($passengerData)) {
+                        $ownPins[$index] = [
+                            ...$ownPin,
+                            'price' => CustomPickupPricing::resolvePrice(
+                                (float) $schedule->effective_price,
+                                $schedule->pickupPoints->each(fn ($point) => $point->setRelation('schedule', $schedule)),
+                                $ownPin['lat'],
+                                $ownPin['lng'],
+                            ),
+                            'original_price' => max(
+                                $schedule->priceWithoutCampaign(),
+                                ($near = CustomPickupPricing::nearestPoint($schedule->pickupPoints, $ownPin['lat'], $ownPin['lng']))
+                                    ? $schedule->pickupPriceWithoutCampaign((float) $near->price)
+                                    : 0.0,
+                            ),
+                        ];
+                        $passengerPickupPoints[] = null;
+
+                        continue;
+                    }
+
                     $pPickupId = $passengerData['pickup_point_id'] ?? null;
                     if ($pPickupId && $pPickupId !== $pickupPointId) {
                         $pp = SchedulePickupPoint::where('id', $pPickupId)
@@ -458,12 +484,15 @@ class BookingService
                 $passengersSubtotalBeforeCampaign = $defaultOriginalPrice * $participantCount;
             } else {
                 $passengersSubtotal = array_sum(array_map(
-                    fn ($pp) => (float) ($pp?->effective_price ?? $defaultPrice),
-                    $passengerPickupPoints
+                    fn ($pp, $index) => (float) ($ownPins[$index]['price'] ?? $pp?->effective_price ?? $defaultPrice),
+                    $passengerPickupPoints,
+                    array_keys($passengerPickupPoints),
                 ));
                 $passengersSubtotalBeforeCampaign = array_sum(array_map(
-                    fn ($pp) => $pp ? $schedule->pickupPriceWithoutCampaign((float) $pp->price) : $defaultOriginalPrice,
-                    $passengerPickupPoints
+                    fn ($pp, $index) => $ownPins[$index]['original_price']
+                        ?? ($pp ? $schedule->pickupPriceWithoutCampaign((float) $pp->price) : $defaultOriginalPrice),
+                    $passengerPickupPoints,
+                    array_keys($passengerPickupPoints),
                 ));
             }
 
@@ -590,19 +619,26 @@ class BookingService
             // เหมือนค่า Border Pass) ที่ไม่ได้ตั้ง = รับไม่ได้ แอดมินจองแทนข้ามการบังคับได้
             $hotelPickupFee = 0.0;
             $trip = $schedule->trip;
-            if ($trip?->isHotelPickup() && ! $isJoinTrip && ! $schedule->isFlight() && ! $pickupPoint) {
-                if (! self::hasCustomPin($customPickup)) {
-                    if ($requireHotelPickup) {
-                        throw new \Exception(__('กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ'));
-                    }
-                } else {
-                    $zone = $trip->pickupZoneCheck((float) $customPickup['lat'], (float) $customPickup['lng']);
+            if ($trip?->isHotelPickup() && ! $isJoinTrip && ! $schedule->isFlight()) {
+                $hotelPins = array_values($ownPins);
+                if (! $pickupPoint && self::hasCustomPin($customPickup)) {
+                    $hotelPins[] = $customPickup;
+                }
+
+                if ($hotelPins === [] && ! $pickupPoint && $requireHotelPickup) {
+                    throw new \Exception(__('กรุณาปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ'));
+                }
+
+                // ค่ารับนอกเขตคิดต่อการจองครั้งเดียว แม้ในใบเดียวกันมีหลายหมุด
+                foreach ($hotelPins as $pin) {
+                    $zone = $trip->pickupZoneCheck((float) $pin['lat'], (float) $pin['lng']);
                     if (! $zone['allowed'] && $requireHotelPickup) {
                         throw new \Exception(__('ที่พักนี้อยู่นอกเขตรับส่งของทริปนี้ กรุณาเลือกที่พักในเขตบนแผนที่ หรือทักทีมงาน'));
                     }
-                    $hotelPickupFee = $zone['fee'];
-                    $totalAmount = round((float) $totalAmount + $hotelPickupFee, 2);
+                    $hotelPickupFee = max($hotelPickupFee, (float) $zone['fee']);
                 }
+
+                $totalAmount = round((float) $totalAmount + $hotelPickupFee, 2);
             }
 
             // บัตรของขวัญ — หักหลังส่วนลดทุกชนิด เพราะบัตรคือ "เงินที่จ่ายมาแล้ว" ไม่ใช่
@@ -650,7 +686,7 @@ class BookingService
                 'custom_pickup_note' => $useCustomPickup ? ($customPickup['note'] ?? null) : null,
                 'custom_pickup_status' => $useCustomPickup ? Booking::CUSTOM_PICKUP_APPROVED : null,
                 // ค่ารับนอกโซนของทริปรับที่โรงแรม (รวมใน total_amount แล้ว) — 0 สำหรับหมุดทั่วไป
-                'custom_pickup_price' => $useCustomPickup ? $hotelPickupFee : null,
+                'custom_pickup_price' => $useCustomPickup || $hotelPickupFee > 0 ? $hotelPickupFee : null,
                 'custom_pickup_resolved_at' => $useCustomPickup ? now() : null,
                 'is_group' => $isGroup || $participantCount > 1,
                 'group_name' => $groupName,
@@ -722,6 +758,13 @@ class BookingService
 
             // Create passengers
             foreach ($passengers as $index => $passengerData) {
+                if ($isJoinTrip || $schedule->isFlight()) {
+                    // ไม่มีรถไปรับ — หมุดที่ติดมาจากฟอร์มต้องไม่ค้างไว้ที่ผู้เดินทาง
+                    $passengerData = [...$passengerData, ...array_fill_keys(
+                        ['custom_pickup_label', 'custom_pickup_lat', 'custom_pickup_lng', 'custom_pickup_note'],
+                        null,
+                    )];
+                }
                 $resolvedPickupPoint = $isJoinTrip ? null : ($passengerPickupPoints[$index] ?? null);
                 $passenger = new BookingPassenger([
                     'booking_id' => $booking->id,
@@ -887,6 +930,22 @@ class BookingService
             'amount' => round($remaining * $percent / 100, 2),
             'remaining' => $remaining,
         ];
+    }
+
+    /**
+     * หมุดจุดรับของผู้เดินทางคนนี้เอง — null = ใช้จุดรับของใบจอง
+     *
+     * @param  array<string, mixed>  $passenger
+     * @return array{lat: float, lng: float}|null
+     */
+    private static function passengerPin(array $passenger): ?array
+    {
+        $lat = $passenger['custom_pickup_lat'] ?? null;
+        $lng = $passenger['custom_pickup_lng'] ?? null;
+
+        return is_numeric($lat) && is_numeric($lng)
+            ? ['lat' => (float) $lat, 'lng' => (float) $lng]
+            : null;
     }
 
     /** payload หมุดที่ลูกค้าปักเองครบพอที่จะใช้งานได้หรือยัง (ต้องมีทั้งพิกัดและชื่อจุด) */

@@ -68,6 +68,7 @@ use App\Services\TripBriefService;
 use App\Services\TripOptionService;
 use App\Services\VehicleDriverService;
 use App\Support\ClientChannel;
+use App\Support\CustomPickupPricing;
 use App\Support\GoogleMapsUrl;
 use App\Support\MediaDisk;
 use App\Support\PaymentQuote;
@@ -2873,6 +2874,11 @@ class AdminController extends Controller
             'passengers.*.option_choice_ids.*' => ['integer'],
             // จุดรับรายคน — กลุ่มเดียวกันขึ้นคนละจุดเป็นเรื่องปกติ
             'passengers.*.pickup_point_id' => ['nullable', 'integer'],
+            // หมุดที่ลูกค้าปักเองตอนกรอกลิงก์เก็บข้อมูล — มีหมุดแล้วไม่ใช้จุดรับของรอบ
+            'passengers.*.custom_pickup_label' => ['nullable', 'string', 'max:255'],
+            'passengers.*.custom_pickup_lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:passengers.*.custom_pickup_lng'],
+            'passengers.*.custom_pickup_lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:passengers.*.custom_pickup_lat'],
+            'passengers.*.custom_pickup_note' => ['nullable', 'string', 'max:1000'],
             'seat_ids' => ['nullable', 'array'],
             'seat_ids.*' => ['nullable', 'string', 'max:30'],
             // อุปกรณ์ให้เช่าของทริป — ส่งมาเป็น key ของรายการ + จำนวน ราคามาจาก
@@ -3011,8 +3017,23 @@ class AdminController extends Controller
         // "ราคาต่อคนของโซนนั้น" ไม่ใช่ค่าบริการที่บวกเพิ่มจากราคารอบ
         // คนที่ไม่ได้เลือกเอง ใช้จุดรับหลักของใบจอง
         $passengerPickups = [];
-        foreach ($passengers as $passenger) {
+        // ราคาของคนที่ปักหมุดเอง (index => ราคา) — คิดเท่าจุดรับที่ใกล้หมุดที่สุด
+        // กติกาเดียวกับลูกค้าจองเองใน BookingService
+        $pinPrices = [];
+        foreach ($passengers as $index => $passenger) {
             if ($isJoinTrip) {
+                $passengerPickups[] = null;
+
+                continue;
+            }
+
+            if (is_numeric($passenger['custom_pickup_lat'] ?? null) && is_numeric($passenger['custom_pickup_lng'] ?? null)) {
+                $pinPrices[$index] = CustomPickupPricing::resolvePrice(
+                    (float) $schedule->effective_price,
+                    $schedule->pickupPoints->each(fn ($point) => $point->setRelation('schedule', $schedule)),
+                    (float) $passenger['custom_pickup_lat'],
+                    (float) $passenger['custom_pickup_lng'],
+                );
                 $passengerPickups[] = null;
 
                 continue;
@@ -3077,10 +3098,11 @@ class AdminController extends Controller
         $totalAmount = $isJoinTrip
             ? ($schedule->effective_join_trip_price ?? $schedule->effective_price) * $participantCount
             : array_sum(array_map(
-                fn ($point) => $point
+                fn ($point, $index) => $pinPrices[$index] ?? ($point
                     ? $schedule->pickupPriceFor((float) $point->price)
-                    : (float) $schedule->effective_price,
+                    : (float) $schedule->effective_price),
                 $passengerPickups,
+                array_keys($passengerPickups),
             )) + ((float) ($vehicleOption?->price_adjustment ?? 0) * $participantCount);
 
         // ค่าเช่าอุปกรณ์รวมเข้ายอดก่อนคิดมัดจำ/งวดผ่อน เหมือนฝั่งลูกค้าใน
@@ -3170,7 +3192,7 @@ class AdminController extends Controller
                 $paidAmount, $paymentType, $installmentCount, $installmentIntervalDays,
                 $depositAmount, $balanceAmount, $balanceDueAt,
                 $isPaid, $paymentRef, $slipPath, $transferDt, $isJoinTrip, $passengers, $seatIds,
-                $holdUntil, $passengerPickups, $vehicleOption, $selectedRentals, $rentalsTotal,
+                $holdUntil, $passengerPickups, $pinPrices, $vehicleOption, $selectedRentals, $rentalsTotal,
                 $borderPassFees, $borderPassTotal, $tripOptions, $optionPicks, $optionsTotal
             ) {
                 // ล็อกรอบเดินทางแล้วตรวจที่นั่งซ้ำใต้ lock — ทำให้ check-แล้ว-insert เป็น atomic
@@ -3235,7 +3257,7 @@ class AdminController extends Controller
                     'hold_by_id' => $holdUntil ? $request->user()?->id : null,
                 ]);
 
-                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $schedule, $borderPassFees, $tripOptions, $optionPicks) {
+                $passengerModels = $passengers->map(function ($passenger, $index) use ($booking, $passengerPickups, $pinPrices, $schedule, $borderPassFees, $tripOptions, $optionPicks) {
                     // Border Pass / ฉบับจริงหน้างาน — ทริปตัดสินว่าเก็บช่องพาสปอร์ตไหม
                     $documents = $schedule->trip->applyTravelDocument([
                         'nationality' => filled($passenger['nationality'] ?? null) ? strtoupper($passenger['nationality']) : 'TH',
@@ -3250,6 +3272,12 @@ class AdminController extends Controller
                         'booking_id' => $booking->id,
                         // แถวรายคนคือสิ่งที่หน้าสตาฟและแอปคนขับอ่านก่อนหัวการจอง
                         'pickup_point_id' => ($passengerPickups[$index] ?? null)?->id,
+                        ...(isset($pinPrices[$index]) ? [
+                            'custom_pickup_label' => ($passenger['custom_pickup_label'] ?? null) ?: 'จุดรับที่ลูกค้าปักหมุด',
+                            'custom_pickup_lat' => (float) $passenger['custom_pickup_lat'],
+                            'custom_pickup_lng' => (float) $passenger['custom_pickup_lng'],
+                            'custom_pickup_note' => $passenger['custom_pickup_note'] ?? null,
+                        ] : []),
                         'title' => $passenger['title'] ?? '',
                         'name' => $passenger['name'],
                         'nickname' => $passenger['nickname'] ?? null,
