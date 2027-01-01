@@ -504,21 +504,12 @@
             </figure>
 
             <!-- Preparations Section -->
-            <section v-if="trip.preparations && trip.preparations.length > 0" id="prepare" class="preparations-section scroll-mt-32">
+            <section v-if="trip.preparations && trip.preparations.length > 0" id="prepare" v-reveal class="preparations-section scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ก่อนออกเดินทาง') }}</span>
                 <h2 class="ed-title">{{ $t('สิ่งที่ต้องเตรียม') }}</h2>
               </header>
-
-              <div v-reveal.stagger class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div v-for="(item, idx) in trip.preparations" :key="idx"
-                  class="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-gray-100 hover:border-[var(--color-accent)]/25 transition-colors">
-                  <span class="w-7 h-7 rounded-full bg-[var(--color-accent)]/10 text-[var(--color-accent)] flex items-center justify-center shrink-0 mt-0.5">
-                    <span class="material-symbols-rounded text-[16px]">check</span>
-                  </span>
-                  <p class="text-[var(--color-text-mid)] font-bold text-base leading-relaxed">{{ item }}</p>
-                </div>
-              </div>
+              <TripPackingList :items="trip.preparations" />
             </section>
 
             <!-- Highlights -->
@@ -2309,6 +2300,7 @@ import { thaiLong, thaiShort } from '../lib/thaiDate';
 import { hasFlightPlan } from '../lib/flightPlan';
 import FlightPlanDetails from '../components/travel/FlightPlanDetails.vue';
 import TripLodgingStays from '../components/TripLodgingStays.vue';
+import TripPackingList from '../components/TripPackingList.vue';
 import { tripDurationLabel, tripHoursLabel, guideLanguageLabels } from '../lib/tripDuration';
 import {
   scheduleTravelIcon, scheduleTravelLabel, tripHasMixedTravel, tripNeedsNoFlight, tripTravelIcon, tripTravelLabel,
