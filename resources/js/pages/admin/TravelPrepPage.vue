@@ -18,7 +18,7 @@
         <template v-else>
           <button class="btn-secondary" type="button" @click="panel = 'airlines'">
             <span class="material-symbols-rounded">flight</span>
-            โลโก้สายการบิน
+            สายการบิน
           </button>
           <button class="btn-secondary" type="button" @click="panel = 'contacts'">
             <span class="material-symbols-rounded">account_balance</span>
@@ -154,7 +154,7 @@ const tabs = computed(() => [
   { key: 'people', label: 'ผู้เดินทาง' },
   { key: 'files', label: `เอกสาร${round.value?.unsent_files ? ` (ยังไม่แจ้ง ${round.value.unsent_files})` : ''}` },
   ...(round.value?.flight ? [{ key: 'flight', label: 'แจ้งเที่ยวบิน' }] : []),
-  { key: 'info', label: 'ที่พัก ประกัน ข้อกำหนด' },
+  { key: 'info', label: 'ที่พัก จุดนัดพบ ข้อกำหนด' },
 ]);
 
 const apply = (data) => {

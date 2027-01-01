@@ -240,6 +240,11 @@ class TripScheduleResource extends JsonResource
                 isset($this->weather_forecast),
                 fn () => $this->weather_forecast
             ),
+            // อากาศทุกวันของทริปต่างประเทศ — แนบเฉพาะใบจองของลูกค้า
+            'weather_days' => $this->when(
+                isset($this->trip_weather),
+                fn () => $this->trip_weather
+            ),
             // ตำแหน่งคันในขบวน — แนบเฉพาะหน้ารายละเอียดใบจอง (BookingController::show)
             'convoy' => $this->when(
                 isset($this->convoy_card),

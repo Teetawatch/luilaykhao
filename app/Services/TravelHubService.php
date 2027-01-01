@@ -9,7 +9,7 @@ use App\Models\User;
 
 /**
  * หน้า "เอกสารและเที่ยวบิน" ของใบจองหนึ่งใบ — ก้อนเดียวที่แอปเก็บไว้เปิดตอนไม่มีเน็ต
- * (เที่ยวบิน ไฟล์ ตั๋ว ความพร้อมรายคน การ์ดช่วยเหลือ)
+ * (เที่ยวบิน เช็กอิน ไฟล์ ตั๋ว ความพร้อมรายคน การ์ดช่วยเหลือ และข้อมูลตอนถึงแล้ว)
  */
 class TravelHubService
 {
@@ -17,6 +17,8 @@ class TravelHubService
         private TravelReadinessService $readiness,
         private TravelWalletService $wallet,
         private TravelHelpService $help,
+        private OnlineCheckInService $checkIn,
+        private ArrivalModeService $arrival,
     ) {}
 
     /** ใบจองนี้มีหน้าเอกสารและเที่ยวบินให้เปิดไหม */
@@ -82,6 +84,8 @@ class TravelHubService
             'needs_identity' => $visible->isEmpty(),
             'notes' => $this->readiness->requirements($schedule)['notes'],
             'help' => $this->help->payload($schedule),
+            'online_checkin' => $this->checkIn->payload($schedule, $visible, $answers),
+            'arrival' => $this->arrival->payload($schedule),
             'generated_at' => now()->toIso8601String(),
         ];
     }

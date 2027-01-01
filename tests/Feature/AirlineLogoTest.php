@@ -21,6 +21,7 @@ class AirlineLogoTest extends TestCase
         parent::setUp();
         Storage::fake(MediaDisk::name());
         $this->setUpFlightTrip();
+        $this->fakeCurrencyRates();
     }
 
     protected function tearDown(): void

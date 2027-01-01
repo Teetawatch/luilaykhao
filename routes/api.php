@@ -1731,6 +1731,7 @@ Route::prefix('v1')->group(function () {
         Route::put('country-contacts/{code}', [AdminTravelPrepController::class, 'saveContact'])->whereAlpha('code');
         Route::get('airlines', [AdminAirlineController::class, 'index']);
         Route::post('airlines/{code}', [AdminAirlineController::class, 'save'])->where('code', '[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z]');
+        Route::put('airlines/{code}/check-in', [AdminAirlineController::class, 'saveCheckIn'])->where('code', '[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z]');
         Route::delete('airlines/{code}', [AdminAirlineController::class, 'destroy'])->where('code', '[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z]');
 
         // Customers

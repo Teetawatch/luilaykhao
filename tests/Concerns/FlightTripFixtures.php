@@ -8,6 +8,7 @@ use App\Models\Trip;
 use App\Models\TripSchedule;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -58,6 +59,14 @@ trait FlightTripFixtures
             'total_amount' => 45000, 'paid_amount' => 45000,
         ]);
         $this->traveller = $this->travellerNamed('สมชาย ใจดี', 'SOMCHAI JAIDEE');
+    }
+
+    /** หน้าเอกสารและเที่ยวบินแนบเรทเงินไปด้วย — เทสต์ต้องไม่ออกเน็ตไปถามเอง */
+    protected function fakeCurrencyRates(): void
+    {
+        Http::fake(['open.er-api.com/*' => Http::response([
+            'result' => 'success', 'time_last_update_unix' => now()->timestamp, 'rates' => ['THB' => 1, 'JPY' => 4.0],
+        ])]);
     }
 
     protected function travellerNamed(string $name, ?string $nameEn = null): BookingPassenger

@@ -17,7 +17,8 @@ class Airlines
 {
     public const PATH = 'data/airlines.json';
 
-    private const CACHE_KEY = 'airlines:custom';
+    // เปลี่ยนคีย์เมื่อเพิ่มช่องในแคช ไม่งั้นหลัง deploy จะอ่านแถวเก่าที่ไม่มีช่องใหม่ไปอีกหนึ่งวัน
+    private const CACHE_KEY = 'airlines:custom:v2';
 
     /** @var array<string, array{en: string, th: string, names: list<string>}>|null */
     private static ?array $list = null;
@@ -45,6 +46,16 @@ class Airlines
     public static function logoUrl(?string $code): ?string
     {
         return $code === null ? null : MediaDisk::url(self::custom()[$code]['logo_path'] ?? null);
+    }
+
+    /**
+     * เวลาเช็กอินออนไลน์ที่ทีมงานกรอกทับ — null = ใช้ค่าตั้งต้นของ {@see OnlineCheckIn}
+     *
+     * @return array{mode: string, url: ?string, opens_hours: ?int, closes_minutes: ?int, checked_at: ?string}|null
+     */
+    public static function checkIn(?string $code): ?array
+    {
+        return $code === null ? null : (self::custom()[$code]['checkin'] ?? null);
     }
 
     public static function forget(): void
@@ -81,12 +92,16 @@ class Airlines
         return Str::lower(preg_replace('/[\s\'’.-]+/u', '', (string) $text));
     }
 
-    /** @return array<string, array{name: ?string, logo_path: ?string}> */
+    /** @return array<string, array{name: ?string, logo_path: ?string, checkin: ?array<string, mixed>}> */
     private static function custom(): array
     {
         return Cache::remember(self::CACHE_KEY, now()->addDay(), fn () => Airline::query()
-            ->get(['code', 'name', 'logo_path'])
-            ->mapWithKeys(fn (Airline $row) => [$row->code => $row->only(['name', 'logo_path'])])
+            ->get()
+            ->mapWithKeys(fn (Airline $row) => [$row->code => [
+                'name' => $row->name,
+                'logo_path' => $row->logo_path,
+                'checkin' => $row->checkIn(),
+            ]])
             ->all());
     }
 }

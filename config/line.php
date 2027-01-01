@@ -145,6 +145,7 @@ return [
         'flight_update',
         'travel_docs_ready',
         'travel_readiness_reminder',
+        'online_checkin_open',
         // ของขวัญ
         'gift_received',
         // ส่งต่อที่นั่ง — คนรับ/คนส่ง/คนที่ถูกถอดออก ทุกคนต้องรู้ว่าที่นั่งเปลี่ยนมือแล้ว

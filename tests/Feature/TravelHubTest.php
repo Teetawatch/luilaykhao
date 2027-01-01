@@ -31,6 +31,7 @@ class TravelHubTest extends TestCase
         Storage::fake(config('filesystems.slip_disk', 'local'));
         Storage::fake('local');
         $this->setUpFlightTrip();
+        $this->fakeCurrencyRates();
         $this->admin = $this->team('admin');
     }
 

@@ -12,6 +12,7 @@ use App\Support\PaymentGateway;
 use App\Support\PickupWaitPolicy;
 use App\Support\ThaiProvinces;
 use App\Support\TranslationStore;
+use App\Support\TravelPacking;
 use App\Support\TripDocumentRequirements;
 use App\Support\TripLodgingPlan;
 use App\Support\TripMealPlan;
@@ -125,6 +126,10 @@ class TripResource extends JsonResource
             'emergency_numbers' => $this->isInternational()
                 ? Countries::emergency($this->country_code)
                 : [],
+            // ปลั๊ก แรงดันไฟ และของห้ามนำเข้า สำหรับหน้าจัดกระเป๋า (null = ทริปในประเทศ)
+            'packing_guide' => $this->isInternational()
+                ? TravelPacking::for($this->country_code, $this->travel_prep['packing_notes'] ?? null)
+                : null,
             'description' => $trip->tr('description'),
             'difficulty' => $this->difficulty,
             'duration_days' => $this->duration_days,

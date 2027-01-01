@@ -6,12 +6,13 @@ use App\Models\Airline;
 use App\Models\User;
 use App\Support\Airlines;
 use App\Support\MediaDisk;
+use App\Support\OnlineCheckIn;
 use App\Support\Thumbnailer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** โลโก้สายการบินที่ทีมงานอัปโหลดเอง (หน้าเตรียมบิน → โลโก้สายการบิน) */
+/** โลโก้และเวลาเช็กอินออนไลน์ที่ทีมงานใส่เอง (หน้าเตรียมบิน → สายการบิน) */
 class AirlineLogoService
 {
     /** แสดงสูงราว 28 จุด — เผื่อจอ 3 เท่าและโลโก้แบบมีตัวหนังสือที่กว้างกว่าสูง */
@@ -20,7 +21,7 @@ class AirlineLogoService
     /**
      * ทุกสายในทะเบียน + สายที่เพิ่มเอง — ที่ใส่โลโก้แล้วขึ้นก่อน
      *
-     * @return list<array{code: string, name: string, logo_url: ?string, custom: bool}>
+     * @return list<array{code: string, name: string, logo_url: ?string, custom: bool, checkin: ?array<string, mixed>, checkin_default: ?array<string, mixed>}>
      */
     public function list(): array
     {
@@ -37,6 +38,9 @@ class AirlineLogoService
                     ?? (isset($known[$code]) ? $known[$code]['th'].' ('.$known[$code]['en'].')' : $code),
                 'logo_url' => Airlines::logoUrl($code),
                 'custom' => ! isset($known[$code]),
+                // ที่ทีมงานกรอกทับไว้ และค่าตั้งต้นของระบบ (null = ยังไม่รู้)
+                'checkin' => Airlines::checkIn($code),
+                'checkin_default' => OnlineCheckIn::registered($code),
             ])
             ->sortBy(fn (array $row) => [$row['logo_url'] ? 0 : 1])
             ->values()
@@ -66,7 +70,33 @@ class AirlineLogoService
         }
     }
 
-    /** เอาโลโก้ออก — สายที่เพิ่มเองหายไปทั้งแถว สายในทะเบียนกลับเป็นแบบไม่มีโลโก้ */
+    /**
+     * เวลาเช็กอินออนไลน์ของสายหนึ่ง — mode null = เลิกทับ กลับไปใช้ค่าตั้งต้นของระบบ
+     *
+     * @param  array{mode: ?string, url?: ?string, opens_hours?: ?int, closes_minutes?: ?int}  $data
+     *
+     * @throws \Exception
+     */
+    public function saveCheckIn(string $code, array $data, ?User $actor): void
+    {
+        $code = Str::upper($code);
+        if (! isset(Airlines::all()[$code]) && ! Airline::where('code', $code)->exists()) {
+            throw new \Exception('ยังไม่มีสายการบินนี้ในรายการ เพิ่มสายการบินก่อน');
+        }
+
+        $online = $data['mode'] === OnlineCheckIn::ONLINE;
+        Airline::firstOrNew(['code' => $code])->fill([
+            'checkin_mode' => $data['mode'],
+            'checkin_url' => $online ? $data['url'] : null,
+            'checkin_opens_hours' => $online ? $data['opens_hours'] : null,
+            'checkin_closes_minutes' => $online ? $data['closes_minutes'] : null,
+            // กดบันทึก = ทีมงานเพิ่งเปิดเว็บของสายการบินตรวจ วันที่นี้ขึ้นให้ลูกค้าเห็น
+            'checkin_checked_on' => $data['mode'] === null ? null : now('Asia/Bangkok')->toDateString(),
+            'updated_by' => $actor?->id,
+        ])->save();
+    }
+
+    /** เอาโลโก้ออก — สายที่เพิ่มเองหายไปทั้งแถว สายในทะเบียนเหลือเวลาเช็กอินที่กรอกไว้ */
     public function remove(string $code): void
     {
         $airline = Airline::where('code', Str::upper($code))->first();
@@ -75,7 +105,11 @@ class AirlineLogoService
         }
 
         $path = $airline->logo_path;
-        $airline->delete();
+        if (isset(Airlines::all()[$airline->code]) && $airline->checkin_mode !== null) {
+            $airline->update(['logo_path' => null]);
+        } else {
+            $airline->delete();
+        }
 
         if ($path) {
             Storage::disk(MediaDisk::name())->delete($path);

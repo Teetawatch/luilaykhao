@@ -73,6 +73,40 @@ class WeatherService
         }
     }
 
+    /**
+     * อากาศทุกวันของรอบ เท่าที่พยากรณ์ไปถึง เริ่มวันนี้ถ้าทริปเริ่มแล้ว — อ่านจากตาราง
+     * อย่างเดียวเหมือน attach() (หน้าถึงแล้ว และหน้าจัดกระเป๋าไปต่างประเทศ)
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function daysOf(TripSchedule $schedule, Trip $trip): array
+    {
+        if ($trip->latitude === null || $trip->longitude === null || ! $schedule->departure_date) {
+            return [];
+        }
+
+        $today = now()->startOfDay();
+        $day = Carbon::parse($schedule->departure_date->toDateString())->max($today);
+        $last = Carbon::parse(($schedule->return_date ?? $schedule->departure_date)->toDateString())
+            ->min($today->copy()->addDays(self::FORECAST_WINDOW_DAYS));
+
+        $days = [];
+        for (; $day->lte($last); $day = $day->copy()->addDay()) {
+            try {
+                $row = $this->cachedForecastFor((float) $trip->latitude, (float) $trip->longitude, $day->toDateString());
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $days;
+            }
+            if ($row) {
+                $days[] = $row->toPayload();
+            }
+        }
+
+        return $days;
+    }
+
     private WeatherProvider $provider;
 
     private int $cacheTtlMinutes;

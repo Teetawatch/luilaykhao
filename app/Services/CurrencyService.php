@@ -137,6 +137,30 @@ class CurrencyService
         ];
     }
 
+    /**
+     * สกุลเงินของประเทศเดียวพร้อมเรท — null = ไม่รู้จักประเทศนี้
+     *
+     * @return array{code: string, name: string, rate: ?float, updated_at: ?string, attribution: ?array{label: string, url: string}}|null
+     */
+    public function forTrip(?string $countryCode): ?array
+    {
+        $code = self::forCountry($countryCode);
+        if ($code === null) {
+            return null;
+        }
+
+        $rates = $this->rates();
+        $rate = $rates['rates'][$code] ?? null;
+
+        return [
+            'code' => $code,
+            'name' => __(self::NAMES[$code]),
+            'rate' => $rate,
+            'updated_at' => $rate ? $rates['updated_at'] : null,
+            'attribution' => $rate ? self::ATTRIBUTION : null,
+        ];
+    }
+
     /** @return array{rates: array<string, float>, updated_at: ?string, fetched_at: int}|null */
     private function rates(): ?array
     {

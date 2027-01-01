@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Services\OnlineCheckInService;
 use App\Services\TravelHubService;
 use App\Services\TravelReadinessService;
 use App\Services\TravelWalletService;
@@ -21,6 +22,7 @@ class TravelHubController extends Controller
         private TravelHubService $hub,
         private TravelReadinessService $readiness,
         private TravelWalletService $wallet,
+        private OnlineCheckInService $checkIn,
     ) {}
 
     public function show(Request $request, string $ref): JsonResponse
@@ -32,7 +34,7 @@ class TravelHubController extends Controller
             : $this->success($this->hub->payload($booking, $request->user()));
     }
 
-    /** ลูกค้าบอกว่าเรื่องนี้เรียบร้อยแล้ว (วีซ่า ประกันที่ซื้อเอง บัตรขาเข้า) */
+    /** ลูกค้าบอกว่าเรื่องนี้เรียบร้อยแล้ว (วีซ่า ประกันที่ซื้อเอง บัตรขาเข้า เช็กอินออนไลน์) */
     public function confirm(Request $request, string $ref): JsonResponse
     {
         $booking = $this->resolve($request, $ref);
@@ -42,7 +44,7 @@ class TravelHubController extends Controller
 
         $data = $request->validate([
             'passenger_id' => ['required', 'integer'],
-            'item' => ['required', Rule::in(TravelReadinessService::CUSTOMER_ITEMS)],
+            'item' => ['required', Rule::in([...TravelReadinessService::CUSTOMER_ITEMS, ...array_keys(OnlineCheckInService::ITEMS)])],
             'done' => ['required', 'boolean'],
         ]);
 
@@ -53,7 +55,8 @@ class TravelHubController extends Controller
         }
 
         try {
-            $this->readiness->confirm($booking, $passenger, $data['item'], (bool) $data['done'], $request->user());
+            $service = isset(OnlineCheckInService::ITEMS[$data['item']]) ? $this->checkIn : $this->readiness;
+            $service->confirm($booking, $passenger, $data['item'], (bool) $data['done'], $request->user());
         } catch (\Exception $e) {
             return $this->error($e->getMessage(), 422);
         }

@@ -6,6 +6,7 @@ use App\Jobs\SendBookingRemindersJob;
 use App\Jobs\SendCheckInRemindersJob;
 use App\Jobs\SendDailyPicksJob;
 use App\Jobs\SendInstallmentRemindersJob;
+use App\Jobs\SendOnlineCheckInRemindersJob;
 use App\Jobs\SendPendingSmsJob;
 use App\Jobs\SendTravelReadinessRemindersJob;
 use App\Jobs\SendTripPaymentRemindersJob;
@@ -60,6 +61,7 @@ return [
         SendBalanceDueRemindersJob::class => 26 * 60,  // reminders 08:10
         SendTripPaymentRemindersJob::class => 26 * 60, // 10:20 — ยอดค้างก่อนเดินทาง 7/3/1 วัน
         SendTravelReadinessRemindersJob::class => 26 * 60, // 10:40 — เอกสารเดินทางที่ลูกค้ายังไม่ได้ทำ
+        SendOnlineCheckInRemindersJob::class => 40,    // ทุก 10 นาที — เช็กอินออนไลน์เปิดแล้ว
         SendBookingRemindersJob::class => 26 * 60,     // reminders 08:15
         SendTripReminderNotificationsJob::class => 26 * 60,
         SendUnderfilledTripWarningsJob::class => 15 * 60, // ทุกชม. 09–20 เว้นช่วงกลางคืน 13 ชม.

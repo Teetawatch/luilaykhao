@@ -9,6 +9,7 @@ use App\Models\CountryContact;
 use App\Models\TravelFile;
 use App\Models\TripSchedule;
 use App\Services\FlightStatusService;
+use App\Services\OnlineCheckInService;
 use App\Services\TicketingService;
 use App\Services\TravelHelpService;
 use App\Services\TravelPrepBoardService;
@@ -158,7 +159,11 @@ class AdminTravelPrepController extends Controller
             'hotels.*.phone' => ['nullable', 'string', 'max:60'],
             'hotels.*.map_url' => ['nullable', 'url:http,https', 'max:500'],
             'hotels.*.dates' => ['nullable', 'string', 'max:100'],
-        ]);
+            'arrival_meeting' => ['sometimes', 'nullable', 'array'],
+            'arrival_meeting.point' => ['nullable', 'string', 'max:300', 'required_with:arrival_meeting.map_url,arrival_meeting.note'],
+            'arrival_meeting.map_url' => ['nullable', 'url:http,https', 'max:500'],
+            'arrival_meeting.note' => ['nullable', 'string', 'max:500'],
+        ], ['arrival_meeting.point.required_with' => 'ใส่ว่านัดพบกันตรงไหน']);
 
         $this->help->save($schedule, $data);
 
@@ -177,6 +182,8 @@ class AdminTravelPrepController extends Controller
             'arrival_card_url' => ['nullable', 'url:https', 'max:500'],
             'arrival_card_days' => ['nullable', 'integer', 'min:1', 'max:30'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'online_checkin' => ['sometimes', Rule::in(OnlineCheckInService::TRIP_MODES)],
+            'packing_notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $schedule->trip->update(['travel_prep' => array_filter($data, 'filled')]);

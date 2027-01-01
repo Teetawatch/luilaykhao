@@ -8,6 +8,7 @@ use App\Models\SmartNotification;
 use App\Models\TravelFile;
 use App\Models\TripSchedule;
 use App\Models\User;
+use App\Support\TravelPacking;
 use Illuminate\Support\Collection;
 
 /** หน้าแอดมิน "เตรียมบิน" — รอบไหนยังมีคนไม่พร้อม ใครขาดอะไร และปุ่มแจ้งลูกค้า */
@@ -18,6 +19,7 @@ class TravelPrepBoardService
         private TravelWalletService $wallet,
         private TravelHelpService $help,
         private FlightStatusService $flights,
+        private OnlineCheckInService $checkIn,
     ) {}
 
     /**
@@ -86,9 +88,36 @@ class TravelPrepBoardService
             'kinds' => collect(TravelFile::KINDS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'round_files' => TravelFile::where('schedule_id', $schedule->id)->whereNull('booking_passenger_id')
                 ->orderBy('id')->get()->map(fn (TravelFile $file) => $this->wallet->present($file)),
+            'online_checkin' => $this->onlineCheckIn($schedule),
+            'packing_guide' => TravelPacking::for($schedule->trip?->country_code, $schedule->trip?->travel_prep['packing_notes'] ?? null),
             'people' => $this->people($schedule),
             'unsent_files' => TravelFile::where('schedule_id', $schedule->id)->whereNull('notified_at')->count(),
         ];
+    }
+
+    /**
+     * ลูกค้าจะได้รับแจ้งเช็กอินเมื่อไหร่ และยังขาดรหัสจองกี่คน
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function onlineCheckIn(TripSchedule $schedule): array
+    {
+        $directions = $this->checkIn->directions($schedule);
+        if ($directions === []) {
+            return [];
+        }
+
+        $people = BookingPassenger::whereHas('booking', fn ($q) => $q->where('schedule_id', $schedule->id)->where('status', 'confirmed'))
+            ->get()
+            ->reject(fn (BookingPassenger $p) => $p->isNotGoing());
+        $answers = $this->readiness->answers($schedule, $people->pluck('id'));
+
+        return array_map(fn (array $row) => [
+            ...$row,
+            'people' => $people->count(),
+            'done' => $people->filter(fn (BookingPassenger $p) => $answers->get($p->id, collect())->has($row['item']))->count(),
+            'missing_code' => $people->filter(fn (BookingPassenger $p) => blank($p->ticket_pnr))->count(),
+        ], $directions);
     }
 
     /** @return Collection<int, array<string, mixed>> */

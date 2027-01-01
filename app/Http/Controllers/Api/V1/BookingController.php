@@ -307,6 +307,8 @@ class BookingController extends Controller
             return;
         }
 
+        $this->attachTripWeather($schedule);
+
         $date = $schedule->departure_date?->toDateString();
         if (! $date) {
             return;
@@ -327,6 +329,14 @@ class BookingController extends Controller
                 'booking_ref' => $booking->booking_ref,
                 'message' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /** ทริปต่างประเทศ: อากาศทั้งทริป ให้หน้าจัดกระเป๋าบอกว่าต้องเตรียมอะไรไปบ้าง */
+    private function attachTripWeather(TripSchedule $schedule): void
+    {
+        if ($schedule->trip?->isInternational()) {
+            $schedule->trip_weather = $this->weatherService->daysOf($schedule, $schedule->trip);
         }
     }
 
@@ -648,6 +658,7 @@ class BookingController extends Controller
         if ($next) {
             // attach() คุมช่วงวันพยากรณ์ (วันนี้..+6 วัน) และไม่โยน exception เอง
             $this->weatherService->attach($next->schedule, $next->schedule->trip);
+            $this->attachTripWeather($next->schedule);
         }
     }
 

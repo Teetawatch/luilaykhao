@@ -44,6 +44,7 @@ use App\Jobs\SendDepartureSoonRemindersJob;
 use App\Jobs\SendFinanceCloseRemindersJob;
 use App\Jobs\SendForceMajeureRemindersJob;
 use App\Jobs\SendMeetingSpotRemindersJob;
+use App\Jobs\SendOnlineCheckInRemindersJob;
 use App\Jobs\SendRefundAccountRemindersJob;
 use App\Jobs\SendRentalOrderRemindersJob;
 use App\Jobs\SendReviewInvitesJob;
@@ -195,6 +196,8 @@ Schedule::job(new SendRentalOrderRemindersJob)->dailyAt('09:30')->timezone('Asia
 Schedule::job(new SendTripPaymentRemindersJob)->dailyAt('10:20')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เอกสารเดินทางที่ลูกค้ายังไม่ได้ทำ (วีซ่า ประกัน บัตรขาเข้า) ก่อนบิน 14/7/3/1 วัน
 Schedule::job(new SendTravelReadinessRemindersJob)->dailyAt('10:40')->timezone('Asia/Bangkok')->withoutOverlapping();
+// สายการบินเปิดเช็กอินออนไลน์แล้ว (ไปและกลับ) — ครั้งเดียวต่อคนต่อขา
+Schedule::job(new SendOnlineCheckInRemindersJob)->everyTenMinutes()->withoutOverlapping();
 // คอมพาร์ทเนอร์ของรอบที่กลับมาแล้วและจ่ายครบ → รอโอน
 Schedule::job(new ApprovePartnerCommissionsJob)->dailyAt('06:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // ค่าคลิกคุณภาพ/หัวใจ/เริ่มจอง ที่ครบช่วงตรวจสอบ → รอโอน (รวมแถวเดียวต่อวัน)

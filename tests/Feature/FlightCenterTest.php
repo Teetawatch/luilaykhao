@@ -20,6 +20,7 @@ class FlightCenterTest extends TestCase
     {
         parent::setUp();
         $this->setUpFlightTrip();
+        $this->fakeCurrencyRates();
     }
 
     /** @return array<string, mixed> */

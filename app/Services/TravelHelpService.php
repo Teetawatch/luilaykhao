@@ -78,8 +78,13 @@ class TravelHelpService
             $data['hotels'] ?? [],
         )));
 
-        $schedule->update(['travel_info' => $insurance === [] && $hotels === []
+        // จุดนัดพบตอนถึงปลายทาง (ArrivalModeService) — ฟอร์มรุ่นเก่าไม่ส่งคีย์นี้ ของเดิมต้องอยู่
+        $meeting = array_key_exists('arrival_meeting', $data)
+            ? array_filter(array_intersect_key($data['arrival_meeting'] ?? [], array_flip(['point', 'map_url', 'note'])), 'filled')
+            : ($schedule->travel_info['arrival_meeting'] ?? []);
+
+        $schedule->update(['travel_info' => $insurance === [] && $hotels === [] && $meeting === []
             ? null
-            : ['insurance' => $insurance, 'hotels' => $hotels]]);
+            : ['insurance' => $insurance, 'hotels' => $hotels, 'arrival_meeting' => $meeting]]);
     }
 }

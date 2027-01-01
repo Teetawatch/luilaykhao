@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendOnlineCheckInRemindersJob;
 use App\Models\SmartNotification;
 use App\Models\User;
 use App\Support\AppLinks;
@@ -114,6 +115,12 @@ class LineMessagingService
 
         if (filled($notification->body)) {
             $lines[] = rtrim($notification->body);
+        }
+
+        // คนที่ไม่มีแอปเปิดหน้าเอกสารไม่ได้ — ให้ลิงก์กับรหัสจองในแชทของเขาเลย
+        // (ไม่ใส่ในตัวการแจ้งเตือน เพราะมันขึ้นหน้าจอล็อกและเก็บเป็นข้อความธรรมดา)
+        if ($notification->type === SendOnlineCheckInRemindersJob::TYPE) {
+            array_push($lines, ...app(OnlineCheckInService::class)->chatLines($notification));
         }
 
         if ($link = $this->linkFor($notification)) {
