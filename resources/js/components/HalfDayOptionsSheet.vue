@@ -185,7 +185,7 @@ import { useRouter } from 'vue-router';
 import { $t, DATE_LOCALE, LOCALE } from '@/i18n';
 import api from '../lib/axios';
 import { tripHoursLabel, guideLanguageLabel } from '../lib/tripDuration';
-import { hasAvailableSeats, hasScheduleDeparted, bookableSeats } from '../lib/scheduleHelpers';
+import { hasAvailableSeats, hasScheduleDeparted, bookableSeats, scheduleFromPrice } from '../lib/scheduleHelpers';
 import { isHotelPickup } from '../lib/pickupZone';
 import { displayYear, MONTHS_LONG } from '../lib/thaiDate';
 
@@ -233,11 +233,16 @@ function dateOf(s) {
 const openDates = computed(() => [...new Set(sellable.value.filter(roundOpen).map(dateOf))].sort());
 const allDates = computed(() => [...new Set(sellable.value.map(dateOf))].sort());
 
+// รับที่โรงแรม = จ่ายราคาของรอบ · ขึ้นที่จุดนัดรับ = จ่ายราคาของจุด (เริ่มที่จุดถูกสุด)
+function roundPrice(s) {
+  return pickupMethod.value === 'hotel' ? Number(s.price || 0) : scheduleFromPrice(s).price;
+}
+
 // ราคาต่ำสุดของวัน — โชว์ใต้เลขวันในปฏิทินแบบ Klook
 const minPriceByDate = computed(() => {
   const map = {};
   sellable.value.filter(roundOpen).forEach((s) => {
-    const p = Number(s.price || 0);
+    const p = roundPrice(s);
     const d = dateOf(s);
     if (p > 0 && (!map[d] || p < map[d])) map[d] = p;
   });
@@ -295,11 +300,11 @@ watch(pickupMethods, (list) => {
 }, { immediate: true });
 
 const price = computed(() => {
-  if (selectedRound.value?.price) return Number(selectedRound.value.price);
+  if (selectedRound.value && roundPrice(selectedRound.value)) return roundPrice(selectedRound.value);
   if (selectedDate.value && minPriceByDate.value[selectedDate.value]) return minPriceByDate.value[selectedDate.value];
   const prices = Object.values(minPriceByDate.value);
   if (prices.length) return Math.min(...prices);
-  return Number(activeTrip.value?.price_per_person || 0);
+  return Number(activeTrip.value?.min_price ?? activeTrip.value?.price_per_person ?? 0);
 });
 
 const canContinue = computed(() => Boolean(selectedRound.value && roundOpen(selectedRound.value) && !switching.value));

@@ -367,6 +367,16 @@ class InternationalTripTest extends TestCase
         $this->assertNull($trip->countryLabel());
     }
 
+    /** เบอร์จาก gov.uk และ travel.gc.ca (ตรวจ 1 ม.ค. 2027) — เดิมใส่ 191/195 ซึ่งไม่ตรงกับสองแหล่งนี้ */
+    public function test_laos_trip_shows_the_local_emergency_numbers(): void
+    {
+        $trip = $this->makeSchedule(['country_code' => 'LA'])->trip;
+
+        $numbers = $this->getJson('/api/v1/trips/'.$trip->slug)->assertOk()->json('data.emergency_numbers');
+
+        $this->assertSame(['1191', '1195', '1190'], array_values($numbers));
+    }
+
     public function test_countries_endpoint_lists_supported_destinations(): void
     {
         $data = $this->getJson('/api/v1/countries')->assertOk()->json('data');

@@ -1117,6 +1117,19 @@ class TripSchedule extends Model
     }
 
     /**
+     * ราคาต่ำสุดที่จองรอบนี้ได้จริง — รอบที่มีจุดขึ้นรถคิดราคาตามจุด ไม่ใช่ราคารอบ
+     * (กติกาเดียวกับ min_price ของ TripResource) โหลด pickupPoints มาก่อนเมื่อถามหลายรอบ
+     */
+    public function lowestPrice(): float
+    {
+        $points = $this->pickupPoints->map(
+            fn (SchedulePickupPoint $point) => $this->pickupPriceFor((float) $point->price),
+        );
+
+        return (float) ($points->min() ?? $this->effective_price);
+    }
+
+    /**
      * ราคาต่อคนของรอบนี้ถ้าไม่มีแคมเปญวันพิเศษ — ใช้บันทึกว่าแคมเปญลดไปเท่าไหร่
      * บนใบจอง (flash sale รายรอบยังนับเป็นราคาปกติของรอบ ไม่ใช่ส่วนลดแคมเปญ)
      */

@@ -155,7 +155,7 @@ class SeoMeta
             'image_alt' => $trip->tr('title').(SiteLocale::isForeign() ? ' - Luilaykhao' : ' - ลุยเลเขา'),
             'type' => 'product',
             'extra' => [
-                'product:price:amount' => (string) (float) $trip->price_per_person,
+                'product:price:amount' => (string) PageTrip::lowestPrice($trip),
                 'product:price:currency' => 'THB',
             ],
             'json_ld' => $jsonLd,
@@ -534,11 +534,13 @@ class SeoMeta
 
     private static function tripDescription(Trip $trip): string
     {
+        $amount = PageTrip::lowestPrice($trip);
+
         // หน้าจีน: ประโยคเป็นจีน ส่วนชื่อทริป/สถานที่/คำบรรยายเป็นฉบับอังกฤษ (ยังไม่มีฉบับจีน)
         if (SiteLocale::isChinese()) {
             $location = $trip->tr('location') ? ' 地点：'.$trip->tr('location').'。' : '';
-            $price = $trip->price_per_person
-                ? ' ฿'.number_format((float) $trip->price_per_person).' 起。'
+            $price = $amount > 0
+                ? ' ฿'.number_format($amount).' 起。'
                 : '';
 
             return trim($trip->tr('title').' - Luilaykhao。'.$location.$price.' '
@@ -547,8 +549,8 @@ class SeoMeta
 
         if (SiteLocale::isEnglish()) {
             $location = $trip->tr('location') ? ' Location: '.$trip->tr('location').'.' : '';
-            $price = $trip->price_per_person
-                ? ' From ฿'.number_format((float) $trip->price_per_person).'.'
+            $price = $amount > 0
+                ? ' From ฿'.number_format($amount).'.'
                 : '';
 
             return trim($trip->tr('title').' - Luilaykhao.'.$location.$price.' '
@@ -556,8 +558,8 @@ class SeoMeta
         }
 
         $location = $trip->tr('location') ? ' สถานที่: '.$trip->tr('location') : '';
-        $price = $trip->price_per_person
-            ? ' ราคาเริ่มต้น ฿'.number_format((float) $trip->price_per_person)
+        $price = $amount > 0
+            ? ' ราคาเริ่มต้น ฿'.number_format($amount)
             : '';
 
         $body = Str::limit(strip_tags((string) $trip->tr('description')), 120);
@@ -658,7 +660,7 @@ class SeoMeta
             ->map(fn (TripSchedule $round) => [
                 '@type' => 'Offer',
                 'name' => ThaiDate::range($round->departure_date, $round->return_date),
-                'price' => $round->effective_price,
+                'price' => $round->lowestPrice(),
                 'priceCurrency' => 'THB',
                 'availability' => $round->available_seats > 0
                     ? 'https://schema.org/InStock'

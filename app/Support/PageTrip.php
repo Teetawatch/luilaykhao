@@ -47,6 +47,9 @@ final class PageTrip
                 ->where('status', 'open')
                 // ขายถึงเวลารถออก (เวลาไทย) — รอบที่ออกไปแล้วเมื่อเช้าไม่ใช่ของที่ยังขาย
                 ->notDeparted()
+                // รอบทัวร์ส่วนตัวที่ลูกค้าคนหนึ่งถือไว้ ไม่ใช่ของที่ขายทั่วไป
+                ->withoutPrivate()
+                ->with('pickupPoints')
                 ->orderBy('departure_date')
                 ->get();
 
@@ -59,6 +62,17 @@ final class PageTrip
 
         /** @var Collection<int, TripSchedule> */
         return $trip->getRelation('openRounds');
+    }
+
+    /**
+     * The price the page advertises: the cheapest seat on sale, or the trip's
+     * list price when nothing is open. Same answer as TripResource.min_price.
+     */
+    public static function lowestPrice(Trip $trip): float
+    {
+        $lowest = self::openRounds($trip)->map(fn (TripSchedule $round) => $round->lowestPrice())->min();
+
+        return (float) ($lowest ?? $trip->price_per_person);
     }
 
     /** The slug in `/trips/{slug}`, or null for any other path. */

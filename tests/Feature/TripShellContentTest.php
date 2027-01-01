@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\SchedulePickupPoint;
 use App\Models\Trip;
 use App\Models\TripSchedule;
+use App\Models\User;
 use App\Support\ThaiDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -143,6 +145,41 @@ class TripShellContentTest extends TestCase
 
         $this->assertStringContainsString('฿3,900', $body);
         $this->assertStringNotContainsString('เริ่มต้น ฿4,500', $body);
+    }
+
+    /** รอบที่มีจุดรับคิดเงินตามราคาจุด — ราคาของรอบไม่มีใครจ่ายจริง จึงห้ามโฆษณา */
+    public function test_a_round_with_pickup_points_quotes_the_cheapest_point(): void
+    {
+        $trip = $this->makeTrip();
+        $round = $this->makeRound($trip, now('Asia/Bangkok')->addMonth()->toDateString(), ['price_override' => 3900]);
+        foreach ([4200, 4100] as $price) {
+            SchedulePickupPoint::create([
+                'schedule_id' => $round->id,
+                'region' => 'bangkok',
+                'region_label' => 'กรุงเทพฯ',
+                'pickup_location' => 'หมอชิต',
+                'price' => $price,
+            ]);
+        }
+
+        $body = $this->body('/trips/phu-kradueng');
+
+        $this->assertStringContainsString('เริ่มต้น ฿4,100', $body);
+        $this->assertStringNotContainsString('฿3,900', $body);
+        $this->assertEquals(4100, $this->getJson('/api/v1/trips/phu-kradueng')->json('data.min_price'));
+    }
+
+    /** รอบทัวร์ส่วนตัวที่ลูกค้าคนหนึ่งถือไว้ต้องไม่ขึ้นเป็นรอบที่ขายทั่วไป */
+    public function test_a_private_tour_round_is_not_advertised(): void
+    {
+        $trip = $this->makeTrip();
+        $this->makeRound($trip, now('Asia/Bangkok')->addMonth()->toDateString(), [
+            'price_override' => 1234,
+            'private_user_id' => User::factory()->create()->id,
+            'private_hold_until' => now()->addMinutes(30),
+        ]);
+
+        $this->assertStringNotContainsString('฿1,234', $this->body('/trips/phu-kradueng'));
     }
 
     public function test_the_itinerary_is_printed_day_by_day(): void

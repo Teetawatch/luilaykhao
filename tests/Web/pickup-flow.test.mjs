@@ -86,7 +86,7 @@ test('หน้ารายละเอียดทริปใช้ picksRegio
   assert.match(page, /<!-- ── Step 1b: Schedule Selection \(non-trekking\) ── -->\s*<div v-if="!picksRegion"/);
   // ปุ่มจองไม่รอจุดรับที่ไม่มีให้เลือก
   assert.match(page, /const stepDone = !picksRegion\.value/);
-  assert.match(page, /v-if="\(\(!picksRegion\) \|\| \(picksRegion && selectedPickup\)/);
+  assert.match(page, /v-if="canBookNow"\s*:to="\{ path: `\/booking\/\$\{selectedSchedule\.id\}`, query: bookingQuery \}"/);
   assert.match(page, /const regionOptions = computed\(\(\) => \{\s*if \(!picksRegion\.value\) return \[\];/);
 });
 

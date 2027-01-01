@@ -67,7 +67,7 @@ final class TripShell
             'type_label' => self::TYPE_LABELS[$trip->type] ?? 'ทริปท่องเที่ยว',
             'summary' => self::paragraphs($trip->description),
             'facts' => self::facts($trip),
-            'price_label' => self::priceLabel($trip, $rounds),
+            'price_label' => self::priceLabel($trip),
             'rounds' => self::rounds($rounds),
             'sections' => self::sections($trip),
             'faqs' => self::faqs($trip->faqs ?? []),
@@ -148,15 +148,12 @@ final class TripShell
      * "เริ่มต้น ฿3,500 ต่อคน" — from the cheapest round on sale rather than the
      * trip's list price, so the shell never quotes a number the page will
      * contradict a second later.
-     *
-     * @param  Collection<int, TripSchedule>  $rounds
      */
-    private static function priceLabel(Trip $trip, $rounds): ?string
+    private static function priceLabel(Trip $trip): ?string
     {
-        $prices = $rounds->map(fn (TripSchedule $round) => $round->effective_price)->filter();
-        $price = $prices->isNotEmpty() ? $prices->min() : (float) $trip->price_per_person;
+        $price = PageTrip::lowestPrice($trip);
 
-        return $price > 0 ? 'เริ่มต้น ฿'.number_format((float) $price).' ต่อคน' : null;
+        return $price > 0 ? 'เริ่มต้น ฿'.number_format($price).' ต่อคน' : null;
     }
 
     /**
@@ -172,7 +169,7 @@ final class TripShell
             ->take(self::ROUND_LIMIT)
             ->map(fn (TripSchedule $round) => [
                 'label' => ThaiDate::range($round->departure_date, $round->return_date),
-                'price' => '฿'.number_format($round->effective_price),
+                'price' => '฿'.number_format($round->lowestPrice()),
                 'seats' => $round->available_seats > 0
                     ? 'ว่าง '.$round->available_seats.' ที่'
                     : 'เต็มแล้ว',

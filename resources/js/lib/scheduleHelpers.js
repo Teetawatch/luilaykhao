@@ -138,8 +138,26 @@ export function tripScarcityLabel(trip) {
   return level === 'last' ? $t('เหลือ {n} ที่นั่งสุดท้าย', { n }) : $t('ใกล้เต็ม · เหลือ {n} ที่', { n });
 }
 
+/**
+ * ราคาเริ่มต้นต่อคนของรอบ — กติกาเดียวกับ TripSchedule::lowestPrice() และ `min_price` ของทริป:
+ * รอบที่มีจุดรับคิดเงินตามราคาของจุดที่เลือก ราคาตั้งของรอบจึงไม่มีใครจ่ายจริง
+ * เอาจุดที่ถูกที่สุด (เฉพาะภูมิภาคที่เลือกถ้ามี) ไม่มีจุดรับค่อยใช้ราคาของรอบ
+ */
+export function scheduleFromPrice(schedule, region = null) {
+  const priced = (schedule?.pickup_points || []).filter((pt) => Number(pt.price) > 0);
+  const inRegion = region ? priced.filter((pt) => pt.region === region) : [];
+  const pool = inRegion.length ? inRegion : priced;
+  const source = pool.length
+    ? pool.reduce((best, pt) => (Number(pt.price) < Number(best.price) ? pt : best))
+    : schedule;
+  const price = Number(source?.price || 0);
+  return { price, original: Number(source?.original_price ?? price) };
+}
+
 export function formatDate(d) {
-  return new Date(d).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+  // วันที่ล้วน (YYYY-MM-DD) อ่านเป็นเวลาเครื่อง — new Date() อ่านเป็น UTC ทำให้โซนตะวันตกเห็นเป็นวันก่อนหน้า
+  const value = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d;
+  return new Date(value).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function getSortedPickupPoints(points) {

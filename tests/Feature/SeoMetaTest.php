@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Place;
 use App\Models\Review;
+use App\Models\SchedulePickupPoint;
 use App\Models\Setting;
 use App\Models\Trip;
 use App\Models\TripSchedule;
@@ -160,6 +161,26 @@ class SeoMetaTest extends TestCase
         $this->assertSame('THB', $block['offers']['priceCurrency']);
         $this->assertSame('P2D', $block['duration']);
         $this->assertSame('กาญจนบุรี', $block['itinerary']['name']);
+    }
+
+    /** การ์ดแชร์ คำอธิบาย และ JSON-LD ต้องบอกราคาเดียวกับหน้าทริป = จุดรับที่ถูกที่สุด */
+    public function test_the_advertised_price_is_the_cheapest_pickup_point(): void
+    {
+        $trip = $this->makeTrip();
+        $round = $this->makeSchedule($trip, now('Asia/Bangkok')->addMonth()->toDateString());
+        SchedulePickupPoint::create([
+            'schedule_id' => $round->id,
+            'region' => 'bangkok',
+            'region_label' => 'กรุงเทพฯ',
+            'pickup_location' => 'หมอชิต',
+            'price' => 3700,
+        ]);
+
+        $html = $this->get('/trips/'.$trip->slug)->assertOk()->getContent();
+
+        $this->assertSame('3700', $this->meta($html, 'property', 'product:price:amount'));
+        $this->assertStringContainsString('฿3,700', $this->meta($html, 'name', 'description'));
+        $this->assertEquals(3700, $this->jsonLdOfType($html, 'TouristTrip')['offers'][0]['price']);
     }
 
     /** A round on sale is an offer, and it is the round that carries the price. */

@@ -223,7 +223,7 @@
               >{{ $t('รอบ {v}', { v: idx + 1 }) }}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <span class="text-[14px] font-black text-[var(--color-text-dark)] whitespace-nowrap">{{ $t('฿{Number}', { Number: Number(s.price ?? 0).toLocaleString() }) }}</span>
+              <span class="text-[14px] font-black text-[var(--color-text-dark)] whitespace-nowrap">{{ $t('฿{Number}', { Number: scheduleFromPrice(s, selectedRegion).price.toLocaleString() }) }}</span>
               <span class="material-symbols-rounded text-[20px] transition-transform duration-300"
                 :class="selectedSchedule?.id === s.id ? 'text-[var(--color-accent)] rotate-180' : 'text-gray-300'"
               >expand_more</span>
@@ -301,6 +301,7 @@ import {
   joinTripFull,
   scheduleAvailabilityBadgeClass,
   scheduleAvailabilityLabel,
+  scheduleFromPrice,
   getSortedPickupPoints,
 } from '../lib/scheduleHelpers';
 import { getThaiHoliday } from '../lib/thaiHolidays';

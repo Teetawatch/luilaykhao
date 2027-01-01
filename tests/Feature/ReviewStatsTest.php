@@ -164,6 +164,19 @@ class ReviewStatsTest extends TestCase
         $this->assertEqualsWithDelta(5.0, $data['average'], 0.01);
     }
 
+    /** Review cast คอลัมน์ rating เป็นจำนวนเต็ม ค่าเฉลี่ยจึงเคยถูกตัดเศษ: 4.7 ขึ้นหน้าทริปเป็น 4.0 */
+    public function test_trip_rating_keeps_its_decimal_on_the_trip_page_and_in_the_list(): void
+    {
+        $trip = $this->makeTrip();
+        $user = User::factory()->create();
+        foreach ([5, 5, 4] as $rating) {
+            $this->makeReview($trip, $user, ['rating' => $rating]);
+        }
+
+        $this->assertEquals(4.7, $this->getJson('/api/v1/trips/'.$trip->slug)->assertOk()->json('data.rating'));
+        $this->assertEquals(4.7, $this->getJson('/api/v1/trips')->assertOk()->json('data.0.rating'));
+    }
+
     public function test_stats_are_zeroed_when_there_are_no_reviews(): void
     {
         $data = $this->getJson('/api/v1/reviews/stats')->assertOk()->json('data');

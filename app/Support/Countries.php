@@ -54,7 +54,9 @@ class Countries
         'LA' => [
             'name' => 'ลาว', 'flag' => '🇱🇦', 'timezone' => 'Asia/Vientiane',
             'visa' => self::VISA_FREE, 'visa_days' => 30, 'visa_note' => 'คนไทยเข้าได้โดยไม่ต้องขอวีซ่า',
-            'emergency' => ['ตำรวจ' => '191', 'รถพยาบาล' => '195'],
+            // ตรวจ 1 ม.ค. 2027: gov.uk/foreign-travel-advice/laos/getting-help กับ
+            // travel.gc.ca/destinations/laos ให้เบอร์เดียวกัน
+            'emergency' => ['ตำรวจ' => '1191', 'รถพยาบาล' => '1195', 'ดับเพลิง' => '1190'],
         ],
         'VN' => [
             'name' => 'เวียดนาม', 'flag' => '🇻🇳', 'timezone' => 'Asia/Ho_Chi_Minh',

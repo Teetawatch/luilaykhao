@@ -946,7 +946,8 @@ class Trip extends Model
     {
         return Review::query()
             ->where('is_approved', true)
-            ->selectRaw('AVG(rating) as rating, COUNT(*) as review_count')
+            // ห้ามตั้งชื่อว่า rating: Review cast คอลัมน์นั้นเป็นจำนวนเต็ม 4.9 จะกลายเป็น 4
+            ->selectRaw('AVG(rating) as rating_avg, COUNT(*) as review_count')
             ->selectRaw('AVG(rating_guide) as guide, AVG(rating_vehicle) as vehicle, AVG(rating_food) as food, AVG(rating_value) as value');
     }
 
@@ -955,7 +956,7 @@ class Trip extends Model
         $round = fn ($v) => $v === null ? null : round((float) $v, 1);
 
         return [
-            'rating' => $row?->rating ?: 0,
+            'rating' => $round($row?->rating_avg) ?? 0,
             'count' => (int) ($row?->review_count ?? 0),
             'breakdown' => [
                 'guide' => $round($row?->guide),

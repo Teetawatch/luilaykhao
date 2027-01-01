@@ -25,14 +25,13 @@
           class="hero-img absolute inset-x-0 -top-[10%] h-[110%] w-full object-cover"
           @error="coverFailed = true"
         />
-        <!-- pb keeps the glyph above the heavy end of the bottom scrim -->
+        <!-- pb keeps the glyph above the title block -->
         <div v-else class="hero-fallback absolute inset-0 flex items-center justify-center pb-44">
           <span class="hero-fallback-icon material-symbols-rounded text-white/[0.16]">{{ typeIcon }}</span>
         </div>
 
-        <!-- Scrims: darken only where the text sits, keep the photo itself vivid -->
-        <div class="hero-scrim-bottom absolute inset-0"></div>
-        <div class="hero-scrim-top absolute inset-x-0 top-0 h-40"></div>
+        <!-- ฉากมืดสีเดียวทั้งภาพ ให้ตัวหนังสือขาวอ่านออกทุกรูป — ไม่ใช้ gradient (owner standing order) -->
+        <div class="hero-scrim absolute inset-0"></div>
 
         <!-- Top bar: breadcrumb + actions -->
         <div class="relative z-10 mx-auto flex w-full max-w-screen-2xl items-center gap-4 px-5 pt-6 md:px-12 lg:px-16">
@@ -154,10 +153,15 @@
               </div>
             </template>
 
-            <button type="button" class="hero-cta ml-auto" @click="isHalfDay ? openHalfDaySheet() : scrollToBooking()">
+            <button v-if="!noRounds" type="button" class="hero-cta ml-auto" @click="isHalfDay ? openHalfDaySheet() : scrollToBooking()">
               <span class="material-symbols-rounded text-[20px]">event_available</span>
               {{ isHalfDay ? $t('เลือกตัวเลือก') : $t('เลือกวันเดินทาง') }}
             </button>
+            <button v-else-if="trip.private_tour" type="button" class="hero-cta ml-auto" @click="scrollToPageSection('private-tour')">
+              <span class="material-symbols-rounded text-[20px]">airport_shuttle</span>
+              {{ $t('ทัวร์ส่วนตัว') }}
+            </button>
+            <p v-else class="ml-auto text-[15px] font-bold text-white/85">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
           </div>
         </div>
       </section>
@@ -274,7 +278,7 @@
               </div>
             </section>
 
-            <section id="overview" v-reveal class="description-section scroll-mt-32 bg-white p-6 md:p-12 rounded-[2rem] border border-gray-100">
+            <section id="overview" v-reveal class="description-section scroll-mt-32 trip-card p-5 sm:p-7">
               <div class="flex items-end justify-between mb-6 flex-wrap gap-4">
                 <header class="ed-head">
                   <span class="ed-kicker">{{ $t('ภาพรวม') }}</span>
@@ -282,6 +286,7 @@
                 </header>
                 <!-- ย้ายมาจาก section ไฮไลต์ ซึ่งตอนนี้ซ่อนได้เมื่อทริปไม่มีข้อมูลไฮไลต์ -->
                 <button
+                  v-if="!noRounds"
                   @click="showAvailabilityModal = true"
                   class="flex items-center gap-2 text-sm font-black text-[var(--color-accent)] bg-white px-5 py-2.5 rounded-full border border-[var(--color-accent)]/20 hover:bg-[var(--color-accent)] hover:text-white transition-all active:scale-95 group"
                 >
@@ -304,7 +309,7 @@
               </button>
 
               <!-- ข้อมูลเส้นทางแบบตัวเลข — คนที่จริงจังกับการเดินป่าดูอันนี้ ไม่ได้ดูคำโฆษณา -->
-              <div v-if="routeFacts.length" class="mt-7 sm:mt-10 pt-6 sm:pt-8 border-t border-gray-100">
+              <div v-if="routeFacts.length" class="mt-6 pt-5 sm:pt-6 border-t border-gray-100">
                 <h3 class="text-[13px] font-bold text-[var(--color-text-muted)] mb-5">{{ $t('ข้อมูลเส้นทาง') }}</h3>
                 <dl class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
                   <div v-for="fact in routeFacts" :key="fact.label">
@@ -326,7 +331,7 @@
                     {{ $t('ไต่ขึ้นรวมพอ ๆ กับเดินขึ้นบันไดตึก') }}
                     <span class="font-extrabold text-[var(--color-text-dark)] tabular-nums">{{ $t('{toLocaleString} ชั้น', { toLocaleString: climbComparison.floors.toLocaleString() }) }}</span>
                     <template v-if="climbComparison.baiyokeLaps">
-                      {{ $t('หรือขึ้นตึกใบหยก 2 ประมาณ') }}
+                      {{ ' ' + $t('หรือขึ้นตึกใบหยก 2 ประมาณ') }}
                       <span class="font-extrabold text-[var(--color-text-dark)] tabular-nums">{{ $t('{baiyokeLaps} รอบ', { baiyokeLaps: climbComparison.baiyokeLaps }) }}</span>
                     </template>
                     <span class="block text-[12px] text-[var(--color-text-muted)] mt-0.5">{{ $t('กระจายตลอดทั้งทริป ไม่ได้ขึ้นรวดเดียว') }}</span>
@@ -337,7 +342,6 @@
               <TripReadinessCard v-if="routeFacts.length" :slug="route.params.slug" class="mt-6 sm:mt-8" />
             </section>
 
-            <!-- Itinerary (Day by Day) -->
             <!-- Itinerary (Day by Day) -->
             <section v-if="itinerarySectors.length > 0" class="itinerary-section scroll-mt-32" id="itinerary">
               <div class="flex items-end justify-between gap-4 mb-6 sm:mb-8 flex-wrap">
@@ -489,10 +493,10 @@
             </section>
 
             <!-- Editorial photo spread — a magazine-style rhythm break -->
-            <figure v-if="spreadImage" v-reveal:scale class="spread-band relative overflow-hidden rounded-[2.5rem] aspect-[16/9] sm:aspect-[16/7]">
+            <figure v-if="spreadImage" v-reveal:scale class="spread-band relative overflow-hidden rounded-2xl aspect-[16/9] sm:aspect-[16/7]">
               <!-- ภาพสูงกว่ากรอบ 24% แล้วเลื่อนช้ากว่าหน้า — เห็นเป็นหน้าต่างมองออกไปข้างนอก -->
               <img v-parallax.center="0.07" :src="spreadImage" :alt="trip.title" loading="lazy" class="absolute inset-x-0 -top-[12%] w-full h-[124%] object-cover" @error="spreadImageFailed = true" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10"></div>
+              <div class="absolute inset-0 bg-black/40"></div>
               <figcaption class="absolute inset-x-0 bottom-0 p-6 md:p-10">
                 <p class="flex items-center gap-1.5 text-white/80 text-[13px] font-bold mb-1.5">
                   <span class="material-symbols-rounded text-[17px]">location_on</span>{{ trip.location }}
@@ -532,7 +536,7 @@
                 <span class="ed-kicker">{{ $t('รอบ {date}', { date: thaiLong(flightRound.departure_date) }) }}</span>
                 <h2 class="ed-title">{{ $t('เที่ยวบินและจุดนัดพบ') }}</h2>
               </header>
-              <div class="rounded-[2rem] border border-gray-100 bg-white p-5 sm:p-8">
+              <div class="trip-card p-4 sm:p-6">
                 <FlightPlanDetails :plan="flightRound.flight_plan" />
                 <p class="mt-5 text-sm text-[var(--color-text-muted)]">{{ $t('แต่ละรอบอาจใช้เที่ยวบินต่างกัน สายการบินอาจเปลี่ยนเวลาได้ ทีมงานจะแจ้งทันทีที่มีการเปลี่ยนแปลง') }}</p>
               </div>
@@ -544,7 +548,7 @@
                 <span class="ed-kicker">{{ selectedSchedule?.lodging ? $t('รอบ {date}', { date: thaiLong(selectedSchedule.departure_date) }) : lodging.label }}</span>
                 <h2 class="ed-title">{{ $t('คืนไหนนอนที่ไหน') }}</h2>
               </header>
-              <div class="rounded-[2rem] border border-gray-100 bg-white overflow-hidden">
+              <div class="trip-card">
                 <TripLodgingStays :lodging="lodging" />
               </div>
             </section>
@@ -574,13 +578,13 @@
                 <span class="ed-kicker">{{ $t('เลือกตอนจอง') }}</span>
                 <h2 class="ed-title">{{ $t('ตัวเลือกของทริปนี้') }}</h2>
               </header>
-              <p class="text-sm md:text-base text-[var(--color-text-mid)] mb-5">{{ $t('ผู้เดินทางแต่ละคนเลือกต่างกันได้ ราคาด้านล่างบวกเพิ่มจากราคาทริปต่อคน') }}</p>
-              <div class="rounded-[2rem] border border-gray-100 bg-white divide-y divide-gray-100">
-                <div v-for="group in tripOptionGroups" :key="group.id" class="p-6 md:p-8">
-                  <h4 class="text-lg font-black text-[var(--color-text-dark)]">{{ group.name }}</h4>
+              <p class="text-sm text-[var(--color-text-mid)] mb-4">{{ $t('ผู้เดินทางแต่ละคนเลือกต่างกันได้ ราคาด้านล่างบวกเพิ่มจากราคาทริปต่อคน') }}</p>
+              <div class="trip-card divide-y divide-[var(--color-sand-dark)]">
+                <div v-for="group in tripOptionGroups" :key="group.id" class="px-4 py-4 sm:px-[22px]">
+                  <h3 class="text-base font-extrabold text-[var(--color-text-dark)]">{{ group.name }}</h3>
                   <p v-if="group.description" class="text-sm text-[var(--color-text-mid)] mt-1">{{ group.description }}</p>
-                  <ul class="mt-4 space-y-3">
-                    <li v-for="choice in group.choices" :key="choice.id" class="flex items-start justify-between gap-4 text-[15px] md:text-base">
+                  <ul class="mt-2.5 space-y-2">
+                    <li v-for="choice in group.choices" :key="choice.id" class="flex items-start justify-between gap-4 text-[15px]">
                       <span class="min-w-0 font-medium text-[var(--color-text-dark)]">
                         {{ choice.name }}
                         <span v-if="choice.note" class="block text-sm text-gray-500">{{ choice.note }}</span>
@@ -593,21 +597,22 @@
             </section>
 
             <!-- Inclusions / Exclusions -->
-            <section id="included" v-reveal class="scroll-mt-32">
+            <section v-if="trip.inclusions?.length || trip.exclusions?.length" id="included" v-reveal class="scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('รายละเอียดราคา') }}</span>
                 <h2 class="ed-title">{{ $t('สิ่งที่รวมและไม่รวม') }}</h2>
               </header>
 
+              <!-- แอดมินกรอกไว้ฝั่งเดียว = แสดงฝั่งเดียว ไม่ขึ้นหัวข้อว่าง ๆ -->
               <div class="trip-card">
-                <h3 class="trip-card-group trip-card-group--in">{{ $t('รวมในราคาแล้ว') }}</h3>
-                <TripItemList v-if="trip.inclusions?.length" :items="trip.inclusions" dense />
-                <p v-else class="trip-card-empty">{{ $t('ไม่ได้ระบุสิ่งที่รวมในทริป') }}</p>
+                <template v-if="trip.inclusions?.length">
+                  <h3 class="trip-card-group trip-card-group--in">{{ $t('รวมในราคาแล้ว') }}</h3>
+                  <TripItemList :items="trip.inclusions" dense />
+                </template>
                 <!-- ไม่พับ — ค่าใช้จ่ายที่ต้องจ่ายเพิ่มต้องเห็นครบก่อนจอง -->
-                <div class="trip-card-split">
+                <div v-if="trip.exclusions?.length" :class="{ 'trip-card-split': trip.inclusions?.length }">
                   <h3 class="trip-card-group">{{ $t('ไม่รวมในราคา') }}</h3>
-                  <TripItemList v-if="trip.exclusions?.length" :items="trip.exclusions" fold="none" fallback-icon="receipt_long" muted dense with-price />
-                  <p v-else class="trip-card-empty">{{ $t('ไม่ได้ระบุสิ่งที่ไม่รวมในทริป') }}</p>
+                  <TripItemList :items="trip.exclusions" fold="none" fallback-icon="receipt_long" muted dense with-price />
                 </div>
               </div>
             </section>
@@ -617,7 +622,7 @@
               "ต้องขอวีซ่าไหม" คือคำถามแรกที่ตัดสินว่าลูกค้าจองรอบนี้ทันหรือไม่ และเป็น
               คำถามที่หน้านี้เคยไม่ตอบเลย ทีมงานจึงต้องตอบซ้ำในแชททุกคน
             -->
-            <section v-if="trip.is_international" v-reveal>
+            <section v-if="trip.is_international" id="documents" v-reveal class="scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ก่อนตัดสินใจ') }}</span>
                 <h2 class="ed-title">{{ $t('เอกสารและข้อควรรู้') }}</h2>
@@ -634,7 +639,7 @@
             </section>
 
             <!-- Cancellation / refund policy -->
-            <section v-if="trip.cancellation_policy" v-reveal>
+            <section v-if="trip.cancellation_policy" id="cancellation" v-reveal class="scroll-mt-32">
               <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('ความยืดหยุ่น') }}</span>
                 <h2 class="ed-title">{{ $t('นโยบายการยกเลิกและคืนเงิน') }}</h2>
@@ -668,27 +673,27 @@
             </section>
 
             <!-- FAQ -->
-            <section v-if="trip.faqs && trip.faqs.length" v-reveal class="faq-section bg-white p-6 sm:p-8 md:p-12 rounded-[2rem] border border-gray-100">
-              <header class="ed-head mb-6">
+            <section v-if="trip.faqs && trip.faqs.length" id="faq" v-reveal class="faq-section scroll-mt-32">
+              <header class="ed-head mb-6 sm:mb-8">
                 <span class="ed-kicker">{{ $t('คำถามที่พบบ่อย') }}</span>
                 <h2 class="ed-title">{{ $t('เรื่องที่คนถามบ่อยก่อนไป') }}</h2>
               </header>
-              <div class="divide-y divide-gray-100">
-                <div v-for="(faq, i) in trip.faqs" :key="i">
+              <div class="trip-card divide-y divide-[var(--color-sand-dark)]">
+                <div v-for="(faq, i) in trip.faqs" :key="i" class="px-4 sm:px-[22px]">
                   <button
                     type="button"
                     @click="openFaq = openFaq === i ? null : i"
-                    class="w-full flex items-center justify-between gap-4 py-5 text-left group"
+                    class="w-full flex items-center justify-between gap-4 py-3.5 text-left group"
                     :aria-expanded="openFaq === i"
                   >
-                    <span class="font-extrabold text-[var(--color-text-dark)] text-base md:text-lg group-hover:text-[var(--color-accent)] transition-colors">{{ faq.question }}</span>
+                    <span class="font-extrabold text-[var(--color-text-dark)] text-[15px] leading-6 group-hover:text-[var(--color-accent)] transition-colors">{{ faq.question }}</span>
                     <span
                       class="material-symbols-rounded text-[var(--color-text-muted)] shrink-0 transition-transform duration-300"
                       :class="openFaq === i ? 'rotate-180 text-[var(--color-accent)]' : ''"
                     >expand_more</span>
                   </button>
-                  <div v-show="openFaq === i" class="pb-5 -mt-1">
-                    <p class="text-[var(--color-text-muted)] font-medium leading-relaxed whitespace-pre-line">{{ faq.answer }}</p>
+                  <div v-show="openFaq === i" class="pb-4 -mt-1">
+                    <p class="text-[14px] text-[var(--color-text-muted)] font-medium leading-relaxed whitespace-pre-line">{{ faq.answer }}</p>
                   </div>
                 </div>
               </div>
@@ -706,7 +711,7 @@
             <div class="booking-rail space-y-6 lg:sticky lg:top-32 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2">
 
               <!-- Price Card -->
-              <div id="booking-section" class="scroll-mt-32 bg-white p-5 sm:p-8 rounded-[2rem] border border-gray-100 relative overflow-hidden z-10">
+              <div id="booking-section" class="trip-card scroll-mt-32 p-5 sm:p-6 relative z-10">
                 <!-- ราคาลดตามช่วงเวลา — แบนเนอร์เรียบ ไม่ไล่สี ไม่ตะโกน นับถอยหลังเป็นข้อมูลว่าหมดเมื่อไร -->
                 <div v-if="campaignInfo && !flashSchedule" class="mb-4 px-3.5 py-2.5 rounded-[1rem] text-white"
                   :style="{ backgroundColor: campaignInfo.theme_color || '#e11d48' }">
@@ -773,21 +778,25 @@
                   </span>
                 </div>
 
-                <p v-if="picksRegion && regionOptions.length" class="text-sm font-medium text-gray-500 mb-6 sm:mb-8">
+                <p v-if="!noRounds && picksRegion && regionOptions.length" class="text-sm font-medium text-gray-500 mb-6 sm:mb-8">
                   {{ $t('* ราคาขึ้นอยู่กับภูมิภาคที่ขึ้นรถ') }}
                 </p>
                 <div v-else class="mb-6 sm:mb-8"></div>
 
+                <!-- ไม่มีรอบขายอยู่ — บอกครั้งเดียว ไม่โชว์ขั้นตอนการจองที่กดต่อไม่ได้ -->
+                <template v-if="noRounds">
+                <div class="bg-[var(--color-sand)] rounded-2xl p-6 text-center border border-gray-100">
+                  <span class="material-symbols-rounded text-gray-400 text-4xl mb-3 block">event_busy</span>
+                  <p class="text-[var(--color-text-dark)] font-bold text-base">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
+                  <p class="text-gray-500 font-medium text-sm mt-1">{{ $t('กรุณาตรวจสอบอีกครั้งในภายหลัง') }}</p>
+                </div>
+                </template>
+
                 <!-- ทัวร์ครึ่งวัน: เลือกทุกอย่างในหน้าตัวเลือกแบบ Klook (HalfDayOptionsSheet) แทนปฏิทินรอบ -->
-                <div v-if="isHalfDay" class="mb-2">
+                <div v-else-if="isHalfDay" class="mb-2">
                   <div v-if="schedulesLoading" class="py-6 text-center bg-[var(--color-sand)] rounded-[1.5rem]">
                     <div class="w-8 h-8 border-4 border-gray-200 border-t-[var(--color-accent)] rounded-full animate-spin mx-auto mb-3"></div>
                     <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
-                  </div>
-                  <div v-else-if="!halfDayOpenRounds.length && !(trip.packages || []).length" class="bg-[var(--color-sand)] rounded-[1.5rem] p-6 text-center border border-gray-100">
-                    <span class="material-symbols-rounded text-gray-400 text-4xl mb-3 block">event_busy</span>
-                    <p class="text-[var(--color-text-dark)] font-bold text-base">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
-                    <p class="text-gray-500 font-medium text-sm mt-1">{{ $t('กรุณาตรวจสอบอีกครั้งในภายหลัง') }}</p>
                   </div>
                   <template v-else>
                     <div v-if="halfDayTimes.length" class="mb-4">
@@ -805,7 +814,11 @@
                   </template>
                 </div>
 
-                <template v-if="!isHalfDay">
+                <template v-else>
+                <!-- รอบที่เลือกไว้หายไปจากรายการระหว่างเปิดหน้าทิ้งไว้ (ปิดรับจอง/ยกเลิก) -->
+                <p v-if="roundNotice" role="status" class="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm font-bold leading-relaxed text-amber-800">
+                  <span class="material-symbols-rounded text-[18px] shrink-0 mt-0.5" aria-hidden="true">info</span>{{ roundNotice }}
+                </p>
                 <div class="mb-6 sm:mb-8 p-4 rounded-[1.25rem] bg-[var(--color-sand)] border border-gray-100">
                   <p class="text-[11px] font-black text-[var(--color-text-muted)] uppercase tracking-widest mb-3">{{ $t('ขั้นตอนการจอง') }}</p>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
@@ -844,12 +857,6 @@
                     <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
                   </div>
 
-                  <div v-else-if="schedules.length === 0" class="bg-[var(--color-sand)] rounded-[1.5rem] p-6 text-center border border-gray-100">
-                    <span class="material-symbols-rounded text-gray-400 text-4xl mb-3 block">event_busy</span>
-                    <p class="text-[var(--color-text-dark)] font-bold text-base">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
-                    <p class="text-gray-500 font-medium text-sm mt-1">{{ $t('กรุณาตรวจสอบอีกครั้งในภายหลัง') }}</p>
-                  </div>
-
                   <div v-else-if="regionOptions.length === 0" class="bg-[var(--color-sand)] rounded-[1.5rem] p-4 text-center border border-gray-100 text-sm font-bold text-[var(--color-text-dark)]">
                     <span class="material-symbols-rounded mr-1 align-middle text-[var(--color-accent)]">info</span> {{ $t('จุดรับผู้โดยสารจะแจ้งให้ทราบอีกครั้ง') }}
                   </div>
@@ -869,7 +876,7 @@
                         <span v-if="selectedRegion === r.region" class="material-symbols-rounded text-[var(--color-accent)] text-[18px]" style="font-variation-settings:'FILL' 1">check_circle</span>
                       </div>
                       <p class="text-[11px] font-black text-[var(--color-accent)]">{{ $t('เริ่ม ฿{toLocaleString}', { toLocaleString: r.min_price.toLocaleString() }) }}</p>
-                      <p class="text-[10px] text-gray-500 font-bold mt-0.5">{{ $t('{schedule_count} รอบที่ว่าง', { schedule_count: r.schedule_count }) }}</p>
+                      <p class="text-[10px] text-gray-500 font-bold mt-0.5">{{ r.schedule_count ? $t('{schedule_count} รอบที่ว่าง', { schedule_count: r.schedule_count }) : $t('เต็มแล้ว') }}</p>
                     </button>
                   </div>
 
@@ -939,12 +946,6 @@
                     <p class="text-[var(--color-text-dark)] font-bold text-sm">{{ $t('กำลังค้นหารอบเดินทาง...') }}</p>
                   </div>
 
-                  <div v-else-if="schedules.length === 0" class="bg-[var(--color-sand)] rounded-[1.5rem] p-6 text-center border border-gray-100">
-                    <span class="material-symbols-rounded text-gray-400 text-4xl mb-3 block">event_busy</span>
-                    <p class="text-[var(--color-text-dark)] font-bold text-base">{{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}</p>
-                    <p class="text-gray-500 font-medium text-sm mt-1">{{ $t('กรุณาตรวจสอบอีกครั้งในภายหลัง') }}</p>
-                  </div>
-
                   <ScheduleCalendar
                     v-else
                     :schedules="schedules"
@@ -994,11 +995,11 @@
                       <span class="material-symbols-rounded text-gray-400 text-[18px]">sell</span>
                       {{ $t('ราคาต่อท่าน') }}
                     </span>
-                    <span class="text-base">{{ $t('฿{Number}', { Number: Number(selectedSchedule.price ?? trip.price_per_person).toLocaleString() }) }}</span>
+                    <span class="text-base">{{ $t('฿{Number}', { Number: displayPrice.toLocaleString() }) }}</span>
                   </div>
                   <hr class="border-gray-200" />
                   <div class="flex justify-between items-center text-base font-black">
-                    <span class="text-[var(--color-text-dark)]">{{ $t('ราคาสุทธิ / ท่าน') }}</span>
+                    <span class="text-[var(--color-text-dark)]">{{ priceVariesByPoint ? $t('เริ่มต้น / ท่าน') : $t('ราคาสุทธิ / ท่าน') }}</span>
                     <span class="text-[var(--color-primary)] text-2xl">{{ $t('฿{toLocaleString}', { toLocaleString: displayPrice.toLocaleString() }) }}</span>
                   </div>
                 </div>
@@ -1045,14 +1046,8 @@
                 <!-- ── Book Now ── -->
                 <div v-if="selectedSchedule">
                   <router-link
-                    v-if="((!picksRegion) || (picksRegion && selectedPickup) || (isJoinTrip && selectedSchedule?.join_trip_enabled)) && canBookSelectedSchedule()"
-                    :to="{ 
-                      path: `/booking/${selectedSchedule.id}`, 
-                      query: { 
-                        ...(selectedRegion && !isJoinTrip ? { region: selectedRegion } : {}),
-                        ...(isJoinTrip ? { join_trip: 1 } : {})
-                      } 
-                    }"
+                    v-if="canBookNow"
+                    :to="{ path: `/booking/${selectedSchedule.id}`, query: bookingQuery }"
                     class="book-cta"
                   >
                     {{ $t('ดำเนินการจองทริป{v}', { v: isJoinTrip ? ' (Enjoy Trip)' : '' }) }}
@@ -1061,9 +1056,10 @@
                     class="w-full py-4 rounded-full font-extrabold text-lg bg-gray-100 text-gray-500 cursor-not-allowed text-center border border-gray-200">
                     {{ selectedSchedule?.is_charter ? $t('รอบเดินทางนี้เป็นรอบเหมา') : hasScheduleDeparted(selectedSchedule) ? $t('รอบนี้ออกเดินทางไปแล้ว') : (!isScheduleBookable(selectedSchedule)) ? $t('รอบเดินทางนี้เต็มแล้ว') : joinTripFull(selectedSchedule) && !hasAvailableSeats(selectedSchedule) ? $t('จอยทริปรอบนี้เต็มแล้ว') : selectedSchedule?.join_trip_enabled && !hasAvailableSeats(selectedSchedule) && !isJoinTrip ? $t('กรุณาเปิด Enjoy Trip') : !selectedRegion && picksRegion ? $t('กรุณาเลือกภูมิภาค') : !selectedPickup && picksRegion ? $t('กรุณาเลือกจุดขึ้นรถ') : $t('กรุณาเลือกวันเดินทาง') }}
                   </button>
-                  <p class="text-xs font-medium text-[var(--color-text-muted)] mt-4 text-center flex items-center justify-center gap-1.5">
-                    <span class="material-symbols-rounded text-[16px]">verified_user</span>
-                    {{ $t('สามารถปรับเปลี่ยนวันหรือเปลี่ยนผู้เข้าใช้สิทธิ์แทนได้ โดยไม่มีค่าใช้จ่าย หากแจ้งล่วงหน้าภายใน 45 วัน') }}
+                  <!-- ขั้นคืนเต็มของนโยบายที่ใช้กับทริปนี้จริง (CancellationPolicy) — ห้ามพิมพ์จำนวนวันเองที่นี่ -->
+                  <p v-if="freeChangeTier" class="text-xs font-medium text-[var(--color-text-muted)] mt-4 flex items-start gap-1.5 leading-relaxed">
+                    <span class="material-symbols-rounded text-[16px] shrink-0 mt-px" aria-hidden="true">verified_user</span>
+                    <span>{{ freeChangeTier.range }}: {{ freeChangeTier.detail }}</span>
                   </p>
 
                   <!-- คิวรอที่นั่ง — เฉพาะรอบที่เต็มจริง (ไม่ใช่รอบเหมา/Enjoy Trip) -->
@@ -1101,31 +1097,31 @@
                     <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug">{{ payByBeam ? $t('ยืนยันที่นั่งทันทีเมื่อชำระสำเร็จ ไม่ต้องส่งสลิป') : $t('อัปโหลดสลิปแล้วยืนยันที่นั่งทันที ทีมงานตรวจยอดอีกครั้ง') }}</span>
                   </div>
                   <button
+                    v-for="link in beforeBookingLinks"
+                    :key="link.id"
                     type="button"
-                    @click="scrollToPageSection('included')"
+                    @click="scrollToPageSection(link.id)"
                     class="flex items-start gap-2.5 text-left w-full group"
                   >
-                    <span class="material-symbols-rounded text-[18px] text-[var(--color-text-muted)] mt-px">policy</span>
-                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug group-hover:text-[var(--color-accent)] transition-colors">
-                      {{ $t('อ่านสิ่งที่รวม/ไม่รวม และเงื่อนไขการยกเลิกก่อนจอง') }}
-                    </span>
+                    <span class="material-symbols-rounded text-[18px] text-[var(--color-text-muted)] mt-px" aria-hidden="true">{{ link.icon }}</span>
+                    <span class="text-[12px] font-bold text-[var(--color-text-mid)] leading-snug underline decoration-gray-300 underline-offset-2 group-hover:text-[var(--color-accent)] transition-colors">{{ link.label }}</span>
                   </button>
                 </div>
               </div>
 
               <!-- ทัวร์ส่วนตัว — เลือกวัน/เวลา/จำนวนคนเอง แล้วจองต่อได้ทันที -->
-              <PrivateTourCard v-if="trip.private_tour" :trip="trip" />
+              <PrivateTourCard v-if="trip.private_tour" id="private-tour" class="scroll-mt-32" :trip="trip" />
 
               <!--
                 ที่นั่งคงเหลือของรอบที่ใกล้ที่สุด — บอกเป็นข้อเท็จจริงเฉย ๆ
                 เดิมเป็นการ์ด "จองด่วน!" ไอคอนไฟ + "ที่นั่งสุดท้าย" ซึ่งเป็นการเร่ง ไม่ใช่การบอกข้อมูล
               -->
-              <div v-if="urgentSchedule" class="p-5 rounded-[1.5rem] border border-gray-100 bg-white">
+              <div v-if="urgentSchedule" class="trip-card p-4">
                 <div class="flex items-center gap-3.5">
                   <span class="material-symbols-rounded text-[22px] text-[var(--color-text-muted)] shrink-0">event_seat</span>
                   <div class="min-w-0">
                     <p class="text-sm font-extrabold text-[var(--color-text-dark)] leading-snug">
-                      {{ $t('รอบ {formatDate} เหลือ {available_seats} ที่นั่ง', { formatDate: formatDate(urgentSchedule.departure_date), available_seats: urgentSchedule.available_seats }) }}
+                      {{ $t('รอบ {formatDate} เหลือ {available_seats} ที่นั่ง', { formatDate: formatDate(urgentSchedule.departure_date), available_seats: bookableSeats(urgentSchedule) }) }}
                     </p>
                     <p class="text-xs font-medium text-[var(--color-text-muted)] mt-0.5">
                       {{ $t('ถ้าเต็มก่อน เข้าคิวรอที่นั่งได้ ไม่ต้องจ่ายล่วงหน้า') }}
@@ -1135,68 +1131,68 @@
               </div>
 
               <!-- Quick Info Card -->
-              <div class="bg-white rounded-[1.5rem] p-6 md:p-8 border border-gray-100 space-y-5">
-                <h4 class="font-extrabold text-[var(--color-text-dark)] text-lg mb-2">{{ $t('ข้อมูลเบื้องต้น') }}</h4>
-                <div class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+              <div class="trip-card p-5 space-y-3.5">
+                <h2 class="font-extrabold text-[var(--color-text-dark)] text-base">{{ $t('ข้อมูลเบื้องต้น') }}</h2>
+                <div class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">schedule</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ระยะเวลา') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('ระยะเวลา') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ tripDurationLabel(trip) }}</p>
                   </div>
                 </div>
-                <div v-if="trip.pickup_mode === 'hotel'" class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div v-if="trip.pickup_mode === 'hotel'" class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">hotel</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('การรับ-ส่ง') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('การรับ-ส่ง') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ $t('รับที่โรงแรม') }}</p>
                   </div>
                 </div>
-                <div v-if="guideLanguages.length" class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div v-if="guideLanguages.length" class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">translate</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ไกด์พูดภาษา') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('ไกด์พูดภาษา') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ guideLanguages.join(' · ') }}</p>
                   </div>
                 </div>
-                <div v-if="lodging" class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div v-if="lodging" class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">hotel</span>
                   </div>
                   <div class="min-w-0">
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ที่พักรายคืน') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('ที่พักรายคืน') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ lodging.summary }}</p>
                   </div>
                 </div>
-                <div v-if="trip.meals" class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div v-if="trip.meals" class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">restaurant</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('อาหาร') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('อาหาร') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ trip.meals.summary }}</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">terrain</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('ระดับความยาก') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('ระดับความยาก') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ diffLabel }}</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-4 text-base">
-                  <div class="w-10 h-10 rounded-xl bg-[var(--color-sand)] flex items-center justify-center shrink-0">
+                <div class="flex items-center gap-3 text-[15px]">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--color-sand)] flex items-center justify-center shrink-0">
                     <span class="material-symbols-rounded text-[var(--color-accent)] text-[20px]">group</span>
                   </div>
                   <div>
-                    <p class="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider mb-0.5">{{ $t('รับสูงสุด') }}</p>
+                    <p class="text-xs font-bold text-[var(--color-text-muted)]">{{ $t('รับสูงสุด') }}</p>
                     <p class="font-extrabold text-[var(--color-text-dark)]">{{ $t('{max_participants} ท่าน / รอบ', { max_participants: trip.max_participants }) }}</p>
                   </div>
                 </div>
@@ -1218,7 +1214,7 @@
                 <span class="ed-kicker">{{ $t('เสียงจากผู้ร่วมทริป') }}</span>
                 <h2 class="ed-title">{{ $t('รีวิวจากคนที่ไปรอบก่อน') }}</h2>
               </header>
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div v-if="hasRating" class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <div class="flex text-[#FFB020]">
                   <span v-for="star in 5" :key="star" class="material-symbols-rounded text-[24px]"
                     :style="star <= Math.round(trip.rating) ? 'font-variation-settings:\'FILL\' 1' : ''">
@@ -1238,9 +1234,9 @@
           <div
             v-if="albumPhotos.length > 0"
             v-reveal
-            class="mb-8 sm:mb-12 bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100"
+            class="trip-card mb-8 sm:mb-10 p-4 sm:p-6"
           >
-            <div class="flex items-center gap-3.5 mb-6">
+            <div class="flex items-center gap-3 mb-4">
               <span class="sec-icon"><span class="material-symbols-rounded">photo_library</span></span>
               <div>
                 <p class="font-extrabold text-[var(--color-text-dark)] text-lg leading-tight mb-0.5">{{ $t('อัลบั้มภาพจากผู้ร่วมทริป') }}</p>
@@ -1260,7 +1256,7 @@
                   loading="lazy"
                   class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-2">
+                <div class="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-2">
                   <p class="text-white text-[11px] font-bold truncate">{{ photo.user_name }}</p>
                 </div>
               </div>
@@ -1313,11 +1309,11 @@
 
           <div v-else-if="reviews.length > 0">
             <!-- items-start: รีวิวบรรทัดเดียวเป็นการ์ดเตี้ย ไม่ยืดสูงตามการ์ดข้าง ๆ จนเหลือพื้นขาวโล่ง -->
-            <div v-reveal.stagger class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-start">
-              <div v-for="review in displayedReviews" :key="review.id" class="bg-white p-6 md:p-8 rounded-[2rem] border border-gray-100 flex flex-col">
-                <div class="flex justify-between items-start gap-3 mb-6">
-                  <div class="flex items-center gap-4 min-w-0">
-                    <div class="w-12 h-12 shrink-0 bg-[var(--color-sand)] rounded-full flex items-center justify-center text-[var(--color-accent)] font-black text-lg overflow-hidden border-2 border-white ring-1 ring-gray-100">
+            <div v-reveal.stagger class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <div v-for="review in displayedReviews" :key="review.id" class="trip-card p-4 sm:p-5 flex flex-col">
+                <div class="flex justify-between items-start gap-3 mb-3.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 shrink-0 bg-[var(--color-sand)] rounded-full flex items-center justify-center text-[var(--color-accent)] font-black text-lg overflow-hidden border-2 border-white ring-1 ring-gray-100">
                       <img
                         v-if="review.user_avatar || review.user?.avatar_url || review.user?.avatar"
                         :src="review.user_avatar || review.user?.avatar_url || review.user?.avatar"
@@ -1326,7 +1322,7 @@
                       <span v-else>{{ review.user_name?.charAt(0) }}</span>
                     </div>
                     <div class="min-w-0">
-                      <p class="font-extrabold text-[var(--color-text-dark)] text-base mb-1 truncate">{{ review.user_name }}</p>
+                      <p class="font-extrabold text-[var(--color-text-dark)] text-[15px] truncate">{{ review.user_name }}</p>
                       <div class="flex gap-0.5">
                         <span v-for="s in 5" :key="s" class="material-symbols-rounded text-[18px]"
                           :class="s <= review.rating ? 'text-[#FFB020]' : 'text-gray-200'"
@@ -1341,13 +1337,13 @@
                   </span>
                 </div>
 
-                <p class="text-[var(--color-text-mid)] leading-relaxed text-base font-medium whitespace-pre-line flex-grow" :class="reviewTranslation.canTranslate(review) ? 'mb-2' : 'mb-5'">
+                <p class="text-[var(--color-text-mid)] leading-relaxed text-[15px] font-medium whitespace-pre-line flex-grow" :class="reviewTranslation.canTranslate(review) ? 'mb-2' : 'mb-3'">
                   {{ reviewTranslation.commentOf(review) }}
                 </p>
                 <button
                   v-if="reviewTranslation.canTranslate(review)"
                   type="button"
-                  class="mb-5 self-start inline-flex items-center gap-1 text-sm font-bold text-[var(--color-accent)] hover:underline disabled:opacity-60"
+                  class="mb-3 self-start inline-flex items-center gap-1 text-sm font-bold text-[var(--color-accent)] hover:underline disabled:opacity-60"
                   :disabled="reviewTranslation.isLoading(review)"
                   @click="reviewTranslation.toggle(review)"
                 >
@@ -1356,7 +1352,7 @@
                 </button>
 
                 <!-- Review Images + Videos -->
-                <div v-if="review.images?.length || review.videos?.length" class="flex flex-wrap gap-3 mb-5">
+                <div v-if="review.images?.length || review.videos?.length" class="flex flex-wrap gap-2.5 mb-3">
                   <button
                     v-for="(item, idx) in reviewMedia(review)"
                     :key="idx"
@@ -1381,10 +1377,7 @@
                 </div>
 
                 <!-- Admin Reply -->
-                <div v-if="review.admin_reply" class="mt-auto bg-[var(--color-sand)]/50 rounded-2xl p-5 border-l-4 border-[var(--color-accent)] relative overflow-hidden">
-                  <div class="absolute -right-4 -bottom-4 opacity-5 pointer-events-none">
-                    <span class="material-symbols-rounded text-7xl text-[var(--color-accent)]">forum</span>
-                  </div>
+                <div v-if="review.admin_reply" class="mt-auto bg-[var(--color-sand)]/50 rounded-xl p-4 border-l-4 border-[var(--color-accent)]">
                   <p class="text-xs font-black text-[var(--color-accent)] uppercase tracking-widest mb-2 flex items-center gap-1.5">
                     <span class="material-symbols-rounded text-[14px]" style="font-variation-settings:'FILL' 1">verified</span>
                     {{ $t('การตอบกลับจากผู้ดูแล') }}
@@ -1414,14 +1407,14 @@
             </div>
           </div>
 
-          <div v-else-if="reviewRating" class="text-center py-10 bg-white/50 rounded-[2rem] border border-dashed border-gray-200">
+          <div v-else-if="reviewRating" class="text-center py-10 bg-white/50 rounded-2xl border border-dashed border-gray-200">
             <p class="text-[var(--color-text-muted)] font-extrabold text-base mb-3">{{ $t('ยังไม่มีรีวิว {n} ดาว', { n: reviewRating }) }}</p>
             <button type="button" @click="setReviewRating(0)" class="text-sm font-extrabold text-[var(--color-accent)] cursor-pointer">
               {{ $t('ดูรีวิวทั้งหมด') }}
             </button>
           </div>
 
-          <div v-else class="text-center py-12 sm:py-20 bg-white/50 rounded-[2.5rem] border border-dashed border-gray-200">
+          <div v-else class="text-center py-10 sm:py-14 bg-white/50 rounded-2xl border border-dashed border-gray-200">
             <div class="w-16 h-16 bg-[var(--color-sand)] rounded-full flex items-center justify-center mx-auto mb-4">
               <span class="material-symbols-rounded text-gray-300 text-3xl">rate_review</span>
             </div>
@@ -1494,7 +1487,7 @@
         <div class="flex items-center gap-3">
           <div class="min-w-0 flex-1">
             <p class="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider leading-none mb-1">
-              {{ selectedSchedule ? $t('ราคาสุทธิ / ท่าน') : $t('เริ่มต้น / ท่าน') }}
+              {{ selectedSchedule && !priceVariesByPoint ? $t('ราคาสุทธิ / ท่าน') : $t('เริ่มต้น / ท่าน') }}
             </p>
             <div class="flex items-baseline gap-1.5">
               <span class="text-xl font-black text-[var(--color-primary)] tracking-tight">{{ $t('฿{toLocaleString}', { toLocaleString: displayPrice.toLocaleString() }) }}</span>
@@ -1507,7 +1500,18 @@
             </p>
           </div>
           <button
-            v-if="isHalfDay"
+            v-if="noRounds && trip.private_tour"
+            type="button"
+            @click="scrollToPageSection('private-tour')"
+            class="shrink-0 inline-flex items-center gap-1.5 bg-[var(--color-accent)] text-white px-6 py-3.5 rounded-full font-extrabold text-base active:scale-95 transition-transform"
+          >
+            {{ $t('ทัวร์ส่วนตัว') }}
+          </button>
+          <p v-else-if="noRounds" class="max-w-[9.5rem] text-right text-[13px] font-bold leading-snug text-[var(--color-text-muted)]">
+            {{ $t('ยังไม่มีรอบเดินทางที่เปิดจอง') }}
+          </p>
+          <button
+            v-else-if="isHalfDay"
             type="button"
             @click="openHalfDaySheet"
             class="shrink-0 inline-flex items-center gap-1.5 bg-[var(--color-accent)] text-white px-6 py-3.5 rounded-full font-extrabold text-base active:scale-95 transition-transform"
@@ -1749,7 +1753,6 @@
           <div class="bg-white rounded-[2.5rem] w-full max-w-2xl relative z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex flex-col max-h-[85vh]">
             <!-- Header -->
             <div class="bg-[var(--color-primary)] p-6 md:p-8 text-white relative shrink-0">
-              <div class="absolute -right-12 -top-12 w-48 h-48 bg-white/10 rounded-full blur-3xl"></div>
               <button @click="showAvailabilityModal = false" class="absolute top-4 right-4 md:top-6 md:right-6 w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-all active:scale-95 z-20">
                 <span class="material-symbols-rounded">close</span>
               </button>
@@ -1768,7 +1771,7 @@
             <!-- Body -->
             <div class="p-4 md:p-8 overflow-y-auto custom-scrollbar bg-gray-50/50 flex-grow">
               <!-- Region Tabs for Trekking Trips -->
-              <div v-if="isTrekking && regionOptions.length > 0" class="mb-6">
+              <div v-if="picksRegion && regionOptions.length > 0" class="mb-6">
                 <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 ml-1">{{ $t('เลือกภาค/ภูมิภาคที่ต้องการเดินทาง') }}</p>
                 <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
                   <button 
@@ -1797,8 +1800,8 @@
                   :class="{'opacity-60': !isScheduleBookable(s)}">
                   <div class="flex items-center gap-4">
                     <div class="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-[var(--color-sand)] flex flex-col items-center justify-center shrink-0 border border-gray-100">
-                      <span class="text-[9px] font-black uppercase text-[var(--color-text-muted)] leading-none mb-1">{{ new Date(s.departure_date).toLocaleDateString($dateLocale, {month: 'short'}) }}</span>
-                      <span class="text-xl font-black text-[var(--color-text-dark)] leading-none">{{ new Date(s.departure_date).getDate() }}</span>
+                      <span class="text-[9px] font-black uppercase text-[var(--color-text-muted)] leading-none mb-1">{{ departureDay(s).month }}</span>
+                      <span class="text-xl font-black text-[var(--color-text-dark)] leading-none">{{ departureDay(s).day }}</span>
                     </div>
                     <div>
                       <p class="font-extrabold text-[var(--color-text-dark)] text-sm md:text-base">
@@ -1819,8 +1822,8 @@
                           {{ joinTripSeatLabel(s) }}
                         </span>
                         <span class="w-1 h-1 rounded-full bg-gray-300"></span>
-                        <span class="text-xs md:text-sm font-black" :class="s.flash_sale?.active || s.campaign ? 'text-[#EA580C]' : 'text-[var(--color-text-dark)]'">{{ $t('฿{Number}', { Number: Number(s.price || trip.price_per_person).toLocaleString() }) }}</span>
-                        <span v-if="Number(s.original_price) > Number(s.price)" class="text-[11px] font-bold text-gray-500 line-through">{{ $t('฿{Number}', { Number: Number(s.original_price).toLocaleString() }) }}</span>
+                        <span class="text-xs md:text-sm font-black" :class="s.flash_sale?.active || s.campaign ? 'text-[#EA580C]' : 'text-[var(--color-text-dark)]'">{{ $t('฿{Number}', { Number: modalPrice(s).price.toLocaleString() }) }}</span>
+                        <span v-if="modalPrice(s).original > modalPrice(s).price" class="text-[11px] font-bold text-gray-500 line-through">{{ $t('฿{Number}', { Number: modalPrice(s).original.toLocaleString() }) }}</span>
                         <span v-if="s.flash_sale?.active" class="inline-flex items-center gap-0.5 text-[9px] font-black bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA] px-1.5 py-0.5 rounded-md uppercase">
                           <span class="material-symbols-rounded" style="font-size:11px;">bolt</span> Flash
                         </span>
@@ -1831,7 +1834,7 @@
                       </p>
 
                       <!-- Region Badges -->
-                      <div v-if="isTrekking && s.pickup_points?.length" class="flex flex-wrap gap-1 mt-2">
+                      <div v-if="picksRegion && s.pickup_points?.length" class="flex flex-wrap gap-1 mt-2">
                         <span v-for="reg in [...new Set(s.pickup_points.map(p => p.region_label))]" :key="reg" class="text-[9px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-md uppercase tracking-tighter">
                           {{ reg }}
                         </span>
@@ -1841,7 +1844,7 @@
                   
                   <router-link 
                     v-if="isScheduleBookable(s)"
-                    :to="{ path: `/booking/${s.id}`, query: s.join_trip_enabled && !hasAvailableSeats(s) && !joinTripFull(s) ? { join_trip: 1 } : {} }"
+                    :to="{ path: `/booking/${s.id}`, query: modalBookingQuery(s) }"
                     @click="showAvailabilityModal = false"
                     class="bg-[var(--color-accent)] hover:bg-[var(--color-accent-mid)] text-white px-6 py-2.5 rounded-xl text-sm font-black transition-all hover:-translate-y-0.5 text-center active:scale-95"
                   >
@@ -2087,7 +2090,7 @@
 <script setup>
 import { rememberTrip } from '../lib/recentlyViewed';
 import { $t, absoluteUrl } from '@/i18n';
-import { DATE_LOCALE } from '@/i18n';
+import { DATE_LOCALE, LOCALE } from '@/i18n';
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../lib/axios';
@@ -2118,12 +2121,12 @@ import {
   joinTripFull,
   joinTripSeats,
   joinTripSeatLabel,
-  scheduleAvailabilityBadgeClass,
   scheduleAvailabilityTextClass,
   scheduleAvailabilityDotClass,
   scheduleAvailabilityLabel,
   formatDate,
-  getSortedPickupPoints,
+  bookableSeats,
+  scheduleFromPrice,
 } from '../lib/scheduleHelpers';
 import { thaiLong, thaiShort } from '../lib/thaiDate';
 import { hasFlightPlan } from '../lib/flightPlan';
@@ -2208,7 +2211,7 @@ const travelEssentials = computed(() => {
   items.push({ ...travelDocument.value, icon: 'menu_book' });
   items.push({
     title: $t('ประกันการเดินทางต่างประเทศ'),
-    detail: $t('ดูรายการ "สิ่งที่รวมในทริป" ว่ารอบนี้รวมประกันให้แล้วหรือยัง ถ้ายังไม่รวม แนะนำให้ทำก่อนเดินทาง'),
+    detail: $t('ดูหัวข้อ "สิ่งที่รวมและไม่รวม" ว่ารอบนี้รวมประกันให้แล้วหรือยัง ถ้ายังไม่รวม แนะนำให้ทำก่อนเดินทาง'),
     icon: 'health_and_safety',
   });
   if (emergencyNumbers.value.length) {
@@ -2227,8 +2230,22 @@ const visaCheckedAtLabel = computed(() => {
   return checkedAt ? thaiShort(checkedAt) : '';
 });
 
+/** ชื่อแท็บ — ต้องตรงกับที่เซิร์ฟเวอร์ใส่มาใน HTML (App\Support\SeoMeta) ทุกประเภททริป */
+const pageTitle = computed(() => {
+  if (!trip.value) return $t('รายละเอียดทริป');
+  const { title, type } = trip.value;
+  if (type === 'trekking') return $t('{title} - ทริปเดินป่า', { title });
+  if (type === 'snorkeling') return $t('{title} - ทริปดำน้ำตื้น', { title });
+  if (type === 'van') return $t('{title} - ทริปเช่ารถตู้นำเที่ยว', { title });
+  return $t('{title} - ทริปท่องเที่ยว', { title });
+});
+
+// ราคาเริ่มต้นของทั้งทริป = จุดรับ/รอบที่ถูกที่สุดที่เปิดขายอยู่ — ไม่มีรอบเปิดค่อยใช้ราคาตั้งของทริป
+const tripFromPrice = computed(() => Number(trip.value?.min_price ?? trip.value?.price_per_person ?? 0));
+const tripFromOriginalPrice = computed(() => Number(trip.value?.min_original_price ?? 0) || tripFromPrice.value);
+
 useHead({
-  title: computed(() => trip.value ? $t('{title} - ทริป{v}', { title: trip.value.title, v: trip.value.type === 'trekking' ? $t('เดินป่า') : trip.value.type === 'snorkeling' ? $t('ดำน้ำตื้น') : $t('เช่ารถตู้') }) : $t('รายละเอียดทริป')),
+  title: pageTitle,
   link: [
     { rel: 'canonical', href: computed(() => absoluteUrl(`/trips/${route.params.slug}`)) }
   ],
@@ -2238,7 +2255,7 @@ useHead({
       if (!trip.value) return '';
       const desc = trip.value.description || '';
       const location = trip.value.location ? $t(' สถานที่: {location}', { location: trip.value.location }) : '';
-      const price = trip.value.price_per_person ? $t(' ราคาเริ่มต้น ฿{Number}', { Number: Number(trip.value.price_per_person).toLocaleString() }) : '';
+      const price = tripFromPrice.value ? $t(' ราคาเริ่มต้น ฿{Number}', { Number: tripFromPrice.value.toLocaleString() }) : '';
       const truncated = desc.length > 120 ? desc.substring(0, 120) + '...' : desc;
       return $t('{title} - ลุยเลเขา{location}{price} {truncated}', { title: trip.value.title, location, price, truncated });
     })},
@@ -2247,7 +2264,7 @@ useHead({
     // Open Graph
     { property: 'og:type', content: 'product' },
     { property: 'og:site_name', content: $t('ลุยเลเขา Luilaykhao') },
-    { property: 'og:locale', content: 'th_TH' },
+    { property: 'og:locale', content: { en: 'en_US', zh: 'zh_CN' }[LOCALE] || 'th_TH' },
     { property: 'og:url', content: computed(() => absoluteUrl(`/trips/${route.params.slug}`)) },
     { property: 'og:title', content: computed(() => trip.value ? $t('{title} | ลุยเลเขา', { title: trip.value.title }) : '') },
     { property: 'og:description', content: computed(() => trip.value ? (trip.value.description || '').substring(0, 200) : '') },
@@ -2255,7 +2272,7 @@ useHead({
     { property: 'og:image:alt', content: computed(() => trip.value ? $t('{title} - ลุยเลเขา', { title: trip.value.title }) : '') },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },
-    { property: 'product:price:amount', content: computed(() => trip.value?.price_per_person?.toString() || '') },
+    { property: 'product:price:amount', content: computed(() => tripFromPrice.value ? String(tripFromPrice.value) : '') },
     { property: 'product:price:currency', content: 'THB' },
 
     // Twitter Card
@@ -2280,7 +2297,6 @@ function tripOptionPrice(choice) {
   const amount = choice.price.toLocaleString();
   return choice.from ? $t('เริ่มต้น +฿{amount} / คน', { amount }) : $t('+฿{amount} / คน', { amount });
 }
-const activeIconPicker = ref(null);
 const openDays = ref(['0-0']); // Default open first item of first sector
 const openFaq = ref(null);
 const activeSector = ref(0);
@@ -2354,11 +2370,14 @@ const setupSectorObserver = () => {
 const selectedPickup = ref(null);
 const selectedRegion = ref(null);
 const isJoinTrip = ref(false);
-const onlyAvailableSchedules = ref(false);
 const loading = ref(true);
 /** 'not_found' | 'forbidden' | 'network' — ตั้งเมื่อโหลดตัวทริปไม่ได้เท่านั้น */
 const loadError = ref(null);
 const schedulesLoading = ref(false);
+/** โหลดรายการรอบสำเร็จแล้ว — ก่อนหน้านั้นห้ามสรุปว่า "ไม่มีรอบ" */
+const schedulesReady = ref(false);
+/** บอกลูกค้าเมื่อรอบที่เลือกไว้ (หรือรอบจากลิงก์) ไม่มีขายแล้ว */
+const roundNotice = ref('');
 const reviews = ref([]);
 const reviewsLoading = ref(false);
 const reviewsPage = ref(1);
@@ -2399,8 +2418,6 @@ function closeMustKnow() {
   document.body.style.overflow = '';
 }
 
-const distanceLoading = ref(false);
-const distanceData = ref([]);
 const showGalleryModal = ref(false);
 const activeGalleryIndex = ref(0);
 const showAvailabilityModal = ref(false);
@@ -2418,17 +2435,20 @@ const guideLanguages = computed(() => guideLanguageLabels(trip.value));
 const selectedModalRegion = ref(null);
 
 const modalSchedules = computed(() => {
-  let list = schedules.value;
-  if (onlyAvailableSchedules.value) {
-    list = list.filter(isScheduleBookable);
-  }
-  
-  if (picksRegion.value && selectedModalRegion.value) {
-    list = list.filter(s => (s.pickup_points || []).some(pt => pt.region === selectedModalRegion.value));
-  }
-  
-  return list;
+  if (!picksRegion.value || !selectedModalRegion.value) return schedules.value;
+  return schedules.value.filter(s => (s.pickup_points || []).some(pt => pt.region === selectedModalRegion.value));
 });
+const modalPrice = (s) => scheduleFromPrice(s, selectedModalRegion.value);
+const modalBookingQuery = (s) => {
+  if (s.join_trip_enabled && !hasAvailableSeats(s) && !joinTripFull(s)) return { join_trip: 1 };
+  return picksRegion.value && selectedModalRegion.value ? { region: selectedModalRegion.value } : {};
+};
+
+/** วันเดินทางเป็นข้อความ YYYY-MM-DD ของไทย — อ่านเป็นเวลาเครื่อง ไม่งั้นโซนตะวันตกเห็นเป็นวันก่อนหน้า */
+function departureDay(s) {
+  const date = new Date(`${String(s.departure_date).slice(0, 10)}T00:00:00`);
+  return { day: date.getDate(), month: date.toLocaleDateString(DATE_LOCALE, { month: 'short' }) };
+}
 
 const mustKnowItems = computed(() => {
   const items = trip.value?.must_know?.items || [];
@@ -2479,14 +2499,6 @@ const totalTripDays = computed(() => {
   return days.size;
 });
 
-const allPickupPoints = computed(() => {
-  if (!isTrekking.value) return [];
-  const pts = selectedSchedule.value?.pickup_points
-    || schedules.value[0]?.pickup_points
-    || [];
-  return pts;
-});
-
 const regionOrder = ['bangkok', 'central', 'north', 'northeast', 'east', 'west', 'south'];
 const regionOrderMap = new Map(regionOrder.map((name, index) => [name, index]));
 
@@ -2497,45 +2509,12 @@ const compareRegions = (a, b) => {
   return (a.region_label || '').localeCompare(b.region_label || '', 'th');
 };
 
-const groupedPickupPointsByRegion = computed(() => {
-  if (!allPickupPoints.value.length) return [];
-
-  const grouped = new Map();
-
-  allPickupPoints.value.forEach((pt) => {
-    const regionKey = pt.region || 'other';
-    const regionLabel = pt.region_label || $t('อื่นๆ');
-    const price = Number(pt.price || 0);
-
-    if (!grouped.has(regionKey)) {
-      grouped.set(regionKey, {
-        region: regionKey,
-        region_label: regionLabel,
-        points: [],
-        min_price: price,
-        max_price: price,
-      });
-    }
-
-    const bucket = grouped.get(regionKey);
-    bucket.points.push(pt);
-    bucket.min_price = Math.min(bucket.min_price, price);
-    bucket.max_price = Math.max(bucket.max_price, price);
-  });
-
-  return [...grouped.values()]
-    .map((group) => ({
-      ...group,
-      points: getSortedPickupPoints(group.points),
-    }))
-    .sort(compareRegions);
-});
-
 const regionOptions = computed(() => {
   if (!picksRegion.value) return [];
   const map = new Map();
-  schedules.value.forEach(s => {
-    if (!hasAvailableSeats(s)) return;
+  // เต็มทุกรอบก็ยังต้องเลือกจุดขึ้นรถได้ ไม่งั้นไปไม่ถึงปุ่มเข้าคิวรอ
+  const open = schedules.value.filter(hasAvailableSeats);
+  (open.length ? open : schedules.value).forEach(s => {
     const countedRegions = new Set();
     (s.pickup_points || []).forEach(pt => {
       const region = pt.region || 'other';
@@ -2561,7 +2540,7 @@ const regionOptions = computed(() => {
       }
 
       if (!countedRegions.has(region)) {
-        map.get(region).schedule_count++;
+        if (hasAvailableSeats(s)) map.get(region).schedule_count++;
         countedRegions.add(region);
       }
     });
@@ -2576,18 +2555,11 @@ const schedulesForRegion = computed(() => {
   );
 });
 
-const pickupForSelection = computed(() => {
-  if (!selectedSchedule.value || !selectedRegion.value) return null;
-  return (selectedSchedule.value.pickup_points || []).find(
-    pt => pt.region === selectedRegion.value
-  ) || null;
-});
-
 const typeMap = {
   trekking:   { label: $t('เดินป่า'),    class: 'bg-[var(--color-accent)]' },
   diving:     { label: $t('ดำน้ำ'),      class: 'bg-[#1A5F8A]' },
   snorkeling: { label: $t('ดำน้ำตื้น'), class: 'bg-[#3B9DD4]' },
-  climbing:   { label: $t('รถตู้'),      class: 'bg-[#C8963E]' },
+  van:        { label: $t('รถตู้'),      class: 'bg-[#C8963E]' },
 };
 const diffMap = { easy: $t('ระดับเริ่มต้น'), medium: $t('ระดับปานกลาง'), hard: $t('ระดับท้าทาย') };
 
@@ -2638,7 +2610,7 @@ const routeFacts = computed(() => {
       label: $t('ระยะเวลา'),
       value: t.duration_days,
       unit: $t('วัน'),
-      note: distance > 0 ? $t('เฉลี่ย {v} กม./วัน', { v: (distance / t.duration_days).toFixed(1) }) : '',
+      note: distance > 0 && Number(t.duration_days) > 1 ? $t('เฉลี่ย {v} กม./วัน', { v: (distance / t.duration_days).toFixed(1) }) : '',
     });
   }
 
@@ -2680,7 +2652,7 @@ const typeIconMap = {
   trekking: 'forest',
   diving: 'scuba_diving',
   snorkeling: 'pool',
-  climbing: 'airport_shuttle',
+  van: 'airport_shuttle',
 };
 const typeIcon = computed(() => typeIconMap[trip.value?.type] || 'landscape');
 
@@ -2763,13 +2735,11 @@ function sectionImage(idx) {
 const spreadImageFailed = ref(false);
 const spreadImage = computed(() => (spreadImageFailed.value ? null : sectionImage(4)));
 
-const nextSchedule = computed(() => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return schedules.value
-    .filter(s => hasAvailableSeats(s) && new Date(s.departure_date) >= today)
-    .sort((a, b) => new Date(a.departure_date) - new Date(b.departure_date))[0] || null;
-});
+/** รอบที่ลูกค้าทั่วไปยังจองที่นั่งบนรถได้ เรียงวันออกเดินทาง — departure_date เป็น YYYY-MM-DD เทียบเป็นข้อความได้เลย */
+const roundsWithSeats = computed(() => schedules.value
+  .filter(s => !s.is_charter && hasAvailableSeats(s) && !hasScheduleDeparted(s))
+  .sort((a, b) => String(a.departure_date).localeCompare(String(b.departure_date))));
+const nextSchedule = computed(() => roundsWithSeats.value[0] || null);
 
 async function shareTrip() {
   const url = window.location.href;
@@ -2811,6 +2781,9 @@ const pageSections = computed(() => {
   if (trip.value?.meals) out.push({ id: 'meals', label: $t('อาหาร') });
   if (tripOptionGroups.value.length) out.push({ id: 'options', label: $t('ตัวเลือก') });
   if (trip.value?.inclusions?.length || trip.value?.exclusions?.length) out.push({ id: 'included', label: $t('ราคารวม') });
+  if (trip.value?.is_international) out.push({ id: 'documents', label: $t('เอกสาร') });
+  if (trip.value?.cancellation_policy) out.push({ id: 'cancellation', label: $t('การยกเลิก') });
+  if (trip.value?.faqs?.length) out.push({ id: 'faq', label: $t('คำถามที่พบบ่อย') });
   out.push({ id: 'reviews', label: $t('รีวิว') });
   return out;
 });
@@ -2836,7 +2809,7 @@ function updatePageNavInk() {
     nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
   }
 }
-// ไม่ watch pageSections ตรงนี้ — มันอ่าน highlights ที่ประกาศทีหลัง (TDZ) ชุดแท็บจัดที่ setTimeout หลังโหลดแล้ว
+// ไม่ watch pageSections ตรงนี้ — มันอ่าน highlights ที่ประกาศทีหลัง (TDZ) ดู watch ใต้ highlights
 watch(activePageSection, () => nextTick(updatePageNavInk));
 
 // อ่านไปถึงไหนแล้ว — 0 ถึง 1 ของความสูงทั้งหน้า
@@ -2884,21 +2857,28 @@ function setupPageNavObserver() {
 const highlights = computed(() => (trip.value?.highlights || [])
   .map((hi) => ({ title: hi.title, detail: hi.desc, icon: hi.icon || 'star' })));
 
+// เลือกรอบแล้วบางหัวข้อโผล่/หายไป (เที่ยวบิน ที่พัก ตัวเลือก) — จัดแถบแท็บใหม่ให้ตรงกับที่เห็น
+watch(() => pageSections.value.map(s => s.id).join(), () => nextTick(() => {
+  if (!pageNavObserver) return; // ยังไม่ได้ตั้งครั้งแรก (หลังโหลดหน้า)
+  setupPageNavObserver();
+  updatePageNavInk();
+}));
+
 /* Inclusions/Exclusions are now directly from trip data */
 
-const urgentSchedule = computed(() => {
-  if (!schedules.value.length) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return schedules.value
-    .filter(s =>
-      !s.join_trip_enabled &&
-      hasAvailableSeats(s) &&
-      s.available_seats <= 5 &&
-      new Date(s.departure_date) >= today
-    )
-    .sort((a, b) => new Date(a.departure_date) - new Date(b.departure_date))[0] || null;
+/** ขั้นแรกของนโยบายยกเลิกที่ใช้กับทริปนี้จริง — โชว์ใต้ปุ่มจองเฉพาะเมื่อเป็นขั้นคืนเต็ม */
+const freeChangeTier = computed(() => {
+  const tier = trip.value?.cancellation_policy?.tiers?.[0];
+  return tier && Number(tier.percent) === 100 ? tier : null;
 });
+
+const beforeBookingLinks = computed(() => [
+  { id: 'included', label: $t('สิ่งที่รวมและไม่รวม'), icon: 'receipt_long' },
+  { id: 'cancellation', label: $t('นโยบายการยกเลิกและคืนเงิน'), icon: 'policy' },
+].filter(link => pageSections.value.some(section => section.id === link.id)));
+
+const urgentSchedule = computed(() => roundsWithSeats.value
+  .find(s => !s.join_trip_enabled && bookableSeats(s) <= 5) || null);
 
 async function openSeatMapPreview(schedule) {
   seatMapPreviewSchedule.value = schedule;
@@ -2917,15 +2897,11 @@ async function openSeatMapPreview(schedule) {
 
 function canBookSelectedSchedule() {
   if (!selectedSchedule.value) return false;
-  if (selectedSchedule.value.is_charter) return false;
+  if (selectedSchedule.value.is_charter || hasScheduleDeparted(selectedSchedule.value)) return false;
   return hasAvailableSeats(selectedSchedule.value)
     || (isJoinTrip.value
       && Boolean(selectedSchedule.value.join_trip_enabled)
       && !joinTripFull(selectedSchedule.value));
-}
-
-function getPickupForRegion(schedule, region) {
-  return (schedule?.pickup_points || []).find(pt => pt.region === region) || null;
 }
 
 // Whether the current selection is ready to book — mirrors the desktop
@@ -2952,6 +2928,12 @@ const halfDayOpenRounds = computed(() => schedules.value
 const halfDayTimes = computed(() => [...new Set(halfDayOpenRounds.value
   .map((s) => s.time_label || String(s.departs_at || '').slice(11, 16))
   .filter(Boolean))].sort().slice(0, 4));
+// ไม่มีอะไรให้จองเลย — ซ่อนปุ่มและขั้นตอนการจอง เหลือข้อความเดียว
+const noRounds = computed(() => {
+  if (!schedulesReady.value) return false;
+  if (isHalfDay.value) return !halfDayOpenRounds.value.length && !(trip.value?.packages || []).length;
+  return !schedules.value.some(s => !s.is_charter && !hasScheduleDeparted(s));
+});
 function openHalfDaySheet() {
   halfDaySheetOpen.value = true;
 }
@@ -2973,8 +2955,14 @@ const displayPrice = computed(() => {
     if (region) return region.min_price;
   }
   
-  if (selectedSchedule.value?.price) return Number(selectedSchedule.value.price);
-  return Number(trip.value?.price_per_person || 0);
+  return selectedSchedule.value ? scheduleFromPrice(selectedSchedule.value).price : tripFromPrice.value;
+});
+
+/** รอบที่เลือกมีหลายราคาตามจุดรับ และยังไม่ได้เลือกจุด — ตัวเลขที่โชว์จึงเป็นราคาเริ่มต้น ไม่ใช่ราคาสุทธิ */
+const priceVariesByPoint = computed(() => {
+  if (!selectedSchedule.value || selectedPickup.value || isJoinTrip.value) return false;
+  const prices = (selectedSchedule.value.pickup_points || []).map(pt => Number(pt.price)).filter(price => price > 0);
+  return new Set(prices).size > 1;
 });
 
 /**
@@ -2999,8 +2987,7 @@ const originalDisplayPrice = computed(() => {
     if (region) return Number(region.min_original_price ?? region.min_price);
   }
 
-  if (selectedSchedule.value?.original_price) return Number(selectedSchedule.value.original_price);
-  return displayPrice.value;
+  return selectedSchedule.value ? scheduleFromPrice(selectedSchedule.value).original : tripFromOriginalPrice.value;
 });
 
 /** ราคาที่โชว์อยู่ถูกลดจริงไหม — เงื่อนไขเดียวของทุกจุดที่ขีดฆ่าราคา */
@@ -3016,30 +3003,23 @@ const campaignInfo = computed(() => {
 });
 
 /**
- * จุดรับที่เลือกคิดเงินเพิ่มจากราคารอบไหม
+ * จุดรับที่เลือกแพงกว่าจุดที่ถูกที่สุดของรอบไหม
  *
  * `price` ของจุดรับคือ "ราคาต่อคนเมื่อขึ้นจุดนี้" (ทับราคารอบ) ไม่ใช่ส่วนต่าง
- * จุดที่ราคาเท่ารอบจึงไม่ได้จ่ายเพิ่ม และไม่ต้องอธิบายเรื่องรถรับ-ส่ง
+ * จึงเทียบกับจุดอื่นในรอบเดียวกัน ไม่ใช่ราคาตั้งของรอบที่ไม่มีใครจ่ายจริง
  */
 const pickupHasSurcharge = computed(() => {
   if (!selectedPickup.value) return false;
 
-  const base = Number(
-    selectedSchedule.value?.price ?? trip.value?.price_per_person ?? 0,
-  );
-  const price = Number(selectedPickup.value.price || 0);
-
-  return price > 0 && price > base;
+  return Number(selectedPickup.value.price || 0) > scheduleFromPrice(selectedSchedule.value).price;
 });
 
 // ─── ผ่อนชำระ ──────────────────────────────────────────────
 // จำนวนงวดคิดจากวันเดินทางที่เซิร์ฟเวอร์ (PaymentQuote) และส่งมากับรอบแล้ว —
 // หน้านี้แค่หยิบมาโชว์ ไม่คำนวณเอง ไม่งั้นป้ายหน้าทริปกับหน้าชำระเงินจะไม่ตรงกัน
-const INSTALLMENT_CAP = 6;
-
 function feasibleInstallmentCount(s) {
   if (!s?.installment_enabled) return 0;
-  const count = Math.min(Number(s.installment_count) || 0, INSTALLMENT_CAP);
+  const count = Number(s.installment_count) || 0;
   return count >= 2 ? count : 0;
 }
 
@@ -3063,6 +3043,8 @@ const installmentPlan = computed(() => {
 // Ticks every second so countdowns stay live without per-component timers.
 const nowTick = ref(Date.now());
 let flashTimer = null;
+// ออกจากหน้าไปแล้ว — คำขอที่ค้างอยู่กลับมาทีหลังต้องไม่ตั้ง timer/listener ใหม่
+let tripPageGone = false;
 
 // The active flash sale to headline: the selected round if it's on sale, else
 // the soonest-ending active flash sale across this trip's rounds.
@@ -3071,6 +3053,16 @@ const flashSchedule = computed(() => {
   return schedules.value
     .filter(s => s.flash_sale?.active)
     .sort((a, b) => new Date(a.flash_sale.ends_at || '9999') - new Date(b.flash_sale.ends_at || '9999'))[0] || null;
+});
+
+// เดินนาฬิกาเฉพาะตอนที่มีตัวนับถอยหลังบนหน้า — ไม่งั้นทั้งหน้าวาดใหม่ทุกวินาทีโดยเปล่าประโยชน์
+const countdownEndsAt = computed(() => flashSchedule.value?.flash_sale?.ends_at || campaignInfo.value?.ends_at || null);
+watch(countdownEndsAt, (endsAt) => {
+  clearInterval(flashTimer);
+  flashTimer = null;
+  if (!endsAt || tripPageGone) return;
+  nowTick.value = Date.now();
+  flashTimer = setInterval(() => { nowTick.value = Date.now(); }, 1000);
 });
 
 const flashCountdown = (endsAt) => {
@@ -3083,6 +3075,7 @@ const flashCountdown = (endsAt) => {
 };
 
 function selectRegion(region) {
+  roundNotice.value = '';
   selectedRegion.value = region;
   selectedSchedule.value = null;
   selectedPickup.value = null;
@@ -3095,6 +3088,7 @@ function selectSchedule(s) {
     isJoinTrip.value = false;
     return;
   }
+  roundNotice.value = '';
   selectedSchedule.value = s;
   // โควตาจอยเต็มแล้วก็บังคับเปิดไม่ได้ ต้องปล่อยให้เห็นว่ารอบนี้เต็มจริง
   if (!s.join_trip_enabled || joinTripFull(s)) {
@@ -3113,10 +3107,6 @@ function selectSchedule(s) {
 
 // รอบถูกเลือกได้หลายทาง (กด / auto-select) จึงเฝ้าที่ค่าวันเดินทางแทนการเรียกใน selectSchedule
 watch(() => selectedSchedule.value?.departure_date, fetchMonthPhotos);
-
-function selectPickup(pt) {
-  selectedPickup.value = selectedPickup.value?.id === pt.id ? null : pt;
-}
 
 function openGallery(index) {
   activeGalleryIndex.value = index;
@@ -3157,33 +3147,52 @@ const handleKeyDown = (e) => {
 let schedulePoll = null;
 const SCHEDULE_POLL_MS = 25000;
 
+/** ข้อมูลรอบมาใหม่ — ให้รอบ/จุดรับที่เลือกไว้ตรงกับของล่าสุด หรือบอกลูกค้าถ้ารอบนั้นไม่มีขายแล้ว */
+function syncSelectedRound() {
+  const match = schedules.value.find(s => s.id === selectedSchedule.value.id);
+  if (!match) {
+    selectSchedule(null);
+    roundNotice.value = $t('รอบนี้ปิดรับจองแล้ว กรุณาเลือกรอบอื่น');
+    return;
+  }
+  selectedSchedule.value = match;
+  if (isJoinTrip.value && (!match.join_trip_enabled || joinTripFull(match))) isJoinTrip.value = false;
+  if (selectedPickup.value) {
+    const points = match.pickup_points || [];
+    selectedPickup.value = points.find(pt => pt.id === selectedPickup.value.id)
+      || points.find(pt => pt.region === selectedRegion.value)
+      || null;
+  }
+}
+
 async function refreshSchedules() {
   if (typeof document !== 'undefined' && document.hidden) return;
   try {
     const sRes = await api.get(`/trips/${route.params.slug}/schedules`);
+    if (tripPageGone) return;
     schedules.value = sRes.data.data;
-    if (selectedSchedule.value) {
-      const match = schedules.value.find(s => s.id === selectedSchedule.value.id);
-      if (match) selectedSchedule.value = match;
-    }
+    schedulesReady.value = true;
+    if (selectedSchedule.value) syncSelectedRound();
   } catch (e) {
     // transient — keep current data
   }
 }
 
 let stopPartnerEngagement = () => {};
-let tripPageGone = false;
+let bookingScrollTimer = null;
+let observerTimer = null;
 
 onMounted(async () => {
   try {
     const res = await api.get(`/trips/${route.params.slug}`);
+    if (tripPageGone) return;
     trip.value = res.data.data;
     viewTrip(trip.value);
     // แถว "ทริปที่คุณดูล่าสุด" บนหน้าแรก — เก็บในเครื่องนี้เท่านั้น
     rememberTrip(trip.value);
     // มาจากลิงก์พาร์ทเนอร์ = นับว่าดูหน้าทริปจริงไหม (คลิกคุณภาพ) — ไม่มีลิงก์ก็ไม่ส่งอะไร
-    if (!tripPageGone) stopPartnerEngagement = trackTripEngagement(String(route.params.slug));
-    typeLabel.value = typeMap[trip.value.type]?.label || trip.value.type;
+    stopPartnerEngagement = trackTripEngagement(String(route.params.slug));
+    typeLabel.value = typeMap[trip.value.type]?.label || $t(trip.value.type || '');
 
     // Related trips — non-blocking, never breaks the page if it fails
     api.get(`/trips/${route.params.slug}/related`)
@@ -3208,27 +3217,25 @@ onMounted(async () => {
       const sRes = await api.get(`/trips/${route.params.slug}/schedules`);
       schedules.value = sRes.data.data;
     }
+    if (tripPageGone) return;
+    schedulesReady.value = true;
     schedulePoll = setInterval(refreshSchedules, SCHEDULE_POLL_MS);
-    flashTimer = setInterval(() => { nowTick.value = Date.now(); }, 1000);
 
     // Auto-select schedule and region from query params
     if (route.query.schedule) {
       const scheduleId = Number(route.query.schedule);
       const found = schedules.value.find(s => s.id === scheduleId);
+      // ภูมิภาคต้องมาก่อนเลือกรอบ — selectSchedule หาจุดรับจากภูมิภาคที่เลือกไว้
+      // (ทริปรับที่โรงแรมไม่มีขั้นภูมิภาค)
+      if (route.query.region && picksRegion.value) {
+        selectedRegion.value = route.query.region;
+      }
       if (found) {
         selectSchedule(found);
-        
-        // If region is also provided, select it (ทริปรับที่โรงแรมไม่มีขั้นภูมิภาค)
-        if (route.query.region && picksRegion.value) {
-          selectedRegion.value = route.query.region;
-        }
-
-        // Scroll to schedule selection section
-        setTimeout(() => {
-          const el = document.getElementById('booking-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 800);
+      } else {
+        roundNotice.value = $t('รอบนี้ปิดรับจองแล้ว กรุณาเลือกรอบอื่น');
       }
+      bookingScrollTimer = setTimeout(scrollToBooking, 800);
     } else if (route.query.region && picksRegion.value) {
       // If only region is provided
       selectedRegion.value = route.query.region;
@@ -3242,10 +3249,11 @@ onMounted(async () => {
     }
 
     await Promise.all([fetchReviews(), fetchAlbumPhotos(), fetchReviewDistribution()]);
+    if (tripPageGone) return;
     window.addEventListener('keydown', handleKeyDown);
     
     // Setup observers for itinerary sectors + the in-page nav scroll-spy
-    setTimeout(() => {
+    observerTimer = setTimeout(() => {
       setupSectorObserver();
       setupPageNavObserver();
       updatePageNavInk();
@@ -3274,42 +3282,10 @@ onUnmounted(() => {
   if (flashTimer) clearInterval(flashTimer);
   clearTimeout(shareCopiedTimer);
   clearTimeout(mustKnowTimer);
+  clearTimeout(bookingScrollTimer);
+  clearTimeout(observerTimer);
   document.body.style.overflow = '';
 });
-
-function getDistanceForPickup(pickupId) {
-  return distanceData.value.find(d => d.pickup_point_id === pickupId) || null;
-}
-
-async function calculateDistances() {
-  if (!selectedSchedule.value && !schedules.value.length) return;
-  const scheduleId = selectedSchedule.value?.id || schedules.value[0]?.id;
-  if (!scheduleId) return;
-
-  distanceLoading.value = true;
-  try {
-    const pos = await new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new Error($t('เบราว์เซอร์ไม่รองรับ Geolocation')));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-        (err) => reject(new Error($t('ไม่สามารถเข้าถึงตำแหน่งของคุณได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง'))),
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    });
-
-    const res = await api.get(`/schedules/${scheduleId}/pickup-distances`, {
-      params: { lat: pos.lat, lng: pos.lng },
-    });
-    distanceData.value = res.data.data || [];
-  } catch (e) {
-    alert(e.message || $t('ไม่สามารถคำนวณระยะทางได้'));
-  } finally {
-    distanceLoading.value = false;
-  }
-}
 
 const displayedReviews = computed(() => reviews.value.slice(0, visibleReviewsCount.value));
 
@@ -3594,7 +3570,7 @@ async function fetchAlbumPhotos() {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.28), transparent 45%);
+  background: rgba(0, 0, 0, 0.18);
   opacity: 0;
   transition: opacity 0.35s ease;
 }
@@ -3828,21 +3804,8 @@ async function fetchAlbumPhotos() {
   to   { transform: scale(1); }
 }
 
-/* Hand-tuned stops: hard enough under the title to carry white text over a
-   bright photo, gone by 70% so the image itself stays saturated. */
-.hero-scrim-bottom {
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.92) 0%,
-    rgba(0, 0, 0, 0.74) 16%,
-    rgba(0, 0, 0, 0.42) 34%,
-    rgba(0, 0, 0, 0.12) 54%,
-    transparent 72%
-  );
-}
-
-.hero-scrim-top {
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
+.hero-scrim {
+  background: rgba(0, 0, 0, 0.45);
 }
 
 /* Shown when there is no cover image *or* the cover fails to load.
@@ -3860,7 +3823,6 @@ async function fetchAlbumPhotos() {
 }
 
 .hero-title {
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.5);
   text-wrap: balance;
 }
 
@@ -4025,14 +3987,12 @@ async function fetchAlbumPhotos() {
   color: var(--color-primary);
   font-size: 15px;
   font-weight: 800;
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.6);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease;
 }
 .hero-cta:hover {
   transform: translateY(-1px);
   background-color: var(--color-accent);
   color: #fff;
-  box-shadow: 0 18px 34px -12px rgba(0, 0, 0, 0.7);
 }
 .hero-cta:active {
   transform: translateY(0) scale(0.98);
@@ -4084,14 +4044,6 @@ async function fetchAlbumPhotos() {
 }
 .stagger-in {
   animation: fadeUp 0.5s ease-out forwards;
-}
-
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-clamp: 2;
-  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
