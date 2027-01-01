@@ -1,31 +1,53 @@
 <template>
   <!--
-    สิ่งที่ต้องเตรียม — การ์ดเดียว ไอคอนตามของจริง หัวข้อหนึ่งน้ำหนัก คำอธิบายอีกน้ำหนัก
-    รายการสั้นเรียงสองคอลัมน์ ถ้ามีรายการที่อธิบายยาวจะเป็นแถวเต็ม หัวข้อซ้าย คำอธิบายขวา
+    สิ่งที่ต้องเตรียม — สองคอลัมน์ ทุกอย่างย่อเหลือบรรทัดเดียว กดปุ่มท้ายการ์ดเพื่ออ่านเต็ม
+    ปุ่มขึ้นเฉพาะเมื่อมีข้อความถูกตัดหรือมีรายการซ่อนอยู่จริง (วัดจากหน้าจอ ไม่เดาจากความยาว)
   -->
-  <ul class="pack" :class="roomy ? 'pack--rows' : 'pack--grid'">
-    <li v-for="(entry, idx) in entries" :key="idx" class="pack-item">
-      <span class="pack-icon material-symbols-rounded" aria-hidden="true">{{ entry.icon }}</span>
-      <div class="pack-text">
-        <p class="pack-title" :class="{ 'pack-title--sentence': entry.sentence }">{{ entry.title }}</p>
-        <p v-if="entry.detail" class="pack-detail">{{ entry.detail }}</p>
-      </div>
-    </li>
-  </ul>
+  <div ref="root" class="pack" :class="{ 'is-folded': !expanded }">
+    <ul :id="listId" ref="list" class="pack-list" :class="{ 'pack-list--long': entries.length > MOBILE_PREVIEW + 1 }">
+      <li v-for="(entry, idx) in entries" :key="idx" class="pack-item">
+        <span class="pack-icon material-symbols-rounded" aria-hidden="true">{{ entry.icon }}</span>
+        <div class="pack-text">
+          <p class="pack-title" :class="{ 'pack-title--sentence': entry.sentence }">{{ entry.title }}</p>
+          <p v-if="entry.detail" class="pack-detail">{{ entry.detail }}</p>
+        </div>
+      </li>
+    </ul>
+    <button
+      v-if="expanded || hasHidden || hasCut"
+      type="button"
+      class="pack-more"
+      :aria-expanded="expanded"
+      :aria-controls="listId"
+      @click="toggle"
+    >
+      {{ moreLabel }}
+      <span class="material-symbols-rounded" aria-hidden="true">{{ expanded ? 'expand_less' : 'expand_more' }}</span>
+    </button>
+  </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { $t } from '@/i18n';
 import { parseTripItem, tripItemIcon } from '../lib/tripItemEntry';
 
 const props = defineProps({
   items: { type: Array, required: true },
 });
 
-// ยาวกว่านี้อัดในครึ่งการ์ดแล้วเป็นก้อนข้อความหลายบรรทัด
-const LONG_TEXT = 90;
-// ไม่มีหัวข้อให้แยกและยาวเป็นประโยค — ตัวหนาทั้งประโยคอ่านยาก
+// มือถือเห็นเท่านี้ก่อน (ตรงกับ nth-child ใน CSS) — เหลืออีกรายการเดียวแสดงไปเลย
+const MOBILE_PREVIEW = 5;
+
+// ไม่มีหัวข้อให้แยกและยาวเป็นประโยค — เปิดอ่านเต็มแล้วตัวหนาหลายบรรทัดอ่านยาก
 const SENTENCE = 60;
+
+const listId = useId();
+const root = ref(null);
+const list = ref(null);
+const expanded = ref(false);
+const hasCut = ref(false);
+const hasHidden = ref(false);
 
 const entries = computed(() => props.items
   .map((item) => parseTripItem(item))
@@ -36,39 +58,61 @@ const entries = computed(() => props.items
     sentence: !entry.detail && entry.title.length > SENTENCE,
   })));
 
-const roomy = computed(() => entries.value.some(
-  (entry) => entry.detail.length > LONG_TEXT || entry.title.length > LONG_TEXT,
-));
+const moreLabel = computed(() => {
+  if (expanded.value) return $t('ย่อลง');
+  return hasHidden.value
+    ? $t('ดูทั้งหมด {count} รายการ', { count: entries.value.length })
+    : $t('อ่านรายละเอียดทั้งหมด');
+});
+
+function measure() {
+  if (!list.value || expanded.value) return;
+  hasHidden.value = [...list.value.children].some((item) => getComputedStyle(item).display === 'none');
+  hasCut.value = [...list.value.querySelectorAll('p')].some((line) => line.scrollWidth > line.clientWidth);
+}
+
+async function toggle() {
+  expanded.value = !expanded.value;
+  if (expanded.value) return;
+  await nextTick();
+  measure();
+  // ย่อจากท้ายการ์ดยาว หัวการ์ดอยู่เหนือจอไปแล้ว — พากลับมาที่การ์ด
+  if (root.value?.getBoundingClientRect().top < 0) root.value.scrollIntoView({ block: 'start' });
+}
+
+let observer = null;
+onMounted(() => {
+  measure();
+  observer = new ResizeObserver(measure);
+  observer.observe(list.value);
+  // ฟอนต์จริงกว้างไม่เท่าฟอนต์สำรอง ต้องวัดใหม่เมื่อโหลดเสร็จ
+  document.fonts?.ready.then(measure);
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch(entries, () => nextTick(measure));
 </script>
 
 <style scoped>
-.pack { list-style: none; margin: 0; padding: 0; overflow: hidden; border: 1px solid #f3f4f6; border-radius: 2rem; background: #fff; }
-.pack-item { display: flex; align-items: flex-start; gap: 14px; padding: 16px; }
-.pack-item + .pack-item { border-top: 1px solid #f3f4f6; }
-.pack-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--color-accent-tint); color: var(--color-accent); font-size: 24px; }
-/* บรรทัดเดียวอยู่กลางไอคอนพอดี หลายบรรทัดเริ่มจากแนวบนของไอคอน */
-.pack-text { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
-.pack-title { font-size: 1rem; font-weight: 800; line-height: 1.5; color: var(--color-text-dark); overflow-wrap: anywhere; }
-.pack-title--sentence { font-weight: 500; line-height: 1.65; color: var(--color-text-mid); }
-.pack-detail { margin-top: 2px; font-size: 15px; font-weight: 500; line-height: 1.65; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.pack { overflow: hidden; border: 1px solid var(--color-sand-dark); border-radius: 1rem; background: #fff; scroll-margin-top: 13rem; }
+.pack-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 10px 16px; list-style: none; }
+.pack-item { display: flex; gap: 12px; min-width: 0; padding: 9px 0; }
+.pack-icon { flex: none; font-size: 20px; line-height: 22px; color: var(--color-accent); }
+.pack-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.pack-title { font-size: 15px; font-weight: 700; line-height: 22px; color: var(--color-text-dark); overflow-wrap: anywhere; }
+.pack-detail { font-size: 14px; font-weight: 500; line-height: 22px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.pack:not(.is-folded) .pack-title--sentence { font-weight: 500; }
+/* padding/margin หักล้างกัน — เผื่อที่ให้วรรณยุกต์ซึ่งสูงเกินบรรทัด ไม่งั้น overflow ตัดทิ้ง */
+.is-folded .pack-title, .is-folded .pack-detail { overflow: hidden; margin-block: -5px; padding-block: 5px; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (min-width: 640px) {
-  .pack-item { gap: 18px; padding: 20px 28px; }
-  .pack-icon { width: 48px; height: 48px; border-radius: 14px; font-size: 26px; }
-  .pack-text { min-height: 48px; }
-  .pack-title { font-size: 1.0625rem; }
+.pack-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; border-top: 1px solid var(--color-sand-dark); font-size: 14px; font-weight: 700; color: var(--color-accent); transition: background-color 0.2s; }
+.pack-more:hover { background: var(--color-sand); }
+.pack-more:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; border-radius: 0 0 1rem 1rem; }
+.pack-more .material-symbols-rounded { font-size: 18px; }
 
-  .pack--grid { display: grid; grid-template-columns: 1fr 1fr; }
-  /* เส้นคั่นซ้าย-บนทุกช่อง เส้นที่ขอบนอกเลยกรอบออกไปแล้วโดนตัดทิ้ง */
-  .pack--grid .pack-item { margin: -1px 0 0 -1px; border-top: 1px solid #f3f4f6; border-left: 1px solid #f3f4f6; }
-  .pack--grid .pack-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 639.98px) {
+  .is-folded .pack-list--long .pack-item:nth-child(n + 6) { display: none; }
 }
-
-@media (min-width: 768px) {
-  .pack--rows .pack-item { padding-block: 18px 20px; }
-  .pack--rows .pack-text { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); column-gap: 28px; align-items: start; align-content: start; }
-  /* บรรทัดแรกของทั้งสองช่องอยู่กลางไอคอน ไม่ว่าคำอธิบายจะยาวกี่บรรทัด */
-  .pack--rows .pack-title, .pack--rows .pack-detail { margin-top: 0; padding-top: 11px; }
-  .pack--rows .pack-title:only-child { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .pack-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; padding-inline: 22px; }
 }
 </style>

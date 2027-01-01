@@ -3824,5 +3824,7 @@
   "รอบ {date}": "Departure on {date}",
   "แต่ละรอบอาจใช้เที่ยวบินต่างกัน สายการบินอาจเปลี่ยนเวลาได้ ทีมงานจะแจ้งทันทีที่มีการเปลี่ยนแปลง": "Flights may differ between departures, and the airline may change the times. We'll tell you as soon as anything changes",
   "ที่พักรายคืน": "Accommodation",
-  "คืนไหนนอนที่ไหน": "Where you'll stay each night"
+  "คืนไหนนอนที่ไหน": "Where you'll stay each night",
+  "ดูทั้งหมด {count} รายการ": "See all {count} items",
+  "อ่านรายละเอียดทั้งหมด": "Read all details"
 }
