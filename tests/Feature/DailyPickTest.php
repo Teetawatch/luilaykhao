@@ -204,6 +204,24 @@ class DailyPickTest extends TestCase
         $this->assertCount(1, $this->picksOf($morning));
     }
 
+    public function test_a_review_reminder_just_before_noon_holds_the_midday_pick_but_not_the_evening_one(): void
+    {
+        $this->round($this->trip('ภูกระดึง'), 10, total: 10, taken: 8);
+        $reminded = $this->customer();
+        $other = $this->customer();
+        SmartNotification::create([
+            'user_id' => $reminded->id, 'type' => 'review_invite', 'title' => 't', 'body' => 'b', 'data' => [],
+        ])->forceFill(['created_at' => Carbon::parse('2026-11-02 11:55', 'Asia/Bangkok')->utc()])->save();
+
+        $this->runSlot();
+        $this->assertCount(0, $this->picksOf($reminded));
+        $this->assertCount(1, $this->picksOf($other));
+
+        $this->travelTo(Carbon::parse('2026-11-02 19:30', 'Asia/Bangkok'));
+        $this->runSlot('evening');
+        $this->assertCount(1, $this->picksOf($reminded));
+    }
+
     public function test_the_same_trip_is_not_pushed_again_within_a_week(): void
     {
         $hot = $this->trip('ภูกระดึง');

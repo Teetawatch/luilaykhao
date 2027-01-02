@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Review;
+use App\Models\ReviewReminderOptOut;
 use App\Services\CoinService;
 use App\Services\ContentFilterService;
 use App\Services\ContentTranslationService;
@@ -47,6 +48,25 @@ class ReviewController extends Controller
             ],
             'coins' => $this->coins->rules(),
         ]);
+    }
+
+    /**
+     * ลูกค้ากด "ไม่ต้องถามอีกสำหรับทริปนี้" — หยุดข้อความเตือนซ้ำของใบนี้ (SendReviewRemindersJob)
+     * กดซ้ำได้ ไม่มีผลเพิ่ม และยังเขียนรีวิวเองได้เหมือนเดิม
+     */
+    public function optOutOfReminders(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['booking_id' => ['required', 'integer']]);
+        $userId = $request->user()->id;
+
+        $booking = Booking::find($validated['booking_id']);
+        if (! $booking?->isAccessibleByUser($userId)) {
+            return $this->error('ไม่พบการจองนี้', 404);
+        }
+
+        ReviewReminderOptOut::firstOrCreate(['booking_id' => $booking->id, 'user_id' => $userId]);
+
+        return $this->success(['booking_id' => $booking->id]);
     }
 
     /** @return array<int, string> */

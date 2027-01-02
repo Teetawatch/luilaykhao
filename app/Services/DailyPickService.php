@@ -643,6 +643,20 @@ class DailyPickService
                 }
             });
 
+        // เตือนให้รีวิว (SendReviewRemindersJob 11:55) ไม่ใช่ push การตลาด ไม่กินเพดานต่อวัน
+        // แต่ต้องเว้นระยะเหมือนกัน ไม่งั้นลูกค้าได้สองข้อความติดกันตอนเที่ยง
+        SmartNotification::query()
+            ->whereIn('user_id', $ids)
+            ->where('type', 'review_invite')
+            ->where('created_at', '>=', $dayStart)
+            ->get(['user_id', 'created_at'])
+            ->each(function (SmartNotification $n) use (&$ctx) {
+                $uid = (int) $n->user_id;
+                if (! isset($ctx['last'][$uid]) || $n->created_at->gt($ctx['last'][$uid])) {
+                    $ctx['last'][$uid] = $n->created_at;
+                }
+            });
+
         DailyPickSend::query()
             ->whereIn('user_id', $ids)
             ->where('created_at', '>=', min($topicSince, $tripSince))

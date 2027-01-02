@@ -48,6 +48,7 @@ use App\Jobs\SendOnlineCheckInRemindersJob;
 use App\Jobs\SendRefundAccountRemindersJob;
 use App\Jobs\SendRentalOrderRemindersJob;
 use App\Jobs\SendReviewInvitesJob;
+use App\Jobs\SendReviewRemindersJob;
 use App\Jobs\SendSafeTravelsJob;
 use App\Jobs\SendStaffShiftRemindersJob;
 use App\Jobs\SendTravelDocumentRemindersJob;
@@ -147,6 +148,9 @@ Schedule::job(new WarnExpiringLoyaltyPointsJob)->dailyAt('09:00')->timezone('Asi
 Schedule::job(new ExpireLoyaltyPointsJob)->dailyAt('03:30')->timezone('Asia/Bangkok')->withoutOverlapping();
 // Review window opens at 20:00 (Asia/Bangkok) on the trip's last day — invite exactly then.
 Schedule::job(new SendReviewInvitesJob)->dailyAt('20:00')->timezone('Asia/Bangkok')->withoutOverlapping();
+// ยังไม่รีวิว — เตือนซ้ำวันที่ 1 และ 4 หลังจบทริป แล้วหยุด ส่งก่อนข่าวประจำวันรอบเที่ยง 5 นาที
+// เพราะข่าวประจำวันข้ามคนที่เพิ่งได้คำเตือนนี้ ลูกค้าจึงไม่ได้สองข้อความติดกัน
+Schedule::job(new SendReviewRemindersJob)->dailyAt('11:55')->timezone('Asia/Bangkok')->withoutOverlapping();
 // 15 นาทีหลังชวนรีวิว — ส่งข้อความอวยพรเดินทางกลับโดยสวัสดิภาพให้ผู้ร่วมทริปวันนี้
 Schedule::job(new SendSafeTravelsJob)->dailyAt('20:15')->timezone('Asia/Bangkok')->withoutOverlapping();
 // เหรียญพิชิต — แจกเข้าตู้ทันทีที่ทริปจบ ส่วน push รอ 10:00 เช้าวันรุ่งขึ้น (ไม่ซ้อน

@@ -895,6 +895,8 @@ Route::prefix('v1')->group(function () {
         // ปุ่มคำรีวิว + กติกา Coin ของหน้าเขียนรีวิว
         Route::get('reviews/compose-options', [ReviewController::class, 'composeOptions']);
         Route::post('reviews', [ReviewController::class, 'store']);
+        // "ไม่ต้องถามอีกสำหรับทริปนี้" — หยุดข้อความเตือนให้รีวิวของใบนั้น
+        Route::post('reviews/reminder-opt-out', [ReviewController::class, 'optOutOfReminders']);
         Route::put('reviews/{id}', [ReviewController::class, 'update']);
         Route::delete('reviews/{id}', [ReviewController::class, 'destroy']);
         Route::post('reviews/upload-image', [ReviewController::class, 'uploadImage']);

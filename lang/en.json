@@ -2507,5 +2507,7 @@
     "ตำแหน่งที่ปักหมุดไม่ถูกต้อง กรุณาเลื่อนแผนที่แล้วปักใหม่": "The pinned location isn't valid. Please move the map and pin it again.",
     "กรุณายืนยันว่าเพื่อนอนุญาตให้ส่งข้อมูลแล้ว": "Please confirm that your friends agreed to share their details",
     "ผู้ที่กรอกให้ยืนยันว่าเพื่อนทุกคนอนุญาตให้ส่งข้อมูลนี้แล้ว": "The person filling this in confirms that every friend agreed to share these details",
-    "ยังไม่ได้ปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ — ให้กรอกข้อมูลอีกครั้งด้วยเบอร์เดิมแล้วปักหมุด": "The pickup hotel or accommodation isn't pinned yet. Please fill in the form again with the same phone number and pin it."
+    "ยังไม่ได้ปักหมุดโรงแรมหรือที่พักที่ให้ไปรับ — ให้กรอกข้อมูลอีกครั้งด้วยเบอร์เดิมแล้วปักหมุด": "The pickup hotel or accommodation isn't pinned yet. Please fill in the form again with the same phone number and pin it.",
+    "เล่าเรื่องทริปให้เราฟังหน่อยครับ": "Tell us about your trip",
+    "ยังรอฟังเรื่องทริปของคุณอยู่ครับ": "We'd still love to hear about your trip"
 }
